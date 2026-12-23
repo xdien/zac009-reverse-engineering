@@ -1,0 +1,154 @@
+=== DIALOG 108 title: '' items: 153 ext: True
+  id=5620 cls=('atom', 129) text='' rect=(42, 48, 44, 12) style=0x50810080
+  id=5630 cls=('atom', 129) text='' rect=(42, 100, 44, 12) style=0x50810080
+  id=5700 cls=('atom', 129) text='' rect=(42, 126, 44, 12) style=0x50810080
+  id=2061 cls=('atom', 130) text='Source' rect=(42, 7, 42, 8) style=0x50020201
+  id=2063 cls=('atom', 133) text='' rect=(39, 18, 48, 134) style=0x50010003
+  id=2062 cls=('atom', 130) text='NoiseGate' rect=(130, 2, 42, 8) style=0x50020201
+  id=2059 cls=('atom', 129) text='' rect=(127, 13, 48, 12) style=0x50810080
+  id=2060 cls='msctls_updown32' text='Spin1' rect=(170, 11, 10, 14) style=0x50000024
+  id=5610 cls=('atom', 128) text='CH1  Limiter &&Compression' rect=(39, 35, 166, 108) style=0x50000307
+  id=5611 cls=('atom', 128) text='CH2  Limiter && Compression' rect=(210, 35, 166, 108) style=0x50000307
+  id=5612 cls=('atom', 128) text='CH3  Limiter && Compression' rect=(382, 35, 166, 108) style=0x50000307
+  id=5613 cls=('atom', 128) text='CH4  Limiter && Compression' rect=(554, 35, 168, 108) style=0x50000307
+  id=5614 cls=('atom', 128) text='CH5  Limiter && Compression' rect=(39, 153, 166, 108) style=0x50000307
+  id=5615 cls=('atom', 128) text='CH6  Limiter && Compression' rect=(210, 153, 166, 108) style=0x50000307
+  id=5600 cls=('atom', 130) text='Level' rect=(8, 47, 28, 12) style=0x50020200
+  id=5601 cls=('atom', 130) text='At.Time' rect=(8, 100, 28, 12) style=0x50020200
+  id=5602 cls=('atom', 130) text='Re.Time' rect=(8, 126, 28, 12) style=0x50020200
+  id=5603 cls=('atom', 130) text='Level' rect=(8, 167, 28, 12) style=0x50020200
+  id=5604 cls=('atom', 130) text='At.Time' rect=(8, 217, 28, 12) style=0x50020200
+  id=5605 cls=('atom', 130) text='Re.Time' rect=(8, 244, 28, 12) style=0x50020200
+  id=5640 cls=('atom', 133) text='' rect=(339, 4, 43, 154) style=0x40210003
+  id=5621 cls=('atom', 129) text='' rect=(213, 48, 44, 12) style=0x50810080
+  id=5622 cls=('atom', 129) text='' rect=(385, 48, 44, 12) style=0x50810080
+  id=5623 cls=('atom', 129) text='' rect=(557, 48, 44, 12) style=0x50810080
+  id=5624 cls=('atom', 129) text='' rect=(42, 166, 44, 12) style=0x50810080
+  id=5625 cls=('atom', 129) text='' rect=(213, 166, 44, 12) style=0x50810080
+  id=5631 cls=('atom', 129) text='' rect=(213, 100, 44, 12) style=0x50810080
+  id=5632 cls=('atom', 129) text='' rect=(385, 100, 44, 12) style=0x50810080
+  id=5633 cls=('atom', 129) text='' rect=(557, 100, 44, 12) style=0x50810080
+  id=5634 cls=('atom', 129) text='' rect=(42, 218, 44, 12) style=0x50810080
+  id=5635 cls=('atom', 129) text='' rect=(213, 218, 44, 12) style=0x50810080
+  id=5641 cls=('atom', 133) text='' rect=(384, 2, 43, 157) style=0x40210003
+  id=5642 cls=('atom', 133) text='' rect=(339, 18, 43, 172) style=0x40210003
+  id=5643 cls=('atom', 133) text='' rect=(389, 18, 43, 121) style=0x40210003
+  id=5644 cls=('atom', 133) text='' rect=(237, 6, 43, 145) style=0x40210003
+  id=5645 cls=('atom', 133) text='' rect=(237, 6, 43, 126) style=0x40210003
+  id=5650 cls='msctls_updown32' text='Spin1' rect=(5, 3, 10, 14) style=0x50000024
+  id=5651 cls='msctls_updown32' text='Spin2' rect=(5, 3, 10, 14) style=0x50000024
+  id=5652 cls='msctls_updown32' text='Spin3' rect=(5, 3, 10, 14) style=0x50000024
+  id=5660 cls='msctls_updown32' text='Spin4' rect=(5, 3, 10, 14) style=0x50000024
+  id=5661 cls='msctls_updown32' text='Spin5' rect=(5, 3, 10, 14) style=0x50000024
+  id=5662 cls='msctls_updown32' text='Spin6' rect=(5, 3, 10, 14) style=0x50000024
+  id=5653 cls='msctls_updown32' text='Spin7' rect=(5, 3, 10, 14) style=0x50000024
+  id=5654 cls='msctls_updown32' text='Spin8' rect=(5, 3, 10, 14) style=0x50000024
+  id=5655 cls='msctls_updown32' text='Spin9' rect=(5, 3, 10, 14) style=0x50000024
+  id=5663 cls='msctls_updown32' text='Spin10' rect=(5, 3, 10, 14) style=0x50000024
+  id=5664 cls='msctls_updown32' text='Spin11' rect=(5, 3, 10, 14) style=0x50000024
+  id=5665 cls='msctls_updown32' text='Spin12' rect=(5, 3, 10, 14) style=0x50000024
+  id=9136 cls=('atom', 130) text='Ratio' rect=(8, 74, 28, 12) style=0x50020000
+  id=9130 cls=('atom', 133) text='' rect=(237, 6, 43, 82) style=0x40010003
+  id=9137 cls=('atom', 130) text='Ratio' rect=(8, 191, 28, 12) style=0x50020000
+  id=9131 cls=('atom', 133) text='' rect=(237, 6, 43, 73) style=0x40010003
+  id=9132 cls=('atom', 133) text='' rect=(237, 6, 43, 98) style=0x40010003
+  id=9133 cls=('atom', 133) text='' rect=(237, 6, 43, 85) style=0x40010003
+  id=9134 cls=('atom', 133) text='' rect=(237, 6, 43, 84) style=0x40010003
+  id=9135 cls=('atom', 133) text='' rect=(237, 6, 43, 95) style=0x40010003
+  id=9500 cls=('atom', 129) text='' rect=(158, 48, 44, 12) style=0x50810080
+  id=9501 cls=('atom', 129) text='' rect=(329, 48, 44, 12) style=0x50810080
+  id=9503 cls=('atom', 129) text='' rect=(674, 48, 44, 12) style=0x50810080
+  id=9502 cls=('atom', 129) text='' rect=(501, 48, 44, 12) style=0x50810080
+  id=9504 cls=('atom', 129) text='' rect=(158, 166, 44, 12) style=0x50810080
+  id=9505 cls=('atom', 129) text='' rect=(329, 166, 44, 12) style=0x50810080
+  id=9510 cls=('atom', 129) text='' rect=(158, 74, 44, 12) style=0x50810080
+  id=9511 cls=('atom', 129) text='' rect=(329, 74, 44, 12) style=0x50810080
+  id=9512 cls=('atom', 129) text='' rect=(501, 74, 44, 12) style=0x50810080
+  id=9513 cls=('atom', 129) text='' rect=(674, 74, 44, 12) style=0x50810080
+  id=9514 cls=('atom', 129) text='' rect=(158, 192, 44, 12) style=0x50810080
+  id=9515 cls=('atom', 129) text='' rect=(329, 192, 44, 12) style=0x50810080
+  id=9520 cls=('atom', 129) text='' rect=(158, 100, 44, 12) style=0x50810080
+  id=9521 cls=('atom', 129) text='' rect=(329, 100, 44, 12) style=0x50810080
+  id=9522 cls=('atom', 129) text='' rect=(501, 100, 44, 12) style=0x50810080
+  id=9523 cls=('atom', 129) text='' rect=(674, 100, 44, 12) style=0x50810080
+  id=9524 cls=('atom', 129) text='' rect=(158, 218, 44, 12) style=0x50810080
+  id=9525 cls=('atom', 129) text='' rect=(329, 218, 44, 12) style=0x50810080
+  id=9530 cls=('atom', 129) text='' rect=(158, 126, 44, 12) style=0x50810080
+  id=9531 cls=('atom', 129) text='' rect=(329, 126, 44, 12) style=0x50810080
+  id=9532 cls=('atom', 129) text='' rect=(501, 126, 44, 12) style=0x50810080
+  id=9533 cls=('atom', 129) text='' rect=(674, 126, 44, 12) style=0x50810080
+  id=9534 cls=('atom', 129) text='' rect=(158, 244, 44, 12) style=0x50810080
+  id=9535 cls=('atom', 129) text='' rect=(329, 244, 44, 12) style=0x50810080
+  id=9540 cls='msctls_updown32' text='Spin1' rect=(5, 3, 10, 14) style=0x50000024
+  id=9541 cls='msctls_updown32' text='Spin2' rect=(5, 3, 10, 14) style=0x50000024
+  id=9542 cls='msctls_updown32' text='Spin3' rect=(5, 3, 10, 14) style=0x50000024
+  id=9543 cls='msctls_updown32' text='Spin4' rect=(5, 3, 10, 14) style=0x50000024
+  id=9544 cls='msctls_updown32' text='Spin5' rect=(5, 3, 10, 14) style=0x50000024
+  id=9545 cls='msctls_updown32' text='Spin6' rect=(5, 3, 10, 14) style=0x50000024
+  id=9550 cls='msctls_updown32' text='Spin7' rect=(5, 3, 10, 14) style=0x50000024
+  id=9551 cls='msctls_updown32' text='Spin8' rect=(5, 3, 10, 14) style=0x50000024
+  id=9552 cls='msctls_updown32' text='Spin9' rect=(5, 3, 10, 14) style=0x50000024
+  id=9553 cls='msctls_updown32' text='Spin10' rect=(5, 3, 10, 14) style=0x50000024
+  id=9554 cls='msctls_updown32' text='Spin11' rect=(5, 3, 10, 14) style=0x50000024
+  id=9555 cls='msctls_updown32' text='Spin12' rect=(5, 3, 10, 14) style=0x50000024
+  id=9560 cls='msctls_updown32' text='Spin13' rect=(5, 3, 10, 14) style=0x50000024
+  id=9561 cls='msctls_updown32' text='Spin14' rect=(5, 3, 10, 14) style=0x50000024
+  id=9562 cls='msctls_updown32' text='Spin15' rect=(5, 3, 10, 14) style=0x50000024
+  id=9563 cls='msctls_updown32' text='Spin16' rect=(5, 3, 10, 14) style=0x50000024
+  id=9564 cls='msctls_updown32' text='Spin17' rect=(5, 3, 10, 14) style=0x50000024
+  id=9565 cls='msctls_updown32' text='Spin18' rect=(5, 3, 10, 14) style=0x50000024
+  id=9570 cls='msctls_updown32' text='Spin19' rect=(5, 3, 10, 14) style=0x50000024
+  id=9571 cls='msctls_updown32' text='Spin20' rect=(5, 3, 10, 14) style=0x50000024
+  id=9572 cls='msctls_updown32' text='Spin21' rect=(5, 3, 10, 14) style=0x50000024
+  id=9573 cls='msctls_updown32' text='Spin22' rect=(5, 3, 10, 14) style=0x50000024
+  id=9574 cls='msctls_updown32' text='Spin23' rect=(5, 3, 10, 14) style=0x50000024
+  id=9575 cls='msctls_updown32' text='Spin24' rect=(5, 3, 10, 14) style=0x50000024
+  id=5701 cls=('atom', 129) text='' rect=(213, 126, 44, 12) style=0x50810080
+  id=5702 cls=('atom', 129) text='' rect=(385, 126, 44, 12) style=0x50810080
+  id=5703 cls=('atom', 129) text='' rect=(557, 126, 44, 12) style=0x50810080
+  id=5704 cls=('atom', 129) text='' rect=(42, 244, 44, 12) style=0x50810080
+  id=5705 cls=('atom', 129) text='' rect=(213, 244, 44, 12) style=0x50810080
+  id=5710 cls='msctls_updown32' text='Spin1' rect=(5, 3, 10, 14) style=0x50000024
+  id=5711 cls='msctls_updown32' text='Spin2' rect=(5, 3, 10, 14) style=0x50000024
+  id=5712 cls='msctls_updown32' text='Spin3' rect=(5, 3, 10, 14) style=0x50000024
+  id=5713 cls='msctls_updown32' text='Spin4' rect=(5, 3, 10, 14) style=0x50000024
+  id=5714 cls='msctls_updown32' text='Spin5' rect=(5, 3, 10, 14) style=0x50000024
+  id=5715 cls='msctls_updown32' text='Spin6' rect=(5, 3, 10, 14) style=0x50000024
+  id=2513 cls=('atom', 130) text='' rect=(88, 49, 67, 90) style=0x50020100
+  id=2514 cls=('atom', 130) text='Static' rect=(259, 49, 67, 90) style=0x50020100
+  id=2515 cls=('atom', 130) text='Static' rect=(431, 49, 67, 90) style=0x50020100
+  id=2516 cls=('atom', 130) text='Static' rect=(603, 48, 67, 90) style=0x50020100
+  id=2517 cls=('atom', 130) text='Static' rect=(88, 167, 67, 90) style=0x50020100
+  id=2518 cls=('atom', 130) text='Static' rect=(259, 166, 67, 90) style=0x50020100
+  id=5616 cls=('atom', 128) text='CH7  Limiter && Compression' rect=(382, 153, 166, 108) style=0x50000307
+  id=5617 cls=('atom', 128) text='CH8  Limiter && Compression' rect=(554, 153, 168, 108) style=0x50000307
+  id=5626 cls=('atom', 129) text='' rect=(385, 166, 44, 12) style=0x50810080
+  id=5636 cls=('atom', 129) text='' rect=(385, 218, 44, 12) style=0x50810080
+  id=5706 cls=('atom', 129) text='' rect=(385, 244, 44, 12) style=0x50810080
+  id=9506 cls=('atom', 129) text='' rect=(501, 166, 44, 12) style=0x50810080
+  id=9516 cls=('atom', 129) text='' rect=(501, 192, 44, 12) style=0x50810080
+  id=9526 cls=('atom', 129) text='' rect=(501, 218, 44, 12) style=0x50810080
+  id=9536 cls=('atom', 129) text='' rect=(501, 244, 44, 12) style=0x50810080
+  id=5627 cls=('atom', 129) text='' rect=(557, 166, 40, 12) style=0x50810080
+  id=5637 cls=('atom', 129) text='' rect=(557, 218, 40, 12) style=0x50810080
+  id=5707 cls=('atom', 129) text='' rect=(557, 244, 40, 12) style=0x50810080
+  id=9507 cls=('atom', 129) text='' rect=(674, 166, 44, 12) style=0x50810080
+  id=9517 cls=('atom', 129) text='' rect=(674, 192, 44, 12) style=0x50810080
+  id=9527 cls=('atom', 129) text='' rect=(674, 218, 44, 12) style=0x50810080
+  id=9537 cls=('atom', 129) text='' rect=(674, 244, 44, 12) style=0x50810080
+  id=2519 cls=('atom', 130) text='Static' rect=(431, 166, 67, 90) style=0x50020100
+  id=2520 cls=('atom', 130) text='Static' rect=(603, 166, 67, 90) style=0x50020100
+  id=5656 cls='msctls_updown32' text='Spin1' rect=(388, 181, 11, 14) style=0x50000024
+  id=5666 cls='msctls_updown32' text='Spin2' rect=(403, 181, 10, 14) style=0x50000024
+  id=5716 cls='msctls_updown32' text='Spin3' rect=(389, 195, 10, 14) style=0x50000024
+  id=9546 cls='msctls_updown32' text='Spin4' rect=(541, 164, 11, 14) style=0x50000024
+  id=9556 cls='msctls_updown32' text='Spin5' rect=(542, 190, 11, 14) style=0x50000024
+  id=9566 cls='msctls_updown32' text='Spin6' rect=(542, 215, 11, 14) style=0x50000024
+  id=9576 cls='msctls_updown32' text='Spin7' rect=(541, 243, 11, 14) style=0x50000024
+  id=5657 cls='msctls_updown32' text='Spin8' rect=(559, 178, 10, 14) style=0x50000024
+  id=5667 cls='msctls_updown32' text='Spin9' rect=(577, 178, 10, 14) style=0x50000024
+  id=5717 cls='msctls_updown32' text='Spin10' rect=(563, 195, 10, 14) style=0x50000024
+  id=9547 cls='msctls_updown32' text='Spin11' rect=(715, 162, 10, 14) style=0x50000024
+  id=9557 cls='msctls_updown32' text='Spin12' rect=(715, 190, 10, 14) style=0x50000024
+  id=9567 cls='msctls_updown32' text='Spin13' rect=(717, 215, 10, 14) style=0x50000024
+  id=9577 cls='msctls_updown32' text='Spin14' rect=(717, 242, 10, 14) style=0x50000024

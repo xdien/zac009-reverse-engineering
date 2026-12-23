@@ -1,0 +1,111 @@
+### ADDR 004c3dc5 funcAt=none funcContaining=FUN_004c3d70
+===== FUNCTION FUN_004c3d70 @ 004c3d70 (addr) =====
+
+void FUN_004c3d70(int param_1)
+
+{
+  short sVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  undefined4 local_48 [16];
+  int local_8;
+  
+  puVar4 = local_48;
+  for (iVar3 = 0x11; iVar3 != 0; iVar3 = iVar3 + -1) {
+    *puVar4 = 0xcccccccc;
+    puVar4 = puVar4 + 1;
+  }
+  uVar2 = FUN_005b30f1(param_1 + 0xbe0);
+  *(undefined4 *)(local_8 + 0xba28) = uVar2;
+  uVar2 = FUN_005b30f1(param_1 + 0xbea);
+  *(undefined4 *)(local_8 + 0xba30) = uVar2;
+  uVar2 = FUN_005b30f1(param_1 + 0xbf4);
+  *(undefined4 *)(local_8 + 0xba34) = uVar2;
+  (**(code **)(**(int **)(local_8 + 0xba28) + 0xd0))();
+  uVar2 = __chkesp();
+  *(undefined4 *)(local_8 + 0xba08) = uVar2;
+  uVar2 = thunk_FUN_004ae0b0(param_1);
+  *(undefined4 *)(local_8 + 0xba40) = uVar2;
+  sVar1 = thunk_FUN_004b1690();
+  if ((int)sVar1 != *(int *)(local_8 + 0xba08)) {
+    thunk_FUN_004af8e0(*(undefined4 *)(local_8 + 0xba08));
+    thunk_FUN_00412a10(*(undefined4 *)(local_8 + 0xba08));
+    iVar3 = thunk_FUN_004b1760();
+    if (iVar3 == 0) {
+      thunk_FUN_004afa30(1);
+      *(undefined4 *)(local_8 + 0xba18) = 1;
+      thunk_FUN_00411260(1);
+    }
+  }
+  thunk_FUN_004c3f40(param_1);
+  thunk_FUN_004c64c0(param_1);
+  local_8 = 0x4c3ed4;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004c3e79 funcAt=none funcContaining=FUN_004c3d70
+===== FUNCTION FUN_004c3d70 @ 004c3d70 (addr) =====
+/* already decompiled */
+### ADDR 004c3e8d funcAt=none funcContaining=FUN_004c3d70
+===== FUNCTION FUN_004c3d70 @ 004c3d70 (addr) =====
+/* already decompiled */
+### ADDR 004bdcc5 funcAt=none funcContaining=FUN_004bdc80
+===== FUNCTION FUN_004bdc80 @ 004bdc80 (addr) =====
+
+void FUN_004bdc80(int param_1)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 uVar4;
+  undefined4 local_58 [16];
+  undefined4 local_18;
+  CWnd *local_14;
+  int local_10;
+  CWnd *local_c;
+  undefined4 local_8;
+  
+  puVar3 = local_58;
+  for (iVar2 = 0x15; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  if ((*(int *)(param_1 + 4) == 0x100) && (*(int *)(param_1 + 8) == 0xd)) {
+    local_c = CWnd::GetFocus();
+    local_10 = FUN_005b3932();
+    if (local_10 == 0xbf4) {
+      FUN_00611d2d(0x100,9,0);
+    }
+    else {
+      FUN_00611d2d(0x100,9,0);
+    }
+  }
+  else if ((*(int *)(param_1 + 4) == 0x100) && (*(int *)(param_1 + 8) == 9)) {
+    local_14 = CWnd::GetFocus();
+    local_18 = FUN_005b3932();
+    iVar2 = FUN_005b8140(&PTR_s_CEdit_007ce4d8);
+    if (iVar2 != 0) {
+      uVar4 = 0x27;
+      uVar1 = FUN_005b3932(0x27);
+      FUN_00611d2d(0x6bc,uVar1,uVar4);
+    }
+  }
+  else if ((*(int *)(param_1 + 4) == 0x100) &&
+          ((*(int *)(param_1 + 8) == 0xd || (*(int *)(param_1 + 8) == 0x1b)))) {
+    FUN_005b3c8b();
+  }
+  else {
+    FUN_005b55bc(param_1);
+  }
+  local_8 = 0x4bdd9c;
+  __chkesp();
+  return;
+}
+
+
+

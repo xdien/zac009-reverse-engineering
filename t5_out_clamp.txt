@@ -1,0 +1,39 @@
+### ADDR 0043f8e0 funcAt=none funcContaining=none
+### ADDR 0043f8a0 funcAt=none funcContaining=FUN_0043f870
+===== FUNCTION FUN_0043f870 @ 0043f870 (addr) =====
+
+/* WARNING: Switch with 1 destination removed at 0x0043f8d0 : 8 cases all go to same destination */
+
+void FUN_0043f870(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_4c [17];
+  int local_8;
+  
+  puVar2 = local_4c;
+  for (iVar1 = 0x12; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  for (local_8 = 0; local_8 < 8; local_8 = local_8 + 1) {
+    if ((byte)(&DAT_0081cd62)[local_8] - 1 < 0x13) {
+      if ((*(short *)(&DAT_0081dae8 + local_8 * 0x128) < 1000) &&
+         (*(undefined2 *)(&DAT_0081dae8 + local_8 * 0x128) = 1000,
+         *(short *)(&DAT_0081daec + local_8 * 0x128) < *(short *)(&DAT_0081dae8 + local_8 * 0x128)))
+      {
+        *(undefined2 *)(&DAT_0081daec + local_8 * 0x128) = 20000;
+      }
+      if ((&DAT_0081daeb)[local_8 * 0x128] == '\a') {
+        (&DAT_0081daeb)[local_8 * 0x128] = 6;
+      }
+    }
+  }
+  return;
+}
+
+
+
+### ADDR 0043f900 funcAt=none funcContaining=none
+### ADDR 0043f800 funcAt=none funcContaining=none

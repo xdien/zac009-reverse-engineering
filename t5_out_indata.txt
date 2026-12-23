@@ -1,0 +1,363 @@
+### ADDR 004ae050 funcAt=FUN_004ae050 funcContaining=FUN_004ae050
+===== FUNCTION FUN_004ae050 @ 004ae050 (addr) =====
+
+void FUN_004ae050(undefined4 param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [16];
+  undefined4 local_8;
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  FUN_0060cc52(param_1);
+  local_8 = 0x4ae08c;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004d3d60 funcAt=FUN_004d3d60 funcContaining=FUN_004d3d60
+===== FUNCTION FUN_004d3d60 @ 004d3d60 (addr) =====
+
+void __thiscall FUN_004d3d60(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1e7c) = param_2;
+  *(undefined4 *)(param_1 + 0x1e9c) = DAT_00825a78;
+  return;
+}
+
+
+
+### ADDR 004d3db0 funcAt=FUN_004d3db0 funcContaining=FUN_004d3db0
+===== FUNCTION FUN_004d3db0 @ 004d3db0 (addr) =====
+
+void __thiscall FUN_004d3db0(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1e84) = param_2;
+  *(undefined4 *)(param_1 + 0x1ea0) = DAT_00825a78;
+  return;
+}
+
+
+
+### ADDR 004d3e00 funcAt=FUN_004d3e00 funcContaining=FUN_004d3e00
+===== FUNCTION FUN_004d3e00 @ 004d3e00 (addr) =====
+
+void __thiscall FUN_004d3e00(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1e88) = param_2;
+  *(undefined4 *)(param_1 + 0x1ea0) = DAT_00825a78;
+  return;
+}
+
+
+
+### ADDR 004d3e50 funcAt=FUN_004d3e50 funcContaining=FUN_004d3e50
+===== FUNCTION FUN_004d3e50 @ 004d3e50 (addr) =====
+
+void __thiscall FUN_004d3e50(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1e8c) = param_2;
+  *(undefined4 *)(param_1 + 0x1ea0) = DAT_00825a78;
+  return;
+}
+
+
+
+### ADDR 004d3f60 funcAt=FUN_004d3f60 funcContaining=FUN_004d3f60
+===== FUNCTION FUN_004d3f60 @ 004d3f60 (addr) =====
+
+void __thiscall FUN_004d3f60(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1ea0) = param_2;
+  return;
+}
+
+
+
+### ADDR 004d3fa0 funcAt=FUN_004d3fa0 funcContaining=FUN_004d3fa0
+===== FUNCTION FUN_004d3fa0 @ 004d3fa0 (addr) =====
+
+void __thiscall FUN_004d3fa0(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 uVar3;
+  undefined4 local_50 [16];
+  int local_10;
+  int local_c;
+  int local_8;
+  
+  puVar2 = local_50;
+  for (iVar1 = 0x13; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1e94) = param_2;
+  *(undefined4 *)(param_1 + 0x1e98) = param_2;
+  *(undefined4 *)(param_1 + 0x1e9c) = param_2;
+  *(undefined4 *)(param_1 + 0x1ea0) = param_2;
+  local_8 = param_1;
+  local_c = FUN_0060cc16();
+  for (local_10 = 0; local_10 < local_c; local_10 = local_10 + 1) {
+    uVar3 = param_2;
+    thunk_FUN_004d4750(local_10);
+    thunk_FUN_0047a740(uVar3);
+  }
+  local_8 = 0x4d403e;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004d40b0 funcAt=FUN_004d40b0 funcContaining=FUN_004d40b0
+===== FUNCTION FUN_004d40b0 @ 004d40b0 (addr) =====
+
+void __thiscall FUN_004d40b0(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1eac) = param_2;
+  return;
+}
+
+
+
+### ADDR 004d40f0 funcAt=FUN_004d40f0 funcContaining=FUN_004d40f0
+===== FUNCTION FUN_004d40f0 @ 004d40f0 (addr) =====
+
+void __thiscall FUN_004d40f0(int param_1,undefined4 param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *(undefined4 *)(param_1 + 0x1ea4) = param_2;
+  return;
+}
+
+
+
+### ADDR 004d42f0 funcAt=FUN_004d42f0 funcContaining=FUN_004d42f0
+===== FUNCTION FUN_004d42f0 @ 004d42f0 (addr) =====
+
+undefined4 __fastcall FUN_004d42f0(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x1e60);
+}
+
+
+
+### ADDR 004d4430 funcAt=FUN_004d4430 funcContaining=FUN_004d4430
+===== FUNCTION FUN_004d4430 @ 004d4430 (addr) =====
+
+undefined4 __fastcall FUN_004d4430(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x1e88);
+}
+
+
+
+### ADDR 004d4470 funcAt=FUN_004d4470 funcContaining=FUN_004d4470
+===== FUNCTION FUN_004d4470 @ 004d4470 (addr) =====
+
+undefined4 __fastcall FUN_004d4470(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x1e8c);
+}
+
+
+
+### ADDR 004d4600 funcAt=FUN_004d4600 funcContaining=FUN_004d4600
+===== FUNCTION FUN_004d4600 @ 004d4600 (addr) =====
+
+undefined4 __fastcall FUN_004d4600(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x1ea0);
+}
+
+
+
+### ADDR 004d4680 funcAt=FUN_004d4680 funcContaining=FUN_004d4680
+===== FUNCTION FUN_004d4680 @ 004d4680 (addr) =====
+
+undefined4 __fastcall FUN_004d4680(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x1ea4);
+}
+
+
+
+### ADDR 004d4990 funcAt=FUN_004d4990 funcContaining=FUN_004d4990
+===== FUNCTION FUN_004d4990 @ 004d4990 (addr) =====
+
+undefined4 * __thiscall FUN_004d4990(int param_1,undefined4 *param_2)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  *param_2 = *(undefined4 *)(param_1 + 0x1eac);
+  return param_2;
+}
+
+
+
+### ADDR 004d49c0 funcAt=none funcContaining=FUN_004d4990
+===== FUNCTION FUN_004d4990 @ 004d4990 (addr) =====
+/* already decompiled */
+### ADDR 0042c030 funcAt=FUN_0042c030 funcContaining=FUN_0042c030
+===== FUNCTION FUN_0042c030 @ 0042c030 (addr) =====
+
+void __fastcall FUN_0042c030(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [16];
+  int local_8;
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_8 = param_1;
+  thunk_FUN_004b35d0(param_1 + 0x44);
+  thunk_FUN_004b3510(local_8 + 0x4c);
+  thunk_FUN_0042c0a0();
+  local_8 = 0x42c086;
+  __chkesp();
+  return;
+}
+
+
+

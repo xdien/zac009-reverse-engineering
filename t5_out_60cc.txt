@@ -1,0 +1,21 @@
+### ADDR 0060cc52 funcAt=FUN_0060cc52 funcContaining=FUN_0060cc52
+===== FUNCTION FUN_0060cc52 @ 0060cc52 (addr) =====
+
+undefined4 __thiscall FUN_0060cc52(int param_1,int param_2)
+
+{
+  code *pcVar1;
+  int iVar2;
+  undefined4 uVar3;
+  
+  if (((param_2 < 0) || (*(int *)(param_1 + 8) <= param_2)) &&
+     (iVar2 = AfxAssertFailedLine("afxcoll.inl",0xbd), iVar2 != 0)) {
+    pcVar1 = (code *)swi(3);
+    uVar3 = (*pcVar1)();
+    return uVar3;
+  }
+  return *(undefined4 *)(*(int *)(param_1 + 4) + param_2 * 4);
+}
+
+
+

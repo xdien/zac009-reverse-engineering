@@ -1,0 +1,263 @@
+### ADDR 004c541f funcAt=none funcContaining=FUN_004c5320
+===== FUNCTION FUN_004c5320 @ 004c5320 (addr) =====
+
+void FUN_004c5320(int param_1,int param_2)
+
+{
+  short sVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_58 [16];
+  int local_18;
+  undefined4 local_14;
+  int local_10;
+  int local_c;
+  int local_8;
+  
+  puVar3 = local_58;
+  for (iVar2 = 0x15; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_10 = thunk_FUN_004e26a0();
+  (**(code **)(**(int **)(local_8 + 0xbd84 + param_1 * 0xc) + 0xd0))();
+  local_c = __chkesp();
+  local_18 = local_10;
+  if (local_10 == 0) {
+    local_c = local_c + param_2;
+  }
+  else if (local_10 == 1) {
+    local_c = thunk_FUN_00441760(local_c,param_2);
+  }
+  else if (local_10 == 2) {
+    local_c = thunk_FUN_00441b50(local_c,param_2);
+  }
+  if (0x3c0 < local_c) {
+    local_c = 0x3c0;
+  }
+  if (local_c < 0) {
+    local_c = 0;
+  }
+  local_14 = thunk_FUN_004ae0b0(param_1);
+  sVar1 = thunk_FUN_004b1720();
+  if (local_c != sVar1) {
+    thunk_FUN_004af9d0(local_c);
+    (**(code **)(**(int **)(local_8 + 0xbd84 + param_1 * 0xc) + 0xd4))(local_c);
+    __chkesp();
+  }
+  local_8 = 0x4c5466;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004f224c funcAt=none funcContaining=FUN_004f2180
+===== FUNCTION FUN_004f2180 @ 004f2180 (addr) =====
+
+void __fastcall FUN_004f2180(int param_1)
+
+{
+  short sVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  undefined4 local_48 [14];
+  undefined4 uStack_10;
+  int local_8;
+  
+  puVar4 = local_48;
+  for (iVar3 = 0x11; iVar3 != 0; iVar3 = iVar3 + -1) {
+    *puVar4 = 0xcccccccc;
+    puVar4 = puVar4 + 1;
+  }
+  local_8 = param_1;
+  (**(code **)(*(int *)(param_1 + 0x31a4) + 0xd0))();
+  uVar2 = __chkesp();
+  *(undefined4 *)(local_8 + 0x161b8) = uVar2;
+  (**(code **)(*(int *)(local_8 + 0x3208) + 0xd4))(*(undefined4 *)(local_8 + 0x161b8));
+  __chkesp();
+  (**(code **)(*(int *)(local_8 + 0x326c) + 0xd4))(*(undefined4 *)(local_8 + 0x161b8));
+  __chkesp();
+  sVar1 = thunk_FUN_004b1720();
+  if (*(int *)(local_8 + 0x161b8) != (int)sVar1) {
+    thunk_FUN_004af9d0(*(undefined4 *)(local_8 + 0x161b8));
+  }
+  uStack_10 = 0x4f225e;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004f236c funcAt=none funcContaining=FUN_004f22a0
+===== FUNCTION FUN_004f22a0 @ 004f22a0 (addr) =====
+
+void __fastcall FUN_004f22a0(int param_1)
+
+{
+  short sVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  undefined4 local_48 [14];
+  undefined4 uStack_10;
+  int local_8;
+  
+  puVar4 = local_48;
+  for (iVar3 = 0x11; iVar3 != 0; iVar3 = iVar3 + -1) {
+    *puVar4 = 0xcccccccc;
+    puVar4 = puVar4 + 1;
+  }
+  local_8 = param_1;
+  (**(code **)(*(int *)(param_1 + 0x3208) + 0xd0))();
+  uVar2 = __chkesp();
+  *(undefined4 *)(local_8 + 0x161b8) = uVar2;
+  (**(code **)(*(int *)(local_8 + 0x31a4) + 0xd4))(*(undefined4 *)(local_8 + 0x161b8));
+  __chkesp();
+  (**(code **)(*(int *)(local_8 + 0x326c) + 0xd4))(*(undefined4 *)(local_8 + 0x161b8));
+  __chkesp();
+  sVar1 = thunk_FUN_004b1720();
+  if (*(int *)(local_8 + 0x161b8) != (int)sVar1) {
+    thunk_FUN_004af9d0(*(undefined4 *)(local_8 + 0x161b8));
+  }
+  uStack_10 = 0x4f237e;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004f248c funcAt=none funcContaining=FUN_004f23c0
+===== FUNCTION FUN_004f23c0 @ 004f23c0 (addr) =====
+
+void __fastcall FUN_004f23c0(int param_1)
+
+{
+  short sVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  undefined4 local_48 [14];
+  undefined4 uStack_10;
+  int local_8;
+  
+  puVar4 = local_48;
+  for (iVar3 = 0x11; iVar3 != 0; iVar3 = iVar3 + -1) {
+    *puVar4 = 0xcccccccc;
+    puVar4 = puVar4 + 1;
+  }
+  local_8 = param_1;
+  (**(code **)(*(int *)(param_1 + 0x326c) + 0xd0))();
+  uVar2 = __chkesp();
+  *(undefined4 *)(local_8 + 0x161b8) = uVar2;
+  (**(code **)(*(int *)(local_8 + 0x31a4) + 0xd4))(*(undefined4 *)(local_8 + 0x161b8));
+  __chkesp();
+  (**(code **)(*(int *)(local_8 + 0x3208) + 0xd4))(*(undefined4 *)(local_8 + 0x161b8));
+  __chkesp();
+  sVar1 = thunk_FUN_004b1720();
+  if (*(int *)(local_8 + 0x161b8) != (int)sVar1) {
+    thunk_FUN_004af9d0(*(undefined4 *)(local_8 + 0x161b8));
+  }
+  uStack_10 = 0x4f249e;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004f1d05 funcAt=none funcContaining=FUN_004f1cd0
+===== FUNCTION FUN_004f1cd0 @ 004f1cd0 (addr) =====
+
+void FUN_004f1cd0(undefined4 param_1,int param_2,int param_3)
+
+{
+  short sVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_54 [16];
+  int local_14;
+  undefined4 local_10;
+  int local_c;
+  undefined4 local_8;
+  
+  puVar3 = local_54;
+  for (iVar2 = 0x14; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_10 = thunk_FUN_004ae0b0(param_1);
+  sVar1 = thunk_FUN_004b1720();
+  local_c = (int)sVar1;
+  local_14 = param_3;
+  if (param_3 == 0xfad) {
+    local_c = local_c + param_2;
+  }
+  else if (param_3 == 0xfae) {
+    local_c = thunk_FUN_00441760(local_c,param_2);
+  }
+  else if (param_3 == 0xfaf) {
+    local_c = thunk_FUN_00441b50(local_c,param_2);
+  }
+  if (0x3c0 < local_c) {
+    local_c = 0x3c0;
+  }
+  if (local_c < 0) {
+    local_c = 0;
+  }
+  sVar1 = thunk_FUN_004b1720();
+  if (local_c != sVar1) {
+    thunk_FUN_004af9d0(local_c);
+  }
+  local_8 = 0x4f1dac;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004f1d86 funcAt=none funcContaining=FUN_004f1cd0
+===== FUNCTION FUN_004f1cd0 @ 004f1cd0 (addr) =====
+/* already decompiled */
+### ADDR 004c529b funcAt=none funcContaining=FUN_004c5220
+===== FUNCTION FUN_004c5220 @ 004c5220 (addr) =====
+
+void __thiscall FUN_004c5220(int param_1,int param_2)
+
+{
+  short sVar1;
+  undefined4 uVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  undefined4 local_48 [16];
+  int local_8;
+  
+  puVar4 = local_48;
+  for (iVar3 = 0x11; iVar3 != 0; iVar3 = iVar3 + -1) {
+    *puVar4 = 0xcccccccc;
+    puVar4 = puVar4 + 1;
+  }
+  local_8 = param_1;
+  (**(code **)(**(int **)(param_1 + 0xbd84 + param_2 * 0xc) + 0xd0))();
+  uVar2 = __chkesp();
+  *(undefined4 *)(local_8 + 0xba10) = uVar2;
+  uVar2 = thunk_FUN_004ae0b0(param_2);
+  *(undefined4 *)(local_8 + 0xba40) = uVar2;
+  sVar1 = thunk_FUN_004b1720();
+  if ((int)sVar1 != *(int *)(local_8 + 0xba10)) {
+    thunk_FUN_004af9d0(*(undefined4 *)(local_8 + 0xba10));
+  }
+  thunk_FUN_004c63e0(param_2);
+  local_8 = 0x4c52df;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004c540b funcAt=none funcContaining=FUN_004c5320
+===== FUNCTION FUN_004c5320 @ 004c5320 (addr) =====
+/* already decompiled */
+### ADDR 004c53e0 funcAt=none funcContaining=FUN_004c5320
+===== FUNCTION FUN_004c5320 @ 004c5320 (addr) =====
+/* already decompiled */

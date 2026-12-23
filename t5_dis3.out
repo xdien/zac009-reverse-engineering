@@ -1,0 +1,393 @@
+==== 0x43a500
+0043a500:	55                       push   ebp
+0043a501:	8b ec                    mov    ebp,esp
+0043a503:	83 ec 44                 sub    esp,0x44
+0043a506:	53                       push   ebx
+0043a507:	56                       push   esi
+0043a508:	57                       push   edi
+0043a509:	51                       push   ecx
+0043a50a:	8d 7d bc                 lea    edi,[ebp-0x44]
+0043a50d:	b9 11 00 00 00           mov    ecx,0x11
+0043a512:	b8 cc cc cc cc           mov    eax,0xcccccccc
+0043a517:	f3 ab                    rep stos DWORD PTR es:[edi],eax
+0043a519:	59                       pop    ecx
+0043a51a:	89 4d fc                 mov    DWORD PTR [ebp-0x4],ecx
+0043a51d:	8b 45 08                 mov    eax,DWORD PTR [ebp+0x8]
+0043a520:	05 12 16 00 00           add    eax,0x1612
+0043a525:	50                       push   eax
+0043a526:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a529:	e8 c3 8b 17 00           call   0x5b30f1
+0043a52e:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a531:	89 81 90 8e 00 00        mov    DWORD PTR [ecx+0x8e90],eax
+0043a537:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a53a:	8b 8a 90 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e90]
+0043a540:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043a543:	8b 90 90 8e 00 00        mov    edx,DWORD PTR [eax+0x8e90]
+0043a549:	8b 02                    mov    eax,DWORD PTR [edx]
+0043a54b:	8b f4                    mov    esi,esp
+0043a54d:	ff 90 d0 00 00 00        call   DWORD PTR [eax+0xd0]
+0043a553:	3b f4                    cmp    esi,esp
+0043a555:	e8 36 84 10 00           call   0x542990
+0043a55a:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a55d:	89 81 58 8e 00 00        mov    DWORD PTR [ecx+0x8e58],eax
+0043a563:	8b 55 08                 mov    edx,DWORD PTR [ebp+0x8]
+0043a566:	52                       push   edx
+0043a567:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043a56a:	8b 88 50 8e 00 00        mov    ecx,DWORD PTR [eax+0x8e50]
+0043a570:	e8 77 97 fc ff           call   0x403cec
+0043a575:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a578:	89 81 54 8e 00 00        mov    DWORD PTR [ecx+0x8e54],eax
+0043a57e:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a581:	8b 8a 54 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e54]
+0043a587:	e8 69 89 fc ff           call   0x402ef5
+0043a58c:	0f bf c0                 movsx  eax,ax
+0043a58f:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a592:	39 81 58 8e 00 00        cmp    DWORD PTR [ecx+0x8e58],eax
+0043a598:	7d 47                    jge    0x43a5e1
+0043a59a:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a59d:	8b 8a 54 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e54]
+0043a5a3:	e8 4d 89 fc ff           call   0x402ef5
+0043a5a8:	0f bf c0                 movsx  eax,ax
+0043a5ab:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a5ae:	89 81 58 8e 00 00        mov    DWORD PTR [ecx+0x8e58],eax
+0043a5b4:	8b f4                    mov    esi,esp
+0043a5b6:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a5b9:	8b 82 58 8e 00 00        mov    eax,DWORD PTR [edx+0x8e58]
+0043a5bf:	50                       push   eax
+0043a5c0:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a5c3:	8b 89 90 8e 00 00        mov    ecx,DWORD PTR [ecx+0x8e90]
+0043a5c9:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a5cc:	8b 82 90 8e 00 00        mov    eax,DWORD PTR [edx+0x8e90]
+0043a5d2:	8b 10                    mov    edx,DWORD PTR [eax]
+0043a5d4:	ff 92 d4 00 00 00        call   DWORD PTR [edx+0xd4]
+0043a5da:	3b f4                    cmp    esi,esp
+0043a5dc:	e8 af 83 10 00           call   0x542990
+0043a5e1:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043a5e4:	8b 88 58 8e 00 00        mov    ecx,DWORD PTR [eax+0x8e58]
+0043a5ea:	51                       push   ecx
+0043a5eb:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a5ee:	8b 8a 54 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e54]
+0043a5f4:	e8 2e 6b fc ff           call   0x401127
+0043a5f9:	8b 45 08                 mov    eax,DWORD PTR [ebp+0x8]
+0043a5fc:	05 d1 09 00 00           add    eax,0x9d1
+0043a601:	50                       push   eax
+0043a602:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a605:	e8 e7 8a 17 00           call   0x5b30f1
+0043a60a:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a60d:	89 81 9c 8e 00 00        mov    DWORD PTR [ecx+0x8e9c],eax
+0043a613:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a616:	8b 8a 9c 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e9c]
+0043a61c:	e8 1a 75 fc ff           call   0x401b3b
+0043a621:	8b 45 08                 mov    eax,DWORD PTR [ebp+0x8]
+0043a624:	50                       push   eax
+0043a625:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a628:	e8 62 7b fc ff           call   0x40218f
+0043a62d:	5f                       pop    edi
+0043a62e:	5e                       pop    esi
+0043a62f:	5b                       pop    ebx
+0043a630:	83 c4 44                 add    esp,0x44
+0043a633:	3b ec                    cmp    ebp,esp
+0043a635:	e8 56 83 10 00           call   0x542990
+0043a63a:	8b e5                    mov    esp,ebp
+0043a63c:	5d                       pop    ebp
+0043a63d:	c2 04 00                 ret    0x4
+0043a640:	cc                       int3
+0043a641:	cc                       int3
+0043a642:	cc                       int3
+0043a643:	cc                       int3
+0043a644:	cc                       int3
+0043a645:	cc                       int3
+0043a646:	cc                       int3
+0043a647:	cc                       int3
+0043a648:	cc                       int3
+0043a649:	cc                       int3
+0043a64a:	cc                       int3
+0043a64b:	cc                       int3
+0043a64c:	cc                       int3
+0043a64d:	cc                       int3
+0043a64e:	cc                       int3
+0043a64f:	cc                       int3
+0043a650:	cc                       int3
+0043a651:	cc                       int3
+0043a652:	cc                       int3
+0043a653:	cc                       int3
+0043a654:	cc                       int3
+0043a655:	cc                       int3
+0043a656:	cc                       int3
+0043a657:	cc                       int3
+0043a658:	cc                       int3
+0043a659:	cc                       int3
+0043a65a:	cc                       int3
+0043a65b:	cc                       int3
+0043a65c:	cc                       int3
+0043a65d:	cc                       int3
+0043a65e:	cc                       int3
+0043a65f:	cc                       int3
+0043a660:	cc                       int3
+0043a661:	cc                       int3
+0043a662:	cc                       int3
+0043a663:	cc                       int3
+0043a664:	cc                       int3
+0043a665:	cc                       int3
+0043a666:	cc                       int3
+0043a667:	cc                       int3
+0043a668:	cc                       int3
+0043a669:	cc                       int3
+0043a66a:	cc                       int3
+0043a66b:	cc                       int3
+0043a66c:	cc                       int3
+0043a66d:	cc                       int3
+0043a66e:	cc                       int3
+0043a66f:	cc                       int3
+0043a670:	cc                       int3
+0043a671:	cc                       int3
+0043a672:	cc                       int3
+0043a673:	cc                       int3
+0043a674:	cc                       int3
+0043a675:	cc                       int3
+0043a676:	cc                       int3
+0043a677:	cc                       int3
+0043a678:	cc                       int3
+0043a679:	cc                       int3
+==== 0x43a910
+0043a910:	55                       push   ebp
+0043a911:	8b ec                    mov    ebp,esp
+0043a913:	83 ec 44                 sub    esp,0x44
+0043a916:	53                       push   ebx
+0043a917:	56                       push   esi
+0043a918:	57                       push   edi
+0043a919:	51                       push   ecx
+0043a91a:	8d 7d bc                 lea    edi,[ebp-0x44]
+0043a91d:	b9 11 00 00 00           mov    ecx,0x11
+0043a922:	b8 cc cc cc cc           mov    eax,0xcccccccc
+0043a927:	f3 ab                    rep stos DWORD PTR es:[edi],eax
+0043a929:	59                       pop    ecx
+0043a92a:	89 4d fc                 mov    DWORD PTR [ebp-0x4],ecx
+0043a92d:	8b 45 08                 mov    eax,DWORD PTR [ebp+0x8]
+0043a930:	05 1c 16 00 00           add    eax,0x161c
+0043a935:	50                       push   eax
+0043a936:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a939:	e8 b3 87 17 00           call   0x5b30f1
+0043a93e:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a941:	89 81 90 8e 00 00        mov    DWORD PTR [ecx+0x8e90],eax
+0043a947:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a94a:	8b 8a 90 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e90]
+0043a950:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043a953:	8b 90 90 8e 00 00        mov    edx,DWORD PTR [eax+0x8e90]
+0043a959:	8b 02                    mov    eax,DWORD PTR [edx]
+0043a95b:	8b f4                    mov    esi,esp
+0043a95d:	ff 90 d0 00 00 00        call   DWORD PTR [eax+0xd0]
+0043a963:	3b f4                    cmp    esi,esp
+0043a965:	e8 26 80 10 00           call   0x542990
+0043a96a:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a96d:	89 81 5c 8e 00 00        mov    DWORD PTR [ecx+0x8e5c],eax
+0043a973:	8b 55 08                 mov    edx,DWORD PTR [ebp+0x8]
+0043a976:	52                       push   edx
+0043a977:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043a97a:	8b 88 50 8e 00 00        mov    ecx,DWORD PTR [eax+0x8e50]
+0043a980:	e8 67 93 fc ff           call   0x403cec
+0043a985:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a988:	89 81 54 8e 00 00        mov    DWORD PTR [ecx+0x8e54],eax
+0043a98e:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043a991:	8b 82 5c 8e 00 00        mov    eax,DWORD PTR [edx+0x8e5c]
+0043a997:	50                       push   eax
+0043a998:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a99b:	8b 89 54 8e 00 00        mov    ecx,DWORD PTR [ecx+0x8e54]
+0043a9a1:	e8 6a a1 fc ff           call   0x404b10
+0043a9a6:	8b 55 08                 mov    edx,DWORD PTR [ebp+0x8]
+0043a9a9:	52                       push   edx
+0043a9aa:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043a9ad:	e8 40 97 fc ff           call   0x4040f2
+0043a9b2:	5f                       pop    edi
+0043a9b3:	5e                       pop    esi
+0043a9b4:	5b                       pop    ebx
+0043a9b5:	83 c4 44                 add    esp,0x44
+0043a9b8:	3b ec                    cmp    ebp,esp
+0043a9ba:	e8 d1 7f 10 00           call   0x542990
+0043a9bf:	8b e5                    mov    esp,ebp
+0043a9c1:	5d                       pop    ebp
+0043a9c2:	c2 04 00                 ret    0x4
+0043a9c5:	cc                       int3
+0043a9c6:	cc                       int3
+0043a9c7:	cc                       int3
+0043a9c8:	cc                       int3
+0043a9c9:	cc                       int3
+0043a9ca:	cc                       int3
+0043a9cb:	cc                       int3
+0043a9cc:	cc                       int3
+0043a9cd:	cc                       int3
+0043a9ce:	cc                       int3
+0043a9cf:	cc                       int3
+0043a9d0:	cc                       int3
+0043a9d1:	cc                       int3
+0043a9d2:	cc                       int3
+0043a9d3:	cc                       int3
+0043a9d4:	cc                       int3
+0043a9d5:	cc                       int3
+0043a9d6:	cc                       int3
+0043a9d7:	cc                       int3
+0043a9d8:	cc                       int3
+0043a9d9:	cc                       int3
+0043a9da:	cc                       int3
+0043a9db:	cc                       int3
+0043a9dc:	cc                       int3
+0043a9dd:	cc                       int3
+0043a9de:	cc                       int3
+0043a9df:	cc                       int3
+0043a9e0:	cc                       int3
+0043a9e1:	cc                       int3
+0043a9e2:	cc                       int3
+0043a9e3:	cc                       int3
+0043a9e4:	cc                       int3
+0043a9e5:	cc                       int3
+0043a9e6:	cc                       int3
+0043a9e7:	cc                       int3
+0043a9e8:	cc                       int3
+0043a9e9:	cc                       int3
+0043a9ea:	cc                       int3
+0043a9eb:	cc                       int3
+0043a9ec:	cc                       int3
+0043a9ed:	cc                       int3
+0043a9ee:	cc                       int3
+0043a9ef:	cc                       int3
+0043a9f0:	cc                       int3
+0043a9f1:	cc                       int3
+0043a9f2:	cc                       int3
+0043a9f3:	cc                       int3
+0043a9f4:	cc                       int3
+0043a9f5:	cc                       int3
+0043a9f6:	cc                       int3
+0043a9f7:	cc                       int3
+0043a9f8:	cc                       int3
+0043a9f9:	cc                       int3
+0043a9fa:	cc                       int3
+0043a9fb:	cc                       int3
+0043a9fc:	cc                       int3
+0043a9fd:	cc                       int3
+0043a9fe:	cc                       int3
+0043a9ff:	cc                       int3
+0043aa00:	55                       push   ebp
+0043aa01:	8b ec                    mov    ebp,esp
+0043aa03:	83 ec 44                 sub    esp,0x44
+0043aa06:	53                       push   ebx
+==== 0x43ac80
+0043ac80:	55                       push   ebp
+0043ac81:	8b ec                    mov    ebp,esp
+0043ac83:	83 ec 44                 sub    esp,0x44
+0043ac86:	53                       push   ebx
+0043ac87:	56                       push   esi
+0043ac88:	57                       push   edi
+0043ac89:	51                       push   ecx
+0043ac8a:	8d 7d bc                 lea    edi,[ebp-0x44]
+0043ac8d:	b9 11 00 00 00           mov    ecx,0x11
+0043ac92:	b8 cc cc cc cc           mov    eax,0xcccccccc
+0043ac97:	f3 ab                    rep stos DWORD PTR es:[edi],eax
+0043ac99:	59                       pop    ecx
+0043ac9a:	89 4d fc                 mov    DWORD PTR [ebp-0x4],ecx
+0043ac9d:	8b 45 08                 mov    eax,DWORD PTR [ebp+0x8]
+0043aca0:	05 4e 16 00 00           add    eax,0x164e
+0043aca5:	50                       push   eax
+0043aca6:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043aca9:	e8 43 84 17 00           call   0x5b30f1
+0043acae:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043acb1:	89 81 90 8e 00 00        mov    DWORD PTR [ecx+0x8e90],eax
+0043acb7:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043acba:	8b 8a 90 8e 00 00        mov    ecx,DWORD PTR [edx+0x8e90]
+0043acc0:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043acc3:	8b 90 90 8e 00 00        mov    edx,DWORD PTR [eax+0x8e90]
+0043acc9:	8b 02                    mov    eax,DWORD PTR [edx]
+0043accb:	8b f4                    mov    esi,esp
+0043accd:	ff 90 d0 00 00 00        call   DWORD PTR [eax+0xd0]
+0043acd3:	3b f4                    cmp    esi,esp
+0043acd5:	e8 b6 7c 10 00           call   0x542990
+0043acda:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043acdd:	89 81 60 8e 00 00        mov    DWORD PTR [ecx+0x8e60],eax
+0043ace3:	8b 55 08                 mov    edx,DWORD PTR [ebp+0x8]
+0043ace6:	52                       push   edx
+0043ace7:	8b 45 fc                 mov    eax,DWORD PTR [ebp-0x4]
+0043acea:	8b 88 50 8e 00 00        mov    ecx,DWORD PTR [eax+0x8e50]
+0043acf0:	e8 f7 8f fc ff           call   0x403cec
+0043acf5:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043acf8:	89 81 54 8e 00 00        mov    DWORD PTR [ecx+0x8e54],eax
+0043acfe:	8b 55 fc                 mov    edx,DWORD PTR [ebp-0x4]
+0043ad01:	8b 82 60 8e 00 00        mov    eax,DWORD PTR [edx+0x8e60]
+0043ad07:	83 e8 32                 sub    eax,0x32
+0043ad0a:	50                       push   eax
+0043ad0b:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043ad0e:	8b 89 54 8e 00 00        mov    ecx,DWORD PTR [ecx+0x8e54]
+0043ad14:	e8 91 72 fc ff           call   0x401faa
+0043ad19:	8b 55 08                 mov    edx,DWORD PTR [ebp+0x8]
+0043ad1c:	52                       push   edx
+0043ad1d:	8b 4d fc                 mov    ecx,DWORD PTR [ebp-0x4]
+0043ad20:	e8 1f 9c fc ff           call   0x404944
+0043ad25:	5f                       pop    edi
+0043ad26:	5e                       pop    esi
+0043ad27:	5b                       pop    ebx
+0043ad28:	83 c4 44                 add    esp,0x44
+0043ad2b:	3b ec                    cmp    ebp,esp
+0043ad2d:	e8 5e 7c 10 00           call   0x542990
+0043ad32:	8b e5                    mov    esp,ebp
+0043ad34:	5d                       pop    ebp
+0043ad35:	c2 04 00                 ret    0x4
+0043ad38:	cc                       int3
+0043ad39:	cc                       int3
+0043ad3a:	cc                       int3
+0043ad3b:	cc                       int3
+0043ad3c:	cc                       int3
+0043ad3d:	cc                       int3
+0043ad3e:	cc                       int3
+0043ad3f:	cc                       int3
+0043ad40:	cc                       int3
+0043ad41:	cc                       int3
+0043ad42:	cc                       int3
+0043ad43:	cc                       int3
+0043ad44:	cc                       int3
+0043ad45:	cc                       int3
+0043ad46:	cc                       int3
+0043ad47:	cc                       int3
+0043ad48:	cc                       int3
+0043ad49:	cc                       int3
+0043ad4a:	cc                       int3
+0043ad4b:	cc                       int3
+0043ad4c:	cc                       int3
+0043ad4d:	cc                       int3
+0043ad4e:	cc                       int3
+0043ad4f:	cc                       int3
+0043ad50:	cc                       int3
+0043ad51:	cc                       int3
+0043ad52:	cc                       int3
+0043ad53:	cc                       int3
+0043ad54:	cc                       int3
+0043ad55:	cc                       int3
+0043ad56:	cc                       int3
+0043ad57:	cc                       int3
+0043ad58:	cc                       int3
+0043ad59:	cc                       int3
+0043ad5a:	cc                       int3
+0043ad5b:	cc                       int3
+0043ad5c:	cc                       int3
+0043ad5d:	cc                       int3
+0043ad5e:	cc                       int3
+0043ad5f:	cc                       int3
+0043ad60:	cc                       int3
+0043ad61:	cc                       int3
+0043ad62:	cc                       int3
+0043ad63:	cc                       int3
+0043ad64:	cc                       int3
+0043ad65:	cc                       int3
+0043ad66:	cc                       int3
+0043ad67:	cc                       int3
+0043ad68:	cc                       int3
+0043ad69:	cc                       int3
+0043ad6a:	cc                       int3
+0043ad6b:	cc                       int3
+0043ad6c:	cc                       int3
+0043ad6d:	cc                       int3
+0043ad6e:	cc                       int3
+0043ad6f:	cc                       int3
+0043ad70:	55                       push   ebp
+0043ad71:	8b ec                    mov    ebp,esp
+0043ad73:	83 ec 44                 sub    esp,0x44
+0043ad76:	53                       push   ebx
+0043ad77:	56                       push   esi
+0043ad78:	57                       push   edi

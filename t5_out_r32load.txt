@@ -1,0 +1,41 @@
+### ADDR 004b3dd0 funcAt=none funcContaining=FUN_004b3db0
+===== FUNCTION FUN_004b3db0 @ 004b3db0 (addr) =====
+
+void FUN_004b3db0(undefined2 *param_1)
+
+{
+  undefined1 uVar1;
+  undefined2 uVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  undefined4 local_4c [16];
+  undefined4 local_c;
+  undefined4 local_8;
+  
+  puVar4 = local_4c;
+  for (iVar3 = 0x12; iVar3 != 0; iVar3 = iVar3 + -1) {
+    *puVar4 = 0xcccccccc;
+    puVar4 = puVar4 + 1;
+  }
+  local_c = thunk_FUN_004b2310();
+  uVar2 = thunk_FUN_004794b0();
+  *param_1 = uVar2;
+  uVar1 = thunk_FUN_00478610();
+  *(undefined1 *)(param_1 + 1) = uVar1;
+  uVar1 = thunk_FUN_00478650();
+  *(undefined1 *)((int)param_1 + 3) = uVar1;
+  local_c = thunk_FUN_004b23e0();
+  uVar2 = thunk_FUN_004794b0();
+  param_1[2] = uVar2;
+  uVar1 = thunk_FUN_00478610();
+  *(undefined1 *)(param_1 + 3) = uVar1;
+  uVar1 = thunk_FUN_00478650();
+  *(undefined1 *)((int)param_1 + 7) = uVar1;
+  local_8 = 0x4b3e45;
+  __chkesp();
+  return;
+}
+
+
+
+### ADDR 004b3d70 funcAt=none funcContaining=none
