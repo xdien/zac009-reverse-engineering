@@ -38,3 +38,5 @@
 - ACK: `77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA` (echo khớp, XOR `0x5C`, padding zero).
 - Diff: only `G1[0]: 0x36 -> 0x30`; G1 other bytes unchanged; G0/G2 unchanged; Bank04 block7 SHA `e1480ffd...` unchanged.
 - Status: `READY_FOR_G3_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 48.
+- User reported `G4 rms: 70mv` while device is still at **G3 raw 48** (G4 raw 42 has not been written). Value 70 mV is consistent with G3 attenuation (−17.68 dB vs G0), so recorded as G3 measurement pending confirmation.
+- Relative to G0 (536 mV): ratio 0.1306, **−17.68 dB**; G3 vs G2 (134 mV): **−5.64 dB**; delta 18 raw from G0 → **−0.982 dB/raw**.
