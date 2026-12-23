@@ -29,3 +29,12 @@
 - Status: `READY_FOR_G2_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 54.
 - User RMS at H8 for raw 54: **134 mV**.
 - Relative to G0 (536 mV): ratio 0.2500, **−12.04 dB**; delta 12 raw → **−1.003 dB/raw** from G0; G2 vs G1 = −6.12 dB. Results now consistent with ≈ −1 dB per raw step (3 points, pending more steps).
+
+## G3 — raw 48
+
+- Artifacts: `test-009-G3-20261223T143008Z`.
+- Pre-state G1 `36 00 19 00 00 32 01 00`; post-state `30 00 19 00 00 32 01 00`.
+- TX: `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 30 00 19 00 00 32 01 00 BE AA`.
+- ACK: `77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA` (echo khớp, XOR `0x5C`, padding zero).
+- Diff: only `G1[0]: 0x36 -> 0x30`; G1 other bytes unchanged; G0/G2 unchanged; Bank04 block7 SHA `e1480ffd...` unchanged.
+- Status: `READY_FOR_G3_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 48.
