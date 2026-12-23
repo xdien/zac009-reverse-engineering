@@ -27,6 +27,24 @@
       "unverified-data": "unverified-data",
       "unverified-peer": "unverified-peer",
       "verified-dynamic-offline": "verified-dynamic-offline (no dynamic offline run performed)"
+    },
+    "phase2_sdk": {
+      "sdk_package": "python-zac009/zac009_sdk",
+      "architecture_doc": "sdk-architecture.md",
+      "experimental_test_plan": "experimental-test-plan.md",
+      "gui_architecture": "gui-architecture.md",
+      "test_report": "phase2-test-report.md",
+      "mock_module": "python-zac009/zac009_sdk/mock_dsp.py",
+      "mock_note": "In-memory protocol/state simulation only; NOT evidence of real DSP audio processing.",
+      "confidence_levels_normalized": [
+        "verified-static",
+        "verified-dynamic-offline",
+        "unverified-data",
+        "unverified-peer"
+      ],
+      "confidence_normalization_rule": "contains unverified-peer -> unverified-peer; contains unverified-data -> unverified-data; contains verified-static/verified -> verified-static; unknown/missing -> unverified-data",
+      "default_write_policy": "all SDK fields read-only by default; writes require explicit experimental=True + risk_acknowledged=True + SafetyLayer backup/diff/rollback",
+      "bank03_policy": "no audio-control write API; SafetyLayer rejects group 3; diagnostic_read_bank03_raw only, excluded from default pipeline"
     }
   },
   "storage": {
@@ -102,7 +120,11 @@
             "main loop PB8->2",
             "factory/restore 0x390"
           ],
-          "note": "mode switch 0800A0C0 sets PB9 high only when mode==2"
+          "note": "mode switch 0800A0C0 sets PB9 high only when mode==2",
+          "confidence_normalized": "verified-static",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": false
         },
         {
           "id": "G0.unknown1",
@@ -119,7 +141,11 @@
           "write": [
             "A1/09/02",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         },
         {
           "id": "G0.flags",
@@ -141,7 +167,11 @@
           "write": [
             "restore",
             "USART2 IRQ"
-          ]
+          ],
+          "confidence_normalized": "verified-static",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": false
         },
         {
           "id": "G0.field3",
@@ -161,7 +191,11 @@
             "A1 0x23",
             "A1/09/02",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         },
         {
           "id": "G0.reserved4_7",
@@ -177,9 +211,14 @@
           "write": [
             "A1/09/02",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         }
-      ]
+      ],
+      "confidence_normalized": "verified-static"
     },
     "G1": {
       "size": 8,
@@ -209,7 +248,11 @@
             "A1/09/05",
             "factory/restore 0x398"
           ],
-          "note": "serializer sends byte0 as 0 when G1[6]==0"
+          "note": "serializer sends byte0 as 0 when G1[6]==0",
+          "confidence_normalized": "unverified-peer",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         },
         {
           "id": "G1.unknown2",
@@ -226,7 +269,11 @@
           "write": [
             "A1/09/05",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         },
         {
           "id": "G1.unknown3_4",
@@ -241,7 +288,11 @@
           "write": [
             "A1/09/05",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         },
         {
           "id": "G1.unknown5",
@@ -258,7 +309,11 @@
           "write": [
             "A1/09/05",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         },
         {
           "id": "G1.gate",
@@ -279,7 +334,11 @@
             "restore=1",
             "temporary 0 during mode switch/bulk/0x23",
             "restore=1"
-          ]
+          ],
+          "confidence_normalized": "verified-static",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": false
         },
         {
           "id": "G1.unknown7",
@@ -296,9 +355,14 @@
           "write": [
             "A1/09/05",
             "factory/restore"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         }
-      ]
+      ],
+      "confidence_normalized": "unverified-data"
     },
     "G2": {
       "size": 8,
@@ -321,9 +385,14 @@
           "write": [
             "A1/09/06",
             "factory/restore 0x3a0"
-          ]
+          ],
+          "confidence_normalized": "unverified-data",
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
         }
-      ]
+      ],
+      "confidence_normalized": "unverified-data"
     },
     "blob50": {
       "id": "blob50",
@@ -541,7 +610,19 @@
           "DCP680 296B r00-r08 (9 bands) has the same 8B layout [u16 freq][u16 gain (0.1dB,-60 display)][u16 Q][u8 pad][u8 pad]; r09-r30 unused in DCP680.",
           "source: dcp680-296-buffer-map.md §2"
         ],
-        "evidence_level": "verified-static (layout)"
+        "evidence_level": "verified-static (layout)",
+        "confidence_level_existing": "verified-static (layout); unverified-peer (unit)",
+        "confidence_normalized": "unverified-peer",
+        "sdk": {
+          "fields": {
+            "eq.freq": "unverified-peer",
+            "eq.gain": "unverified-peer",
+            "eq.q": "unverified-data"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       },
       {
         "id": "r31",
@@ -604,7 +685,21 @@
           "DCP gain field display proven raw*0.1-60 dB (FUN_004b4510); ZAC level unit remains unverified-peer.",
           "source: dcp680-296-buffer-map.md §3, dcp680-zac-r31-r35-compare.md"
         ],
-        "evidence_level": "verified-static (layout)"
+        "evidence_level": "verified-static (layout)",
+        "confidence_level_existing": "verified-static (layout); unverified-peer (semantics)",
+        "confidence_normalized": "unverified-peer",
+        "sdk": {
+          "fields": {
+            "r31.enable": "unverified-data",
+            "r31.level": "unverified-peer",
+            "r31.time": "unverified-peer",
+            "r31.flag6": "unverified-data",
+            "r31.ver7": "unverified-data"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       },
       {
         "id": "r32",
@@ -651,7 +746,22 @@
           "source: dcp680-296-buffer-map.md §4"
         ],
         "semantic_confidence": "verified-static on DCP680; unverified-peer on ZAC labels",
-        "evidence_level": "verified-static (layout)"
+        "evidence_level": "verified-static (layout)",
+        "confidence_level_existing": "verified-static (layout)",
+        "confidence_normalized": "verified-static",
+        "sdk": {
+          "fields": {
+            "r32.hpf_freq": "unverified-peer",
+            "r32.hpf_type": "unverified-peer",
+            "r32.hpf_slope": "unverified-peer",
+            "r32.lpf_freq": "unverified-peer",
+            "r32.lpf_type": "unverified-peer",
+            "r32.lpf_slope": "unverified-peer"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       },
       {
         "id": "r33",
@@ -671,7 +781,17 @@
         "evidence": [
           "DCP680 296B r33 at 0x108 has NO writer (always zero; verified by absence in save funcs); ZAC writes 0x64.. at same offset."
         ],
-        "evidence_level": "unverified-data"
+        "evidence_level": "unverified-data",
+        "confidence_level_existing": "unverified-data",
+        "confidence_normalized": "unverified-data",
+        "sdk": {
+          "fields": {
+            "r33.lane": "unverified-data"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       },
       {
         "id": "r34",
@@ -716,7 +836,21 @@
           "DCP680 296B r34 at 0x110 = u16 x4 [300,56,100,1] from obj+0x1e76/78/7a/7c; ZAC template [id,56,500,1] shares positions +2=56 and +6=1 only. Schema match, semantics unverified."
         ],
         "semantic_confidence": "unverified-data",
-        "evidence_level": "unverified-data"
+        "evidence_level": "unverified-data",
+        "confidence_level_existing": "unverified-data",
+        "confidence_normalized": "unverified-data",
+        "sdk": {
+          "fields": {
+            "r34.id": "unverified-data",
+            "r34.c56": "unverified-data",
+            "r34.c500": "unverified-data",
+            "r34.flag": "unverified-data",
+            "r34.pad": "unverified-data"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       },
       {
         "id": "r35",
@@ -757,7 +891,21 @@
           "DCP680 296B r35 at 0x118 = u16 x3 [420,56,100]+2 zero bytes from obj+0x1e6e/70/72; ZAC template [420,56,500,0,0] shares +0=420 and +2=56. Schema match, semantics unverified."
         ],
         "semantic_confidence": "unverified-data",
-        "evidence_level": "unverified-data"
+        "evidence_level": "unverified-data",
+        "confidence_level_existing": "unverified-data",
+        "confidence_normalized": "unverified-data",
+        "sdk": {
+          "fields": {
+            "r35.c420": "unverified-data",
+            "r35.c56": "unverified-data",
+            "r35.c500": "unverified-data",
+            "r35.flag": "unverified-data",
+            "r35.dd": "unverified-data"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       },
       {
         "id": "r36",
@@ -769,7 +917,17 @@
         "evidence": [
           "DCP680 296B r36 at 0x120 is an 8-byte name text (FUN_0043e090/GetWindowText); same schema as ZAC template 7 spaces+NUL. Semantic match (name string) verified-static."
         ],
-        "evidence_level": "verified-static (layout)"
+        "evidence_level": "verified-static (layout)",
+        "confidence_level_existing": "verified-static (DCP680 name string); unverified-data (ZAC semantics)",
+        "confidence_normalized": "unverified-data",
+        "sdk": {
+          "fields": {
+            "r36.name": "unverified-data"
+          },
+          "default_read_only": true,
+          "experimental_required": true,
+          "risk_ack_required": true
+        }
       }
     ],
     "total_size": 296,
@@ -949,7 +1107,16 @@
         "evidence_level": "verified-static/analysis"
       }
     ],
-    "usart2": "not sent (080098EC returns early for group 3); condition block==G0[0] exists but is dead code"
+    "usart2": "not sent (080098EC returns early for group 3); condition block==G0[0] exists but is dead code",
+    "sdk": {
+      "audio_control": false,
+      "write_api": null,
+      "diagnostic_read_only": true,
+      "diagnostic_function": "zac009_sdk.safety.diagnostic_read_bank03_raw",
+      "confidence_normalized": "unverified-data",
+      "excluded_from_default_pipeline": true,
+      "note": "SafetyLayer rejects group 3 writes; Bank03 never exposes audio control."
+    }
   },
   "consumer_status": {
     "bank04": {
@@ -1016,5 +1183,71 @@
       "capture_observed_bytes": 15,
       "conclusion": "capture 1MHz undersampled; not parser-dropped bytes; recapture needed"
     }
+  },
+  "sdk_reference": {
+    "package": "python-zac009/zac009_sdk",
+    "experimental_test_plan": "experimental-test-plan.md",
+    "sdk_architecture": "sdk-architecture.md",
+    "active_baseline": {
+      "file": "preset-mode4/bank-04.bin",
+      "mode": 4,
+      "block_index": 7,
+      "block_name": "H8",
+      "bank_sha256": "7f615bd046db2df4b8924eb261c8304f2520ea84a137afb828f38d9df1571a0e",
+      "block_sha256": "f30966f5e5d9430b8771fd635a894e24b58f59d2541fc679058fbc5705ba13e4"
+    },
+    "field_confidence_normalized": {
+      "G0.field3": "unverified-data",
+      "G0.flags": "verified-static",
+      "G0.mode": "verified-static",
+      "G0.reserved4_7": "unverified-data",
+      "G0.unknown1": "unverified-data",
+      "G1.gate": "verified-static",
+      "G1.level": "unverified-peer",
+      "G1.unknown2": "unverified-data",
+      "G1.unknown3_4": "unverified-data",
+      "G1.unknown5": "unverified-data",
+      "G1.unknown7": "unverified-data",
+      "G2.raw": "unverified-data",
+      "eq.freq": "unverified-peer",
+      "eq.gain": "unverified-peer",
+      "eq.q": "unverified-data",
+      "r31.enable": "unverified-data",
+      "r31.flag6": "unverified-data",
+      "r31.level": "unverified-peer",
+      "r31.time": "unverified-peer",
+      "r31.ver7": "unverified-data",
+      "r32.hpf_freq": "unverified-peer",
+      "r32.hpf_slope": "unverified-peer",
+      "r32.hpf_type": "unverified-peer",
+      "r32.lpf_freq": "unverified-peer",
+      "r32.lpf_slope": "unverified-peer",
+      "r32.lpf_type": "unverified-peer",
+      "r33.lane": "unverified-data",
+      "r34.c500": "unverified-data",
+      "r34.c56": "unverified-data",
+      "r34.flag": "unverified-data",
+      "r34.id": "unverified-data",
+      "r34.pad": "unverified-data",
+      "r35.c420": "unverified-data",
+      "r35.c500": "unverified-data",
+      "r35.c56": "unverified-data",
+      "r35.dd": "unverified-data",
+      "r35.flag": "unverified-data",
+      "r36.name": "unverified-data"
+    },
+    "all_fields_default_read_only": true,
+    "write_gate": "experimental=True + explicit risk_acknowledged=True (unverified fields) + SafetyLayer validate/backup/baseline/diff/rollback",
+    "test_names": [
+      "T1_routing_left_right_none",
+      "T2_mixing_weight_100_vs_50",
+      "T3_output_gain_600_570_540_480",
+      "T4_PEQ_1000Hz_gain_0_vs_minus12dB",
+      "T5_PEQ_Q_52_vs_112",
+      "T6_crossover_HPF_LPF_frequency",
+      "T7_time_alignment_0_10_20",
+      "T8_polarity_candidate_r31_byte6 (gated enabled=false)"
+    ],
+    "experimental_test_plan_status": "PREPARATION_ONLY_NOT_EXECUTED"
   }
 }

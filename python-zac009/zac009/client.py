@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Protocol
 
-from .frame import OVERHEAD, REPORT_SIZE, SYNC, Frame, ProtocolError, Reassembler, encode_reports
+from .frame import OVERHEAD, REPORT_SIZE, SYNC, Frame, ProtocolError, Reassembler, encode_reports, xor8
 
 APP_VERSION = b'MLPH-EV1.03'
 
@@ -26,6 +26,8 @@ BANKS = MappingProxyType({
     4: Bank(10, 0x128, 0x20000da6, tuple(range(0x8454, 0x847c, 4)),
             '0x080081E8–0x08008244, 0x08008320–0x08008328; 0x08008A1A–0x08008A3C'),
 })
+
+GLOBAL_INDEXES = (2, 5, 6)  # G0, G1, G2 via A2/09/<index>
 
 
 class Transport(Protocol):
@@ -62,7 +64,13 @@ class ReadOnlyClient:
         return self._address
 
     def read_version(self) -> bytes:
-        return self.__read(9, 4)
+        return self.__read_fixed(9, 4, 0, len(APP_VERSION), version=True)
+
+    def read_global(self, index: int) -> bytes:
+        """Read G0/G1/G2 (8 bytes) via A2/09/02,05,06, after version verify."""
+        if type(index) is not int or index not in GLOBAL_INDEXES:
+            raise ValueError('only global indexes 2 (G0), 5 (G1), 6 (G2) are allowed')
+        return self.__read_fixed(9, index, 0, 8)
 
     def read_block(self, group: int, index: int, *, slot=0) -> bytes:
         """Read one proven current RAM block, after read_version on this session."""
@@ -72,19 +80,16 @@ class ReadOnlyClient:
             raise ValueError('only bank groups 0x03 and 0x04 are allowed')
         if type(index) is not int or not 0 <= index < BANKS[group].count:
             raise ValueError(f'block index outside group {group:02x} allowlist')
-        return self.__read(group, index)
+        return self.__read_fixed(group, index, 0x77, BANKS[group].size)
 
-    def __read(self, group, index):
+    def __read_fixed(self, group, index, selector, expected, *, version=False):
         if not self._lock.acquire(blocking=False):
             raise ProtocolError('another request is in progress')
         try:
             if self._faulted:
                 raise ProtocolError('session faulted; close and reopen before further I/O')
-            version = (group, index) == (9, 4)
             if not version and not self._verified:
                 raise ProtocolError('verify the runtime app version before reading a bank')
-            selector = 0 if version else 0x77
-            expected = len(APP_VERSION) if version else BANKS[group].size
             request = Frame(0xa2, self._address, 0, group, index, selector)
             self._faulted = True  # Any failure after starting makes the stream unusable.
             deadline = time.monotonic() + self._timeout
@@ -119,33 +124,21 @@ class ReadOnlyClient:
 
 class Client(ReadOnlyClient):
     """Extended client with write capability for testing.
-    
+
     WARNING: Write operations modify device memory. Use with caution.
-    Only record 0x21 (r33) write is implemented and tested.
+    Single-record writes only (group 4, record 0..0x24, 8-byte payload).
     """
-    
-    # Allowed values for r33 payload bytes
+
     R33_ALLOWED_VALUES = {0x00, 0x64}
     R33_RECORD = 0x21
     R33_SIZE = 8
-    
+
     def write_r33(self, group: int, index: int, r33_data: bytes, *, slot=0) -> dict:
         """Write r33 (routing matrix) to a specific block.
-        
-        Args:
-            group: Bank group (only 4 supported)
-            index: Block index (0-9)
-            r33_data: 8 bytes of r33 data (only 0x00 or 0x64 values allowed)
-            slot: Must be 0 (live preset)
-            
-        Returns:
-            dict with response info: type, address, group, opcode, selector
-            
-        Raises:
-            ValueError: If parameters are invalid
-            ProtocolError: If device communication fails
+
+        Legacy test path: values are restricted to {0x00, 0x64}.  Other
+        experimental values must use the SDK Experimental Mode path.
         """
-        # Validate parameters
         if type(slot) is not int or slot != 0:
             raise ValueError('only slot 0 (live preset) is supported')
         if type(group) is not int or group != 4:
@@ -154,12 +147,33 @@ class Client(ReadOnlyClient):
             raise ValueError(f'block index must be 0-9, got {index}')
         if type(r33_data) is not bytes or len(r33_data) != self.R33_SIZE:
             raise ValueError(f'r33_data must be exactly {self.R33_SIZE} bytes')
-        
-        # Validate r33 values
         for i, byte in enumerate(r33_data):
             if byte not in self.R33_ALLOWED_VALUES:
                 raise ValueError(f'r33 byte {i} = 0x{byte:02X} not in allowed values {{0x00, 0x64}}')
-        
+        return self._write_record(4, index, self.R33_RECORD, r33_data, slot=slot)
+
+    def write_record(self, group: int, index: int, record: int, payload: bytes, *,
+                     slot=0, experimental=False) -> dict:
+        """Write one 8-byte record (group 4 only); requires explicit opt-in.
+
+        This is a low-level primitive.  The SDK Safety Layer adds backup,
+        baseline verification, readback/diff and rollback on top of it.
+        """
+        if not experimental:
+            raise ValueError('write_record requires explicit experimental=True after review')
+        if type(slot) is not int or slot != 0:
+            raise ValueError('only slot 0 (live preset) is supported')
+        if type(group) is not int or group != 4:
+            raise ValueError('only bank group 4 is supported for record write')
+        if type(index) is not int or not 0 <= index < BANKS[4].count:
+            raise ValueError(f'block index must be 0-9, got {index}')
+        if type(record) is not int or not 0 <= record <= 0x24:
+            raise ValueError('record must be 0x00..0x24 (0..36)')
+        if type(payload) is not bytes or len(payload) != 8:
+            raise ValueError('payload must be exactly 8 bytes')
+        return self._write_record(4, index, record, payload, slot=slot)
+
+    def _write_record(self, group, index, record, payload, *, slot=0) -> dict:
         if not self._lock.acquire(blocking=False):
             raise ProtocolError('another request is in progress')
         try:
@@ -167,62 +181,49 @@ class Client(ReadOnlyClient):
                 raise ProtocolError('session faulted; close and reopen before further I/O')
             if not self._verified:
                 raise ProtocolError('verify the runtime app version before writing')
-            
-            # Build write frame: A1 04 <block> 0x21 with N=8
-            request = Frame(0xa1, self._address, slot, group, index, self.R33_RECORD, r33_data)
-            
-            self._faulted = True
-            deadline = time.monotonic() + self._timeout
-            
-            # Encode and send
+            request = Frame(0xa1, self._address, slot, group, index, record, b'\0\0', payload)
             reports = encode_reports(request)
             if len(reports) != 1:
                 raise ProtocolError(f'write frame should encode to 1 report, got {len(reports)}')
-            
+            self._faulted = True
+            deadline = time.monotonic() + self._timeout
             _check_deadline(deadline)
             self._transport.write_report(reports[0], deadline)
-            
-            # Read ACK response (single report)
             _check_deadline(deadline)
             incoming = self._transport.read_report(deadline)
             _check_deadline(deadline)
-            
             if not isinstance(incoming, bytes) or len(incoming) != REPORT_SIZE:
-                raise ProtocolError(f'invalid response size: {len(incoming)}')
-            
+                raise ProtocolError(f'invalid response size: {0 if not isinstance(incoming, bytes) else len(incoming)}')
             if incoming[:4] != SYNC:
                 raise ProtocolError('response missing SYNC header')
-            
             resp_type = incoming[4]
             if resp_type == 0x52:
                 raise ProtocolError('device returned error 0x52 (validation failed)')
             if resp_type != 0x51:
                 raise ProtocolError(f'expected ACK 0x51, got 0x{resp_type:02x}')
-            
-            # Verify echo
-            if incoming[5] != self._address:
-                raise ProtocolError(f'echo address mismatch: expected 0x{self._address:02x}, got 0x{incoming[5]:02x}')
-            if incoming[6] != slot:
-                raise ProtocolError(f'echo slot mismatch: expected {slot}, got {incoming[6]}')
-            if incoming[7] != group:
-                raise ProtocolError(f'echo group mismatch: expected {group}, got {incoming[7]}')
-            if incoming[8] != index:
-                raise ProtocolError(f'echo block mismatch: expected {index}, got {incoming[8]}')
-            if incoming[9] != self.R33_RECORD:
-                raise ProtocolError(f'echo record mismatch: expected 0x{self.R33_RECORD:02x}, got 0x{incoming[9]:02x}')
-            
-            # Extract response info
+            if incoming[5:12] != request.response_key:
+                raise ProtocolError('ACK echo mismatch')
+            length = int.from_bytes(incoming[12:14], 'little')
+            if length != 0:
+                raise ProtocolError(f'ACK payload length must be 0, got {length}')
+            if incoming[15] != 0xaa:
+                raise ProtocolError('ACK missing terminator 0xAA')
+            if xor8(incoming[4:14]) != incoming[14]:
+                raise ProtocolError('ACK invalid XOR')
+            if any(incoming[16:]):
+                raise ProtocolError('ACK nonzero padding')
             response = {
                 'type': resp_type,
                 'address': incoming[5],
                 'slot': incoming[6],
                 'group': incoming[7],
                 'opcode': incoming[8],
-                'selector': incoming[9]
+                'selector': incoming[9],
+                'block': index,
+                'record': record,
+                'echo': incoming[10:12].hex(),
             }
-            
             self._faulted = False
             return response
-            
         finally:
             self._lock.release()
