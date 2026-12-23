@@ -41,12 +41,22 @@
 - G0/G1/G2 before/after: unchanged (`G0 = 02 00 03 00 00 00 00 00`); no mode/source command sent.
 - `UNVERIFIED`: audio behavior; user must check whether H8 is silent, changes response, or unchanged.
 
-## Current status and rollback
+## M1 result
 
-- **Status: READY_FOR_M1_AUDIO_CHECK** — stop and wait for user audio check of M1.
-- No automatic rollback sent.
-- Prepared M2 re-enable (not executed):
-  - Payload r31 `01 00 58 02 00 00 00 06`
-  - TX `77 77 77 EE A1 01 00 04 07 1F 00 00 08 00 01 00 58 02 00 00 00 06 E9 AA`
-  - After M2 expected SHA-256 `e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d`.
-  - Full-range rollback additionally needs r33 `64 64 64 64 64 64 64 64`; expected SHA `f30966f5e5d9430b8771fd635a894e24b58f59d2541fc679058fbc5705ba13e4`.
+- User reported: **H8 mất tiếng hoàn toàn** after M1 (`r31+0 = 0x00`).
+- Interpretation: strongly supports `r31+0` as output enable/mute control (`0x00` = disabled/muted). This is not an EQ bypass (bypass would keep audio with changed response) and not "no effect". Audio-only observation cannot fully separate internal "output mute" from "channel disable"; effective output path is muted/disabled.
+- `UNVERIFIED`: behavior of other values than `0x00/0x01`, and effect on other outputs.
+
+## M2 — Re-enable
+
+- Timestamp UTC: `2026-12-23T14:10:58Z`; artifacts: `test-008a-m2-20261223T141058Z`.
+- Pre-write state confirmed: r31 `00 00 58 02 00 00 00 06`, SHA `1d45050cc03f40ee82fd45303cd0ffd711ed83f10a45c8d29f755e02c2e5a391`; r19 `40 06 58 02 70 00 00 00`; r32/r33 lane0/r34/r35 baseline.
+- TX A1 record 0x1F N=8: `77 77 77 EE A1 01 00 04 07 1F 00 00 08 00 01 00 58 02 00 00 00 06 E9 AA`
+- RX ACK `0x51`: `77 77 77 EE 51 01 00 04 07 1F 00 00 00 00 4C AA` (echo `01 00 04 07 1F 00 00`, XOR `0x4C`, length 0, padding zero).
+- r31 after: `01 00 58 02 00 00 00 06`
+- Readback diff: exactly one byte — `0xF8: 0x00→0x01`; no other byte in the 296-byte block changed.
+- SHA-256 after M2: `e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d` (TEST-007 initial state; matches pre-M1 state).
+- G0/G1/G2 before/after unchanged (`G0 = 02 00 03 00 00 00 00 00`); r19/r32/r33/r34/r35 and other EQ unchanged.
+- **Status: READY_FOR_M2_AUDIO_CHECK** — wait for user confirmation that H8 audio is restored.
+- Full-range baseline `f30966…` not restored in this step; r33 remains lane0 for TEST-008A. Full-range rollback needs r33 `64 64 64 64 64 64 64 64`; prepared TX `77 77 77 EE A1 01 00 04 07 21 00 00 08 00 64 64 64 64 64 64 64 64 8A AA` (not sent).
+
