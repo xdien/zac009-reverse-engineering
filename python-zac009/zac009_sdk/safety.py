@@ -354,9 +354,19 @@ class SafetyLayer:
                               'record': offset // RECORD_SIZE, 'record_offset': offset % RECORD_SIZE})
         return diffs
 
-    def _rollback_one_record(self, backup, block, record):
+    def _rollback_one_record(self, backup, block, record, *, expected_block=None):
+        """Write back one record and verify the block readback.
+
+        ``expected_block`` is the full block expected after this single record
+        restore.  ``write_record``'s unexpected-diff path leaves it unset: the
+        whole block must then match the backup (only this record may differ).
+        ``rollback`` passes the block state with earlier records already
+        restored, so several differing records inside one block can be
+        restored one by one without a false "still differs" failure; the
+        caller still verifies full diff-zero at the end.
+        """
         record_start = record * RECORD_SIZE
-        target = backup.block(block)
+        target = backup.block(block) if expected_block is None else expected_block
         target_record = backup.record(block, record)
         try:
             ack = self.transport.write_record(4, block, record, target_record)
@@ -389,18 +399,23 @@ class SafetyLayer:
             target_block = backup.block(block)
             if current == target_block:
                 continue
+            working = bytearray(current)
             for record in range(RECORDS_PER_BLOCK):
                 start = record * RECORD_SIZE
-                current_record = current[start:start + RECORD_SIZE]
+                current_record = bytes(working[start:start + RECORD_SIZE])
                 target_record = target_block[start:start + RECORD_SIZE]
                 if current_record == target_record:
                     continue
-                ok, info = self._rollback_one_record(backup, block, record)
+                expected_block = bytes(working[:start] + target_record +
+                                       working[start + RECORD_SIZE:])
+                ok, info = self._rollback_one_record(
+                    backup, block, record, expected_block=expected_block)
                 if not ok:
                     self._recovery_required = True
                     self._faulted = True
                     raise RecoveryRequiredError(
                         f'RECOVERY_REQUIRED: rollback failed at block {block} record {record}: {info}')
+                working[start:start + RECORD_SIZE] = target_record
                 writes.append({'block': block, 'record': record,
                                'from_hex': current_record.hex(),
                                'to_hex': target_record.hex()})
