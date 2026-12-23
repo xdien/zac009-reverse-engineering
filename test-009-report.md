@@ -16,3 +16,5 @@
 - ACK: `77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA` (echo `01 00 09 05 00 00 00`, XOR `0x5C`, padding zero).
 - Diff: only `G1[0]: 0x42 -> 0x3C`; G1 other bytes unchanged; G0, G2 unchanged; Bank04 block7 SHA unchanged.
 - Status: `READY_FOR_G1_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 60.
+- User RMS at H8 for raw 60: **271 mV** (Vpp chưa cung cấp).
+- Relative to G0 (536 mV): ratio 0.5056, **−5.92 dB**; delta 6 raw units → about **−0.99 dB/raw** (tentative, 2 points only).
