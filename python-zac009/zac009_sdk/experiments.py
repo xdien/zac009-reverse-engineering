@@ -304,20 +304,25 @@ def build_plan(baseline_path=None):
         'enabled': True,
         'requires_risk_review': False,
         'experimental_required': True,
-        'confidence': 'verified-static (layout) / unverified-peer (ZAC semantics & enum labels)',
+        'confidence': 'verified-static (DCP680 layout/labels) / unverified-peer (ZAC semantics & enum labels)',
         'hypothesis': ('r32 = [u16 HPF Hz][u8 type][u8 slope][u16 LPF Hz][u8 type][u8 slope]. '
                        'Baseline H8 3c 00 00 01 80 3e 00 01 = HPF 60 Hz/type0/slope1 + LPF 16000 Hz/type0/slope1. '
+                       'DCP680 static labels: type 0=Link_Ril (Linkwitz-Riley); HPF slope 1=12dB/Oct (0=6dB/Oct); '
+                       'LPF slope label is mode-dependent (mode field obj+0x840 NOT in record) => undetermined. '
                        'Đổi riêng tần số: HPF 60→120 (78 00), LPF 16000→8000 (40 1f); giữ type/slope.'),
         'baseline': _baseline_info(path, bank, block, 32),
         'expected_result': ('HPF 120 Hz làm suy giảm bắt đầu cao hơn 60 Hz; LPF 8000 Hz làm suy giảm bắt đầu '
-                            'thấp hơn 16000 Hz; các byte type/slope (offset 2,3,5,6) giữ nguyên.'),
+                            'thấp hơn 16000 Hz; các byte type/slope (offset 2,3,5,6) giữ nguyên. '
+                            'Nếu DCP schema đúng cho ZAC, baseline mang type=Link_Ril và HPF slope=12dB/Oct; '
+                            'LPF slope không gán nhãn dB/oct vì thiếu mode field.'),
         'exact_byte_diff': {
             'sequential': False,
             'steps': [
                 _step('hpf_60_to_120Hz', 32, r32, hpf120, 'chỉ bytes 0..1 đổi 3c 00 -> 78 00'),
                 _step('lpf_16000_to_8000Hz', 32, r32, lpf8000, 'chỉ bytes 4..5 đổi 80 3e -> 40 1f'),
             ],
-            'note': 'DCP clamp HPF>=1000 không chứng minh cho ZAC; baseline H8 HPF=60 Hz hợp lệ theo dữ liệu H8.',
+            'note': ('DCP clamp/sanitize HPF>=1000 strict-lpf<hpf->20000 và HPF slope 7->6 (chỉ HPF) '
+                     'KHÔNG chứng minh cho ZAC; baseline H8 HPF=60 Hz hợp lệ theo dữ liệu H8.'),
         },
         'verification_procedure': [
             'Backup; xác nhận r32 baseline 3c 00 00 01 80 3e 00 01.',
@@ -329,7 +334,9 @@ def build_plan(baseline_path=None):
                                'và độ dốc; ghi rõ giới hạn loa/amp/measurement chain.'),
         'rollback': 'Restore r32 gốc 3c 00 00 01 80 3e 00 01 từ backup; verify ACK/readback/diff zero.',
         'stop_condition': STOP_CONDITION_COMMON + ' Nếu mất dải tần ngoài dự kiến hoặc tiếng lạ, dừng và rollback.',
-        'notes': ['Chỉ đổi một tần số mỗi lần; không đổi type/slope trong test này.'],
+        'notes': ['Chỉ đổi một tần số mỗi lần; không đổi type/slope trong test này.',
+                  'DCP labels: type 0=Link_Ril, HPF slope 1=12dB/Oct; LPF slope mode-dependent, mode unknown.',
+                  'DCP sanitize chỉ clamp HPF slope 7->6 (không clamp LPF slope 7=OFF, không clamp type).'],
     })
 
     # ---- Test 7: time alignment raw 0, 10, 20 --------------------------
@@ -342,9 +349,11 @@ def build_plan(baseline_path=None):
         'enabled': True,
         'requires_risk_review': False,
         'experimental_required': True,
-        'confidence': 'unverified-peer (DCP time hypothesis)',
-        'hypothesis': ('r31[4:6] u16 LE là delay; hypothesis DCP: raw<100 → raw*0.1 ms; raw>=100 → raw−90 ms. '
-                       'Vì vậy raw 0/10/20 dự đoán 0/1.0/2.0 ms; chưa live-verify cho ZAC/DSP.'),
+        'confidence': 'unverified-peer (DCP680 time formatter verified-static)',
+        'hypothesis': ('r31[4:6] u16 LE là delay; DCP680 static (FUN_004b4830) verified: '
+                       'raw<100 → raw*0.1 ms; raw>=100 → (raw-100)+10.0 ms = raw−90 ms; '
+                       '99→9.9, 100→10.0, 101→11.0, 420→330.0 ms. UI step clamp [0,960] candidate; '
+                       'chưa live-verify cho ZAC/DSP.'),
         'baseline': _baseline_info(path, bank, block, 31),
         'expected_result': ('raw 10 làm trễ 1.0 ms, raw 20 làm trễ 2.0 ms nếu hypothesis đúng; '
                             'có thể kiểm tra bằng độ lệch impulse ở 48 kHz (48 mẫu/ms → 48/96 mẫu).'),
@@ -368,46 +377,59 @@ def build_plan(baseline_path=None):
         'notes': ['Đây là hypothesis DCP cho formatter; không khẳng định delay thực của DSP.'],
     })
 
-    # ---- Test 8: polarity candidate r31[6] (gated) ---------------------
-    pol = output.patch_r31(r31, 'flag6', 1)
+    # ---- Test 8: polarity candidate r31[1] (gated) ---------------------
+    # Task-5 correction: DCP680 static analysis shows r31[1] (obj+0x1e60) is POL
+    # (getter 0x4b17a0, setter 0x4afa80, formatter 0x4b4620: 0=Pol+,1=Pol-);
+    # r31[6] (obj+0x1e6a) is EQ on/off (getter 0x4afbb0, setter 0x4afaf0), NOT polarity.
+    pol = output.patch_r31(r31, 'polarity', 1)
     tests.append({
-        'id': 'T8_polarity_candidate_r31_byte6',
+        'id': 'T8_polarity_candidate_r31_byte1',
         'order': 8,
-        'title': 'Polarity candidate r31[6] 0→1 (gated, risk review bắt buộc)',
+        'title': 'Polarity candidate r31[1] 0→1 (gated, risk review bắt buộc)',
         'enabled': False,
         'requires_risk_review': True,
         'experimental_required': True,
-        'confidence': 'unverified-data (flag6 candidate only)',
-        'hypothesis': ('r31[6] là polarity candidate (0→1 đảo pha 180°) — nhưng bằng chứng dữ liệu chỉ có '
-                       '1/30 mẫu=1 nên CÓ THỂ là mute/filter/cờ khác. Không được coi là POL đã xác minh.'),
+        'confidence': 'verified-static on DCP680 (POL byte1 layout) / unverified-peer on ZAC',
+        'hypothesis': ('Brief ban đầu ghi polarity ở r31[6]; Task-5 static trên DCP680 sửa lại: '
+                       'r31[1] (obj+0x1e60) là POL — getter 0x4b17a0, setter 0x4afa80, formatter '
+                       '0x4b4620 (0="Pol+", 1="Pol-"), UI family 0xbfe+ch handler 0x4c4e30. '
+                       'r31[6] (obj+0x1e6a) là EQ on/off (getter 0x4afbb0, setter 0x4afaf0), KHÔNG phải '
+                       'polarity. Vì ZAC chưa live-verify, đây vẫn chỉ là candidate: r31[1] 0→1 '
+                       'có thể đảo pha 180° trên ZAC hoặc không.'),
         'baseline': _baseline_info(path, bank, block, 31),
-        'expected_result': ('Nếu là polarity: đảo dấu impulse (đảo pha 180°), biên độ/đáp tuyến giữ nguyên. '
-                            'Nếu là mute/filter/cờ khác: có thể im tiếng hoặc hành vi khác — phải dừng và rollback.'),
+        'expected_result': ('Nếu ZAC cùng semantics: đảo dấu impulse (đảo pha 180°), biên độ/đáp tuyến '
+                            'giữ nguyên. Nếu khác: có thể im tiếng hoặc hành vi khác — phải dừng và rollback. '
+                            'Chỉ byte 1 của r31 đổi; byte 6 (EQ on/off candidate) không được chạm.'),
         'exact_byte_diff': {
             'sequential': False,
-            'steps': [_step('flag6_0_to_1', 31, r31, pol, 'byte 6: 00 -> 01')],
+            'steps': [_step('polarity_0_to_1', 31, r31, pol, 'byte 1: 00 -> 01 (POL candidate)')],
             'gate': 'enabled=false; requires_risk_review=true; chỉ chạy sau khi review rủi ro được ký nhận.',
+            'risk_note': ('Alternate byte6 (r31[6]) theo DCP static là EQ on/off, KHÔNG phải polarity: '
+                          'không dùng byte6 cho thí nghiệm polarity này. Tham khảo tĩnh: byte6 0→1 '
+                          'có thể bật/tắt EQ (31 band propagation), không nằm trong test này.'),
         },
         'verification_procedure': [
             'Không chạy nếu chưa hoàn tất risk review checklist bên dưới.',
-            'Backup đầy đủ; xác nhận r31 baseline 0100580200000006 (flag6=0).',
-            'Ghi r31[6]=1 (record 0100580200000106) qua Safety Layer với experimental + risk ack.',
-            'Kiểm ACK/readback/diff byte 6 tại block7 offset 0xFE.',
+            'Backup đầy đủ; xác nhận r31 baseline 0100580200000006 (byte1=0, byte6=0).',
+            'Ghi r31[1]=1 (record 0101580200000006) qua Safety Layer với experimental + risk ack.',
+            'Kiểm ACK/readback/diff byte 1 tại block7 offset 0xF9 (không đổi byte 6/7).',
             'Đo impulse ở mức nhỏ, kiểm tra dấu/DC/clipping; nếu bất thường dừng ngay và rollback.',
         ],
         'measurement_method': ('Impulse/step ở mức an toàn; so dấu waveform (cross-correlation âm) với baseline; '
                                'kiểm tra DC offset, biên độ, clipping và mọi kênh khác.'),
-        'rollback': 'Restore r31 gốc 0100580200000006 (flag6=0) từ backup; verify ACK/readback/diff zero.',
+        'rollback': 'Restore r31 gốc 0100580200000006 (byte1=0) từ backup; verify ACK/readback/diff zero.',
         'stop_condition': ('Dừng ngay nếu có DC/offset/clipping/bảo vệ loa/tiếng lạ, im tiếng, hoặc bất kỳ '
                            'thay đổi ngoài dự kiến; không retry; rollback. ' + STOP_CONDITION_COMMON),
         'risk_review_checklist': [
-            'Xác nhận flag6 chưa được chứng minh là POL; chấp nhận rủi ro mute/filter/khác.',
+            'Xác nhận r31[1] mới là POL candidate theo DCP static (r31[6] là EQ on/off, không dùng); '
+            'ZAC chưa live-verify nên chấp nhận rủi ro hành vi khác.',
             'Có backup SHA-256 và phương án rollback đã diễn tập trên Mock.',
             'Dùng tín hiệu nhỏ, không tải công suất lớn; có người quan sát nghe/đo.',
             'Chuẩn bị dừng khẩn cấp và không gửi lệnh khác trong lúc test.',
             'Ghi lại mức input/output, thiết bị đo, thời điểm, người thực hiện.',
         ],
-        'notes': ['Mặc định enabled=false; test này bị loại khỏi dry-run tự động.'],
+        'notes': ['Mặc định enabled=false; test này bị loại khỏi dry-run tự động.',
+                  'Correction vs brief: polarity = r31[1]; r31[6] = EQ on/off candidate.'],
     })
 
     plan = {
@@ -459,9 +481,12 @@ def validate_plan(plan):
                       for i, (x, y) in enumerate(zip(a, b)) if x != y]
             if actual != step['bytes_diff']:
                 raise ValueError(f'{test["id"]}: exact byte diff mismatch for {step["label"]}')
-        if test['id'] == 'T8_polarity_candidate_r31_byte6':
+        if test['id'] == 'T8_polarity_candidate_r31_byte1':
             if test['enabled'] is not False or test['requires_risk_review'] is not True:
                 raise ValueError('T8 polarity test must be disabled and require risk review')
+            # Task-5 correction: polarity is byte 1 (record 01 01 58 02 00 00 00 06).
+            if test['exact_byte_diff']['steps'][0]['to_record_hex'] != '0101580200000006':
+                raise ValueError('T8 polarity candidate must toggle r31 byte 1')
     # Baseline records must match the shared baseline block.
     block = bytes.fromhex(plan['tests'][0]['baseline']['block_hex'])
     if sha256(block) != plan['baseline_block_sha256']:

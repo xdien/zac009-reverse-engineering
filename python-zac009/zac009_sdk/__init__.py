@@ -12,11 +12,17 @@ from .metadata import (ParamValue, ParamMeta, ParamSpec, ParameterMap, default_p
                        normalize_confidence, VERIFIED_STATIC, VERIFIED_DYNAMIC_OFFLINE,
                        UNVERIFIED_DATA, UNVERIFIED_PEER, CONFIDENCE_LEVELS)
 from .peq import PEQBlock, decode_band, patch_record, patch_block, gain_raw_to_db, gain_db_to_raw
-from .output import OutputControl, decode_output, patch_r31, OutputLevel, OutputState
+from .output import (OutputControl, decode_output, patch_r31, OutputLevel, OutputState,
+                     POLARITY_LABELS, EQ_ON_LABELS)
 from .routing import RoutingMatrix, decode_r33, decode_lane, patch_r33, route_pattern
-from .crossover import CrossoverControl, decode_r32, patch_r32, TYPE_CANDIDATES
+from .crossover import (CrossoverControl, decode_r32, patch_r32, TYPE_CANDIDATES,
+                        TYPE_HUMAN_NAMES, HPF_SLOPE_CANDIDATES,
+                        LPF_SLOPE_MODE0_CANDIDATES, LPF_SLOPE_MODE1_CANDIDATES,
+                        type_label, hpf_slope_label, lpf_slope_label,
+                        dcp_sanitize_candidate)
 from .time_alignment import (decode_ms, encode_raw, decode_time, encode_time, ms_to_cm,
-                             cm_to_ms, patch_r31_time)
+                             cm_to_ms, patch_r31_time, clamp_ui_raw_candidate,
+                             UI_MAX_RAW, MAX_UI_MS)
 from .globals import (decode_g0, decode_g1, decode_g2, decode_globals, patch_g0, patch_g1,
                       patch_g2, G0Control, G1Control, G2Control)
 from . import preset
@@ -42,10 +48,14 @@ __all__ = [
     'CONFIDENCE_LEVELS',
     'PEQBlock', 'decode_band', 'patch_record', 'patch_block', 'gain_raw_to_db', 'gain_db_to_raw',
     'OutputControl', 'decode_output', 'patch_r31', 'OutputLevel', 'OutputState',
+    'POLARITY_LABELS', 'EQ_ON_LABELS',
     'RoutingMatrix', 'decode_r33', 'decode_lane', 'patch_r33', 'route_pattern',
     'CrossoverControl', 'decode_r32', 'patch_r32', 'TYPE_CANDIDATES',
+    'TYPE_HUMAN_NAMES', 'HPF_SLOPE_CANDIDATES', 'LPF_SLOPE_MODE0_CANDIDATES',
+    'LPF_SLOPE_MODE1_CANDIDATES', 'type_label', 'hpf_slope_label', 'lpf_slope_label',
+    'dcp_sanitize_candidate',
     'decode_ms', 'encode_raw', 'decode_time', 'encode_time', 'ms_to_cm', 'cm_to_ms',
-    'patch_r31_time',
+    'patch_r31_time', 'clamp_ui_raw_candidate', 'UI_MAX_RAW', 'MAX_UI_MS',
     'decode_g0', 'decode_g1', 'decode_g2', 'decode_globals', 'patch_g0', 'patch_g1',
     'patch_g2', 'G0Control', 'G1Control', 'G2Control',
     'preset', 'HidrawTransport', 'DspTransport', 'ReportTransport',

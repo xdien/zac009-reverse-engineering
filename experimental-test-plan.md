@@ -26,10 +26,11 @@ block 7 (0-based) = H8.
 | band 20 (`block+0xA0=160`) | `d007580270000000` — SHA-256 `221f5a5e6b44a61b123ab2a3960005871db19e097322512fcdf897747aab9329` |
 
 Ghi chú tin cậy: layout record/offset là **verified-static**; đơn vị/ngữ nghĩa
-âm thanh (gain dB, time ms, Q, lane L/R, flag6) là **unverified-peer** hoặc
-**unverified-data** (xem `parameter-map.json`). Mọi write phải qua Experimental
-Mode (`experimental=True`) + risk acknowledgement + Safety Layer; rollback dùng
-backup SHA-256 và readback/diff. Không có test nào được chạy live.
+âm thanh (gain dB, time ms, Q, lane L/R, r31 polarity/eq_on/eq_preset) là
+**unverified-peer** hoặc **unverified-data** (xem `parameter-map.json`). Mọi
+write phải qua Experimental Mode (`experimental=True`) + risk acknowledgement +
+Safety Layer; rollback dùng backup SHA-256 và readback/diff. Không có test nào
+được chạy live.
 
 Quy ước chung cho mỗi test:
 - Baseline record/block/bank ở trên; mọi diff ghi offset trong record (0..7) và
@@ -201,12 +202,20 @@ Quy ước chung cho mỗi test:
 1. **Hypothesis.** r32 = `[u16 HPF Hz][u8 type][u8 slope][u16 LPF Hz][u8 type][u8 slope]`.
    Baseline H8 `3c 00 00 01 80 3e 00 01` = HPF 60 Hz / type 0 / slope 1 +
    LPF 16000 Hz / type 0 / slope 1. Đổi một tần số mỗi lần, giữ nguyên type/slope.
+   Theo nhãn DCP680 static (Task-5; chưa chứng minh cho ZAC): type `0=Link_Ril`
+   (Linkwitz-Riley), `1=Bessel`, `2=Butter_W` (Butterworth); HPF slope
+   `0=6dB/Oct`, `1=12dB/Oct`; LPF slope phụ thuộc mode field `obj+0x840` (mode0
+   `0..6=12..48 dB/Oct`, `7=OFF`; mode1 `0/1=12/24 dB/Oct`) nhưng mode **không
+   có trong record 8 byte** ⇒ không gán được nhãn LPF slope cho ZAC.
 2. **Baseline.** r32 record 32, block offset `0x100` (256), `3c000001803e0001`
    (SHA-256 `a197990a...32de`). Block/bank SHA như Baseline chung.
 3. **Expected result.** HPF 120 Hz làm suy giảm bắt đầu cao hơn 60 Hz; LPF 8000 Hz
    làm suy giảm bắt đầu thấp hơn 16000 Hz; bytes type/slope (`2,3,5,6`) giữ
    nguyên. Lưu ý DCP clamp HPF≥1000 Hz không được chứng minh cho ZAC; baseline
-   H8 HPF=60 Hz là dữ liệu thật nên không áp clamp DCP.
+   H8 HPF=60 Hz là dữ liệu thật nên không áp clamp DCP. Nếu schema DCP đúng cho
+   ZAC: baseline type=Link_Ril, HPF slope=12dB/Oct; LPF slope không gán nhãn
+   dB/oct (thiếu mode). DCP sanitize chỉ clamp HPF slope 7→6, không clamp
+   LPF slope 7 (OFF hợp lệ), không clamp type.
 4. **Exact byte diff** (record 32, block offset `0x100..0x107`):
    - HPF 60→120: `3c 00 00 01 80 3e 00 01` → `78 00 00 01 80 3e 00 01`
      (`78000001803e0001`); record offset 0 `0x3c→0x78` (1 byte; offset 1 vẫn `00`).
@@ -255,46 +264,94 @@ Quy ước chung cho mỗi test:
 
 ---
 
-## Test 8 — Polarity candidate r31[6] 0→1 (GATED, cần risk review)
+## Test 8 — Polarity candidate r31[1] 0→1 (GATED, cần risk review)
 
 > **Gating mặc định: `enabled=false`, `requires_risk_review=true`.** Không đưa vào
 > bất kỳ dry-run tự động nào. Chỉ xem xét sau khi hoàn tất và ký nhận checklist
-> rủi ro. Byte r31[6] **có thể không phải polarity** (có thể mute/filter/cờ khác).
+> rủi ro. **Correction so với brief ban đầu:** brief ghi polarity ở r31[6], nhưng
+> Task-5 static trên DCP680 cho thấy **r31[1] (obj+0x1e60) mới là POL**; r31[6]
+> (obj+0x1e6a) là **EQ on/off** (getter `0x4afbb0`, setter `0x4afaf0`, propagate
+> 31 EQ band objects) — không phải polarity. ZAC vẫn chưa live-verify.
 
-1. **Hypothesis.** r31 byte 6 (0/1) là polarity candidate; 0→1 có thể đảo pha 180°.
-   Bằng chứng dữ liệu chỉ có 1/30 mẫu = 1 (mode 02 H1) nên không đủ xác định
-   mute/phase/cờ khác.
+1. **Hypothesis.** r31 byte 1 (0/1) là POL candidate theo DCP680 static: getter
+   `0x4b17a0`, setter `0x4afa80`, formatter `0x4b4620` (`0="Pol+"`, `1="Pol-"`),
+   UI family `0xbfe+ch` handler `0x4c4e30`. 0→1 có thể đảo pha 180° nếu ZAC cùng
+   semantics; đây vẫn chỉ là candidate.
 2. **Baseline.** r31 record 31, block offset `0xF8` (248), `0100580200000006`
-   (byte 6 = `00`; SHA-256 `40d5c03f...01b0`). Block/bank SHA như Baseline chung.
-3. **Expected result.** Nếu là polarity: đảo dấu impulse (đảo pha 180°), biên độ/
-   đáp tuyến giữ nguyên. Nếu là mute/filter/cờ khác: có thể im tiếng hoặc hành vi
-   khác — phải dừng ngay và rollback.
-4. **Exact byte diff** (record 31, block offset `0xF8..0xFF`, byte 6 = block offset
-   `0xFE` = 254):
-   `01 00 58 02 00 00 00 06` → `01 00 58 02 00 00 01 06` (`0100580200000106`);
-   record offset 6 `0x00→0x01` (1 byte).
+   (byte 1 = `00`, byte 6 = `00`, byte 7 = `06`; SHA-256 `40d5c03f...01b0`).
+   Block/bank SHA như Baseline chung. Lưu ý DCP defaults khác: `01 00 58 02 00
+   00 01 00` (byte6=1, byte7=0) ⇒ tail mismatch, chỉ schema-similar.
+3. **Expected result.** Nếu ZAC cùng semantics: đảo dấu impulse (đảo pha 180°),
+   biên độ/đáp tuyến giữ nguyên. Nếu khác: có thể im tiếng hoặc hành vi khác —
+   phải dừng ngay và rollback. Chỉ byte 1 đổi; byte 6 (EQ on/off candidate)
+   không được chạm.
+4. **Exact byte diff** (record 31, block offset `0xF8..0xFF`, byte 1 = block offset
+   `0xF9` = 249):
+   `01 00 58 02 00 00 00 06` → `01 01 58 02 00 00 00 06` (`0101580200000006`);
+   record offset 1 `0x00→0x01` (1 byte).
 5. **Verification procedure.** Không chạy nếu chưa hoàn tất risk checklist.
-   Backup đầy đủ; xác nhận `0100580200000006`; ghi byte 6 = `01` qua Safety Layer
-   (`experimental=True`, `risk_acknowledged=True`); kiểm ACK/echo; đọc lại; diff
-   đúng byte `0xFE`; đo impulse ở mức nhỏ; kiểm tra dấu/DC/clipping; rollback.
+   Backup đầy đủ; xác nhận `0100580200000006` (byte1=0, byte6=0); ghi byte 1 = `01`
+   qua Safety Layer (`experimental=True`, `risk_acknowledged=True`); kiểm
+   ACK/echo; đọc lại; diff đúng byte `0xF9`; đo impulse ở mức nhỏ; kiểm tra
+   dấu/DC/clipping; rollback.
 6. **Measurement method.** Impulse/step ở mức an toàn; so dấu waveform
    (cross-correlation âm) với baseline; kiểm tra DC offset, biên độ, clipping, và
    mọi kênh khác. Ghi rõ mức input/output và thiết bị đo.
-7. **Rollback.** Restore r31 `0100580200000006` (byte 6 = `00`) từ backup; verify
+7. **Rollback.** Restore r31 `0100580200000006` (byte 1 = `00`) từ backup; verify
    ACK/readback/diff zero.
 8. **Stop condition.** Dừng ngay nếu có DC/offset/clipping/bảo vệ loa/tiếng lạ,
    im tiếng, hoặc bất kỳ thay đổi ngoài dự kiến; không retry; rollback. Nếu
-   byte 6 hành xử như mute/filter thay vì đảo pha → ghi nhận hypothesis bị bác bỏ
-   và không suy diễn tiếp.
+   byte 1 hành xử khác polarity → ghi nhận hypothesis bị bác bỏ và không suy
+   diễn tiếp. Không dùng byte 6 cho thí nghiệm polarity này (DCP static: byte 6
+   là EQ on/off).
 
 ### Risk review checklist cho Test 8 (bắt buộc trước khi bật)
 
-- [ ] Xác nhận chưa có bằng chứng byte 6 là POL; chấp nhận rủi ro mute/filter/khác.
+- [ ] Xác nhận r31[1] mới là POL candidate theo DCP static; r31[6] là EQ on/off
+  (không dùng cho polarity); chấp nhận rủi ro hành vi khác trên ZAC.
 - [ ] Có backup SHA-256 và phương án rollback đã diễn tập trên Mock.
 - [ ] Dùng tín hiệu nhỏ, không tải công suất lớn; có người quan sát/nghe/đo.
 - [ ] Chuẩn bị dừng khẩn cấp; không gửi lệnh khác trong lúc test.
 - [ ] Ghi mức input/output, thiết bị đo, thời điểm, người thực hiện.
 - [ ] Sau test, rollback và verify diff zero; ghi rõ mọi giới hạn chưa xác minh.
+
+---
+
+## Addendum Task-5 (DCP680 static follow-up integrated)
+
+Nguồn: `dcp680-task5-report.md`; code: `python-zac009/zac009_sdk/`. Tất cả vẫn là
+chuẩn bị/offline, **không có thực nghiệm live**. DCP semantics dưới đây là
+verified-static trên DCP680; ZAC vẫn `unverified-peer`/`unverified-data`.
+
+- **r31[4:6] time alignment:** DCP680 formatter `FUN_004b4830` verified-static:
+  `raw<100 → raw*0.1 ms`; `raw>=100 → (raw-100)+10.0 ms` = `raw-90 ms`.
+  Liên tục tại biên: `99→9.9 ms`, `100→10.0 ms`, `101→11.0 ms`, `420→330.0 ms`.
+  UI step handler clamp raw `[0, 0x3c0]` = `[0, 960]` (max 960 → 870.0 ms);
+  setter `0x4af9d0` không clamp; **không tìm thấy parser ms→raw**.
+  SDK helper `clamp_ui_raw_candidate`/`UI_MAX_RAW=960` chỉ là candidate, không
+  auto-apply.
+- **r31 layout:** byte0 enable; byte1 polarity POL (`0=Pol+`, `1=Pol-`); byte6
+  EQ on/off; byte7 EQ preset index candidate. ZAC mode04 `01 00 58 02 00 00 00 06`
+  (byte6=0, byte7=6) khác DCP defaults `01 00 58 02 00 00 01 00` (byte6=1, byte7=0).
+- **r32 enums/sanitize:** DCP labels type `0=Link_Ril/1=Bessel/2=Butter_W`; HPF
+  slope `0=6/1=12 dB/Oct`; LPF slope mode-dependent, mode field `obj+0x840` không
+  có trong record 8B nên nhãn LPF slope ZAC không xác định. DCP sanitize
+  `FUN_0043f870`: `hpf_freq<1000→1000`; `lpf_freq < hpf_freq` (strict) → `20000`;
+  chỉ HPF slope `7→6`; **không clamp type, không clamp LPF slope 7 (OFF), không
+  clamp LPF khi bằng**. SDK có `dcp_sanitize_candidate()` (không auto-apply).
+- **r34/r35 (dialog 108):** DCP labels (medium confidence names; scale unverified)
+  r34 `[Threshold, Ratio, At.Time, Re.Time]` defaults `[300,56,100,1]`; r35
+  `[Level, At.Time, Re.Time]` defaults `[420,56,100,0]`; Level `raw*0.1-30 dBu`
+  (420→12.0 dBu), At.Time `56→50 ms`, Re.Time unresolved (`0x4b4bc0` prints
+  `Atk*N`/blank). ZAC r34 mode04 H8 `[4,56,500,1,0]` và r35
+  `[420,56,500,0,1]` khác defaults ⇒ **không map ZAC sang Threshold/Ratio/...**;
+  giữ `unverified-data`.
+- **Source / NoiseGate:** dialog 108 Source id 2063 handler `FUN_0043a420` no-op,
+  không storage; NoiseGate 2059/2060 → `FUN_004d3d60` → InData `+0x1e7c` →
+  288B bank block0 `+0x108` (`r33[0]`) chỉ phần tử 0; propagation chưa xác minh.
+- **Test 8 reason:** polarity candidate phải là `r31[1]` (exact diff
+  `01 00 58 02 00 00 00 06` → `01 01 58 02 00 00 00 06`); r31[6] là EQ on/off,
+  không dùng. Test 8 vẫn `enabled=false`, `requires_risk_review=true`.
 
 ---
 

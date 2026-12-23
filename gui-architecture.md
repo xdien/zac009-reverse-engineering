@@ -28,7 +28,7 @@ Nguyên tắc xuyên suốt:
 | Interactive EQ response graph | 31 band × block (`peq.py`) | graph là **dự đoán** từ params, không phải đo DSP |
 | 31-band PEQ | `peq.py` freq/gain/Q raw | confidence từng field; Q scale unverified |
 | HPF/LPF visualization | `crossover.py` r32 freq/type/slope | type/slope enum label unverified-peer |
-| Output gain / mute / polarity | `output.py` r31 enable/level/time/flag6 | flag6 polarity **candidate**, không gọi là POL đã xác minh |
+| Output enable / polarity / EQ / gain / time | `output.py` r31 enable/polarity/level/time/eq_on/eq_preset | **polarity = byte1** (`0=Pol+`, `1=Pol-`); **byte6 = EQ on/off**, không phải polarity; byte7 = EQ preset index candidate; ZAC vẫn unverified-peer |
 | Time alignment ms/cm | `time_alignment.py` | ms/cm hypothesis 343 m/s @20 °C; badge rõ |
 | Preset management | `preset.py` backup/export/import/diff/rollback | không ghi trực tiếp; qua SafetyLayer |
 | USB connection status | transport/session state | mock vs live, version verification |
@@ -137,7 +137,7 @@ Result = {
 |---|---|
 | `get_session_state() -> SessionState` | mode (mock/live), transport, version, verified, connected, experimental, riskAck, faulted, recoveryRequired, lastError |
 | `get_snapshot(refresh=False)` | 10 block decoded (Bank04), globals G0/G1/G2 decoded, metadata/confidence; `refresh=True` đọc lại device (read-only) |
-| `get_output(block)` | `OutputState` r31 (enable/level/time/flag6) + level display/panel/gain candidate |
+| `get_output(block)` | `OutputState` r31 (enable/polarity/level/time/eq_on/eq_preset) + level display/panel/gain candidate; labels `Pol+/Pol-`, `EQ On/Off`, preset index; confidence badges |
 | `get_eq(block)` | 31 `PEQBand` (raw/physical/display/confidence) |
 | `get_routing_matrix()` | `RoutingMatrix` 8×10 lanes + parity hypothesis note |
 | `get_crossover(block)` | r32 HPF/LPF freq/type/slope + enum candidates |
@@ -338,5 +338,29 @@ phép UI tự nâng badge khi user edit.
 - Không có implementation GUI hoàn chỉnh trong Phase 2 (đúng yêu cầu); tài liệu
   này là contract cho phase sau.
 - Không có bất kỳ kết nối thiết bị thật nào; HidrawTransport chỉ là wrapper.
-- Các nhãn ngữ nghĩa (dB, %, ms, Q, polarity, L/R) vẫn mang confidence badge;
-  GUI không được trình bày như đã xác minh.
+- Các nhãn ngữ nghĩa (dB, %, ms, Q, polarity, L/R, EQ on/off, preset) vẫn mang
+  confidence badge; GUI không được trình bày như đã xác minh.
+
+### 12.1 Task-5 integration modifiers (DCP680 static vs ZAC)
+
+- **r31 labels:** polarity byte1 hiển thị `Pol+` (raw 0) / `Pol-` (raw 1) với
+  badge `unverified-peer` (DCP680 static `0x4b4620` candidate). Byte6 hiển thị
+  `EQ Off`/`EQ On` (không bao giờ gắn nhãn polarity). Byte7 hiển thị preset
+  index (ZAC observed 6) badge `unverified-peer`.
+- **r31 mismatch warning:** ZAC mode04 tail `byte6=0, byte7=6` khác DCP defaults
+  `byte6=1, byte7=0` ⇒ UI hiển thị cảnh báo "DCP schema-similar candidate only;
+  ZAC semantics unverified-peer" cạnh nhóm r31, không disable read nhưng luôn
+  badge.
+- **Time alignment:** hiển thị ms theo DCP formatter (99→9.9, 100→10.0,
+  101→11.0, 420→330.0 ms) + ghi chú UI clamp candidate `[0, 960]` (max 870.0 ms);
+  không có parser ms→raw nên input ms chỉ là preview candidate (không auto
+  convert thành write nếu chưa qua Experimental + risk ack).
+- **Crossover labels:** type `Link_Ril/Bessel/Butter_W`; HPF slope
+  `6dB/Oct`/`12dB/Oct`; LPF slope **không hiển thị nhãn dB/oct** cố định vì mode
+  `obj+0x840` không có trong record — hiển thị raw + "LPF mode unknown" badge.
+  DCP sanitize (`dcp_sanitize_candidate`) chỉ là nút/preview tường minh, không
+  tự động áp khi sửa field.
+- **r34/r35:** vẫn read-only/diagnostic `unverified-data`; nếu hiển thị DCP
+  candidate labels (Threshold/Ratio/At.Time/Re.Time, Level/At.Time) phải gắn
+  nhãn "DCP candidate only — ZAC values mismatch" và không cho map ZAC values
+  sang các nhãn này.

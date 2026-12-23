@@ -17,7 +17,7 @@ EXPECTED_IDS = [
     'T5_PEQ_Q_52_vs_112',
     'T6_crossover_HPF_LPF_frequency',
     'T7_time_alignment_0_10_20',
-    'T8_polarity_candidate_r31_byte6',
+    'T8_polarity_candidate_r31_byte1',
 ]
 
 
@@ -44,10 +44,17 @@ class ExperimentsValidation(unittest.TestCase):
 
     def test_test8_is_gated_off(self):
         t8 = build_plan()['tests'][7]
+        self.assertEqual(t8['id'], 'T8_polarity_candidate_r31_byte1')
         self.assertFalse(t8['enabled'])
         self.assertTrue(t8['requires_risk_review'])
         self.assertEqual(t8['exact_byte_diff']['steps'][0]['to_record_hex'],
-                         '0100580200000106')
+                         '0101580200000006')
+        self.assertEqual(t8['exact_byte_diff']['steps'][0]['bytes_diff'],
+                         [{'record_offset': 1, 'before_hex': '00', 'after_hex': '01'}])
+        self.assertIn('r31[1]', t8['hypothesis'])
+        # Explicitly states byte 6 is EQ on/off, not polarity.
+        self.assertIn('EQ on/off', t8['hypothesis'])
+        self.assertIn('byte6', t8['exact_byte_diff']['risk_note'])
         self.assertTrue(t8['risk_review_checklist'])
 
     def test_exact_byte_diffs_match_baseline_records(self):
@@ -76,6 +83,10 @@ class ExperimentsValidation(unittest.TestCase):
         self.assertEqual([s['to_record_hex'] for s in t6],
                          ['78000001803e0001', '3c000001401f0001'])
         self.assertEqual(tests[5]['baseline']['record_hex'], '3c000001803e0001')
+        self.assertIn('Link_Ril', tests[5]['hypothesis'])
+        self.assertIn('12dB/Oct', tests[5]['hypothesis'])
+        self.assertIn('mode', tests[5]['hypothesis'])
+        self.assertIn('LPF slope', tests[5]['expected_result'])
         t7 = tests[6]['exact_byte_diff']['steps']
         self.assertEqual([s['to_record_hex'] for s in t7],
                          ['010058020a000006', '0100580214000006'])

@@ -1,10 +1,13 @@
 """DCP680-derived time-delay hypothesis for r31[4:6].
 
-DCP680 formatter (offline static analysis):
+DCP680 formatter FUN_004b4830 (offline static Task-5; verified-static on DCP):
   raw < 100  -> raw * 0.1 ms
-  raw >= 100 -> raw - 90.0 ms
-Boundary: raw 99 -> 9.9 ms, raw 100 -> 10.0 ms (continuous).
-This is a hypothesis for ZAC-009 r31[4:6]; it is not live-verified.
+  raw >= 100 -> (raw - 100) + 10.0 ms  ==  raw - 90.0 ms
+  %0.1fms.  Boundary: 99 -> 9.9 ms, 100 -> 10.0 ms, 101 -> 11.0 ms,
+  420 -> 330.0 ms (continuous, no gap/overlap).
+DCP680 UI step handlers clamp raw to [0, 0x3c0] = [0, 960] (candidate only;
+setter 0x4af9d0 has no clamp, and no ms->raw text parser was found).
+This is a hypothesis/candidate for ZAC-009 r31[4:6]; not live-verified.
 """
 import math
 
@@ -13,10 +16,23 @@ from .metadata import ParamValue, UNVERIFIED_PEER
 
 SPEED_OF_SOUND_M_S_20C = 343.0
 CM_PER_MS = SPEED_OF_SOUND_M_S_20C / 10.0  # 34.3 cm per ms at 343 m/s
-HYPOTHESIS = ('DCP680 time formatter hypothesis: raw<100 -> raw*0.1 ms; '
-              'raw>=100 -> raw-90.0 ms; not live-verified for ZAC-009')
+UI_MAX_RAW = 0x3C0  # 960: DCP680 UI clamp candidate (setter itself has no clamp)
+MAX_UI_MS = 870.0   # decode_ms(960) = 870.0 ms candidate
+HYPOTHESIS = ('DCP680 time formatter verified-static: raw<100 -> raw*0.1 ms; '
+              'raw>=100 -> (raw-100)+10.0 ms = raw-90 ms; UI clamp [0,960] candidate; '
+              'no ms->raw parser found; not live-verified for ZAC-009')
 DISTANCE_HYPOTHESIS = ('1 ms of air propagation = 34.3 cm assuming 343 m/s at 20 C; '
                        'environmental/speed-of-sound hypothesis only')
+
+
+def clamp_ui_raw_candidate(raw):
+    """Clamp raw to the DCP680 UI candidate range [0, 960].
+
+    This is a helper only; decode_time()/patch_r31_time() do NOT auto-clamp.
+    """
+    if type(raw) is not int:
+        raise ValidationError('time raw must be an integer')
+    return max(0, min(raw, UI_MAX_RAW))
 
 
 def decode_ms(raw):

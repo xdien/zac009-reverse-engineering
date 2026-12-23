@@ -133,7 +133,7 @@ Output thật (exit 0):
 2. **Ngữ nghĩa tham số vẫn unverified**:
    - gain `raw*0.1−60 dB` (DCP formatter hypothesis, chưa live-verify ZAC);
    - time r31[4:6] `raw<100 → *0.1 ms`, `raw≥100 → −90 ms` (DCP hypothesis);
-   - Q raw scale, r31 enable/flag6 polarity candidate (có thể mute/filter/cờ khác);
+   - Q raw scale, r31 polarity/eq_on/eq_preset candidate (DCP static candidate; byte6 is EQ on/off, byte1 is POL; xem mục 6 Task5);
    - routing lane 0/1/2..7 → L/R parity hypothesis; weight % 50 → −6 dB giả định
      tuyến tính;
    - r32 type enum (`Linkwitz-Riley/Bessel/Butterworth`) và slope dB/oct labels
@@ -154,3 +154,34 @@ Output thật (exit 0):
    `parameter-map.json.meta.audit_sources` vẫn giữ nguyên.
 8. **Ràng buộc môi trường**: không thêm dependency ngoài Python stdlib; không
    commit/push (để cha verify).
+
+## 6. Task5 integration (DCP680 static follow-up, offline)
+
+- **Thay đổi chính:** `parameter-map.json` (+`.bak-task5`) cập nhật r31 field
+  names (`polarity` byte1, `eq_on` byte6, `eq_preset` byte7), r32 `hpf_slope`/
+  `lpf_slope` + enum/sanitize, r34/r35 thêm `dcp_semantics_candidate`/
+  `dcp_evidence`/`mismatch`; SDK `output.py`/`crossover.py`/`time_alignment.py`/
+  `experiments.py`/`metadata.py`/`__init__.py`; docs `parameter-map.md`,
+  `experimental-test-plan.md`, `sdk-architecture.md`, `gui-architecture.md`,
+  `dcp680-296-buffer-map.md`, `dcp680-zac-r31-r35-compare.md`; báo cáo
+  `task5-integration-report.md`. Không sửa `dcp680-task5-report.md`/`t5_*`.
+- **Test thật:** `cd python-zac009 && python3 -m unittest discover tests` →
+  **95 tests PASS** (92 cũ + 3 test methods mới: r31 Task5 labels/mismatch,
+  r32 `dcp_sanitize_candidate` boundaries, parameter-map r31/r32/r34/r35
+  consistency; nhiều assertion mới thêm trong test cũ cho time 99/100/101/420/
+  960, Test 8 byte1/byte6, sanitize strict `<`/HPF-only 7→6).
+- **JSON valid:** `python3 -m json.tool parameter-map.json` exit 0.
+- **Open issues còn lại (không nâng confidence ZAC):**
+  - Source control dialog 108 id 2063 handler `FUN_0043a420` no-op, không storage.
+  - NoiseGate 2059/2060 → InData `+0x1e7c` → 288B bank block0 `+0x108` (`r33[0]`)
+    chỉ phần tử 0; propagation sang block khác chưa xác minh.
+  - Không có parser ms→raw cho time alignment (chỉ raw-step/UI clamp `[0,960]`).
+  - Không có formatter/scale cho r34; Re.Time formatter `0x4b4bc0`
+    (`Atk*N`/blank, default 100) mâu thuẫn nhãn Re.Time — unresolved.
+  - ZAC r31 byte6/7 mismatch DCP defaults (`0/6` vs `1/0`); r32 LPF slope label
+    không xác định (mode `obj+0x840` absent); r34/r35 ZAC values mismatch DCP
+    defaults ⇒ schema similarity only, ZAC vẫn unverified-peer/unverified-data.
+  - Không có Wine/preset sample ⇒ dynamic differential not performed.
+  - Không có reader 296-bank→object trong DCP (output-only likely; "no other
+    consumer" medium confidence).
+  - Mọi thứ vẫn offline, không chạm `/dev/hidraw*`, USB/UART/COM, không flash/reset.

@@ -93,29 +93,29 @@ Xem chi tiết: `globals-g0-g1-g2.md`.
 | | | `eq[i].gain` | u16 | 0.1 dB (600 = 0 dB) | verified layout / peer unit | không |
 | | | `eq[i].q` | u16 | 52 mặc định (0x34) | verified layout / unverified-data | không |
 | | | `eq[i].pad` | 2 B | 0 | verified | không |
-| r31 | 0xF8 | `r31.enable` | u8 | 0/1 | verified (data) | không |
-| | | `r31.pad1` | u8 | 0 | verified | không |
-| | | `r31.level` | u16 | 600 mặc định; panel ÷10/×10 | verified | **có** — panel sub 0x0B..0x12, 0x04, 0x13..0x22; A2 0x0B..0x12 |
-| | | `r31.pad45` | u16 | 0 | verified | không |
-| | | `r31.flag6` | u8 | 0/1 (mode02 H1=1; template 0) | verified (data) | không |
-| | | `r31.ver7` | u8 | 6 | verified | không |
-| r32 | 0x100 | `crossover.hpf_freq` | u16 | Hz; 20 | verified | không |
-| | | `crossover.hpf_oct` | u8 | 0 | verified | không |
-| | | `crossover.hpf_type` | u8 | 1 | verified | không |
-| | | `crossover.lpf_freq` | u16 | Hz; 20000 | verified | không |
-| | | `crossover.lpf_oct` | u8 | 0 | verified | không |
-| | | `crossover.lpf_type` | u8 | 1 | verified | không |
+| r31 | 0xF8 | `r31.enable` | u8 | On/Off (1=On,0=OFF) DCP candidate | verified-static (DCP) / unverified-peer (ZAC) | không |
+|| | `r31.polarity` | u8 | **byte1** POL: 0=Pol+,1=Pol- (DCP candidate; NOT byte6) | verified-static (DCP) / unverified-peer (ZAC) | không |
+|| | `r31.level` | u16 | 600 mặc định; panel ÷10/×10 | verified (data) / unverified-peer | **có** — panel sub 0x0B..0x12, 0x04, 0x13..0x22; A2 0x0B..0x12 |
+|| | `r31.time` | u16 | time: raw<100→raw*0.1 ms; raw≥100→(raw-100)+10 ms; UI clamp [0,960] | verified-static (DCP formatter) / unverified-peer (ZAC) | không |
+|| | `r31.eq_on` | u8 | **byte6** EQ on/off (1=On,0=OFF; NOT polarity) | verified-static (DCP) / unverified-peer (ZAC) | không |
+|| | `r31.eq_preset` | u8 | **byte7** EQ preset index (ZAC observed 6; DCP default 0 writable) | verified-static (DCP) / unverified-peer (ZAC) | không |
+| r32 | 0x100 | `r32.hpf_freq` | u16 | Hz; 20 | verified-static (DCP) / unverified-peer | không |
+|| | `r32.hpf_type` | u8 | enum 0=Link_Ril,1=Bessel,2=Butter_W | verified-static (DCP) / unverified-peer | không |
+|| | `r32.hpf_slope` | u8 | 0=6dB/Oct,1=12dB/Oct; DCP sanitize 7→6 (HPF only) | verified-static (DCP) / unverified-peer | không |
+|| | `r32.lpf_freq` | u16 | Hz; 20000; DCP strict lpf<hpf→20000 | verified-static (DCP) / unverified-peer | không |
+|| | `r32.lpf_type` | u8 | enum 0=Link_Ril,1=Bessel,2=Butter_W | verified-static (DCP) / unverified-peer | không |
+|| | `r32.lpf_slope` | u8 | mode-dependent (mode field +0x840 absent ⇒ ZAC label unknown) | verified-static (DCP) / unverified-peer | không |
 | r33 | 0x108 | `routing.lane[0..7]` | u8[8] | 0x00/0x64 (100) | unverified-data | không |
-| r34 | 0x110 | `r34.id` | u16 | 1..6 | unverified-data | không |
-| | | `r34.c56` | u16 | 56 | unverified-data | không |
-| | | `r34.c500` | u16 | 500 | unverified-data | không |
-| | | `r34.flag` | u8 | 1 | unverified-data | không |
-| | | `r34.pad` | u8 | 0 | unverified-data | không |
-| r35 | 0x118 | `r35.c420` | u16 | 420 (form B: 0) | unverified-data | không |
-| | | `r35.c56` | u16 | 56 (form B: 0) | unverified-data | không |
-| | | `r35.c500` | u16 | 500 (form B: 1) | unverified-data | không |
-| | | `r35.flag` | u8 | 0 | unverified-data | không |
-| | | `r35.dd` | u8 | 0/1 | unverified-data | không |
+| r34 | 0x110 | `r34.id` | u16 | 1..6 / DCP Threshold candidate (default 300) | unverified-data | không |
+|| | `r34.c56` | u16 | 56 / DCP Ratio candidate | unverified-data | không |
+|| | `r34.c500` | u16 | 500 / DCP At.Time candidate (default 100) | unverified-data | không |
+|| | `r34.flag` | u8 | 1 / DCP Re.Time candidate byte (default 1) | unverified-data | không |
+|| | `r34.pad` | u8 | 0 / padding | unverified-data | không |
+| r35 | 0x118 | `r35.c420` | u16 | 420 (form B: 0) / DCP Level candidate | unverified-data | không |
+|| | `r35.c56` | u16 | 56 (form B: 0) / DCP At.Time candidate | unverified-data | không |
+|| | `r35.c500` | u16 | 500 (form B: 1) / DCP Re.Time candidate unresolved | unverified-data | không |
+|| | `r35.flag` | u8 | 0 / DCP pad | unverified-data | không |
+|| | `r35.dd` | u8 | 0/1 (ZAC H8=1; DCP writer leaves 0) | unverified-data | không |
 | r36 | 0x120 | `r36.name` | char[8] | 7 space + NUL (template); 00 trong preset | unverified-data | không |
 
 Template Bank04 block0 (verified bytes): r31 `0100580200000006`, r32 `14000001204e0001`,
@@ -225,3 +225,39 @@ báo cáo liên quan: `usart1-command-map.md`, `globals-g0-g1-g2.md`,
   (`08006bc4:117`). Xem `i2c-audit-report.md`; parser cũ đã sửa (`i2c-analysis/parse_i2c.py`),
   decoder raw mới `i2caudit_decode.py`.
 - **Mock**: `dcp680-mock/` (PTY mock, `mock_pty_test.py` PASS; không chạm cổng thật).
+
+---
+
+## 10. Appendix — Task5 integration (DCP680 static → SDK/parameter-map)
+
+Nguồn: `dcp680-task5-report.md`; báo cáo tích hợp: `task5-integration-report.md`.
+DCP semantics là `verified-static` trên DCP680; ZAC vẫn `unverified-peer`/`unverified-data`.
+
+- **r31:** field id đổi `pad1/flag6/ver7` → `polarity` (byte1), `eq_on` (byte6),
+  `eq_preset` (byte7); alias cũ `r31.flag6→r31.eq_on`, `r31.ver7→r31.eq_preset`,
+  `r31.pad1→r31.polarity`. Byte1 POL `0=Pol+`, `1=Pol-`; byte6 EQ on/off;
+  byte7 preset index (ZAC `6` candidate, DCP default `0` writable). ZAC
+  `01 00 58 02 00 00 00 06` (byte6=0,byte7=6) khác DCP defaults
+  `01 00 58 02 00 00 01 00` (byte6=1,byte7=0).
+- **Time r31[4:6]:** `raw<100 → raw*0.1 ms`; `raw>=100 → (raw-100)+10.0 ms`;
+  99→9.9, 100→10.0, 101→11.0, 420→330.0; UI clamp `[0,960]` candidate; setter
+  không clamp; không có parser ms→raw.
+- **r32:** field id/JSON đổi `hpf_oct→hpf_slope`, `lpf_oct→lpf_slope`; enum DCP
+  type `0=Link_Ril/1=Bessel/2=Butter_W`, HPF slope `0=6dB/Oct/1=12dB/Oct`, LPF
+  slope mode-dependent (mode field `obj+0x840` không có trong record ⇒ ZAC label
+  không xác định). Sanitize `FUN_0043f870`: HPF<1000→1000; `lpf_freq < hpf_freq`
+  **strict** →20000; chỉ HPF slope 7→6; không clamp type/LPF slope 7/OFF; SDK
+  `dcp_sanitize_candidate()` không auto-apply.
+- **r34/r35:** thêm `dcp_semantics_candidate`/`dcp_evidence`/`mismatch`; giữ field
+  id cũ (`id`,`c56`,`c500`,`flag`,`pad`; `c420`,`c56`,`c500`,`flag`,`dd`) để
+  tương thích SDK. DCP r34 candidate `[Threshold,Ratio,At.Time,Re.Time]`
+  defaults `[300,56,100,1]`; r35 `[Level,At.Time,Re.Time]` + pad defaults
+  `[420,56,100,0]`; Level 420→12.0 dBu, At.Time 56→50 ms, Re.Time unresolved
+  (`0x4b4bc0`). ZAC r34 `[4,56,500,1,0]`, r35 `[420,56,500,0,1]` mismatch ⇒
+  **không map ZAC**; giữ unverified-data.
+- **Dialog 108 / Source / NoiseGate:** Source id 2063 handler `0x43a420` no-op,
+  no storage. NoiseGate 2059/2060 → `0x4d3d60` → InData `+0x1e7c` → 288B bank
+  block0 `+0x108` (`r33[0]`) only element 0; propagation unverified.
+- **Tests:** `python3 -m unittest discover tests` → 95 PASS (xem
+  `task5-integration-report.md`). Test 8 đổi sang `r31[1]` (byte1), gated
+  `enabled=false/requires_risk_review=true`; `r31[6]` là EQ on/off không dùng cho polarity.

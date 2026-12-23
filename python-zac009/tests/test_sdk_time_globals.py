@@ -3,7 +3,7 @@ import unittest
 from zac009_sdk import (ExperimentalGateError, G0Control, G1Control, G2Control, ValidationError,
                         cm_to_ms, decode_g0, decode_g1, decode_g2, decode_globals, decode_ms,
                         decode_time, encode_raw, encode_time, ms_to_cm, patch_g0, patch_g1,
-                        patch_g2)
+                        patch_g2, clamp_ui_raw_candidate, UI_MAX_RAW, MAX_UI_MS)
 from zac009_sdk.time_alignment import patch_r31_time
 
 R31_BASELINE = bytes.fromhex('0100580200000006')
@@ -14,12 +14,24 @@ G2 = bytes.fromhex('06 0c 0f 12 16 17 00 00')
 
 class TimeAlignmentTests(unittest.TestCase):
     def test_decode_boundaries(self):
-        for raw, ms in ((0, 0.0), (10, 1.0), (20, 2.0), (99, 9.9),
-                        (100, 10.0), (190, 100.0), (65535, 65445.0)):
+        for raw, ms in ((0, 0.0), (10, 1.0), (20, 2.0), (98, 9.8), (99, 9.9),
+                        (100, 10.0), (101, 11.0), (190, 100.0), (420, 330.0),
+                        (960, 870.0), (65535, 65445.0)):
             with self.subTest(raw=raw):
                 self.assertEqual(decode_ms(raw), ms)
         self.assertEqual(decode_ms(99), 9.9)
         self.assertEqual(decode_ms(100), 10.0)
+        self.assertEqual(decode_ms(101), 11.0)
+        self.assertEqual(decode_ms(420), 330.0)
+        self.assertEqual(UI_MAX_RAW, 960)
+        self.assertEqual(MAX_UI_MS, 870.0)
+        self.assertEqual(clamp_ui_raw_candidate(0), 0)
+        self.assertEqual(clamp_ui_raw_candidate(960), 960)
+        self.assertEqual(clamp_ui_raw_candidate(961), 960)
+        self.assertEqual(clamp_ui_raw_candidate(420), 420)
+        self.assertEqual(clamp_ui_raw_candidate(-1), 0)
+        with self.assertRaises(ValidationError):
+            clamp_ui_raw_candidate(True)
         with self.assertRaises(ValidationError):
             decode_ms(-1)
         with self.assertRaises(ValidationError):
@@ -29,7 +41,7 @@ class TimeAlignmentTests(unittest.TestCase):
 
     def test_encode_inverse(self):
         for ms, raw in ((0.0, 0), (0.1, 1), (1.0, 10), (2.0, 20), (9.9, 99),
-                        (10.0, 100), (100.0, 190)):
+                        (10.0, 100), (100.0, 190), (330.0, 420), (870.0, 960)):
             with self.subTest(ms=ms):
                 self.assertEqual(encode_raw(ms), raw)
                 self.assertEqual(decode_ms(encode_raw(ms)), ms)
@@ -57,6 +69,9 @@ class TimeAlignmentTests(unittest.TestCase):
         self.assertEqual(patch_r31_time(R31_BASELINE, 0), R31_BASELINE)
         self.assertEqual(patch_r31_time(R31_BASELINE, 10).hex(), '010058020a000006')
         self.assertEqual(patch_r31_time(R31_BASELINE, 20).hex(), '0100580214000006')
+        # No auto-clamp in the raw patch helper (UI clamp 960 is candidate only).
+        self.assertEqual(patch_r31_time(R31_BASELINE, 960).hex(), '01005802c0030006')
+        self.assertEqual(patch_r31_time(R31_BASELINE, 1000).hex(), '01005802e8030006')
         with self.assertRaises(ValidationError):
             patch_r31_time(R31_BASELINE, -1)
         with self.assertRaises(ValidationError):

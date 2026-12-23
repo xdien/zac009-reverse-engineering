@@ -201,3 +201,74 @@ getter, `0x4b2e29`). Object layout liên quan đã xác nhận ở constructor `
   tùy mode) — nhãn enum chính xác của r32 để **unverified**.
 - Range/clamp đã chứng minh: HPF freq ≥1000, LPF ≤20000 nếu HPF>LPF, slope ≤6.
 - Field chưa rõ nghĩa: r31 flags, r34, r35; range của gain/time/Q; vùng r09..r30.
+
+---
+
+## 12. Addendum sau Task5 (đính chính từ `dcp680-task5-report.md`)
+
+Phần §3/§4/§6/§7/§9 phía trên được giữ nguyên làm lịch sử; các đính chính sau
+thay thế chỗ mâu thuẫn. Nguồn: `dcp680-task5-report.md` (verified-static trên
+DCP680, không live-verify ZAC).
+
+### 12.1 r31 (`0x0F8`) — layout đầy đủ
+
+| Off | r31 byte | Kiểu | Field | DCP semantics | Evidence |
+|---|---:|---|---|---|---|
+| `0x0F8` | +0 | u8 | enable | On/Off: 1=`On`, 0=`OFF` | getter `0x4b1760`, setter `0x4afa30`, formatter `0x4b4750`; UI `0xbf4+ch` handler `0x4c4aa0` |
+| `0x0F9` | +1 | u8 | **polarity** | `0=Pol+`, `1=Pol-` | getter `0x4b17a0`, setter `0x4afa80`, formatter `0x4b4620`; UI `0xbfe+ch` handler `0x4c4e30` |
+| `0x0FA` | +2..3 | u16 | gain | `raw*0.1 - 60.0 dB` (candidate) | previous formatter `0x4b4510` |
+| `0x0FC` | +4..5 | u16 | time | `raw<100 → raw*0.1 ms`; `raw>=100 → (raw-100)+10.0 ms`; 99→9.9, 100→10.0, 101→11.0, 420→330.0; UI clamp `[0, 0x3c0]`=`[0,960]`; setter no clamp; no ms→raw parser | getter `0x4b1720`, setter `0x4af9d0`, formatter `0x4b4830`, UI `0x4f1cd0` |
+| `0x0FE` | +6 | u8 | **eq_on** | EQ on/off (1=On, 0=OFF); propagates 31 EQ band objects | getter `0x4afbb0`, setter `0x4afaf0` |
+| `0x0FF` | +7 | u8 | **eq_preset** | EQ preset index (0..; table `0x4afe70`); DCP default 0, writable; NOT a constant | getter `0x4b17e0`, setters `0x4afcc0`/`0x4afe20` |
+
+Đính chính: **byte6 KHÔNG phải polarity**; **polarity là byte1**. ZAC mode04
+`01 00 58 02 00 00 00 06` (byte6=0, byte7=6) khác DCP defaults
+`01 00 58 02 00 00 01 00` (byte6=1, byte7=0) ⇒ chỉ schema-similar candidate cho
+ZAC, ZAC vẫn unverified-peer.
+
+### 12.2 r32 (`0x100`) — enum + sanitize
+
+- Getter/setter: freq `0x4794b0`/path `0x479770`, type `0x478610` + setter
+  `0x479fe0`, slope `0x478650` + setter `0x479b80` (setter store 32-bit,
+  **không validate/clamp**).
+- Type enum `FUN_00477ee0`: `0=Link_Ril` (Linkwitz-Riley), `1=Bessel`,
+  `2=Butter_W` (Butterworth); khác → label rỗng.
+- HPF slope `FUN_00478080`: `0=6dB/Oct`, `1=12dB/Oct`; khác rỗng.
+- LPF slope `FUN_00478180` (mode field `obj+0x840`): mode0 `0..6 = 12/18/24/
+  30/36/42/48 dB/Oct`, `7=OFF`; mode1 `0/1 = 12/24 dB/Oct`; khác rỗng.
+  Field mode **không có trong record 8B** ⇒ không xác định nhãn LPF slope cho ZAC.
+- Sanitize `FUN_0043f870` (chỉ active channels): `hpf_freq<1000 → 1000`;
+  `if lpf_freq < hpf_freq` (**strict `<`**, không phải `<=`) → `lpf_freq=20000`;
+  **chỉ HPF slope `7→6`**; **không clamp type**, **không clamp LPF slope 7
+  (OFF hợp lệ)**, **không clamp LPF freq khi bằng HPF**.
+- SDK thêm `dcp_sanitize_candidate()` (pure helper, không auto-apply) và nhãn
+  `Link_Ril/Bessel/Butter_W`, `6dB/Oct`, `12dB/Oct`; LPF slope label `None`
+  (mode unknown). ZAC labels vẫn unverified-peer.
+
+### 12.3 r34/r35 (`0x110`/`0x118`) — dialog 108 mapping
+
+- r34 8B = `[u16 Threshold/Level][u16 Ratio][u16 At.Time][u16 Re.Time]`; DCP
+  defaults `[300,56,100,1]`; writer `0x4b41f0` (notify `0x22`); handlers
+  `0x43b8c0` (threshold, clamp ≤ r35 Level, obj `+0x1e76`, setter `0x4b0370`),
+  `0x43be40` (ratio, `+0x1e78`, `0x4b03f0`), `0x43c2e0` (`+0x1e7a`,
+  `0x4b0460(ctrl-50)`), `0x43c790` (byte `+0x1e7c`, `0x4b04d0`). **Không có
+  formatter/scale** cho r34; tên Threshold/Ratio/At.Time/Re.Time là **medium
+  confidence** (suy từ row layout + ratio chỉ có ở cột 4 giá trị + clamp
+  threshold≤Level).
+- r35 8B = `[u16 Level][u16 At.Time][u16 Re.Time][u16 pad]`; DCP defaults
+  `[420,56,100,0]`; writer `0x4b3f60`; handlers `0x43a500` (Level `+0x1e6e`,
+  `0x4b0540`), `0x43a910` (`+0x1e70`, `0x4b05c0`), `0x43ac80` (`+0x1e72`,
+  `0x4b0640(ctrl-50)`). Formatters: Level `0x4b4990` `raw*0.1 - 30.0 dBu`
+  (420→12.0 dBu); At.Time `0x4b4a80` `raw<7 → (raw+3)*0.1 ms`, `raw≥7 →
+  raw-6 ms` (56→50 ms); Re.Time `0x4b4bc0` raw 0..5 → `Atk*N`, >5 blank
+  (default 100 blank) ⇒ **mâu thuẫn nhãn Re.Time, unresolved**.
+- r34/r35 writers exist; **không tìm thấy reader 296-bank→object** (output-only
+  likely); consumer UI chỉ dialog 108 (medium confidence cho "no other").
+- Source control 2063 (`0x80f`) handler `0x43a420` **no-op**, không storage.
+  NoiseGate 2059/2060 handler `0x43a450` → `FUN_004d3d60` → InData `+0x1e7c`
+  → 288B bank block `+0x108` (`r33[0]`, block from `obj+0x1ea4`), chỉ phần tử
+  0; chưa rõ có propagate ra block khác. Không thuộc ZAC Bank04.
+- **ZAC mismatch:** r34 mode04 H8 `04 00 38 00 f4 01 01 00` = `[4,56,500,1,0]`
+  vs DCP `[300,56,100,1]`; r35 `a4 01 38 00 f4 01 00 01` = `[420,56,500,0,1]`
+  vs DCP `[420,56,100,0]`. Chỉ Level 420/56 khớp ⇒ **không map ZAC r34/r35 sang
+  Threshold/Ratio/At.Time/Re.Time**; giữ `unverified-data`.

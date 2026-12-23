@@ -142,47 +142,64 @@ _FIELD_DEFS = {
                  default=52, range=(0, 65535),
                  confidence=UNVERIFIED_DATA,
                  hypothesis='raw Q-like value; physical scale unverified for ZAC'),
-    # r31 at 0xF8
+    # r31 at 0xF8 — layout/semantics from DCP680 static (Task 5); ZAC unverified-peer
     'r31.enable': dict(offset=0, size=1, type='u8', unit=None, default=1,
-                       range=(0, 1), confidence=UNVERIFIED_DATA,
-                       hypothesis='enable/active per output candidate (1=on); DSP semantics unverified'),
-    'r31.pad1': dict(offset=1, size=1, type='u8', unit=None, default=0,
-                     confidence=UNVERIFIED_DATA, hypothesis='always 0x00 in observed samples; preserved'),
-    'r31.level': dict(offset=2, size=2, type='u16', unit='panel-level (raw/10 candidate)',
-                      default=600, range=(0, 65535),
-                      confidence=UNVERIFIED_PEER,
+                       range=(0, 1), confidence=UNVERIFIED_PEER,
+                       hypothesis='DCP680 Enable/On-Off (getter 0x4b1760, setter 0x4afa30, '
+                                  'formatter 0x4b4750: 1=On, 0=OFF; UI 0xbf4+ch -> 0x4c4aa0); '
+                                  'ZAC unverified-peer (schema candidate only)'),
+    'r31.polarity': dict(offset=1, size=1, type='u8', unit='enum 0=Pol+/1=Pol- candidate', default=0,
+                         range=(0, 1), confidence=UNVERIFIED_PEER,
+                         hypothesis='DCP680 POL polarity byte1 (getter 0x4b17a0, setter 0x4afa80, '
+                                    'formatter 0x4b4620: 0=Pol+, 1=Pol-; UI 0xbfe+ch -> 0x4c4e30); '
+                                    'NOT byte6. ZAC unverified-peer (observed byte1=0)'),
+    'r31.level': dict(offset=2, size=2, type='u16', unit='panel-level (raw/10 candidate)', default=600,
+                      range=(0, 65535), confidence=UNVERIFIED_PEER,
                       hypothesis='panel display = raw/10 (600 -> 60.0); '
-                                 'physical unit unverified-peer; DCP gain candidate raw*0.1-60 dB'),
-    'r31.time': dict(offset=4, size=2, type='u16', unit='raw (0.1 ms candidate)',
-                     default=0, range=(0, 65535),
-                     confidence=UNVERIFIED_PEER,
-                     hypothesis='DCP time formatter: raw<100 -> raw*0.1 ms; '
-                                'raw>=100 -> raw-90.0 ms; not live-verified for ZAC'),
-    'r31.flag6': dict(offset=6, size=1, type='u8', unit=None, default=0,
-                      range=(0, 1), confidence=UNVERIFIED_DATA,
-                      hypothesis='polarity candidate only; could be mute/filter/other flag'),
-    'r31.ver7': dict(offset=7, size=1, type='u8', unit=None, default=6,
-                     confidence=UNVERIFIED_DATA,
-                     hypothesis='constant 0x06 in all observed samples; meaning unknown'),
-    # r32 at 0x100
+                                 'DCP gain candidate raw*0.1-60 dB (getter 0x4b17?/formatter 0x4b4510); '
+                                 'ZAC physical unit unverified-peer'),
+    'r31.time': dict(offset=4, size=2, type='u16', unit='raw (0.1 ms candidate)', default=0,
+                     range=(0, 65535), confidence=UNVERIFIED_PEER,
+                     hypothesis='DCP680 time formatter 0x4b4830 verified-static: raw<100 -> raw*0.1 ms; '
+                                'raw>=100 -> (raw-100)+10.0 ms (raw-90); UI clamp [0,960] candidate; '
+                                'ZAC unverified-peer'),
+    'r31.eq_on': dict(offset=6, size=1, type='u8', unit='enum 0=OFF/1=On candidate', default=0,
+                      range=(0, 1), confidence=UNVERIFIED_PEER,
+                      hypothesis='DCP680 EQ on/off byte6 (getter 0x4afbb0, setter 0x4afaf0; propagates '
+                                 '31 EQ band objects). NOT polarity. ZAC unverified-peer'),
+    'r31.eq_preset': dict(offset=7, size=1, type='u8', unit='preset index candidate', default=6,
+                          confidence=UNVERIFIED_PEER,
+                          hypothesis='DCP680 EQ preset index byte7 (getter 0x4b17e0, setters 0x4afcc0/'
+                                     '0x4afe20, table 0x4afe70; DCP default 0, writable). ZAC observed 6 is '
+                                     'a candidate preset index, unverified-peer; not a constant'),
+    # r32 at 0x100 — DCP680 static enum/sanitize candidate; ZAC unverified-peer
     'r32.hpf_freq': dict(offset=0, size=2, type='u16', unit='Hz', default=20,
                          range=(1, 20000), confidence=UNVERIFIED_PEER,
-                         hypothesis='HPF cutoff Hz; DCP clamp >=1000 not proven for ZAC'),
-    'r32.hpf_type': dict(offset=2, size=1, type='u8', unit='enum 0..2 candidate', default=1,
+                         hypothesis='HPF cutoff Hz (DCP getter 0x4794b0); DCP sanitize 0x43f870 '
+                                    'HPF<1000 -> 1000 is DCP-only and NOT applied to ZAC'),
+    'r32.hpf_type': dict(offset=2, size=1, type='u8', unit='enum 0..2 candidate', default=0,
                          range=(0, 2), confidence=UNVERIFIED_PEER,
-                         hypothesis='DCP candidate 0=Linkwitz-Riley,1=Bessel,2=Butterworth; unverified-peer'),
-    'r32.hpf_slope': dict(offset=3, size=1, type='u8', unit='enum 0..6 candidate', default=1,
+                         hypothesis='DCP680 enum 0=Link_Ril (Linkwitz-Riley), 1=Bessel, 2=Butter_W '
+                                    '(Butterworth), formatter 0x477ee0; ZAC unverified-peer'),
+    'r32.hpf_slope': dict(offset=3, size=1, type='u8', unit='enum 0..1 candidate (HPF)', default=1,
                           range=(0, 6), confidence=UNVERIFIED_PEER,
-                          hypothesis='DCP slope enum; dB/oct mapping and clamp 7->6 unverified for ZAC'),
+                          hypothesis='DCP680 HPF slope formatter 0x478080: 0=6dB/Oct, 1=12dB/Oct; '
+                                     'sanitize 0x43f870 clamps HPF slope 7->6 only (DCP-only). '
+                                     'ZAC unverified-peer'),
     'r32.lpf_freq': dict(offset=4, size=2, type='u16', unit='Hz', default=20000,
                          range=(1, 20000), confidence=UNVERIFIED_PEER,
-                         hypothesis='LPF cutoff Hz; DCP clamp HPF>=LPF->20000 not proven for ZAC'),
+                         hypothesis='LPF cutoff Hz (DCP getter 0x4794b0); DCP sanitize sets 20000 if '
+                                    'lpf_freq < hpf_freq (strict <, not <=); DCP-only, not applied to ZAC'),
     'r32.lpf_type': dict(offset=6, size=1, type='u8', unit='enum 0..2 candidate', default=1,
                          range=(0, 2), confidence=UNVERIFIED_PEER,
-                         hypothesis='DCP candidate 0=Linkwitz-Riley,1=Bessel,2=Butterworth; unverified-peer'),
-    'r32.lpf_slope': dict(offset=7, size=1, type='u8', unit='enum 0..6 candidate', default=1,
-                          range=(0, 6), confidence=UNVERIFIED_PEER,
-                          hypothesis='DCP slope enum; dB/oct mapping and clamp 7->6 unverified for ZAC'),
+                         hypothesis='DCP680 enum 0=Link_Ril, 1=Bessel, 2=Butter_W (formatter 0x477ee0); '
+                                    'ZAC unverified-peer'),
+    'r32.lpf_slope': dict(offset=7, size=1, type='u8', unit='enum mode-dependent candidate (LPF)', default=1,
+                          range=(0, 7), confidence=UNVERIFIED_PEER,
+                          hypothesis='DCP680 LPF slope formatter 0x478180 depends on mode field obj+0x840 '
+                                     '(mode0: 0..6=12..48dB/Oct, 7=OFF; mode1: 0/1=12/24dB/Oct). Mode is not '
+                                     'in the 8-byte r32 record, so ZAC LPF slope label cannot be determined. '
+                                     'DCP sanitize does not clamp LPF slope 7 (OFF valid). ZAC unverified-peer'),
     # r33 at 0x108 (8 lanes per output block)
     'r33.lane': dict(offset=0, size=1, type='u8', unit='weight percent candidate',
                      default=0, range=(0, 100), confidence=UNVERIFIED_DATA,
@@ -246,8 +263,8 @@ _FIELD_DEFS = {
 
 _RECORD_FOR_FIELD = {
     'eq.freq': 'r00..r30', 'eq.gain': 'r00..r30', 'eq.q': 'r00..r30',
-    'r31.enable': 'r31', 'r31.pad1': 'r31', 'r31.level': 'r31',
-    'r31.time': 'r31', 'r31.flag6': 'r31', 'r31.ver7': 'r31',
+    'r31.enable': 'r31', 'r31.polarity': 'r31', 'r31.level': 'r31',
+    'r31.time': 'r31', 'r31.eq_on': 'r31', 'r31.eq_preset': 'r31',
     'r32.hpf_freq': 'r32', 'r32.hpf_type': 'r32', 'r32.hpf_slope': 'r32',
     'r32.lpf_freq': 'r32', 'r32.lpf_type': 'r32', 'r32.lpf_slope': 'r32',
     'r33.lane': 'r33',
@@ -259,6 +276,14 @@ _RECORD_FOR_FIELD = {
     'G1.level': 'G1', 'G1.unknown2': 'G1', 'G1.unknown3_4': 'G1', 'G1.unknown5': 'G1',
     'G1.gate': 'G1', 'G1.unknown7': 'G1',
     'G2.raw': 'G2',
+}
+
+
+_FIELD_ALIASES = {
+    # Deprecated Phase-2 names from before Task-5 r31 layout correction.
+    'r31.pad1': 'r31.polarity',
+    'r31.flag6': 'r31.eq_on',
+    'r31.ver7': 'r31.eq_preset',
 }
 
 
@@ -310,6 +335,7 @@ class ParameterMap:
 
     def meta(self, field_id):
         """Return a :class:`ParamMeta` for a field id."""
+        field_id = _FIELD_ALIASES.get(field_id, field_id)
         if field_id not in _FIELD_DEFS:
             raise KeyError(f'unknown parameter field: {field_id}')
         definition = _FIELD_DEFS[field_id]

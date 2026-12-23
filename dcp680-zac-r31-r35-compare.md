@@ -81,3 +81,60 @@ object không chép ở đây (chưa xác minh default class này). Layout write
 - ZAC Bank04 r34/r35 semantics vẫn `unverified-data`; DCP r34/r35 semantics cũng vậy.
 - Chưa chứng minh ZAC r32 byte+2/+3 = type/slope; chỉ có bằng chứng phía DCP.
 - DCP 288B r32 writer chưa xác định; default object của class 288B chưa xác minh.
+
+---
+
+## 5. Addendum Task-5 — schema vs semantic (DCP680 ↔ ZAC-009)
+
+Nguồn: `dcp680-task5-report.md` (static DCP680, offline). Không có live verify
+ZAC; mọi kết luận ZAC vẫn `unverified-peer`/`unverified-data`.
+
+### 5.1 r31 byte1/6/7 mismatch
+
+- DCP680 layout (Task-5 verified-static): `[0]=enable, [1]=POL polarity
+  (0=Pol+/1=Pol-, getter 0x4b17a0/setter 0x4afa80/formatter 0x4b4620),
+  [2:4]=gain, [4:6]=time (0x4b4830), [6]=EQ on/off (0x4afbb0/0x4afaf0),
+  [7]=EQ preset index (0x4b17e0/0x4afcc0/0x4afe20)]`.
+- DCP defaults: `01 00 58 02 00 00 01 00` (byte6=1, byte7=0).
+- ZAC mode02/04: `01 00 58 02 00 00 00 06` (byte1=0, byte6=0, byte7=6).
+- Byte0-5 schema-similar; **tail byte6/7 mismatch** (0/6 vs 1/0) ⇒ DCP semantics
+  (polarity byte1, EQ on/off byte6, preset index byte7) chỉ là **schema-similar
+  candidate** cho ZAC, chưa chứng minh ZAC. Đặc biệt: **byte6 không phải polarity**
+  trên DCP; ZAC byte7=6 là preset index candidate (không phải hằng số).
+- Time `r31[4:6]`: DCP formatter verified-static `raw<100 → raw*0.1 ms`;
+  `raw>=100 → (raw-100)+10.0 ms`; 99→9.9/100→10.0/101→11.0/420→330.0; UI clamp
+  `[0,960]` candidate; no ms→raw parser.
+
+### 5.2 r32 labels (DCP only)
+
+- Type: `0=Link_Ril`, `1=Bessel`, `2=Butter_W`; HPF slope: `0=6dB/Oct`,
+  `1=12dB/Oct`; LPF slope mode-dependent (`mode0 0..6=12..48dB/Oct, 7=OFF`;
+  `mode1 0/1=12/24dB/Oct`), mode `obj+0x840` không có trong record 8B ⇒
+  **không xác định nhãn LPF slope cho ZAC**.
+- Sanitize `FUN_0043f870` sửa lại: `lpf_freq < hpf_freq` **strict** → 20000
+  (không phải `<=`); chỉ **HPF slope 7→6**; không clamp type/LPF slope 7.
+- ZAC baseline `3c 00 00 01 80 3e 00 01` / template `14 00 00 01 20 4e 00 01`:
+  nếu áp DCP labels → type0=Link_Ril, HPF slope1=12dB/Oct; LPF slope không xác
+  định. Chỉ candidate; ZAC vẫn unverified-peer.
+
+### 5.3 r34/r35 values mismatch
+
+- DCP680 dialog 108 mapping (Task-5): r34 (4×u16 + byte) candidate
+  `[Threshold, Ratio, At.Time, Re.Time]` defaults `[300,56,100,1]` (no scale,
+  names medium confidence); r35 (3×u16 + pad) candidate `[Level, At.Time,
+  Re.Time]` defaults `[420,56,100,0]` (Level `raw*0.1-30 dBu`, 420→12.0 dBu;
+  At.Time 56→50 ms; Re.Time formatter `0x4b4bc0` unresolved).
+- ZAC mode04 H8: r34 `04 00 38 00 f4 01 01 00` = `[4,56,500,1,0]`; r35
+  `a4 01 38 00 f4 01 00 01` = `[420,56,500,0,1]`.
+- Mismatch: r34[0] 4 vs 300, r34[2] 500 vs 100; r35[2] 500 vs 100, r35[7] 1 vs 0.
+  Chỉ 56/420/1 khớp lẻ tẻ ⇒ **schema similarity only**; **không được map ZAC
+  r34/r35 sang Threshold/Ratio/At.Time/Re.Time**; giữ `unverified-data`/unverified.
+- Source id 2063 no-op/no storage; NoiseGate 2059/2060 → 288B bank block0
+  `+0x108` (`r33[0]`) only element 0 (không thuộc ZAC Bank04).
+
+### 5.4 Kết luận cập nhật
+
+- Semantic match đã chứng minh vẫn chỉ r36/r35 name string 8B.
+- DCP680 static cung cấp **candidate semantics/labels** cho r31/r32/r34/r35
+  nhưng mismatch ở ZAC values/tail ⇒ không nâng confidence ZAC.
+- Dynamic differential vẫn **not performed** (không Wine, không preset sample).

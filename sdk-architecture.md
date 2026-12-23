@@ -7,8 +7,10 @@ Không mở `/dev/hidraw*`, không UART/COM, không gửi lệnh tới amp thậ
 âm thanh của DSP**.
 
 > Trạng thái bằng chứng: layout block/record là **verified-static**; hầu hết
-> ngữ nghĩa âm thanh (gain dB, time ms, Q, lane routing, flag6, r34/r35) là
-> **unverified-peer** / **unverified-data**. SDK không nâng confidence.
+> ngữ nghĩa âm thanh (gain dB, time ms, Q, lane routing, r31 polarity/EQ,
+> r34/r35) là **unverified-peer** / **unverified-data**. Task-5 cung cấp
+> evidence **verified-static trên DCP680** (không phải ZAC); SDK không nâng
+> confidence cho ZAC.
 
 ---
 
@@ -48,10 +50,10 @@ sẵn; test quét source để đảm bảo không có đường mở thiết b�
 |---|---|---|
 | `metadata.py` | Load `parameter-map.json`; chuẩn hoá confidence; `ParamValue` raw/physical/display; `ParamMeta`; gate mặc định read-only | `ParameterMap`, `ParamMeta`, `ParamValue`, `normalize_confidence`, `require_write_permission`, `validate_range` |
 | `peq.py` | 31 band × 10 block, r00..r30 8 B | `decode_band`, `patch_record`, `patch_block`, `PEQBlock` (read/patch), `gain_raw_to_db` (hypothesis), `gain_db_to_raw` |
-| `output.py` | r31 enable/level/time/flag6/ver7 | `decode_output`, `patch_r31`, `OutputControl`, `OutputLevel` (raw/panel/display + gain dB candidate) |
+| `output.py` | r31 enable/polarity/level/time/eq_on/eq_preset | `decode_output`, `patch_r31`, `OutputControl` (`set_polarity`/`set_eq_on`/`set_eq_preset`; legacy `flag6`/`ver7` aliases), `OutputLevel`, `POLARITY_LABELS`, `EQ_ON_LABELS` |
 | `routing.py` | r33 8 lane × 10 output | `decode_r33`, `decode_lane`, `patch_r33`, `route_pattern`, `RoutingMatrix` (rows/set_lane/apply_to_bank) |
-| `crossover.py` | r32 HPF/LPF freq/type/slope | `decode_r32`, `patch_r32`, `CrossoverControl`, `TYPE_CANDIDATES` |
-| `time_alignment.py` | Hypothesis delay DCP | `decode_ms`, `encode_raw`, `decode_time`, `encode_time`, `ms_to_cm`, `cm_to_ms`, `patch_r31_time` |
+| `crossover.py` | r32 HPF/LPF freq/type/slope + DCP enum/sanitize candidates | `decode_r32`, `patch_r32`, `CrossoverControl`, `dcp_sanitize_candidate`, `type_label`, `hpf_slope_label`, `lpf_slope_label`, `TYPE_CANDIDATES`, `HPF_SLOPE_CANDIDATES`, `LPF_SLOPE_MODE0_CANDIDATES`, `LPF_SLOPE_MODE1_CANDIDATES` |
+| `time_alignment.py` | DCP680 time formula + UI clamp candidate | `decode_ms`, `encode_raw`, `decode_time`, `encode_time`, `ms_to_cm`, `cm_to_ms`, `patch_r31_time`, `clamp_ui_raw_candidate`, `UI_MAX_RAW`, `MAX_UI_MS` |
 | `globals.py` | G0/G1/G2 3×8 B | `decode_g0/g1/g2/globals`, `patch_g0/g1/g2`, `G0Control/G1Control/G2Control` |
 | `preset.py` | Backup/export/import/diff/rollback (pure) | `make_backup`, `write_backup`, `export_preset`, `import_preset`, `diff_banks`, `diff_records`, `diff_blocks`, `plan_rollback`, `restore_from_backup` |
 | `transport.py` | Transport abstraction | `DspTransport`, `ReportTransport`, `HidrawTransport` |
@@ -67,8 +69,19 @@ sẵn; test quét source để đảm bảo không có đường mở thiết b�
   `raw*0.1 − 60.0` (`confidence='unverified-peer'`, ZAC chưa live-verify).
 - `r31.level` raw 600 → `OutputLevel`: physical panel `60.0`, display `'60.0'`,
   thêm `gain_db_hypothesis=0.0` / `'0.0 dB'` (candidate).
-- `r31.time` raw 10 → `1.0 ms` theo DCP hypothesis `raw<100 → raw*0.1`;
-  raw≥100 → `raw−90.0`; `ms_to_cm` dùng 343 m/s @20 °C (hypothesis).
+- `r31.polarity` byte1 raw 0 → `'Pol+'`, raw 1 → `'Pol-'` (DCP static
+  `0x4b4620` candidate; ZAC unverified-peer). **Byte 6 is not polarity.**
+- `r31.eq_on` byte6 raw 0/1 → `'EQ Off'`/`'EQ On'`; `r31.eq_preset` byte7 →
+  preset index candidate (ZAC observed 6; DCP default 0 writable).
+- `r31.time` raw 10 → `1.0 ms` theo DCP formatter verified-static
+  `raw<100 → raw*0.1`; `raw≥100 → (raw−100)+10.0 = raw−90`; 99→9.9,
+  100→10.0, 101→11.0, 420→330.0; UI clamp `[0,960]` candidate
+  (`clamp_ui_raw_candidate`, `UI_MAX_RAW=960`), setter không clamp, không có
+  parser ms→raw. `ms_to_cm` dùng 343 m/s @20 °C (hypothesis).
+- `r32` type: `0=Link_Ril`, `1=Bessel`, `2=Butter_W`; HPF slope `0=6dB/Oct`,
+  `1=12dB/Oct`; LPF slope mode-dependent but mode `obj+0x840` absent from the
+  8-byte record ⇒ physical label `None` / `display='... mode unknown'`.
+  All labels remain `unverified-peer` for ZAC.
 - `r33` lane raw 0x64 → physical `100.0`, display `'100%'` (candidate).
 
 Mọi `ParamMeta` có `confidence` ∈ `{verified-static, verified-dynamic-offline,
@@ -89,6 +102,14 @@ nào được tạo vì không chạy dynamic.
 - Không có API write Bank03; `diagnostic_read_bank03_raw` trả metadata
   `audio_control=False`, `excluded_from_default_pipeline=True`,
   `confidence='unverified-data'`, evidence, không được dùng trong pipeline mặc định.
+- **DCP sanitize candidate** (`dcp_sanitize_candidate(record)`): pure helper
+  (8B r32 hoặc 296B block) áp `hpf_freq<1000→1000`, `lpf_freq < hpf_freq`
+  (strict) → `20000`, chỉ HPF slope `7→6`; **không** clamp type/LPF slope 7
+  (OFF valid), **không auto-apply** trong `patch_r32`/`CrossoverControl`.
+- **r34/r35**: chỉ decode/metadata `unverified-data`; `parameter-map.json` thêm
+  `dcp_semantics_candidate`/`dcp_evidence`/`mismatch` (DCP labels medium
+  confidence, no scale) nhưng ZAC values khác DCP defaults ⇒ không map ZAC
+  r34/r35 sang Threshold/Ratio/Level/At.Time/Re.Time.
 
 ---
 
@@ -216,12 +237,19 @@ Layer cũng reject trước khi gửi. SDK không thử/khai thác bug firmware.
 
 ## 7. Giới hạn chưa xác minh (không được nâng confidence)
 
-- Đơn vị/nghĩa gain r31/r32/r00..r30, time r31[4:6], Q, flag6 POL, r34/r35,
-  lane L/R của r33: hypothesis DCP/static hoặc data-based; chưa có firmware peer
-  hay capture DSP.
-- Route matrix 8×10 semantics, mixing weight %, polarity flag, delay
-  ms/cm, clamp HPF≥1000: chưa chứng minh cho ZAC; SDK không áp clamp DCP trừ khi
-  software sanity range (freq 1..20000, type 0..2, slope 0..6).
+- Đơn vị/nghĩa gain r31/r32/r00..r30, time r31[4:6], Q, r31 polarity/eq_on/
+  eq_preset, r34/r35, lane L/R của r33: DCP-static candidate hoặc data-based;
+  chưa có firmware peer hay capture DSP cho ZAC.
+- Route matrix 8×10 semantics, mixing weight %, polarity semantics (byte1),
+  delay ms/cm, clamp HPF≥1000 / strict lpf<hpf / HPF slope 7→6: chưa chứng minh
+  cho ZAC; SDK không áp clamp DCP trừ khi software sanity range (freq 1..20000,
+  type 0..2, HPF slope 0..6, LPF slope 0..7) hoặc caller gọi helper sanitize
+  tường minh.
+- r34/r35 DCP labels/semantics (Threshold/Ratio/At.Time/Re.Time, Level/At.Time,
+  Level dBu, At.Time ms) chỉ là candidate trên DCP680; Re.Time formatter
+  `0x4b4bc0` còn mâu thuẫn; ZAC values mismatch DCP defaults.
+- Source control id 2063 (no-op, no storage), NoiseGate block0 +0x108 only,
+  no ms→raw parser, no Wine/preset sample/dynamic differential.
 - EEPROM layout/persist, active slot/name side effects, async flush timing: chưa
   đo; chỉ mô phỏng.
 - Bank03 layout/labels: `unverified-data`; chỉ diagnostic read.
