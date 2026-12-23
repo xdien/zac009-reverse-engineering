@@ -1,0 +1,48 @@
+{
+  "status": "READY_FOR_G1_MEASUREMENT",
+  "test": "TEST-009 G1 stage G1",
+  "stage": "G1",
+  "stamp_utc": "20261223T142626Z",
+  "version": "MLPH-EV1.03",
+  "raw_target": 60,
+  "g0_g1_g2_before": {
+    "02": "04 00 03 00 00 00 00 00",
+    "05": "42 00 19 00 00 32 01 00",
+    "06": "06 0C 0F 12 16 17 00 00"
+  },
+  "g0_g1_g2_after": {
+    "02": "04 00 03 00 00 00 00 00",
+    "05": "3C 00 19 00 00 32 01 00",
+    "06": "06 0C 0F 12 16 17 00 00"
+  },
+  "bank04_block7_sha256_before": "e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d",
+  "bank04_block7_sha256_after": "e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d",
+  "bank04_block7_unchanged": true,
+  "raw_before": 66,
+  "raw_after": 60,
+  "g1_before": "42 00 19 00 00 32 01 00",
+  "g1_after": "3C 00 19 00 00 32 01 00",
+  "g1_expected": "3C 00 19 00 00 32 01 00",
+  "g1_exact": true,
+  "g1_diffs": [
+    {
+      "offset": 0,
+      "before": "0x42",
+      "after": "0x3C"
+    }
+  ],
+  "g1_other_bytes_unchanged": true,
+  "g0_unchanged": true,
+  "g2_unchanged": true,
+  "block7_unchanged": true,
+  "tx_frame": "77 77 77 EE A1 01 00 09 05 00 00 00 08 00 3C 00 19 00 00 32 01 00 B2 AA",
+  "tx_report_64": "77 77 77 EE A1 01 00 09 05 00 00 00 08 00 3C 00 19 00 00 32 01 00 B2 AA 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "ack": {
+    "type": "0x51 ACK",
+    "ack_frame_16b": "77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA",
+    "ack_xor": "0x5c",
+    "ack_echo": "01 00 09 05 00 00 00",
+    "padding_zero": true
+  },
+  "ack_report_64": "77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+}

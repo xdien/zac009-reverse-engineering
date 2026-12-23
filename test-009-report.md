@@ -1,0 +1,18 @@
+# TEST-009 — G1 Master Volume report (in progress)
+
+## G0 baseline — raw 66
+
+- Artifacts: `test-009-G0-20261223T142325Z`.
+- Read-only; no write sent.
+- G0 `04 00 03 00 00 00 00 00`, G1 `42 00 19 00 00 32 01 00`, G2 `06 0C 0F 12 16 17 00 00`.
+- Bank04 block7 SHA `e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d`.
+- User RMS at H8: **536 mV** (Vpp chưa cung cấp).
+
+## G1 — raw 60
+
+- Artifacts: `test-009-G1-20261223T142626Z`.
+- Pre-state G1 `42 00 19 00 00 32 01 00`; post-state `3C 00 19 00 00 32 01 00`.
+- TX: `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 3C 00 19 00 00 32 01 00 B2 AA`.
+- ACK: `77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA` (echo `01 00 09 05 00 00 00`, XOR `0x5C`, padding zero).
+- Diff: only `G1[0]: 0x42 -> 0x3C`; G1 other bytes unchanged; G0, G2 unchanged; Bank04 block7 SHA unchanged.
+- Status: `READY_FOR_G1_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 60.
