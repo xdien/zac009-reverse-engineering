@@ -172,22 +172,28 @@ FIELD_EVIDENCE = {
         'preserved byte-for-byte by RMW'),
     'master_volume': (
         VERIFIED_RUNTIME,
-        'TEST-009 on H8: G1[0..1] u16 LE raw 66 -> 0 dB, 60 -> -5.92 dB, 54 -> -12.04 dB, '
-        '48 -> -17.68 dB (about -1 dB per raw step, deviation <= 0.09 dB); raw 66 is the '
-        'reference; whole range and effect on all outputs UNKNOWN'),
+        'TEST-009 on H8: G1[0..1] u16 LE, reference raw 66 = 0 dB; measured 60 -> -5.92 dB, '
+        '54 -> -12.04 dB, 48 -> -17.68 dB; raw - 66 is an approximation (absolute deviation '
+        '0.00 / +0.08 / -0.04 / +0.32 dB at raw 66 / 60 / 54 / 48; per-step slope deviation '
+        '<= 0.06 dB/step); whole range, raw < 48, raw > 66 and effect on all outputs UNKNOWN'),
     'crossover.hpf_freq': (
         VERIFIED_RUNTIME,
-        'TEST-002 on H8: r32+0..1 HPF frequency in Hz (raw 1000 -> sub-only output, '
-        'restore byte-exact); only 60 Hz and 1000 Hz tested'),
+        'TEST-002 on H8: r32+0..1 HPF frequency in Hz (write 60 -> 1000 Hz read back '
+        'byte-exact at 0x100..0x101; restored to 60 Hz byte-exact in TEST-004 step 1); '
+        'user-reported TEST-003 baseline at HPF 1000 Hz shows 250/500 Hz at the 160 mV '
+        'noise floor vs 275/329 mV at 1000/2000 Hz; only 60 Hz and 1000 Hz tested'),
     'crossover.lpf_freq': (
         VERIFIED_RUNTIME,
-        'TEST-001 on H8: r32+4..5 LPF frequency in Hz (raw 16000 -> 100, restore '
-        'byte-exact); only 16000 Hz class tested in this run'),
+        'TEST-001 on H8: r32+4..5 LPF frequency in Hz (raw 16000 -> 100 read back at '
+        '0x104..0x105, user-reported bass-only output, restore byte-exact; only 16000 Hz '
+        'and 100 Hz tested)'),
     'crossover.hpf_filter_code': (
         INFERRED,
-        'TEST-003 on H8: r32+3 is a consumed filter-code field (0x01 -> 0x03 gave a '
-        'steeper transition, ~7.5 dB at 750 Hz); nominal dB/oct, filter family and '
-        'order UNKNOWN; preserved byte-for-byte by RMW'),
+        'TEST-003 on H8 (r32+3 0x01 -> 0x03 with HPF 1000 Hz, readback diff 0x103 only): '
+        'user-reported follow-up in the TEST-004 handoff (2026-12-23T11:33Z, not in the '
+        'committed test-003-report) reports a steeper transition, ~7.5 dB lower at 750 Hz '
+        'after noise-floor estimation; nominal dB/oct, filter family and order UNKNOWN; '
+        'preserved byte-for-byte by RMW'),
     'crossover.hpf_type_code': (
         UNKNOWN,
         'r32+2: DCP680 type enum candidate only; not consumed/proven on ZAC; '
@@ -248,6 +254,14 @@ FIELD_EVIDENCE = {
         VERIFIED_STATIC,
         'G0[2] flags byte (not a fixed config value): bit0 set after restore, bit1 '
         'mirrors DSP peer status (status & 0x30) in the USART2 IRQ'),
+    'globals.g0_unknown': (
+        UNKNOWN,
+        'G0[1], G0[3], G0[4..7]: no verified meaning or MCU consumer; preserved '
+        'byte-for-byte by RMW and never written by core v0.1'),
+    'globals.g1_unknown': (
+        UNKNOWN,
+        'G1[2], G1[3..4], G1[5], G1[7]: no verified meaning or MCU consumer; preserved '
+        'byte-for-byte by RMW and never written by core v0.1'),
     'globals.g1_gate': (
         VERIFIED_STATIC,
         'G1[6] gate byte: while 0 the USART2 serializer forces G1 byte0 to 0 (mute); '
@@ -491,12 +505,15 @@ def _decode_master_volume(g1):
         'verified_window': {
             'raw_min': G1_MASTER_VOLUME_RAW_MIN, 'raw_max': G1_MASTER_VOLUME_RAW_MAX,
             'output': 'H8 only', 'test': 'TEST-009',
-            'step_note': 'about -1 dB per raw step, deviation <= 0.09 dB over the measured band only',
+            'step_note': ('per-step slope about -1 dB/raw, deviation <= 0.06 dB/step; '
+                          'absolute deviation from raw - 66 is up to 0.32 dB at raw 48 '
+                          'over the 4 measured points only'),
         },
         'in_verified_window': in_window,
         **_ev('master_volume'),
         'note': ('whole-range law, raw < 48, raw > 66 and whether all outputs follow are '
-                 'UNKNOWN (bench stopped at the 26 mV noise floor; measurements at H8 only)'),
+                 'UNKNOWN (raw 42 was written but not measured; bench stopped at the 26 mV '
+                 'noise floor; measurements at H8 only)'),
     }
 
 
@@ -507,24 +524,24 @@ def _decode_globals(raw24):
         'G0': {
             'raw_hex': g0.hex(),
             'source_or_mode_byte': {'raw': g0[0], 'label': 'UNKNOWN', **_ev('source.g0_0')},
-            'unknown1': g0[1],
+            'unknown1': {'raw': g0[1], **_ev('globals.g0_unknown')},
             'flags': {
                 'raw': g0[2],
                 'boot_ready_bit0': bool(g0[2] & 0x01),
                 'peer_status_bit1': bool(g0[2] & 0x02),
                 **_ev('source.g0_flags'),
             },
-            'field3': g0[3],
-            'reserved4_7_hex': g0[4:8].hex(),
+            'field3': {'raw': g0[3], **_ev('globals.g0_unknown')},
+            'reserved4_7_hex': {'hex': g0[4:8].hex(), **_ev('globals.g0_unknown')},
         },
         'G1': {
             'raw_hex': g1.hex(),
             'master_volume': _decode_master_volume(g1),
-            'unknown2': g1[2],
-            'unknown3_4_hex': g1[3:5].hex(),
-            'unknown5': g1[5],
+            'unknown2': {'raw': g1[2], **_ev('globals.g1_unknown')},
+            'unknown3_4_hex': {'hex': g1[3:5].hex(), **_ev('globals.g1_unknown')},
+            'unknown5': {'raw': g1[5], **_ev('globals.g1_unknown')},
             'gate': {'raw': g1[6], 'open': g1[6] != 0, **_ev('globals.g1_gate')},
-            'unknown7': g1[7],
+            'unknown7': {'raw': g1[7], **_ev('globals.g1_unknown')},
         },
         'G2': {'raw_hex': g2.hex(), **_ev('globals.g2')},
     }
@@ -541,7 +558,8 @@ def _decode_source_status(g0):
             'peer_status_bit1': bool(g0[2] & 0x02),
             **_ev('source.g0_flags'),
         },
-        'unknown_bytes': {'byte1': g0[1], 'byte3': g0[3], 'reserved4_7_hex': g0[4:8].hex()},
+        'unknown_bytes': {'byte1': g0[1], 'byte3': g0[3], 'reserved4_7_hex': g0[4:8].hex(),
+                          **_ev('globals.g0_unknown')},
         'read_only': True,
         'switch_api': False,
         'note': ('read-only in core v0.1: no source-switching API for unverified source values; '
@@ -796,9 +814,13 @@ class Channel:
             new_record = patch_record(new_record, field, raw)
         note = (f'PEQ band {index} patch {[f for f, _ in patches]}; '
                 'unknown bytes +6..7 preserved byte-for-byte; bandwidth scaling INFERRED')
+        field_evidence = {'freq': 'eq.freq', 'gain': 'eq.gain', 'q': 'eq.bandwidth'}
+        basis = ' | '.join(
+            f'{field}: {FIELD_EVIDENCE[field_evidence[field]][1]}'
+            for field, _ in patches)
         result = self._plan_and_write(
             index, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
-            note=note, evidence=INFERRED, basis=FIELD_EVIDENCE['eq.gain'][1])
+            note=note, evidence=INFERRED, basis=basis)
         result['band'] = index
         result['patched_fields'] = [field for field, _ in patches]
         return result

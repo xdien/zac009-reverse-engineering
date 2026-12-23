@@ -349,6 +349,23 @@ class CliBackupRollbackTests(CliTestBase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn('SHA-256 does not match', proc.stderr)
 
+    def test_rollback_rejects_version_mismatch_without_writing(self):
+        bkdir = self.tmp / 'version'
+        bkdir.mkdir()
+        backup = self.run_json([*self.mock, 'backup', str(bkdir)])
+        bin_path = Path(backup['files']['bin'])
+        man_path = Path(backup['files']['manifest'])
+        manifest = json.loads(man_path.read_text())
+        manifest['metadata']['version_hex'] = b'MLPH-EV9.99'.hex()
+        manifest['metadata']['version_ascii'] = 'MLPH-EV9.99'
+        man_path.write_text(json.dumps(manifest))
+        log = self.new_log('version-mismatch.jsonl')
+        proc = self.run_cli([*self.mut_mock, '--mock-log', str(log),
+                             'rollback', str(bin_path), '--apply', '--confirm'])
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn('does not match live device version', proc.stderr)
+        self.assertEqual(self.write_requests(log), [])
+
 
 if __name__ == '__main__':
     unittest.main()

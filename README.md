@@ -5,12 +5,43 @@ This repository contains tools, analysis, and reports for reverse engineering th
 ## Project Structure
 
 - `python-zac009/` - Python library for ZAC-009 communication and analysis
+  - `zac009/` - Core SDK v0.1 high-level `ZAC009` facade + CLI (`python3 -m zac009`)
+  - `zac009_sdk/` - parameter codecs, SafetyLayer, MockDsp, preset helpers
+  - `docs/` - protocol reference, experimental evidence summary, field evidence
+    matrix, test report, Input Source backlog
+  - `examples/` - offline mock examples (no hardware opened)
 - `report/` - Static firmware analysis reports and decompiled code
 - `verified-run/` - Reproducible analysis runs with evidence
 - `i2c-analysis/` - I²C bus capture analysis
 - `factory-reset-analysis/` - Factory reset command investigation
 - `global-diagnostics/` - Global parameter diagnostics
 - `h3-diagnosis/` - H3 output diagnosis
+
+## Core SDK v0.1
+
+Offline-first high-level API + CLI over the existing `python-zac009` packages:
+
+```python
+from zac009 import ZAC009
+
+with ZAC009.mock() as dsp:          # in-memory mock; never opens hardware
+    print(dsp.status())
+    ch = dsp.channel(8)             # public H8 -> internal Bank04 block 7
+    print(ch.get_gain())
+    ch.set_gain(-6.0)               # dry-run default: planned diff only
+```
+
+Key documents:
+
+- `python-zac009/README.md` - usage, indexing, safety rules, CLI
+- `python-zac009/docs/protocol-reference.md` - updated protocol reference
+- `python-zac009/docs/experimental-evidence-summary.md` - TEST-001..TEST-008A + Master Volume
+- `python-zac009/docs/field-evidence-matrix.md` - VERIFIED/INFERRED/UNKNOWN field matrix
+- `python-zac009/docs/test-report.md` - offline test report
+- `python-zac009/docs/input-source-backlog.md` - read-only Input Source backlog
+- `python-zac009/examples/` - runnable offline examples
+
+Offline test suite: `cd python-zac009 && python3 -m unittest discover tests`.
 
 ## Key Files
 

@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from zac009 import ProtocolError
@@ -300,6 +301,20 @@ class SafetyLayerTests(unittest.TestCase):
         self.assertTrue(result['diff_zero'])
         self.assertEqual(bytes(device.bank04), BANK_MODE4)
         self.assertFalse(result['persisted_verified'])
+
+    def test_rollback_rejects_backup_version_mismatch_without_writing(self):
+        device = self.baseline_device()
+        transport = MockTransport(device)
+        layer = SafetyLayer(transport, experimental=True, risk_acknowledged=True)
+        backup = layer.backup()
+        device.bank04[0] ^= 0x01
+        transport.reset_session()
+        layer = SafetyLayer(transport, experimental=True, risk_acknowledged=True)
+        wrong = replace(backup, version=b'MLPH-EV9.99')
+        with self.assertRaises(BackupMismatchError):
+            layer.rollback(wrong)
+        self.assertEqual(a1_sent(transport), [])
+        self.assertEqual(device.bank04[0], BANK_MODE4[0] ^ 0x01)
 
     def test_diagnostic_bank03_raw_is_excluded_from_audio_control(self):
         device = self.baseline_device()

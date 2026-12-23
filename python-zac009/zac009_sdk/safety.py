@@ -384,7 +384,11 @@ class SafetyLayer:
         if self._recovery_required:
             raise RecoveryRequiredError('RECOVERY_REQUIRED; see recovery_plan()')
         verify_backup_integrity(backup)
-        self.read_version()
+        live_version = self.read_version()
+        if live_version != backup.version:
+            raise BackupMismatchError(
+                f'backup firmware version {backup.version!r} does not match live device '
+                f'version {live_version!r}')
         block_list = list(range(BLOCK_COUNT)) if blocks is None else list(blocks)
         for b in block_list:
             if type(b) is not int or not 0 <= b < BLOCK_COUNT:

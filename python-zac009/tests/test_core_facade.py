@@ -177,6 +177,20 @@ class ReadSurfaceTests(unittest.TestCase):
         self.assertEqual(gv['G0']['flags']['raw'], 1)
         self.assertIs(gv['G0']['flags']['boot_ready_bit0'], True)
         self.assertEqual(gv['G0']['flags']['evidence'], VERIFIED_STATIC)
+        self.assertEqual(gv['G0']['unknown1']['raw'], 0)
+        self.assertEqual(gv['G0']['unknown1']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G0']['field3']['raw'], 0)
+        self.assertEqual(gv['G0']['field3']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G0']['reserved4_7_hex']['hex'], '00000000')
+        self.assertEqual(gv['G0']['reserved4_7_hex']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G1']['unknown2']['raw'], 25)
+        self.assertEqual(gv['G1']['unknown2']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G1']['unknown3_4_hex']['hex'], '0000')
+        self.assertEqual(gv['G1']['unknown3_4_hex']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G1']['unknown5']['raw'], 50)
+        self.assertEqual(gv['G1']['unknown5']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G1']['unknown7']['raw'], 0)
+        self.assertEqual(gv['G1']['unknown7']['evidence'], UNKNOWN)
         self.assertEqual(gv['G1']['gate']['raw'], 1)
         self.assertIs(gv['G1']['gate']['open'], True)
         self.assertEqual(gv['G2']['evidence'], UNKNOWN)
@@ -199,6 +213,7 @@ class ReadSurfaceTests(unittest.TestCase):
         self.assertIs(quick['read_only'], True)
         self.assertIs(quick['switch_api'], False)
         self.assertEqual(quick['unknown_bytes']['reserved4_7_hex'], '00000000')
+        self.assertEqual(quick['unknown_bytes']['evidence'], UNKNOWN)
         self.assertTrue(quick['pending_hardware_validation'])
         for forbidden in ('set', 'write', 'switch'):
             self.assertFalse(hasattr(src, forbidden))
@@ -219,6 +234,9 @@ class ReadSurfaceTests(unittest.TestCase):
         self.assertEqual(mv['verified_window']['raw_min'], 48)
         self.assertEqual(mv['verified_window']['raw_max'], 66)
         self.assertEqual(mv['verified_window']['test'], 'TEST-009')
+        self.assertIn('0.06 dB/step', mv['verified_window']['step_note'])
+        self.assertIn('0.32 dB', mv['verified_window']['step_note'])
+        self.assertIn('per-step slope', mv['basis'])
 
         at_ref = ZAC009.mock(bank04=CRAFTED_BANK, globals_raw=bytes.fromhex(
             '0400010000000000' '4200190000320100' '060c0f1216170000'))
@@ -429,6 +447,24 @@ class DryRunTests(unittest.TestCase):
         self.assertEqual(plan['patched_fields'], ['gain'])
         self.assertEqual(self.spy.write_calls, [])
         self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
+
+    def test_set_eq_basis_matches_the_patched_fields(self):
+        freq = self.ch.set_eq(19, freq_hz=2500)
+        self.assertEqual(freq['patched_fields'], ['freq'])
+        self.assertTrue(freq['basis'].startswith('freq: '))
+        self.assertIn(FIELD_EVIDENCE['eq.freq'][1], freq['basis'])
+        self.assertNotIn(FIELD_EVIDENCE['eq.gain'][1], freq['basis'])
+
+        bw = self.ch.set_eq(19, bandwidth_oct=1.12)
+        self.assertEqual(bw['patched_fields'], ['q'])
+        self.assertTrue(bw['basis'].startswith('q: '))
+        self.assertIn(FIELD_EVIDENCE['eq.bandwidth'][1], bw['basis'])
+
+        both = self.ch.set_eq(19, freq_hz=2500, gain_db=-3.0)
+        self.assertEqual(both['patched_fields'], ['freq', 'gain'])
+        self.assertIn('freq: ' + FIELD_EVIDENCE['eq.freq'][1], both['basis'])
+        self.assertIn('gain: ' + FIELD_EVIDENCE['eq.gain'][1], both['basis'])
+        self.assertNotIn(FIELD_EVIDENCE['eq.bandwidth'][1], both['basis'])
 
     def test_dry_run_works_with_closed_write_gates(self):
         dsp = ZAC009.mock(bank04=CRAFTED_BANK)

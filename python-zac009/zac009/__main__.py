@@ -538,6 +538,11 @@ def _rollback_command(args, holder):
         blocks.sort()
     with _open_dsp(args, holder, allow_writes=apply) as dsp:
         live = dsp.backup(label='rollback-dry-run')
+        if snapshot.version != live.version:
+            raise _CliError(
+                f'backup firmware version {snapshot.version.decode("ascii", "replace")!r} '
+                f'does not match live device version '
+                f'{live.version.decode("ascii", "replace")!r}; refused, no write frame sent', 1)
         selected = blocks if blocks is not None else list(range(BLOCK_COUNT))
         plan = []
         for block in selected:
