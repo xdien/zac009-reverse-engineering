@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Logs
+*.log
+
+# Backups and exports
+backup-*/
+export-*/
+preset-mode*/
+
+# Tools (binaries)
+tool/
+
+# Input firmware (binary)
+input/flash_64k.bin
+input/flash_128k.bin
+
+# Ghidra project
+ghidra-project/
+*.rep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Handoff docs (internal use only)
+*-handoff.md
