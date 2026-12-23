@@ -1,0 +1,1036 @@
+"""Spec-facing ZAC009 Core SDK v0.1 facade (lazy, offline-first).
+
+This module is the single public entry point for the high-level ZAC-009
+surface required by the Core SDK v0.1 spec.  It composes the existing
+``zac009`` (frame/client) and ``zac009_sdk`` (codecs, SafetyLayer, preset)
+packages and never modifies their legacy metadata/confidence values.
+
+Import contract
+---------------
+``zac009_sdk`` imports ``zac009`` (one-way: ``zac009_sdk`` -> ``zac009``).
+This module therefore lives behind the lazy ``__getattr__`` in
+``zac009/__init__.py``: a plain ``import zac009`` does not import
+``zac009_sdk``, and ``zac009/client.py`` never imports this module.
+
+Public API (evaluated offline with ``ZAC009.mock()``)
+-----------------------------------------------------
+    from zac009 import ZAC009
+
+    with ZAC009.mock() as dsp:          # in-memory MockDsp; no hardware I/O
+        dsp.version                     # 'MLPH-EV1.03' (A2/09/04 verified)
+        dsp.info()
+        dsp.status()
+        dsp.read_globals()
+        dsp.read_globals_raw()
+        dsp.master_volume()             # G1[0..1], TEST-009 window raw 48..66
+        dsp.backup()                    # BackupSnapshot (read-only)
+
+        ch = dsp.channel(8)             # public H1..H10 / 1..10 -> block 0..9
+        ch.channel_id                   # 'H8'
+        ch.block                        # 7  (internal 0..9)
+        ch.read()
+        ch.get_enabled()
+        ch.get_gain()
+        ch.get_crossover()
+        ch.get_routing()
+        ch.get_eq(19)                   # EQ band 0..30
+        ch.set_enabled(False)           # dry-run by default: no write frame
+        ch.set_gain(-6.0)
+        ch.set_crossover(hpf_hz=60, lpf_hz=16000)
+        ch.set_routing([0, 2])
+        ch.set_eq(19, gain_db=-3.0)
+
+        dsp.source.read_raw()           # 8 raw G0 bytes (A2/09/02)
+        dsp.source.get_status()         # source label is UNKNOWN (read-only)
+
+Indexing convention (single normalization point)
+------------------------------------------------
+public   : channel 1..10 or 'H1'..'H10'   -> internal Bank04 block 0..9 (n-1)
+           (so public 10 is H10 -> block 9; public 8 is H8 -> block 7)
+rejected : 0, 11+, 'H0', 'H11', bools, floats, non-int/str;
+           internal block index 10 (and >= 10) is rejected everywhere
+internal : routing lane 0..7, EQ band/record 0..30, record 0..36
+
+``normalize_channel`` is the only converter between the public channel
+number and the internal block index; the CLI and the Python path must both
+go through it.
+
+Write safety
+------------
+Every mutating method is a read-modify-write of the freshly read 8-byte
+record: only the target field bytes change, every other byte (polarity,
+time alignment, EQ on/preset, filter codes, EQ pad +6..7, r34..r36) is
+copied from the current record.  Writes are:
+
+  * dry-run by default (``dry_run=True`` returns the planned byte diff and
+    never calls ``SafetyLayer.write_record``);
+  * real only with ``dry_run=False`` AND ``confirm=True`` AND the
+    ``SafetyLayer`` Experimental Mode gates (``experimental=True`` and
+    ``risk_acknowledged=True`` on the ``ZAC009`` instance);
+  * validated before serialization (strict 8-byte payload, verified runtime
+    windows only, ``validate_write_target``: group 4 / block 0..9 / slot 0,
+    ``validate_payload_policy``: r33 only ``0x00``/``0x64``);
+  * checked by SafetyLayer backup + baseline assert + readback + byte diff;
+  * ``persisted_verified`` stays ``False``: slot 0 may flush to EEPROM
+    asynchronously, so RAM readback does not prove persistence.
+
+No factory-reset, firmware-update, mode-switch or source-switch path exists
+in this module.  Evidence levels are the spec vocabulary
+(VERIFIED_STATIC / VERIFIED_RUNTIME / INFERRED / UNKNOWN) and never upgrade
+a legacy ``zac009_sdk`` label.
+"""
+import math
+
+from .client import APP_VERSION
+from zac009_sdk.errors import (ExperimentalGateError, SafetyViolation, TransportError,
+                               ValidationError)
+from zac009_sdk.output import R31_OFFSET, R31_RECORD, patch_r31
+from zac009_sdk.crossover import R32_OFFSET, R32_RECORD, patch_r32
+from zac009_sdk.routing import LANES, R33_OFFSET, R33_RECORD, WEIGHT_FULL
+from zac009_sdk.peq import NUM_BANDS, patch_record
+from zac009_sdk.preset import sha256
+from zac009_sdk.safety import (SafetyLayer, validate_payload_policy,
+                               validate_write_target)
+
+CORE_VERSION = '0.1'
+
+BANK04_GROUP = 4
+BLOCK_COUNT = 10
+BLOCK_SIZE = 296
+RECORD_SIZE = 8
+RECORDS_PER_BLOCK = 37  # 0..36 (0x00..0x24)
+GLOBALS_SIZE = 24       # G0 + G1 + G2
+EQ_BANDS = NUM_BANDS    # 31 PEQ bands, EQ records 0..30
+
+R31_GAIN_REFERENCE_RAW = 600
+# TEST-006 (H8, raw 480..600, deviation < 0.1 dB): the only verified gain window.
+R31_GAIN_RAW_MIN = 480
+R31_GAIN_RAW_MAX = 600
+
+# TEST-009 (G1[0..1] on H8, raw 48..66, raw 66 = 0 dB reference).
+G1_MASTER_VOLUME_RAW_MIN = 48
+G1_MASTER_VOLUME_RAW_MAX = 66
+G1_MASTER_VOLUME_REFERENCE_RAW = 66
+
+R32_FREQ_MIN = 1
+R32_FREQ_MAX = 20000
+
+R33_LANE_ON = WEIGHT_FULL          # 0x64
+R33_LANE_OFF = 0x00
+R33_VERIFIED_LANE_VALUES = (R33_LANE_OFF, R33_LANE_ON)
+
+EQ_FREQ_MIN = 1
+EQ_FREQ_MAX = 20000
+EQ_GAIN_RAW_MIN = 0
+EQ_GAIN_RAW_MAX = 1200            # metadata sanity range for the 0.1 dB gain word
+EQ_BANDWIDTH_RAW_MIN = 1          # 0.01 octave
+EQ_BANDWIDTH_RAW_MAX = 1000       # 10.0 octaves
+
+PERSISTENCE_NOTE = (
+    'slot=0 writes may be flushed to EEPROM asynchronously by the firmware; '
+    'the write is NOT RAM-only, and a RAM readback does not prove persistence. '
+    'Power loss before the EEPROM flush may lose the change.')
+
+# ---------------------------------------------------------------------------
+# Evidence vocabulary (spec section 2) and curated field matrix.
+# It never upgrades a legacy zac009_sdk label: legacy untouched fields stay
+# unverified-peer / unverified-data; a field is labelled with spec vocabulary
+# only where firmware static analysis or a hardware test (TEST-001..009)
+# backs the exact listed condition/limit.
+# ---------------------------------------------------------------------------
+VERIFIED_STATIC = 'VERIFIED_STATIC'
+VERIFIED_RUNTIME = 'VERIFIED_RUNTIME'
+INFERRED = 'INFERRED'
+UNKNOWN = 'UNKNOWN'
+EVIDENCE_LEVELS = (VERIFIED_STATIC, VERIFIED_RUNTIME, INFERRED, UNKNOWN)
+
+FIELD_EVIDENCE = {
+    'output.enable': (
+        VERIFIED_RUNTIME,
+        'TEST-008A M1/M2 on H8: r31+0 0x00 -> output silent, 0x01 -> audio restored; '
+        'values other than 0x00/0x01 and other outputs UNKNOWN'),
+    'output.gain': (
+        VERIFIED_RUNTIME,
+        'TEST-006 on H8: r31+2..3 u16 LE, gain_db = (raw - 600) / 10, raw 480..600 '
+        'measured deviation < 0.1 dB, raw 600 = 0 dB reference; raw > 600, raw < 480 '
+        'and other outputs UNKNOWN'),
+    'output.polarity': (
+        UNKNOWN,
+        'r31+1: DCP680 peer POL label only; ZAC firmware has no consumer/proof; '
+        'preserved byte-for-byte by RMW'),
+    'output.time_alignment': (
+        UNKNOWN,
+        'r31+4..5: DCP680 peer time formatter only; ZAC semantics unverified; '
+        'preserved byte-for-byte by RMW'),
+    'output.eq_on': (
+        UNKNOWN,
+        'r31+6: DCP680 peer EQ on/off label; ZAC semantics unverified; '
+        'preserved byte-for-byte by RMW'),
+    'output.eq_preset': (
+        UNKNOWN,
+        'r31+7: DCP680 peer EQ preset index candidate; ZAC observed 0x06 unverified; '
+        'preserved byte-for-byte by RMW'),
+    'master_volume': (
+        VERIFIED_RUNTIME,
+        'TEST-009 on H8: G1[0..1] u16 LE raw 66 -> 0 dB, 60 -> -5.92 dB, 54 -> -12.04 dB, '
+        '48 -> -17.68 dB (about -1 dB per raw step, deviation <= 0.09 dB); raw 66 is the '
+        'reference; whole range and effect on all outputs UNKNOWN'),
+    'crossover.hpf_freq': (
+        VERIFIED_RUNTIME,
+        'TEST-002 on H8: r32+0..1 HPF frequency in Hz (raw 1000 -> sub-only output, '
+        'restore byte-exact); only 60 Hz and 1000 Hz tested'),
+    'crossover.lpf_freq': (
+        VERIFIED_RUNTIME,
+        'TEST-001 on H8: r32+4..5 LPF frequency in Hz (raw 16000 -> 100, restore '
+        'byte-exact); only 16000 Hz class tested in this run'),
+    'crossover.hpf_filter_code': (
+        INFERRED,
+        'TEST-003 on H8: r32+3 is a consumed filter-code field (0x01 -> 0x03 gave a '
+        'steeper transition, ~7.5 dB at 750 Hz); nominal dB/oct, filter family and '
+        'order UNKNOWN; preserved byte-for-byte by RMW'),
+    'crossover.hpf_type_code': (
+        UNKNOWN,
+        'r32+2: DCP680 type enum candidate only; not consumed/proven on ZAC; '
+        'preserved byte-for-byte by RMW'),
+    'crossover.lpf_type_code': (
+        UNKNOWN,
+        'r32+6: DCP680 type enum candidate only; not consumed/proven on ZAC; '
+        'preserved byte-for-byte by RMW'),
+    'crossover.lpf_filter_code': (
+        UNKNOWN,
+        'r32+7: DCP680 mode-dependent slope enum; the mode selector is not in the '
+        '8-byte record; preserved byte-for-byte by RMW'),
+    'routing.lanes': (
+        VERIFIED_RUNTIME,
+        'TEST-004/TEST-005 on H8: r33 8 lanes written with 0x00/0x64, record-confined '
+        'readback diff, baseline SHA restored (TEST-005 T5); only 0x00/0x64 are '
+        'conservative API values'),
+    'routing.lane_semantics': (
+        INFERRED,
+        'mode 0x04 listening: H1/H3 Left, H2/H4/H10 Right, H5..H8 both, H9 sub band; '
+        '4 co-phased lanes ~+12 dB (TEST-005); not independently measured'),
+    'eq.freq': (
+        INFERRED,
+        'TEST-007 E2 surgical readback diff: r19+0..1 is the frequency word '
+        '(raw 1600 -> 2500); Hz unit and ISO 1/3-octave ladder are data-based '
+        'observations in every block/mode'),
+    'eq.gain': (
+        INFERRED,
+        'r00..r30+2..3 u16 LE; offset confirmed by TEST-007 readback diff; '
+        'raw*0.1-60 dB formula is peer-derived (template/default raw 600); band gain '
+        'scale not bench-measured'),
+    'eq.bandwidth': (
+        INFERRED,
+        'r00..r30+4..5; raw = round(bandwidth_octave * 100) is strong-but-not-exact; '
+        'u16 word confirmed by TEST-007 E3/E4 (0x9C/0x9D moved); baseline r19 raw 112'),
+    'eq.unknown_pad': (
+        UNKNOWN,
+        'r00..r30+6..7 unknown; preserved byte-for-byte by RMW'),
+    'r34': (
+        UNKNOWN,
+        'r34 opaque at the MCU (no consumer/clamp/scale); peer candidate names only; '
+        'preserved byte-for-byte by RMW'),
+    'r35': (
+        UNKNOWN,
+        'r35 opaque at the MCU (no consumer/clamp/scale); peer candidate names only; '
+        'preserved byte-for-byte by RMW'),
+    'r36': (
+        UNKNOWN,
+        'r36 8-byte name string candidate (zero in observed exports); preserved '
+        'byte-for-byte by RMW'),
+    'source.g0_0': (
+        UNKNOWN,
+        'G0[0] is the leading Input Source / mode candidate: factory default 0x04 in '
+        'app_restore_settings (VERIFIED_STATIC), observed 0x02 with Bluetooth connected '
+        'and 0x04 with Bluetooth off on one bench unit; the official source value table '
+        'is UNKNOWN - do not name 0x02/0x04 as Bluetooth/RCA'),
+    'source.g0_flags': (
+        VERIFIED_STATIC,
+        'G0[2] flags byte (not a fixed config value): bit0 set after restore, bit1 '
+        'mirrors DSP peer status (status & 0x30) in the USART2 IRQ'),
+    'globals.g1_gate': (
+        VERIFIED_STATIC,
+        'G1[6] gate byte: while 0 the USART2 serializer forces G1 byte0 to 0 (mute); '
+        'never write it'),
+    'globals.g2': (
+        UNKNOWN,
+        'G2 has no MCU consumer; 8 bytes are data-based only'),
+}
+
+
+def evidence_of(field):
+    """Return ``{'field', 'level', 'basis'}`` for a field in FIELD_EVIDENCE."""
+    try:
+        level, basis = FIELD_EVIDENCE[field]
+    except KeyError as exc:
+        raise ValidationError(f'unknown evidence field: {field!r}') from exc
+    return {'field': field, 'level': level, 'basis': basis}
+
+
+def _ev(field):
+    level, basis = FIELD_EVIDENCE[field]
+    return {'evidence': level, 'basis': basis}
+
+
+# ---------------------------------------------------------------------------
+# Normalization (single choke point for public -> internal indices)
+# ---------------------------------------------------------------------------
+def normalize_channel(index):
+    """Translate public channel index to ``(internal_block, channel_id)``.
+
+    Public form is ``1..10`` or ``'H1'..'H10'`` (case-insensitive) -> internal
+    Bank04 block ``0..9`` (``n - 1``).  ``0``, ``10`` as an internal block,
+    ``11+``, ``'H0'``, ``'H11'``, bools and floats are rejected.
+    """
+    if isinstance(index, bool):
+        raise ValidationError('channel index must be 1..10 or "H1".."H10", not bool')
+    if isinstance(index, int):
+        number = index
+    elif isinstance(index, str):
+        text = index.strip().upper()
+        if text.startswith('H'):
+            text = text[1:]
+        if not (text.isascii() and text.isdigit()):
+            raise ValidationError(
+                f'channel index {index!r} is not a public channel id (1..10 or "H1".."H10")')
+        number = int(text)
+    else:
+        raise ValidationError(
+            f'channel index must be 1..10 or "H1".."H10", got {type(index).__name__}')
+    if not 1 <= number <= 10:
+        raise ValidationError(
+            f'channel index {index!r} outside public range H1..H10 (1..10); '
+            'internal block index 0..9 is not a public channel id and block >= 10 is rejected')
+    return number - 1, f'H{number}'
+
+
+def normalize_lanes(lanes):
+    """Validate a routing lane set (lane indices 0..7) and return a sorted tuple."""
+    if lanes is None or isinstance(lanes, (str, bytes, bytearray, dict)):
+        raise ValidationError('lanes must be an iterable of lane indices 0..7 (e.g. [0, 2])')
+    try:
+        items = list(lanes)
+    except TypeError as exc:
+        raise ValidationError('lanes must be an iterable of lane indices 0..7') from exc
+    out = []
+    for lane in items:
+        if isinstance(lane, bool) or not isinstance(lane, int) or not 0 <= lane < LANES:
+            raise ValidationError(f'route lane {lane!r} outside 0..7')
+        if lane in out:
+            raise ValidationError(f'duplicate route lane {lane}')
+        out.append(lane)
+    return tuple(sorted(out))
+
+
+def _require_number(value, name):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(f'{name} must be a number, got {type(value).__name__}')
+    if isinstance(value, float) and not math.isfinite(value):
+        raise ValidationError(f'{name} must be finite, got {value!r}')
+    return value
+
+
+def _require_int_hz(value, name, low, high):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(f'{name} must be an integer frequency in Hz, got {type(value).__name__}')
+    if not low <= value <= high:
+        raise ValidationError(f'{name} = {value} Hz outside {low}..{high} Hz')
+    return value
+
+
+def raw_to_gain_db(raw):
+    """TEST-006 output gain law: ``gain_db = (raw - 600) / 10`` (raw 480..600)."""
+    return round((raw - R31_GAIN_REFERENCE_RAW) / 10.0, 2)
+
+
+def gain_db_to_raw(gain_db):
+    """Encode output gain dB to the verified raw window (480..600, i.e. 0..-12 dB)."""
+    _require_number(gain_db, 'gain_db')
+    raw = int(round(R31_GAIN_REFERENCE_RAW + gain_db * 10.0))
+    if not R31_GAIN_RAW_MIN <= raw <= R31_GAIN_RAW_MAX:
+        raise ValidationError(
+            f'output gain {gain_db} dB -> raw {raw} outside the verified runtime window '
+            f'raw {R31_GAIN_RAW_MIN}..{R31_GAIN_RAW_MAX} (-12.0..0.0 dB, TEST-006 on H8); '
+            'out-of-window values are UNVERIFIED and rejected by core v0.1')
+    return raw
+
+
+def eq_gain_db_to_raw(gain_db):
+    """PEQ band gain codec: ``raw = round(600 + gain_db * 10)`` (INFERRED scaling)."""
+    _require_number(gain_db, 'gain_db')
+    raw = int(round(600.0 + gain_db * 10.0))
+    if not EQ_GAIN_RAW_MIN <= raw <= EQ_GAIN_RAW_MAX:
+        raise ValidationError(
+            f'PEQ gain {gain_db} dB -> raw {raw} outside {EQ_GAIN_RAW_MIN}..{EQ_GAIN_RAW_MAX}')
+    return raw
+
+
+def bandwidth_oct_to_raw(bandwidth_oct):
+    """PEQ bandwidth codec candidate: ``raw = round(bandwidth_octave * 100)``."""
+    _require_number(bandwidth_oct, 'bandwidth_oct')
+    raw = int(round(bandwidth_oct * 100.0))
+    if not EQ_BANDWIDTH_RAW_MIN <= raw <= EQ_BANDWIDTH_RAW_MAX:
+        raise ValidationError(
+            f'bandwidth {bandwidth_oct} oct -> raw {raw} outside software sanity range '
+            f'{EQ_BANDWIDTH_RAW_MIN}..{EQ_BANDWIDTH_RAW_MAX} '
+            f'({EQ_BANDWIDTH_RAW_MIN / 100.0}..{EQ_BANDWIDTH_RAW_MAX / 100.0} oct); '
+            'bandwidth scaling is INFERRED strong-but-not-exact')
+    return raw
+
+
+def _eq_band_index(band):
+    if isinstance(band, bool) or not isinstance(band, int) or not 0 <= band < EQ_BANDS:
+        raise ValidationError(f'EQ band {band!r} outside 0..30')
+    return band
+
+
+def _u16(data, offset):
+    return int.from_bytes(data[offset:offset + 2], 'little')
+
+
+# ---------------------------------------------------------------------------
+# Spec-facing decoders (pure functions over raw bytes)
+# ---------------------------------------------------------------------------
+def _decode_enabled(r31):
+    raw = r31[0]
+    enabled = True if raw == 1 else False if raw == 0 else None
+    return {'raw': raw, 'enabled': enabled, **_ev('output.enable'),
+            'note': 'only 0x00/0x01 verified on H8 (TEST-008A); other values UNKNOWN'}
+
+
+def _decode_gain(r31):
+    raw = _u16(r31, 2)
+    in_window = R31_GAIN_RAW_MIN <= raw <= R31_GAIN_RAW_MAX
+    return {
+        'raw': raw,
+        'gain_db': raw_to_gain_db(raw),
+        'gain_db_formula': '(raw - 600) / 10',
+        'reference_raw': R31_GAIN_REFERENCE_RAW,
+        'verified_window': {
+            'raw_min': R31_GAIN_RAW_MIN, 'raw_max': R31_GAIN_RAW_MAX,
+            'gain_db_min': -12.0, 'gain_db_max': 0.0, 'output': 'H8 only',
+            'test': 'TEST-006',
+        },
+        'in_verified_window': in_window,
+        **_ev('output.gain'),
+        'note': 'raw > 600, raw < 480 and other outputs are UNKNOWN',
+    }
+
+
+def _decode_crossover(r32):
+    hpf = _u16(r32, 0)
+    lpf = _u16(r32, 4)
+
+    def freq(raw, field):
+        return {'raw': raw, 'hz': raw, 'unit': 'Hz', **_ev(field),
+                'note': 'field order + Hz unit bench-verified on H8 only; finite set of values tested'}
+
+    return {
+        'record_hex': r32.hex(),
+        'hpf_freq': freq(hpf, 'crossover.hpf_freq'),
+        'lpf_freq': freq(lpf, 'crossover.lpf_freq'),
+        'hpf_type_code': {'raw': r32[2], 'label': None, **_ev('crossover.hpf_type_code')},
+        'hpf_filter_code': {'raw': r32[3], 'label': None, **_ev('crossover.hpf_filter_code')},
+        'lpf_type_code': {'raw': r32[6], 'label': None, **_ev('crossover.lpf_type_code')},
+        'lpf_filter_code': {'raw': r32[7], 'label': None, **_ev('crossover.lpf_filter_code')},
+        'no_slope_db_claim': True,
+        'filter_code_bytes_preserved_by_rmw': True,
+    }
+
+
+def _decode_routing(r33):
+    lanes = list(r33)
+    return {
+        'record_hex': r33.hex(),
+        'lanes': lanes,
+        'active_lanes': [i for i, value in enumerate(lanes) if value == R33_LANE_ON],
+        'off_lanes': [i for i, value in enumerate(lanes) if value == R33_LANE_OFF],
+        'outside_verified_values': [
+            {'lane': i, 'raw': value} for i, value in enumerate(lanes)
+            if value not in R33_VERIFIED_LANE_VALUES],
+        'verified_values': {'off': R33_LANE_OFF, 'on': R33_LANE_ON},
+        **_ev('routing.lanes'),
+        'lane_semantics': _ev('routing.lane_semantics'),
+    }
+
+
+def _decode_eq_band(record, index):
+    freq_raw = _u16(record, 0)
+    gain_raw = _u16(record, 2)
+    bw_raw = _u16(record, 4)
+    return {
+        'band': index,
+        'record_hex': record.hex(),
+        'freq': {'raw': freq_raw, 'hz_candidate': freq_raw, **_ev('eq.freq')},
+        'gain': {
+            'raw': gain_raw,
+            'gain_db_candidate': round(gain_raw * 0.1 - 60.0, 2),
+            'gain_db_formula_candidate': 'raw * 0.1 - 60.0',
+            **_ev('eq.gain'),
+        },
+        'bandwidth': {
+            'raw': bw_raw,
+            'octaves_candidate': round(bw_raw / 100.0, 2),
+            'octaves_formula_candidate': 'round(bandwidth_octave * 100)',
+            **_ev('eq.bandwidth'),
+        },
+        'reserved_hex': record[6:8].hex(),
+        'reserved': _ev('eq.unknown_pad'),
+    }
+
+
+def _decode_master_volume(g1):
+    raw = _u16(g1, 0)
+    in_window = G1_MASTER_VOLUME_RAW_MIN <= raw <= G1_MASTER_VOLUME_RAW_MAX
+    return {
+        'raw': raw,
+        'gain_db': raw - G1_MASTER_VOLUME_REFERENCE_RAW,
+        'gain_db_formula': 'raw - 66',
+        'reference_raw': G1_MASTER_VOLUME_REFERENCE_RAW,
+        'reference_gain_db': 0.0,
+        'verified_window': {
+            'raw_min': G1_MASTER_VOLUME_RAW_MIN, 'raw_max': G1_MASTER_VOLUME_RAW_MAX,
+            'output': 'H8 only', 'test': 'TEST-009',
+            'step_note': 'about -1 dB per raw step, deviation <= 0.09 dB over the measured band only',
+        },
+        'in_verified_window': in_window,
+        **_ev('master_volume'),
+        'note': ('whole-range law, raw < 48, raw > 66 and whether all outputs follow are '
+                 'UNKNOWN (bench stopped at the 26 mV noise floor; measurements at H8 only)'),
+    }
+
+
+def _decode_globals(raw24):
+    g0, g1, g2 = raw24[0:8], raw24[8:16], raw24[16:24]
+    return {
+        'raw_hex': raw24.hex(),
+        'G0': {
+            'raw_hex': g0.hex(),
+            'source_or_mode_byte': {'raw': g0[0], 'label': 'UNKNOWN', **_ev('source.g0_0')},
+            'unknown1': g0[1],
+            'flags': {
+                'raw': g0[2],
+                'boot_ready_bit0': bool(g0[2] & 0x01),
+                'peer_status_bit1': bool(g0[2] & 0x02),
+                **_ev('source.g0_flags'),
+            },
+            'field3': g0[3],
+            'reserved4_7_hex': g0[4:8].hex(),
+        },
+        'G1': {
+            'raw_hex': g1.hex(),
+            'master_volume': _decode_master_volume(g1),
+            'unknown2': g1[2],
+            'unknown3_4_hex': g1[3:5].hex(),
+            'unknown5': g1[5],
+            'gate': {'raw': g1[6], 'open': g1[6] != 0, **_ev('globals.g1_gate')},
+            'unknown7': g1[7],
+        },
+        'G2': {'raw_hex': g2.hex(), **_ev('globals.g2')},
+    }
+
+
+def _decode_source_status(g0):
+    return {
+        'raw_hex': g0.hex(),
+        'source_byte': {'raw': g0[0], 'label': 'UNKNOWN', 'name': None,
+                        **_ev('source.g0_0')},
+        'flags': {
+            'raw': g0[2],
+            'boot_ready_bit0': bool(g0[2] & 0x01),
+            'peer_status_bit1': bool(g0[2] & 0x02),
+            **_ev('source.g0_flags'),
+        },
+        'unknown_bytes': {'byte1': g0[1], 'byte3': g0[3], 'reserved4_7_hex': g0[4:8].hex()},
+        'read_only': True,
+        'switch_api': False,
+        'note': ('read-only in core v0.1: no source-switching API for unverified source values; '
+                 '0x02/0x04 are bench observations, never official source names'),
+        'pending_hardware_validation': [
+            'map every G0[0] value to a physical input (RCA / Bluetooth / other)',
+            'capture the USART2 frame sent to the peer DSP on a source change',
+            'confirm the G0[0] <-> Bank 03 relationship',
+            'confirm any source priority / auto-switch mechanism',
+        ],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Facade objects
+# ---------------------------------------------------------------------------
+class SourceAccess:
+    """Read-only Input Source accessor (``dsp.source``).
+
+    Only ``read_raw()`` and ``get_status()`` exist: source switching is not
+    verified for any value, so no write/switch path is exposed.
+    """
+
+    def __init__(self, dsp):
+        self._dsp = dsp
+
+    def read_raw(self):
+        """Return the raw 8-byte G0 global block (A2/09/02). Read-only."""
+        return self._dsp.read_globals_raw()[0:8]
+
+    def get_status(self):
+        """Return the decoded G0 source view; the source label is always UNKNOWN."""
+        return _decode_source_status(self.read_raw())
+
+    def __repr__(self):
+        return f'SourceAccess(dsp={self._dsp!r})'
+
+
+class Channel:
+    """High-level per-output facade bound to one internal Bank04 block (0..9)."""
+
+    def __init__(self, dsp, index):
+        if not isinstance(dsp, ZAC009):
+            raise ValidationError('Channel must be created by ZAC009.channel(...)')
+        block, channel_id = normalize_channel(index)
+        self._dsp = dsp
+        self.block = block
+        self.channel_id = channel_id
+        self.number = block + 1
+
+    # -- read helpers ----------------------------------------------------
+    def _read_block(self):
+        return self._dsp._read_block(self.block)
+
+    def read(self):
+        """Decode the current Bank04 block into spec-facing dicts (read-only)."""
+        block = self._read_block()
+        r31 = block[R31_OFFSET:R31_OFFSET + RECORD_SIZE]
+        r32 = block[R32_OFFSET:R32_OFFSET + RECORD_SIZE]
+        r33 = block[R33_OFFSET:R33_OFFSET + RECORD_SIZE]
+        return {
+            'channel': self.channel_id,
+            'block': self.block,
+            'block_size': len(block),
+            'block_sha256': sha256(block),
+            'enabled': _decode_enabled(r31),
+            'gain': _decode_gain(r31),
+            'crossover': _decode_crossover(r32),
+            'routing': _decode_routing(r33),
+            'record_hex': {
+                'r31': r31.hex(), 'r32': r32.hex(), 'r33': r33.hex(),
+                'r34': block[0x110:0x118].hex(), 'r35': block[0x118:0x120].hex(),
+                'r36': block[0x120:0x128].hex(),
+            },
+        }
+
+    def get_enabled(self):
+        block = self._read_block()
+        return _decode_enabled(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
+
+    def get_gain(self):
+        block = self._read_block()
+        return _decode_gain(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
+
+    def get_crossover(self):
+        block = self._read_block()
+        return _decode_crossover(block[R32_OFFSET:R32_OFFSET + RECORD_SIZE])
+
+    def get_routing(self):
+        block = self._read_block()
+        return _decode_routing(block[R33_OFFSET:R33_OFFSET + RECORD_SIZE])
+
+    def get_eq(self, band):
+        index = _eq_band_index(band)
+        block = self._read_block()
+        record = block[index * RECORD_SIZE:(index + 1) * RECORD_SIZE]
+        return _decode_eq_band(record, index)
+
+    # -- write machinery (RMW + dry-run + safety gates) -------------------
+    def _plan_and_write(self, record_index, new_record, *, dry_run, confirm, note,
+                        evidence, basis, old_block=None):
+        """Validate, build the byte diff and only then (maybe) call SafetyLayer.
+
+        The ``dry_run`` branch returns before ``SafetyLayer.write_record`` is
+        ever referenced, so a dry run is structurally incapable of writing.
+        """
+        new_record = bytes(new_record)
+        if len(new_record) != RECORD_SIZE:
+            raise ValidationError(f'record payload must be exactly {RECORD_SIZE} bytes, '
+                                  f'got {len(new_record)}')
+        # Validate target + value policy BEFORE any I/O.
+        validate_write_target(BANK04_GROUP, self.block, record_index, new_record)
+        validate_payload_policy(record_index, new_record)
+
+        block = self._read_block() if old_block is None else bytes(old_block)
+        if len(block) != BLOCK_SIZE:
+            raise ValidationError(f'expected a {BLOCK_SIZE}-byte Bank04 block, got {len(block)}')
+        start = record_index * RECORD_SIZE
+        old_record = block[start:start + RECORD_SIZE]
+        diff = [
+            {'offset': start + i, 'record': record_index, 'record_offset': i,
+             'old': f'{old:02x}', 'new': f'{new:02x}'}
+            for i, (old, new) in enumerate(zip(old_record, new_record)) if old != new
+        ]
+        base = {
+            'channel': self.channel_id,
+            'block': self.block,
+            'record': record_index,
+            'old_record_hex': old_record.hex(),
+            'new_record_hex': new_record.hex(),
+            'diff': diff,
+            'changed_bytes': len(diff),
+            'block_sha256_before': sha256(block),
+            'evidence': evidence,
+            'basis': basis,
+            'note': note,
+            'persisted_verified': False,
+            'persistence_note': PERSISTENCE_NOTE,
+        }
+        if dry_run:
+            return {**base, 'dry_run': True, 'written': False, 'status': 'dry_run'}
+        if confirm is not True:
+            raise SafetyViolation(
+                'real write requires dry_run=False AND confirm=True (CLI: explicit --apply '
+                '+ confirmation); no write frame was sent')
+        result = self._dsp._safety.write_record(
+            block=self.block, record=record_index, payload=new_record,
+            expected_old_record=old_record, note=note or 'zac009.core write')
+        out = dict(result)
+        out.update({
+            'dry_run': False,
+            'written': True,
+            'channel': self.channel_id,
+            'record_diff': diff,
+            'changed_bytes': len(diff),
+            'evidence': evidence,
+            'basis': basis,
+        })
+        return out
+
+    def set_enabled(self, enabled, *, dry_run=True, confirm=False):
+        """Set r31+0 output enable/mute: True -> 0x01 enabled, False -> 0x00 muted."""
+        if not isinstance(enabled, bool):
+            raise ValidationError(
+                'set_enabled expects a bool: True -> 0x01 (enabled), False -> 0x00 (muted/disabled)')
+        block = self._read_block()
+        old_record = block[R31_OFFSET:R31_OFFSET + RECORD_SIZE]
+        new_record = patch_r31(old_record, 'enable', int(enabled))
+        result = self._plan_and_write(
+            R31_RECORD, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
+            note=f'r31+0 output enable -> {int(enabled)} (TEST-008A)',
+            evidence=VERIFIED_RUNTIME, basis=FIELD_EVIDENCE['output.enable'][1])
+        result['enabled'] = enabled
+        return result
+
+    def set_gain(self, gain_db, *, dry_run=True, confirm=False):
+        """Set r31+2..3 output gain in dB (verified window -12.0..0.0 dB / raw 480..600)."""
+        raw = gain_db_to_raw(gain_db)
+        block = self._read_block()
+        old_record = block[R31_OFFSET:R31_OFFSET + RECORD_SIZE]
+        new_record = patch_r31(old_record, 'level', raw)
+        result = self._plan_and_write(
+            R31_RECORD, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
+            note=f'r31+2..3 output gain {gain_db} dB -> raw {raw} (TEST-006)',
+            evidence=VERIFIED_RUNTIME, basis=FIELD_EVIDENCE['output.gain'][1])
+        result['gain_db'] = raw_to_gain_db(raw)
+        result['gain_raw'] = raw
+        return result
+
+    def set_crossover(self, *, hpf_hz=None, lpf_hz=None, dry_run=True, confirm=False):
+        """Patch r32 HPF/LPF frequency words; filter-code bytes are preserved by RMW."""
+        if hpf_hz is None and lpf_hz is None:
+            raise ValidationError('set_crossover needs hpf_hz and/or lpf_hz')
+        if hpf_hz is not None:
+            _require_int_hz(hpf_hz, 'hpf_hz', R32_FREQ_MIN, R32_FREQ_MAX)
+        if lpf_hz is not None:
+            _require_int_hz(lpf_hz, 'lpf_hz', R32_FREQ_MIN, R32_FREQ_MAX)
+        block = self._read_block()
+        old_record = block[R32_OFFSET:R32_OFFSET + RECORD_SIZE]
+        new_record = old_record
+        if hpf_hz is not None:
+            new_record = patch_r32(new_record, 'hpf_freq', hpf_hz)
+        if lpf_hz is not None:
+            new_record = patch_r32(new_record, 'lpf_freq', lpf_hz)
+        note = ('r32 frequency patch; filter-code bytes +2/+3/+6/+7 preserved byte-for-byte; '
+                'no dB/oct slope claim (TEST-001/TEST-002)')
+        basis_parts = []
+        if hpf_hz is not None:
+            basis_parts.append('HPF: ' + FIELD_EVIDENCE['crossover.hpf_freq'][1])
+        if lpf_hz is not None:
+            basis_parts.append('LPF: ' + FIELD_EVIDENCE['crossover.lpf_freq'][1])
+        result = self._plan_and_write(
+            R32_RECORD, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
+            note=note, evidence=VERIFIED_RUNTIME, basis=' | '.join(basis_parts))
+        if hpf_hz is not None:
+            result['hpf_hz'] = hpf_hz
+        if lpf_hz is not None:
+            result['lpf_hz'] = lpf_hz
+        return result
+
+    def set_routing(self, lanes, *, dry_run=True, confirm=False):
+        """Set the complete r33 lane set: listed lanes 0x64 (on), others 0x00 (off)."""
+        selected = normalize_lanes(lanes)
+        new_record = bytes(R33_LANE_ON if i in selected else R33_LANE_OFF
+                           for i in range(LANES))
+        result = self._plan_and_write(
+            R33_RECORD, new_record, dry_run=dry_run, confirm=confirm,
+            note=f'r33 routing matrix lanes={list(selected)} (TEST-004/TEST-005)',
+            evidence=VERIFIED_RUNTIME, basis=FIELD_EVIDENCE['routing.lanes'][1])
+        result['active_lanes'] = list(selected)
+        result['lanes'] = list(new_record)
+        return result
+
+    def set_eq(self, band, *, freq_hz=None, gain_db=None, bandwidth_oct=None,
+               dry_run=True, confirm=False):
+        """Patch one PEQ band (EQ record 0..30); +6..7 unknown bytes preserved by RMW."""
+        index = _eq_band_index(band)
+        if freq_hz is None and gain_db is None and bandwidth_oct is None:
+            raise ValidationError('set_eq needs freq_hz, gain_db and/or bandwidth_oct')
+        patches = []
+        if freq_hz is not None:
+            patches.append(('freq', _require_int_hz(freq_hz, 'freq_hz', EQ_FREQ_MIN, EQ_FREQ_MAX)))
+        if gain_db is not None:
+            patches.append(('gain', eq_gain_db_to_raw(gain_db)))
+        if bandwidth_oct is not None:
+            patches.append(('q', bandwidth_oct_to_raw(bandwidth_oct)))
+        block = self._read_block()
+        start = index * RECORD_SIZE
+        old_record = block[start:start + RECORD_SIZE]
+        new_record = old_record
+        for field, raw in patches:
+            new_record = patch_record(new_record, field, raw)
+        note = (f'PEQ band {index} patch {[f for f, _ in patches]}; '
+                'unknown bytes +6..7 preserved byte-for-byte; bandwidth scaling INFERRED')
+        result = self._plan_and_write(
+            index, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
+            note=note, evidence=INFERRED, basis=FIELD_EVIDENCE['eq.gain'][1])
+        result['band'] = index
+        result['patched_fields'] = [field for field, _ in patches]
+        return result
+
+    def __repr__(self):
+        return f'Channel({self.channel_id}, block={self.block})'
+
+
+class ZAC009:
+    """High-level, safety-gated ZAC-009 facade (Core SDK v0.1).
+
+    Use :meth:`connect` for a real USB HID device or :meth:`mock` for the
+    in-memory protocol simulator (no hardware access).
+    """
+
+    def __init__(self, transport, *, address=None, experimental=False,
+                 risk_acknowledged=False, expected_version=APP_VERSION,
+                 resource=None, mock_device=None):
+        if transport is None:
+            raise ValidationError('a transport implementing the DspTransport protocol is required')
+        self._transport = transport
+        self._resource = resource
+        self._mock_device = mock_device
+        self._safety = SafetyLayer(
+            transport, experimental=experimental, risk_acknowledged=risk_acknowledged,
+            expected_version=expected_version, address=address)
+        self._address = address if address is not None else getattr(transport, 'address', None)
+        self._verified_version = None
+        self._closed = False
+        self._source = SourceAccess(self)
+
+    # -- construction ----------------------------------------------------
+    @classmethod
+    def connect(cls, *, serial=None, address=1, timeout=1.0, experimental=False,
+                risk_acknowledged=False):
+        """Open the real USB HID device (VID/PID 0483:5750) and wrap it.
+
+        This is the only entry point that touches hardware; it is never called
+        by the offline test suite.
+        """
+        from .hidraw import Hidraw
+        from .client import Client
+        from zac009_sdk.transport import HidrawTransport
+        hid = Hidraw(serial=serial)
+        try:
+            client = Client(hid, address=address, timeout=timeout)
+            transport = HidrawTransport(client)
+        except Exception:
+            hid.close()
+            raise
+        return cls(transport, address=address, experimental=experimental,
+                   risk_acknowledged=risk_acknowledged, resource=hid)
+
+    @classmethod
+    def mock(cls, device=None, *, bank04=None, globals_raw=None, address=1, timeout=1.0,
+             experimental=False, risk_acknowledged=False):
+        """Build a facade over the in-memory MockDsp (no USB/HID/serial I/O)."""
+        from zac009_sdk.mock_dsp import MockDsp, MockTransport
+        if device is None:
+            device = MockDsp(bank04=bank04, globals_raw=globals_raw)
+        transport = MockTransport(device, address=address, timeout=timeout)
+        return cls(transport, address=address, experimental=experimental,
+                   risk_acknowledged=risk_acknowledged, mock_device=device)
+
+    # -- lifecycle -------------------------------------------------------
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        if self._transport is not None and hasattr(self._transport, 'reset_session'):
+            # MockTransport: drop any queued replies so a reopened session is clean.
+            self._transport.reset_session()
+        resource = self._resource
+        if resource is not None:
+            closer = getattr(resource, 'close', None)
+            if callable(closer):
+                closer()
+
+    # -- properties ------------------------------------------------------
+    @property
+    def version(self):
+        """Verified runtime app version as ASCII text (``MLPH-EV1.03``)."""
+        raw = self._safety.read_version()
+        self._verified_version = raw
+        return raw.decode('ascii')
+
+    @property
+    def version_bytes(self):
+        raw = self._safety.read_version()
+        self._verified_version = raw
+        return raw
+
+    @property
+    def address(self):
+        return self._address
+
+    @property
+    def transport(self):
+        return self._transport
+
+    @property
+    def safety(self):
+        """Underlying SafetyLayer (backup / rollback / recovery_plan access)."""
+        return self._safety
+
+    @property
+    def experimental(self):
+        return bool(self._safety.experimental)
+
+    @property
+    def risk_acknowledged(self):
+        return bool(self._safety.risk_acknowledged)
+
+    @property
+    def mock_device(self):
+        return self._mock_device
+
+    @property
+    def source(self):
+        """Read-only Input Source accessor (``read_raw()`` / ``get_status()``)."""
+        return self._source
+
+    # -- session helpers -------------------------------------------------
+    def _ensure_verified(self):
+        if self._verified_version is None:
+            self._verified_version = self._safety.read_version()
+        return self._verified_version
+
+    def _read_block(self, block):
+        if isinstance(block, bool) or not isinstance(block, int) or not 0 <= block < BLOCK_COUNT:
+            raise ValidationError(f'internal block index outside 0..9: {block!r}')
+        self._ensure_verified()
+        data = self._transport.read_block(BANK04_GROUP, block)
+        if not isinstance(data, (bytes, bytearray)) or len(data) != BLOCK_SIZE:
+            raise ValidationError(f'device returned an invalid Bank04 block size for block {block}')
+        return bytes(data)
+
+    # -- read API --------------------------------------------------------
+    def read_globals_raw(self):
+        """Read the 24 raw bytes G0+G1+G2 (A2/09/02, A2/09/05, A2/09/06)."""
+        self._ensure_verified()
+        result = self._transport.read_globals()
+        if not isinstance(result, dict):
+            raise TransportError('globals read returned an unexpected value')
+        if result.get('status') != 'ok':
+            raise TransportError(f'globals read failed: {result}')
+        raw = result.get('raw')
+        if raw is None:
+            try:
+                raw = bytes(result['G0']) + bytes(result['G1']) + bytes(result['G2'])
+            except (KeyError, TypeError) as exc:
+                raise TransportError('globals read did not return G0/G1/G2') from exc
+        raw = bytes(raw)
+        if len(raw) != GLOBALS_SIZE:
+            raise ValidationError(f'globals blob must be {GLOBALS_SIZE} bytes, got {len(raw)}')
+        return raw
+
+    def read_globals(self):
+        """Decode G0/G1/G2 with spec evidence labels (read-only)."""
+        return _decode_globals(self.read_globals_raw())
+
+    def master_volume(self):
+        """Decode G1[0..1] Master Volume (TEST-009 window raw 48..66 on H8 only)."""
+        raw24 = self.read_globals_raw()
+        return _decode_master_volume(raw24[8:16])
+
+    def backup(self, *, label='core-backup'):
+        """Read-only full Bank04 + globals snapshot via the SafetyLayer."""
+        return self._safety.backup(label=label)
+
+    def info(self):
+        """Device/session metadata dict (reads the verified app version)."""
+        version = self.version
+        return {
+            'core_version': CORE_VERSION,
+            'app_version': APP_VERSION.decode('ascii'),
+            'version': version,
+            'address': self._address,
+            'transport': type(self._transport).__name__,
+            'mock': self._mock_device is not None,
+            'experimental': self.experimental,
+            'risk_acknowledged': self.risk_acknowledged,
+            'writes_enabled': bool(self.experimental and self.risk_acknowledged),
+            'writes_default': 'dry-run (no write frame) unless dry_run=False and confirm=True',
+            'indexing': {
+                'public_channel': 'H1..H10 or 1..10',
+                'internal_block': '0..9 (public channel minus 1)',
+                'routing_lane': '0..7',
+                'eq_band': '0..30',
+                'record': '0..36',
+            },
+            'block_geometry': {'group': BANK04_GROUP, 'blocks': BLOCK_COUNT,
+                               'block_size': BLOCK_SIZE,
+                               'records_per_block': RECORDS_PER_BLOCK},
+            'not_available_in_core_v0_1': [
+                'factory reset', 'firmware update', 'source switching', 'mode switching',
+                'Bank03 write', 'global (G0/G1/G2) write',
+            ],
+        }
+
+    def status(self):
+        """Read-only status summary: version, globals, master volume, source view."""
+        raw24 = self.read_globals_raw()
+        globals_view = _decode_globals(raw24)
+        return {
+            'version': self.version,
+            'globals': globals_view,
+            'master_volume': globals_view['G1']['master_volume'],
+            'source': _decode_source_status(raw24[0:8]),
+        }
+
+    def channel(self, index):
+        """Return the Channel facade for public channel ``1..10`` or ``'H1'..'H10'``."""
+        return Channel(self, index)
+
+    def __repr__(self):
+        return (f'ZAC009(address={self._address!r}, transport={type(self._transport).__name__}, '
+                f'experimental={self.experimental}, risk_acknowledged={self.risk_acknowledged})')
+
+
+__all__ = [
+    'CORE_VERSION', 'EVIDENCE_LEVELS', 'FIELD_EVIDENCE',
+    'VERIFIED_STATIC', 'VERIFIED_RUNTIME', 'INFERRED', 'UNKNOWN',
+    'ZAC009', 'Channel', 'SourceAccess', 'evidence_of',
+    'normalize_channel', 'normalize_lanes',
+    'gain_db_to_raw', 'raw_to_gain_db', 'eq_gain_db_to_raw', 'bandwidth_oct_to_raw',
+    'ExperimentalGateError', 'SafetyViolation', 'TransportError', 'ValidationError',
+]
