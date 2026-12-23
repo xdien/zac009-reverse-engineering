@@ -27,3 +27,5 @@
 - ACK: `77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA` (echo khớp, XOR `0x5C`, padding zero).
 - Diff: only `G1[0]: 0x3C -> 0x36`; G1 other bytes unchanged; G0 `04 00 03 00 00 00 00 00`, G2 unchanged; Bank04 block7 SHA `e1480ffd...` unchanged.
 - Status: `READY_FOR_G2_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 54.
+- User RMS at H8 for raw 54: **134 mV**.
+- Relative to G0 (536 mV): ratio 0.2500, **−12.04 dB**; delta 12 raw → **−1.003 dB/raw** from G0; G2 vs G1 = −6.12 dB. Results now consistent with ≈ −1 dB per raw step (3 points, pending more steps).
