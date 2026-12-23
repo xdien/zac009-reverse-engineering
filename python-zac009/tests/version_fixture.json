@@ -1,0 +1,5 @@
+{
+  "source": "security-deliverables/evidence/fixtures.json; static, owner later reported exact live version payload match; not a report capture",
+  "request": "77 77 77 EE A2 01 00 09 04 00 00 00 00 00 AE AA 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+  "response": "77 77 77 EE 53 01 00 09 04 00 00 00 0B 00 4D 4C 50 48 2D 45 56 31 2E 30 33 6F AA 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+}

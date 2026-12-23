@@ -1,0 +1,1173 @@
+{
+  "boot": {
+    "image_range_actual": [
+      "0x08000000",
+      "0x08003F2F"
+    ],
+    "vectors": [
+      {
+        "slot": 0,
+        "name": "MSP",
+        "entry_address": "0x08000000",
+        "raw": "0x20001088",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 1,
+        "name": "Reset",
+        "entry_address": "0x08000004",
+        "raw": "0x08000121",
+        "target": "0x08000120",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 2,
+        "name": "NMI",
+        "entry_address": "0x08000008",
+        "raw": "0x0800174B",
+        "target": "0x0800174A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 3,
+        "name": "HardFault",
+        "entry_address": "0x0800000C",
+        "raw": "0x08001549",
+        "target": "0x08001548",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 4,
+        "name": "MemManage",
+        "entry_address": "0x08000010",
+        "raw": "0x08001749",
+        "target": "0x08001748",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 5,
+        "name": "BusFault",
+        "entry_address": "0x08000014",
+        "raw": "0x080006E1",
+        "target": "0x080006E0",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 6,
+        "name": "UsageFault",
+        "entry_address": "0x08000018",
+        "raw": "0x08002F29",
+        "target": "0x08002F28",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 7,
+        "name": "Reserved",
+        "entry_address": "0x0800001C",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 8,
+        "name": "Reserved",
+        "entry_address": "0x08000020",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 9,
+        "name": "Reserved",
+        "entry_address": "0x08000024",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 10,
+        "name": "Reserved",
+        "entry_address": "0x08000028",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 11,
+        "name": "SVCall",
+        "entry_address": "0x0800002C",
+        "raw": "0x08001DBD",
+        "target": "0x08001DBC",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 12,
+        "name": "DebugMon",
+        "entry_address": "0x08000030",
+        "raw": "0x08000E51",
+        "target": "0x08000E50",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 13,
+        "name": "Reserved",
+        "entry_address": "0x08000034",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 14,
+        "name": "PendSV",
+        "entry_address": "0x08000038",
+        "raw": "0x08001A39",
+        "target": "0x08001A38",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 15,
+        "name": "SysTick",
+        "entry_address": "0x0800003C",
+        "raw": "0x080025D1",
+        "target": "0x080025D0",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 16,
+        "name": "WWDG",
+        "entry_address": "0x08000040",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 17,
+        "name": "PVD",
+        "entry_address": "0x08000044",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 18,
+        "name": "TAMPER",
+        "entry_address": "0x08000048",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 19,
+        "name": "RTC",
+        "entry_address": "0x0800004C",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 20,
+        "name": "FLASH",
+        "entry_address": "0x08000050",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 21,
+        "name": "RCC",
+        "entry_address": "0x08000054",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 22,
+        "name": "EXTI0",
+        "entry_address": "0x08000058",
+        "raw": "0x08000ED1",
+        "target": "0x08000ED0",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 23,
+        "name": "EXTI1",
+        "entry_address": "0x0800005C",
+        "raw": "0x08000F41",
+        "target": "0x08000F40",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 24,
+        "name": "EXTI2",
+        "entry_address": "0x08000060",
+        "raw": "0x08000FD1",
+        "target": "0x08000FD0",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 25,
+        "name": "EXTI3",
+        "entry_address": "0x08000064",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 26,
+        "name": "EXTI4",
+        "entry_address": "0x08000068",
+        "raw": "0x0800103D",
+        "target": "0x0800103C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 27,
+        "name": "DMA1_Channel1",
+        "entry_address": "0x0800006C",
+        "raw": "0x08000B3D",
+        "target": "0x08000B3C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 28,
+        "name": "DMA1_Channel2",
+        "entry_address": "0x08000070",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 29,
+        "name": "DMA1_Channel3",
+        "entry_address": "0x08000074",
+        "raw": "0x080C013B",
+        "target": "0x080C013A",
+        "thumb": true,
+        "inside_image": false
+      },
+      {
+        "slot": 30,
+        "name": "DMA1_Channel4",
+        "entry_address": "0x08000078",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 31,
+        "name": "DMA1_Channel5",
+        "entry_address": "0x0800007C",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 32,
+        "name": "DMA1_Channel6",
+        "entry_address": "0x08000080",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 33,
+        "name": "DMA1_Channel7",
+        "entry_address": "0x08000084",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 34,
+        "name": "ADC1_2",
+        "entry_address": "0x08000088",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 35,
+        "name": "USB_HP_CAN_TX",
+        "entry_address": "0x0800008C",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 36,
+        "name": "USB_LP_CAN_RX0",
+        "entry_address": "0x08000090",
+        "raw": "0x08002E81",
+        "target": "0x08002E80",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 37,
+        "name": "CAN_RX1",
+        "entry_address": "0x08000094",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 38,
+        "name": "CAN_SCE",
+        "entry_address": "0x08000098",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 39,
+        "name": "EXTI9_5",
+        "entry_address": "0x0800009C",
+        "raw": "0x080010A9",
+        "target": "0x080010A8",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 40,
+        "name": "TIM1_BRK",
+        "entry_address": "0x080000A0",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 41,
+        "name": "TIM1_UP",
+        "entry_address": "0x080000A4",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 42,
+        "name": "TIM1_TRG_COM",
+        "entry_address": "0x080000A8",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 43,
+        "name": "TIM1_CC",
+        "entry_address": "0x080000AC",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 44,
+        "name": "TIM2",
+        "entry_address": "0x080000B0",
+        "raw": "0x0800262D",
+        "target": "0x0800262C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 45,
+        "name": "TIM3",
+        "entry_address": "0x080000B4",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 46,
+        "name": "TIM4",
+        "entry_address": "0x080000B8",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 47,
+        "name": "I2C1_EV",
+        "entry_address": "0x080000BC",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 48,
+        "name": "I2C1_ER",
+        "entry_address": "0x080000C0",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 49,
+        "name": "I2C2_EV",
+        "entry_address": "0x080000C4",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 50,
+        "name": "I2C2_ER",
+        "entry_address": "0x080000C8",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 51,
+        "name": "SPI1",
+        "entry_address": "0x080000CC",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 52,
+        "name": "SPI2",
+        "entry_address": "0x080000D0",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 53,
+        "name": "USART1",
+        "entry_address": "0x080000D4",
+        "raw": "0x08002B2D",
+        "target": "0x08002B2C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 54,
+        "name": "USART2",
+        "entry_address": "0x080000D8",
+        "raw": "0x08002B59",
+        "target": "0x08002B58",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 55,
+        "name": "USART3",
+        "entry_address": "0x080000DC",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 56,
+        "name": "EXTI15_10",
+        "entry_address": "0x080000E0",
+        "raw": "0x08000F3D",
+        "target": "0x08000F3C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 57,
+        "name": "RTCAlarm",
+        "entry_address": "0x080000E4",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 58,
+        "name": "USBWakeUp",
+        "entry_address": "0x080000E8",
+        "raw": "0x0800013B",
+        "target": "0x0800013A",
+        "thumb": true,
+        "inside_image": true
+      }
+    ],
+    "usb": {
+      "device_descriptor": "0x08003D78",
+      "vid": "0x0483",
+      "pid": "0x5750",
+      "bcd_device": "0x0200",
+      "configuration": "0x08003D8A",
+      "report_descriptor": "0x08003DB3",
+      "report_descriptor_hex": "05 8c 09 01 a1 01 09 03 15 00 26 00 ff 75 08 95 40 81 02 09 04 15 00 26 00 ff 75 08 95 40 91 02 c0",
+      "endpoints": [
+        {
+          "address": "0x08003DA5",
+          "endpoint": "0x82",
+          "attributes": 3,
+          "wMaxPacketSize": 64,
+          "interval": 1
+        },
+        {
+          "address": "0x08003DAC",
+          "endpoint": "0x01",
+          "attributes": 3,
+          "wMaxPacketSize": 64,
+          "interval": 1
+        }
+      ],
+      "serial_index": 3,
+      "strings": [
+        {
+          "address": "0x08003E11",
+          "value": "Audio_Equipment",
+          "literal_xrefs": []
+        },
+        {
+          "address": "0x08003E39",
+          "value": "Audio_Equipment",
+          "literal_xrefs": []
+        }
+      ],
+      "literal_xrefs": {
+        "0x08003D78": [],
+        "0x08003D8A": [
+          "0x08000ABC"
+        ],
+        "0x08003DB3": [],
+        "0x08003DD4": []
+      }
+    }
+  },
+  "app": {
+    "image_range_actual": [
+      "0x08005000",
+      "0x0800D473"
+    ],
+    "vectors": [
+      {
+        "slot": 0,
+        "name": "MSP",
+        "entry_address": "0x08005000",
+        "raw": "0x20001E10",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 1,
+        "name": "Reset",
+        "entry_address": "0x08005004",
+        "raw": "0x08005101",
+        "target": "0x08005100",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 2,
+        "name": "NMI",
+        "entry_address": "0x08005008",
+        "raw": "0x080079C9",
+        "target": "0x080079C8",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 3,
+        "name": "HardFault",
+        "entry_address": "0x0800500C",
+        "raw": "0x0800677F",
+        "target": "0x0800677E",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 4,
+        "name": "MemManage",
+        "entry_address": "0x08005010",
+        "raw": "0x080073F5",
+        "target": "0x080073F4",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 5,
+        "name": "BusFault",
+        "entry_address": "0x08005014",
+        "raw": "0x0800596D",
+        "target": "0x0800596C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 6,
+        "name": "UsageFault",
+        "entry_address": "0x08005018",
+        "raw": "0x0800A171",
+        "target": "0x0800A170",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 7,
+        "name": "Reserved",
+        "entry_address": "0x0800501C",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 8,
+        "name": "Reserved",
+        "entry_address": "0x08005020",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 9,
+        "name": "Reserved",
+        "entry_address": "0x08005024",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 10,
+        "name": "Reserved",
+        "entry_address": "0x08005028",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 11,
+        "name": "SVCall",
+        "entry_address": "0x0800502C",
+        "raw": "0x08007F1D",
+        "target": "0x08007F1C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 12,
+        "name": "DebugMon",
+        "entry_address": "0x08005030",
+        "raw": "0x0800614D",
+        "target": "0x0800614C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 13,
+        "name": "Reserved",
+        "entry_address": "0x08005034",
+        "raw": "0x00000000",
+        "target": null,
+        "thumb": null,
+        "inside_image": null
+      },
+      {
+        "slot": 14,
+        "name": "PendSV",
+        "entry_address": "0x08005038",
+        "raw": "0x08007BC5",
+        "target": "0x08007BC4",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 15,
+        "name": "SysTick",
+        "entry_address": "0x0800503C",
+        "raw": "0x08007FF1",
+        "target": "0x08007FF0",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 16,
+        "name": "WWDG",
+        "entry_address": "0x08005040",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 17,
+        "name": "PVD",
+        "entry_address": "0x08005044",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 18,
+        "name": "TAMPER",
+        "entry_address": "0x08005048",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 19,
+        "name": "RTC",
+        "entry_address": "0x0800504C",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 20,
+        "name": "FLASH",
+        "entry_address": "0x08005050",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 21,
+        "name": "RCC",
+        "entry_address": "0x08005054",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 22,
+        "name": "EXTI0",
+        "entry_address": "0x08005058",
+        "raw": "0x080061E1",
+        "target": "0x080061E0",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 23,
+        "name": "EXTI1",
+        "entry_address": "0x0800505C",
+        "raw": "0x0800628D",
+        "target": "0x0800628C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 24,
+        "name": "EXTI2",
+        "entry_address": "0x08005060",
+        "raw": "0x08006321",
+        "target": "0x08006320",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 25,
+        "name": "EXTI3",
+        "entry_address": "0x08005064",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 26,
+        "name": "EXTI4",
+        "entry_address": "0x08005068",
+        "raw": "0x0800638D",
+        "target": "0x0800638C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 27,
+        "name": "DMA1_Channel1",
+        "entry_address": "0x0800506C",
+        "raw": "0x08005E1D",
+        "target": "0x08005E1C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 28,
+        "name": "DMA1_Channel2",
+        "entry_address": "0x08005070",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 29,
+        "name": "DMA1_Channel3",
+        "entry_address": "0x08005074",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 30,
+        "name": "DMA1_Channel4",
+        "entry_address": "0x08005078",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 31,
+        "name": "DMA1_Channel5",
+        "entry_address": "0x0800507C",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 32,
+        "name": "DMA1_Channel6",
+        "entry_address": "0x08005080",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 33,
+        "name": "DMA1_Channel7",
+        "entry_address": "0x08005084",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 34,
+        "name": "ADC1_2",
+        "entry_address": "0x08005088",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 35,
+        "name": "USB_HP_CAN_TX",
+        "entry_address": "0x0800508C",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 36,
+        "name": "USB_LP_CAN_RX0",
+        "entry_address": "0x08005090",
+        "raw": "0x08007FFD",
+        "target": "0x08007FFC",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 37,
+        "name": "CAN_RX1",
+        "entry_address": "0x08005094",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 38,
+        "name": "CAN_SCE",
+        "entry_address": "0x08005098",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 39,
+        "name": "EXTI9_5",
+        "entry_address": "0x0800509C",
+        "raw": "0x080063F9",
+        "target": "0x080063F8",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 40,
+        "name": "TIM1_BRK",
+        "entry_address": "0x080050A0",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 41,
+        "name": "TIM1_UP",
+        "entry_address": "0x080050A4",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 42,
+        "name": "TIM1_TRG_COM",
+        "entry_address": "0x080050A8",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 43,
+        "name": "TIM1_CC",
+        "entry_address": "0x080050AC",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 44,
+        "name": "TIM2",
+        "entry_address": "0x080050B0",
+        "raw": "0x08009559",
+        "target": "0x08009558",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 45,
+        "name": "TIM3",
+        "entry_address": "0x080050B4",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 46,
+        "name": "TIM4",
+        "entry_address": "0x080050B8",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 47,
+        "name": "I2C1_EV",
+        "entry_address": "0x080050BC",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 48,
+        "name": "I2C1_ER",
+        "entry_address": "0x080050C0",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 49,
+        "name": "I2C2_EV",
+        "entry_address": "0x080050C4",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 50,
+        "name": "I2C2_ER",
+        "entry_address": "0x080050C8",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 51,
+        "name": "SPI1",
+        "entry_address": "0x080050CC",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 52,
+        "name": "SPI2",
+        "entry_address": "0x080050D0",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 53,
+        "name": "USART1",
+        "entry_address": "0x080050D4",
+        "raw": "0x08009C05",
+        "target": "0x08009C04",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 54,
+        "name": "USART2",
+        "entry_address": "0x080050D8",
+        "raw": "0x08009C31",
+        "target": "0x08009C30",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 55,
+        "name": "USART3",
+        "entry_address": "0x080050DC",
+        "raw": "0x08009CD9",
+        "target": "0x08009CD8",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 56,
+        "name": "EXTI15_10",
+        "entry_address": "0x080050E0",
+        "raw": "0x0800624D",
+        "target": "0x0800624C",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 57,
+        "name": "RTCAlarm",
+        "entry_address": "0x080050E4",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      },
+      {
+        "slot": 58,
+        "name": "USBWakeUp",
+        "entry_address": "0x080050E8",
+        "raw": "0x0800511B",
+        "target": "0x0800511A",
+        "thumb": true,
+        "inside_image": true
+      }
+    ],
+    "usb": {
+      "device_descriptor": "0x0800C46C",
+      "vid": "0x0483",
+      "pid": "0x5750",
+      "bcd_device": "0x0200",
+      "configuration": "0x0800C47E",
+      "report_descriptor": "0x0800C4A7",
+      "report_descriptor_hex": "05 8c 09 01 a1 01 09 03 15 00 26 00 ff 75 08 95 40 81 02 09 04 15 00 26 00 ff 75 08 95 40 91 02 c0",
+      "endpoints": [
+        {
+          "address": "0x0800C499",
+          "endpoint": "0x82",
+          "attributes": 3,
+          "wMaxPacketSize": 64,
+          "interval": 1
+        },
+        {
+          "address": "0x0800C4A0",
+          "endpoint": "0x01",
+          "attributes": 3,
+          "wMaxPacketSize": 64,
+          "interval": 1
+        }
+      ],
+      "serial_index": 3,
+      "strings": [
+        {
+          "address": "0x0800C4CC",
+          "value": "Audio_Equipment",
+          "literal_xrefs": []
+        },
+        {
+          "address": "0x0800C4F4",
+          "value": "Audio_Equipment",
+          "literal_xrefs": []
+        }
+      ],
+      "literal_xrefs": {
+        "0x0800C46C": [],
+        "0x0800C47E": [
+          "0x08005D9C"
+        ],
+        "0x0800C4A7": [],
+        "0x0800C4C8": []
+      }
+    }
+  },
+  "config_bytes": "01 00 00 00 00 00 00 00 05 00 00 00 06 00 00 00 9f 4a 91 64"
+}

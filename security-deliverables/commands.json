@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "scope": "normal app HID interoperability, static predictions only",
+  "hardware_observed": false,
+  "fixtures": "evidence/fixtures.json",
+  "header": {"sync_hex":"77 77 77 EE","address_default_hex":"01","length_offset":12,"length_encoding":"uint16 little-endian","payload_offset":14,"xor_start":4,"xor_end_exclusive":"14 + N","terminator_hex":"AA","report_bytes":64,"report_id":null},
+  "commands": [
+    {"type":"A2","group":"09","opcode":"CC","name":"status probe (session-style)","reply_type":"53","reply_payload_hex":"00","side_effect":"no flag set by this arm","conditions":"reply omitted when app status byte equals 1; eight zero bytes are illustrative, not checked by this arm","xref":["0x08008536","0x0800878A"],"confidence":"high"},
+    {"type":"A2","group":"09","opcode":"04","name":"app version","reply_type":"53","reply_payload_ascii":"MLPH-EV1.03","xref":["0x0800825E","0x080085E8","0x08008000"],"confidence":"high"},
+    {"type":"A2","group":"09","opcode":"15","name":"logical address read","reply_type":"53","reply_length":1,"xref":["0x0800805C","0x08008152"],"confidence":"high"},
+    {"type":"A1","group":"09","opcode":"15","name":"logical address setting","payload_bytes":1,"reply_type":"51","side_effect":"persistent address setting (EEPROM offset 0x14)","xref":["0x0800A4C6","0x0800A8A8"],"confidence":"high"},
+    {"type":"A2","group":"09","opcode":"02","name":"global configuration read (contains source mode)","reply_type":"53","reply_length":8,"xref":["0x08008068","0x0800802C"],"confidence":"high"},
+    {"type":"A1","group":"09","opcode":"02","name":"global configuration write (source select candidate)","payload_bytes":8,"reply_type":"51","side_effect":"EEPROM 0x390 and USART2 update; when candidate mode changes invokes GPIO PB9 source selection logic","xref":["0x0800A5FE","0x0800A616","0x0800A0C0"],"confidence":"medium"},
+    {"type":"A2/A1","group":"09","opcode":"05","name":"opaque global parameter bank 1","payload_bytes":8,"side_effect":"A1 persists EEPROM 0x398 and serializes downstream group 09 record 1","xref":["0x0800802C","0x0800A636","0x0800A652"],"confidence":"high (data movement only)"},
+    {"type":"A2/A1","group":"09","opcode":"06","name":"opaque global parameter bank 2","payload_bytes":8,"side_effect":"A1 persists EEPROM 0x3A0 and serializes downstream group 09 record 2","xref":["0x0800802C","0x0800A674","0x0800A696"],"confidence":"high (data movement only)"},
+    {"type":"A2","group":"03","name":"source/parameter block query","offset8":"block index","offset9_hex":"77 (read branch)","reply_type":"53","reply_length":288,"xref":["0x08008082","0x08008092"],"confidence":"high (block structure); source naming inferred"},
+    {"type":"A2","group":"04","name":"output parameter block query","offset8":"channel/block index","offset9_hex":"77 (read branch)","reply_type":"53","reply_length":296,"xref":["0x080081F0","0x080081FC"],"confidence":"high (block structure)"},
+    {"type":"A1","group":"03","name":"source/parameter record or preset block write","offset8":"block index","offset9":"record index, 8-byte stride","side_effect":"may persist settings and change active preset; group 03 calls to 0x080098EC do not emit that group directly","reply_type":"51","xref":["0x0800A1A0","0x0800A2F4","0x08009904"],"confidence":"high (data movement only)"},
+    {"type":"A1","group":"04","name":"output parameter record or preset block write","offset8":"channel/block index","offset9":"record index, 8-byte stride","side_effect":"may persist settings and change active preset; live output records use USART2","reply_type":"51","xref":["0x0800A1A0","0x0800A430","0x0800A46C"],"confidence":"high (data movement only)"}
+  ],
+  "unresolved": ["master volume field and scale","mute field and polarity (gating candidate only)","per-channel gain fields","EQ band/type/frequency/Q/gain encoding","crossover fields and units","audio delay fields and units","full routing/mix matrix and source connector name mapping","actual HID address from EEPROM","official client session order/timing","DSP silicon and data plane"]
+}

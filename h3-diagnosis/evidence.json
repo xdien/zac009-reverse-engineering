@@ -1,0 +1,402 @@
+{
+  "schema": "zac009-h3-diagnosis-evidence-v1",
+  "generated_utc": "2026-12-22T13:11:05Z",
+  "profile": "security",
+  "scope": {
+    "hardware_access_this_run": false,
+    "network_access_this_run": false,
+    "usb_uart_commands_sent_this_run": 0,
+    "write_commands_proposed": 0,
+    "a1_commands_proposed": 0,
+    "eeprom_or_firmware_modified": false,
+    "exploit_or_crypto_performed": false
+  },
+  "firmware": {
+    "flash_path": "input/flash_64k.bin",
+    "flash_sha256": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386",
+    "flash_base_va": "08000000",
+    "flash_size": 65536,
+    "listing_path": "verified-run/evidence/listing.tsv",
+    "listing_sha256": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819",
+    "listing_sha256_expected": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819",
+    "app_version_string": "MLPH-EV1.03"
+  },
+  "hardware_snapshot": {
+    "source_file": "h3-diagnosis/hardware-snapshot.json",
+    "source_file_sha256": "edcd6aad63594e627ebc0361052af2309de7bc257020627d32b58f3fde9d66ca",
+    "capture_timestamp_local": "20261222-195207",
+    "hid_node": "/dev/hidraw4",
+    "serial": "497521743638",
+    "vid_pid": "0483:5750",
+    "global_queries": {
+      "A2_09_02_G0": {
+        "ram_va": "200019D8",
+        "length": 8,
+        "payload_hex": "02 00 03 00 00 00 00 00",
+        "decoded": {
+          "G0_plus_0_mode": 2,
+          "G0_plus_1": 0,
+          "G0_plus_2_status": 3,
+          "G0_plus_2_bit0_boot_default": 1,
+          "G0_plus_2_bit1_peer_status_0x30": 1,
+          "G0_plus_3_to_7": [0, 0, 0, 0, 0]
+        }
+      },
+      "A2_09_05_G1": {
+        "ram_va": "200019E0",
+        "length": 8,
+        "payload_hex": "42 00 19 00 00 32 01 00",
+        "decoded": {
+          "G1_word0_le": 66,
+          "G1_plus_2": 25,
+          "G1_plus_3": 0,
+          "G1_plus_4": 0,
+          "G1_plus_5": 50,
+          "G1_plus_6_gate": 1,
+          "G1_plus_7": 0
+        }
+      },
+      "A2_09_06_G2": {
+        "ram_va": "200019E8",
+        "length": 8,
+        "payload_hex": "06 0C 0F 12 16 17 00 00",
+        "decoded_bytes": [6, 12, 15, 18, 22, 23, 0, 0],
+        "matches_factory_default": true
+      },
+      "A2_09_15_logical_addr": {
+        "length": 1,
+        "payload_hex": "01",
+        "value": 1
+      },
+      "A2_09_34_preset_metadata": {
+        "length": 1,
+        "payload_hex": "01",
+        "value": 1
+      },
+      "A2_09_40_resend_table": {
+        "ram_va": "200019A6",
+        "length": 50,
+        "all_zero": true,
+        "nonzero_count": 0,
+        "payload_hex": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+      }
+    },
+    "bank04_backup_live_check": {
+      "bug_detected": true,
+      "script_path": "backup_live.py",
+      "cause": "build_frame places the opcode argument at frame byte 8 (index field), and the bank loop passes 0x04 for every block instead of the block number.",
+      "all_ten_replies_echo_group": 4,
+      "all_ten_replies_echo_index": 4,
+      "all_ten_replies_echo_selector": 119,
+      "all_ten_length": 296,
+      "unique_payload_count": 1,
+      "payload_equals_old_export_block": 4,
+      "only_block4_currently_confirmed": true,
+      "confirmed_block4_r31_hex": "0100580200000006",
+      "conclusion": "Current backup-live provides only block 4 repeated ten times; current per-output values for blocks 0-3 and 5-9 are unknown."
+    },
+    "bank03_backup_live_check": {
+      "bug_detected": true,
+      "all_five_replies_echo_group": 3,
+      "all_five_replies_echo_index": 3,
+      "all_five_replies_echo_selector": 119,
+      "unique_payload_count": 1,
+      "all_zero": true,
+      "conclusion": "Current backup-live provides only block 3 repeated five times."
+    }
+  },
+  "old_export_reference": {
+    "source_dir": "python-zac009/export-01",
+    "manifest_schema": "zac009-banks-v1",
+    "bank04_unique_blocks": 10,
+    "bank04_r31_plus0": [0, 0, 1, 0, 1, 0, 1, 1, 1, 0],
+    "bank04_r31_plus2": [600, 600, 600, 600, 600, 600, 600, 600, 600, 600],
+    "bank04_r31_plus6": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "bank04_r31_plus7": [6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+    "bank04_block4_r31_hex": "0100580200000006",
+    "note": "Historical snapshot; not proof of current state or physical H mapping."
+  },
+  "firmware_trace": {
+    "mode_and_pb9": {
+      "factory_default_mode": 4,
+      "factory_default_addresses": {
+        "marker_ba_check": "08006BEE",
+        "marker_bb_check": "08006C00",
+        "marker_bc_check": "08006C12",
+        "fallback_entry": "08006C16",
+        "fallback_slot_loop_start": "08006C1C",
+        "fallback_slot_loop_end": "08006C3A",
+        "set_mode_4": "08006C3C",
+        "store_g0_mode": "08006C3E",
+        "store_g1_word0_60": "08006C4A",
+        "store_g1_plus6_1": "08006C5C",
+        "store_g2_template": "08006C62",
+        "save_24_bytes_eeprom_0390": "08006C8A"
+      },
+      "startup_restore": {
+        "load_24_bytes_from_0390": ["08006E76", "08006E7E"],
+        "force_g0_plus2_bit0": ["08006E82", "08006E90", "08006F6C"],
+        "force_g1_plus6_1": "08006F5C",
+        "call_mode_switch": ["08008F2A", "08008F2C"]
+      },
+      "mode_switch_function_0800a0c0": {
+        "gate_read": "0800A0C8",
+        "gate_temp_zero": "0800A0D0",
+        "gate_temp_restore": "0800A134",
+        "pb9_base_literal": "0800A160",
+        "pb9_mask_load": "0800A0E4",
+        "tbb": "0800A0EC",
+        "tbb_targets_index_0_to_5": ["0800A0F6", "0800A0FC", "0800A102", "0800A108", "0800A10E", "0800A114"],
+        "default_ge_6_target": "0800A11A",
+        "set_pb9_only_mode2": "0800A102",
+        "clear_pb9_modes": ["0800A0F6", "0800A0FC", "0800A108", "0800A10E", "0800A114", "0800A11A"],
+        "send_g1_09_r1_after_temp_zero": "0800A0D8",
+        "send_g0_09_r0": "0800A12A",
+        "restore_send_g1_09_r1": "0800A13C",
+        "set_resend_triplet_9_0_1": ["0800A14A", "0800A14E", "0800A154"],
+        "writes_eeprom": false
+      },
+      "pb9_helpers": {
+        "clear_brr": "080066A4",
+        "set_bsrr": "080066A8"
+      },
+      "pb9_gpio_config": {
+        "mask_source_r4_2": "08008D0A",
+        "mode_byte3_0x10": "08008D10",
+        "mask_0x200_build": "08008DD8",
+        "gpio_init_call": "08008DEA",
+        "gpio_init_parser": ["0800658C", "08006592", "08006594", "08006598", "0800659A", "0800659C", "0800659E"],
+        "configured_as": "GPIO output push-pull (non-AF)"
+      },
+      "mode_sources": {
+        "startup_read_ram_no_eeprom_write": ["08008F2A", "08008F2C"],
+        "usb_a1_09_02": {
+          "write_g0": "0800A58E",
+          "save_eeprom_0390": "0800A5FE",
+          "compare_old_new": ["0800A602", "0800A614"],
+          "call_switch_if_changed": "0800A616",
+          "update_cache_20000003": "0800A620"
+        },
+        "usart1_mode_set": {
+          "store_mode": "0800B24C",
+          "save_eeprom_0390": "0800B25A",
+          "call_switch": "0800B260"
+        },
+        "usart1_mode_dec_inc": {
+          "dec_store": "0800B63C",
+          "dec_call": "0800B652",
+          "inc_store": "0800B6B0",
+          "inc_call": "0800B6C6"
+        },
+        "local_key_toggle_1_3": {
+          "read_mode": "080071A4",
+          "write_mode": ["080071AA", "080071B0"],
+          "save_eeprom_0390": "080071BA",
+          "call_switch": "080071C0"
+        },
+        "pb8_override_ram_only": {
+          "range": "0800C324-0800C37A",
+          "mask_0x100": "0800C328",
+          "read_pin": "0800C32A",
+          "pin_high_branch": "0800C348",
+          "save_old_mode": ["0800C34C", "0800C350"],
+          "force_mode2": ["0800C356", "0800C358"],
+          "call_switch": "0800C35C",
+          "set_active_flag": ["0800C360", "0800C362"],
+          "low_counter_compare_500": ["0800C230", "0800C33A"],
+          "restore_old_mode": ["0800C368", "0800C36C", "0800C372"],
+          "restore_call_switch": "0800C376",
+          "writes_eeprom": false
+        }
+      },
+      "secondary_mode_consumer": {
+        "function": "080063F8",
+        "read_mode": "08006406",
+        "compare_gt_2": "08006408",
+        "write_20000024": "08006410",
+        "audio_consumer_found": false
+      },
+      "source_type_conclusion": "Mode 2 is proven only as one of six source modes that asserts PB9. No UART switch or Bluetooth stack evidence; AUX/BT naming is not proven by firmware."
+    },
+    "master_g1": {
+      "ram_va": "200019E0",
+      "factory_default_word0": 60,
+      "current_word0": 66,
+      "current_at_increment_cap": true,
+      "increment_cap_hex": "0x42",
+      "increment_cap_decimal": 66,
+      "minimum_via_decrement": 0,
+      "direct_set_no_clamp": true,
+      "usb_write_no_clamp": true,
+      "serializer_scale": false,
+      "serializer_gate_forces_byte0_zero": true,
+      "mapped_to_r31_plus2_in_mcu": false,
+      "template": {
+        "block0_base_va": "0800C58E",
+        "block1_base_va": "0800C6B6",
+        "block0_r31_plus2_va": "0800C688",
+        "block1_r31_plus2_va": "0800C7B0",
+        "r31_plus2_value": 600,
+        "r31_plus0_value": 1,
+        "r31_plus6_value": 0
+      },
+      "consumers": {
+        "usb_read_a2_09_05": "080085A4",
+        "usb_write_a1_09_05_copy": ["0800A636", "0800A642"],
+        "usb_write_send_r1": "0800A652",
+        "usb_write_save_eeprom_0398": ["0800A658", "0800A65E"],
+        "usart1_read_low": "0800AFC0",
+        "usart1_read_high": "0800AFCA",
+        "usart1_direct_set": "0800B2B8",
+        "usart1_increment_check_cap": "0800B4E4",
+        "usart1_increment_store": "0800B4EA",
+        "usart1_decrement_check_zero": "0800B570",
+        "usart1_decrement_store": "0800B574",
+        "usart2_serializer": ["0800999C", "080099A0", "080099AA", "080099AC", "080099AE", "080099BA"],
+        "startup_force_gate_1": "08006F5C"
+      },
+      "r31_plus2_paths": {
+        "direct_x10_read_byte": "0800AC74",
+        "direct_x10_store_r31_plus2": "0800AC86",
+        "direct_x10_send": "0800AC90",
+        "pair_outputs_4_5_store": ["0800B342", "0800B346"],
+        "increment_clamp_600": ["0800AB7A", "0800AB88"],
+        "decrement_floor_zero": "0800AC2E"
+      },
+      "semantic_conclusion": "High confidence: global scalar field, default 60, increment cap 66, transported as 09/r1 byte0 and not applied to r31+2 by MCU. Medium confidence candidate: master volume/global level. Input-gain or per-output mapping is not supported."
+    },
+    "gate_g1_plus6": {
+      "ram_va": "200019E6",
+      "current": 1,
+      "serializer_rule": {
+        "global_base": "200019D8",
+        "read_gate": "080099A6",
+        "force_byte0_zero_when_gate0": "080099AE",
+        "ram_g1_plus0_not_cleared": true
+      },
+      "write_sites": {
+        "factory_default_1": "08006C5C",
+        "startup_force_1": "08006F5C",
+        "mode_switch_temp_zero": "0800A0D0",
+        "mode_switch_restore": "0800A134",
+        "bulk_temp_zero": "080089F6",
+        "bulk_temp_restore": "08008A3E",
+        "usart1_resend_global_temp_zero": "0800B804",
+        "usart1_resend_global_restore": "0800B890",
+        "usb_a1_09_05_can_write_raw_all_8_bytes": ["0800A636", "0800A642"]
+      },
+      "bulk_sequence": {
+        "read_old_gate": "080089F0",
+        "send_09_r1": "08008A00",
+        "send_09_r0": "08008A10",
+        "records_10_times_36_loop": ["08008A1C", "08008A1C", "08008A3C"],
+        "per_record_delay": "08008A2A",
+        "restore_gate": "08008A3E",
+        "final_send_09_r1": "08008A46"
+      },
+      "delay_helper": {
+        "function": "0800614E",
+        "inner_count_hex": "0x2710",
+        "wall_clock_converted": false
+      },
+      "conclusion": "Temporary global gate during mode switch/bulk/USART1 global resend; restored in the same function; startup always forces 1. Not a peer-wait flag and not controlled by peer status."
+    },
+    "r31_flags": {
+      "serializer_group04_range": ["08009986", "0800999A"],
+      "generic_copy_range": ["0800A3F4", "0800A410"],
+      "record36_filter": ["0800A412", "0800A414"],
+      "bit_tests_on_plus0_or_plus6_found": false,
+      "mcux_mute_or_enable_semantics_proven": false,
+      "conclusion": "r31+0 and r31+6 are opaque bytes copied and serialized to the peer; MCU does not branch on them. r31+2 is a candidate per-output level code with x10 path and 600 clamp in button path, separate from G1."
+    },
+    "peer_status": {
+      "isr": "08009C30",
+      "frame_prefix_7f": ["08009CAE", "08009CB0", "08009CB2", "08009CB4", "08009CB6", "08009CBA", "08009CBC"],
+      "status_compare": ["08009C78", "08009C7C"],
+      "status_store_prev": "08009C7E",
+      "status_test_0x30": "08009C82",
+      "set_g0_plus2_bit1": ["08009C8A", "08009C8C", "08009C90"],
+      "clear_g0_plus2_bit1": ["08009C94", "08009C96", "08009C9A"],
+      "ready_marker_5a_test": "08009CA0",
+      "set_ready_200001bf": "08009CA4",
+      "set_ready_200001c0": "08009CA6",
+      "startup_clear_ready": "08008E92",
+      "startup_probe_send": "08008E94",
+      "startup_wait_ready": "08008F0C",
+      "g0_plus2_bit0_boot": ["08006E82", "08006E90", "08006F6C"],
+      "g0_plus2_current_3_interpretation": "bit0 boot default plus bit1 observed peer status with 0x30; not a ready flag"
+    },
+    "resend_09_40": {
+      "ram_va": "200019A6",
+      "eeprom_va_hex": "0x0355",
+      "length": 50,
+      "startup_load": ["08006E0E", "08006E14"],
+      "usb_read": "0800877A",
+      "usb_write_copy": ["0800A962", "0800A970"],
+      "usb_write_save_eeprom": ["0800A9AE", "0800A9B4"],
+      "usb_write_resend_r31_blocks_0_to_5": ["0800A97E", "0800A9AA"],
+      "header_variant": "0800A9D4",
+      "internal_consumer_found": false,
+      "interpretation": "Opaque table; MCU does not read/test/decrement it as a pending queue. All-zero is observed but does not prove no pending peer acknowledgement."
+    }
+  },
+  "deliverables": {
+    "report": "h3-diagnosis/report.md",
+    "diagnostic_protocol": "h3-diagnosis/diagnostic_protocol.md",
+    "evidence": "h3-diagnosis/evidence.json",
+    "validator": "h3-diagnosis/validate.py"
+  },
+  "conclusions": [
+    {
+      "id": "C1",
+      "confidence": "high",
+      "text": "Factory default G0+0 is 4; current G0+0 is 2. Mode 2 alone sets PB9; mode 4 clears PB9. Mode 2 can also be a temporary PB8 override in RAM, not only a saved setting."
+    },
+    {
+      "id": "C2",
+      "confidence": "high",
+      "text": "PB9 is configured as a GPIO push-pull output and is changed only by 0800A0C0. Its exact external electrical role (source select/enable/relay/etc.) is not proven by firmware."
+    },
+    {
+      "id": "C3",
+      "confidence": "medium",
+      "text": "G1 word0 is a global scalar (default 60, current 66 at the increment cap) sent as 09/r1 byte0; it is not mapped by the MCU to r31+2. It is a candidate master volume, not a per-output or input-gain field."
+    },
+    {
+      "id": "C4",
+      "confidence": "high",
+      "text": "G1+6 is a temporary global gate on the 09/r1 payload during mode switch/bulk/USART1 resend; it is restored in the same function and startup forces 1. It is not a peer-wait flag."
+    },
+    {
+      "id": "C5",
+      "confidence": "high",
+      "text": "Current backup-live bank04 data is invalid as ten outputs: all replies echo index 4 and are byte-identical to old block 4. Only current block 4 is confirmed; corrected index-echo reads are required."
+    },
+    {
+      "id": "C6",
+      "confidence": "high",
+      "text": "Firmware does not test r31+0 or r31+6 as mute/enable flags; it copies and serializes them raw. No MCU-side solo/mute mask per output is proven."
+    },
+    {
+      "id": "C7",
+      "confidence": "high",
+      "text": "G0+2=3 is bit0 boot default plus bit1 peer status bit (&0x30). Peer ready marker 5A is separate (200001BF/C0)."
+    },
+    {
+      "id": "C8",
+      "confidence": "high",
+      "text": "09/40 table bytes are opaque to the MCU; all-zero does not by itself prove an empty pending-resend queue."
+    }
+  ],
+  "cited_data_addresses_allowlist": [
+    "0800A15C",
+    "0800A160",
+    "0800A164",
+    "0800A168",
+    "0800A16C",
+    "0800C58E",
+    "0800C688",
+    "0800C6B6",
+    "0800C7B0"
+  ]
+}

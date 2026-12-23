@@ -1,0 +1,58 @@
+address,image,label,confidence,xref_or_evidence,ghidra_entry
+0x080000EC,boot,crt_start,high,reset branch; BL 0x080005F0; dispatch at 0x080000F6,080000ec
+0x08000120,boot,reset,high,vector slot 1; BLX at 0x08000122,08000120
+0x08000676,boot,scatter_decompress,high,first scatter row at 0x08003DD8,08000676
+0x080006EC,boot,usb_ctr_subregion,high,0x08002E64; RX bit 15 and TX bit 7 dispatch,08002dc4
+0x08000848,boot,rx_xor,high,foreground validator,08000848
+0x08000E88,boot,ep1_out,high,RX table slot 0x20000078; 0x08000EA6 feeds parser,08000e88
+0x08000EB8,boot,ep2_in_complete,high,TX table slot 0x20000060; 64-byte pad clear,08000eb8
+0x08001410,boot,normal_app_handoff,high,BX at 0x08001464 points to 0x08005100,08001410
+0x08001BA4,boot,a2_dispatch,high,CC and version rejoin zero length store at 0x08001C0C,08001ba4
+0x08001C7C,boot,protocol_byte_collector,high,EP1 call; 77 and EE compares at 0x08001CF2/1CF8,08001c7c
+0x080027A4,boot,foreground_frame_dispatch,high,validator then ordinary type dispatch,080027a4
+0x0800282C,boot,hid_reply_builder,high,sync/XOR/tail and EP2 via PMA 0x118,0800282c
+0x08002DC4,boot,usb_interrupt_dispatch,high,0x08002DC8 reads ISTR; 0x08002E64 branches to CTR body,08002dc4
+0x08002E80,boot,usb_irq_wrapper,high,vector slot 36,08002e80
+0x08003BEC,boot,main,high,CRT computed target at 0x080000F6,08003bec
+0x080050EC,app,crt_start,high,reset handoff and scatter then main,080050ec
+0x08005100,app,reset,high,app vector slot 1,08005100
+0x0800569C,app,scatter_dispatch,high,app scatter table 0x0800D360,0800569c
+0x080056E0,app,scatter_decompress,high,app initialized SRAM scatter row,080056e0
+0x08005978,app,usb_ctr_subregion,high,0x08009FA0; 0x080059C6 RX and 0x080059EC TX,08009f00
+0x08005B2C,app,rx_xor,high,0x080097B4,08005b2c
+0x08006198,app,ep1_out,high,RX slot 0x20000084; 0x080061A0 PMA; source zero at 0x080061B2,08006198
+0x080061C8,app,ep2_in_complete,high,TX slot 0x2000006C; pad clear loop,080061c8
+0x080066A4,app,gpio_clear,high,STR to GPIO+0x14 BRR; called at 0x0800A0F6,080066a4
+0x080066A8,app,gpio_set,high,STR to GPIO+0x10 BSRR; called at 0x0800A102,080066a8
+0x080067E0,app,i2c_write_transaction,high,0x080067EE sends A0; two address bytes,080067e0
+0x080069A0,app,i2c_read_transaction,high,0x080069AE A0 and 0x080069D2 A1 after repeat start,080069a0
+0x08006A10,app,eeprom_read,high,wrapper of 0x080069A0,08006a10
+0x08006A68,app,i2c_gpio_write_byte,high,GPIOB clock/data bit loop,08006a68
+0x08006AA4,app,i2c_start,high,PB6/PB7 via 0x40010C10/14,08006aa4
+0x08006B48,app,eeprom_paged_write,high,0x080067E0 transaction and 64-byte page splitting,08006b48
+0x08006BC4,app,restore_settings,high,EEPROM logical address and global parameters,08006bc4
+0x08007370,app,select_preset,high,preset loading and apply,08007370
+0x080073F8,app,preset_block_io,high,EEPROM 0x400 + slot*0x1120,080073f8
+0x08007A44,app,set_vtor,high,0x08007A4C stores at 0xE000ED08,08007a44
+0x08007BA0,app,usb_pma_read,high,0x080061A0; PMA base 0x40006000,08007ba0
+0x08007D78,app,protocol_byte_collector,high,0x08007DCA/7DD8 sync; 0x08007E52 address,08007d78
+0x08007FFC,app,usb_irq_wrapper,high,vector slot 36,08007ffc
+0x0800802C,app,a2_dispatch,high,0x0800980E; groups 03/04/09,0800802c
+0x080085E8,app,version_arm_subregion,high,TBB entry 4 via 0x0800825E; 11 B,0800802c
+0x0800878A,app,cc_arm_subregion,high,0x08008536/8638; status response without open-session write,0800802c
+0x080089E0,app,push_output_records,high,0x08008A24 calls USART2 serializer; 10 x 36 loop,080089e0
+0x08008BD0,app,set_ep_tx_valid,high,HID reply calls with endpoint 2,08008bd0
+0x08008CC4,app,board_peripheral_startup,high,0x08009AB8 init; 0x08008E9A output record probe; GPIO wiring unresolved,08008cc4
+0x080097A4,app,foreground_frame_dispatch,high,0x0800C21C call; checksum validator and A1/A2 calls,080097a4
+0x0800982C,app,hid_reply_builder,high,0x08009830 sync; source zero branches to PMA EP2 path,0800982c
+0x080098EC,app,usart2_parameter_serializer,high,0x0800990E begins 5A stream; group 3 exits at 0x08009906,080098ec
+0x08009A4C,app,usart2_byte_tx,high,0x08009A6C literal; BL 0x08009E64 at 0x08009A54,08009a4c
+0x08009AB8,app,usart_init,high,three USART bases at 0x08009BF8/BFC/C00,08009ab8
+0x08009C04,app,usart1_irq,high,vector slot 53; parser source 2 at 0x08009C22,08009c04
+0x08009C30,app,usart2_irq,high,vector slot 54; separate receive path,08009c30
+0x08009CD8,app,usart3_irq,high,vector slot 55; parser source 6,08009cd8
+0x08009F00,app,usb_interrupt_dispatch,high,0x08009F04 reads ISTR; 0x08009FA0 enters CTR body,08009f00
+0x0800A0C0,app,source_select_candidate,medium,A1/09/02 via 0x0800A616; PB9 and USART2 update,0800a0c0
+0x0800A174,app,usb_pma_write,high,0x0800982C HID branch writes PMA offset 0x118,0800a174
+0x0800A1A0,app,a1_dispatch,high,0x0800981C; 03/04 parameter writes and 09 configuration,0800a1a0
+0x0800C1EC,app,main,high,0x08007A44 VTOR and 0x0800C21C normal HID dispatch,0800c1ec

@@ -1,0 +1,18 @@
+{
+  "provenance": {
+    "snapshot": "export-01/bank-04.bin, SHA-256 f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72; only the listed 8-byte slices are captured",
+    "template": "input/flash_64k.bin, SHA-256 97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386; literals 08008454..08008478",
+    "wire": "Predicted from verified-run/evidence/listing.tsv 08009986..080099CA and bulk 08008A24..08008A3C, not a UART capture",
+    "fixture_scope": "Tests embed these excerpts in synthetic banks; other bytes and manifest in those tests are synthetic."
+  },
+  "records": [
+    {"output": 0, "record": 2, "bank_offset": 16, "flash_va": "0x0800C59E", "runtime": "20006d0270000000", "template": "2000580234000000", "u16le": [32,621,112], "tx": true},
+    {"output": 0, "record": 31, "bank_offset": 248, "flash_va": "0x0800C686", "runtime": "0000580200000106", "template": "0100580200000006", "tx": true},
+    {"output": 0, "record": 32, "bank_offset": 256, "flash_va": "0x0800C68E", "runtime": "14000001803e0001", "template": "14000001204e0001", "tx": true},
+    {"output": 0, "record": 33, "bank_offset": 264, "flash_va": "0x0800C696", "runtime": "0000000064646464", "template": "6400000000000000", "tx": true},
+    {"output": 0, "record": 36, "bank_offset": 288, "flash_va": "0x0800C6AE", "runtime": "0000000000000000", "template": "2020202020202000", "tx": false},
+    {"output": 5, "record": 32, "bank_offset": 1736, "flash_va": "0x0800CC56", "runtime": "e8030001803e0001", "template": "14000001204e0001", "tx": true},
+    {"output": 6, "record": 24, "bank_offset": 1968, "flash_va": "0x0800CD3E", "runtime": "2e087b0270000000", "template": "8813580234000000", "u16le": [2094,635,112], "tx": true},
+    {"output": 9, "record": 33, "bank_offset": 2928, "flash_va": "0x0800D0FE", "runtime": "6464646464646464", "template": "0064000000000000", "tx": true}
+  ]
+}

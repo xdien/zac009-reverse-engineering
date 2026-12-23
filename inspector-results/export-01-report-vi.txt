@@ -1,0 +1,175 @@
+ZAC-009 / MLPH-EV1.03 — báo cáo DSP ngoại tuyến, snapshot export-01
+
+Phạm vi và nguồn
+  Slot 0, 0483:5750 / Audio_Equipment theo manifest do chủ thiết bị thu. Đây là ảnh RAM được đọc theo từng block, không phải snapshot nguyên tử, EEPROM, hay đo tín hiệu âm thanh.
+  Manifest SHA-256: 923a80c76aa427afce6a65fc09f8621c21c05c222aabc3353d1f5c874a422f89
+  Flash gốc SHA-256: 97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386
+  Ghidra listing SHA-256: 1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819
+  Kiểm độc lập 550 record: từng byte khớp file bank, aggregate, template theo literal trong flash và JSON analyze trước đó. Báo cáo này không truy cập thiết bị.
+  Nguồn dấu vết: verified-run/evidence/listing.tsv và decompiled/ (ưu tiên listing); đối chiếu security-deliverables/{firmware_report.md,memory_map.md,protocol.md} và python-zac009/EVIDENCE.md.
+  Cao = byte/hành vi thấy trực tiếp; vừa = vai trò suy luận trên riêng ZAC-009; thấp = ứng viên; chưa rõ = không có căn cứ gán. Giá trị bên dưới là mã thô, không phải đơn vị âm học.
+
+1. Kiểm kê byte và địa chỉ
+  04/i: 37 record × 8 byte; VA 0x20000DA6 + 0x128*i + 8*r, i=0…9. 03/i: 36 × 8; VA 0x20000806 + 0x120*i + 8*r, i=0…4.
+  Nhánh đọc live: 0x08008082–0x080080D2 (03), 0x080081E8–0x08008244 (04). Fallback: 0x08008100–0x0800811A và 0x08008286–0x0800831C; đây không phải byte runtime của preset.
+  Bank / i    RAM          fallback     record khác / byte khác
+  03 / 0       0x20000806   0x0800D23E    35 / 162
+  03 / 1       0x20000926   0x0800D11E    35 / 162
+  03 / 2       0x20000A46   0x0800D11E    35 / 162
+  03 / 3       0x20000B66   0x0800D11E    35 / 162
+  03 / 4       0x20000C86   0x0800D11E    35 / 162
+  04 / 0       0x20000DA6   0x0800C58E    35 /  59
+  04 / 1       0x20000ECE   0x0800C6B6    35 /  59
+  04 / 2       0x20000FF6   0x0800C7DE    34 /  57
+  04 / 3       0x2000111E   0x0800C906    35 /  60
+  04 / 4       0x20001246   0x0800CA2E    35 /  42
+  04 / 5       0x2000136E   0x0800CB56    36 /  60
+  04 / 6       0x20001496   0x0800CC7E    35 /  55
+  04 / 7       0x200015BE   0x0800CDA6    35 /  55
+  04 / 8       0x200016E6   0x0800CECE    36 /  70
+  04 / 9       0x2000180E   0x0800CFF6    37 /  77
+  Bank 04: 353/370 record khác, 594/2960 byte khác so với fallback.
+  Bank 03: 1440/1440 byte runtime là 00, cả 5 block. Fallback khác 35/36 record và 162/288 byte mỗi block; chỉ r33 trùng zero. Các mẫu 03 có cùng grid EQ-like và r32 có hai mã 20/20000 với aux 00 00; không thay template vào runtime. Mẫu r31 khác +6..7 giữa i=0 (C2 01) và i=1…4 (58 02).
+  Không kết luận bank 03 không có chức năng hay các cổng vào bị mute: chưa nối được các byte 03 tới khâu xử lý âm thanh.
+
+2. Bank 04 r00…30: EQ-like [vừa]
+  +0 u16le là ứng viên mã tần số [vừa]: 31 điểm tăng theo grid gần log trong cả 10 mẫu 04 và 5 mẫu 03; 306/310 vị trí runtime khớp slot trong flash. Grid template:
+    20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
+  Ngoại lệ theo slot (output, record, fallback → runtime): 6, 13, 400 → 448; 6, 24, 5000 → 2094; 7, 13, 400 → 448; 7, 24, 5000 → 2094.
+  r24 ở output 6/7 nhỏ hơn cả r23 và r22; không sắp thứ tự các record rồi gán lại band. Dạng này cũng phù hợp grid mặc định có thể chỉnh từng slot, không phải bộ band bị khóa. Chưa có phép quy đổi sang Hz trên đúng target.
+  +2 u16le là ứng viên gain theo band [vừa]: fallback 600 ở 310/310; runtime 186/310 bằng 600, 21 dưới và 103 trên, min–max 485–720. 600 là mốc template, không chứng minh 0 dB hoặc neutrality; không áp scale ×10 của r31 vào EQ.
+  +4 đọc thử u16le: runtime {112: 310}; fallback 52 ở 310/310; phần byte cao đều 00, +6/+7 cũng 00 ở cả hai nguồn. Q/bandwidth [thấp], có thể là một mã 8 bit kèm byte cờ/padding cố định, tham số shape hay một tham số chế độ. Không đủ biến thiên để xác định Q, bandwidth, hệ số scale hoặc ánh xạ mode.
+  Ma trận mã +2 runtime theo slot (các cột là output logic; mã +4 đều 112):
+  r   F_flash |    0    1    2    3    4    5    6    7    8    9
+  00       20 |  600  600  600  600  600  600  708  708  485  485
+  01       25 |  600  617  638  625  600  600  613  613  609  609
+  02       32 |  621  658  671  650  600  600  646  646  642  642
+  03       40 |  646  629  650  634  600  600  720  720  675  675
+  04       50 |  663  679  600  605  600  600  600  600  679  679
+  05       63 |  638  654  634  650  600  600  600  600  687  687
+  06       80 |  650  675  671  679  600  600  600  600  671  671
+  07      100 |  634  654  675  646  600  600  600  600  696  696
+  08      125 |  671  667  638  629  600  600  600  600  646  646
+  09      160 |  650  646  667  654  600  600  600  600  600  600
+  10      200 |  600  600  600  600  600  600  600  600  629  629
+  11      250 |  600  600  600  600  600  600  600  600  551  551
+  12      315 |  600  600  600  600  600  600  600  600  600  600
+  13      400 |  600  600  600  600  600  600  651  651  638  638
+  14      500 |  600  600  600  600  600  600  600  600  600  600
+  15      630 |  638  634  642  646  600  600  600  600  600  600
+  16      800 |  600  600  600  600  600  600  600  600  600  600
+  17     1000 |  600  600  600  600  600  600  600  600  551  551
+  18     1250 |  600  600  600  600  600  605  600  600  621  621
+  19     1600 |  600  600  600  600  600  576  600  600  559  559
+  20     2000 |  600  600  600  600  600  625  600  600  625  625
+  21     2500 |  600  600  600  600  600  572  600  600  600  600
+  22     3150 |  600  600  600  600  600  518  600  600  638  638
+  23     4000 |  600  600  600  600  600  547  600  600  600  600
+  24     5000 |  600  600  600  600  600  576  635  635  559  559
+  25     6300 |  600  600  600  600  600  538  675  675  600  600
+  26     8000 |  600  600  600  638  600  654  613  613  563  563
+  27    10000 |  621  621  642  642  600  671  605  605  646  646
+  28    12500 |  596  605  617  634  600  671  600  600  600  600
+  29    16000 |  629  629  650  654  600  559  600  600  667  667
+  30    20000 |  600  600  600  600  600  576  600  600  600  600
+
+3. Bank 04 r31…36: mã và ngoại lệ
+  Các dòng dưới là byte gốc runtime / fallback. r31…35: payload USART2 dự đoán = đúng 8 byte runtime; r36 không được phát trên đường đã truy. Offset đầu record: r31 +0xF8, r32 +0x100, r33 +0x108, r34 +0x110, r35 +0x118, r36 +0x120.
+  i   r    runtime          / fallback
+  0  31    0000580200000106 / 0100580200000006
+  0  32    14000001803e0001 / 14000001204e0001
+  0  33    0000000064646464 / 6400000000000000
+  0  34    01003800f4010100 / 01003800f4010100
+  0  35    a4013800f4010000 / a4013800f4010000
+  0  36    0000000000000000 / 2020202020202000
+  1  31    0000580200000006 / 0100580200000006
+  1  32    14000001803e0001 / 14000001204e0001
+  1  33    0000000064646464 / 0064000000000000
+  1  34    02003800f4010100 / 02003800f4010100
+  1  35    a4013800f4010000 / a4013800f4010000
+  1  36    0000000000000000 / 2020202020202000
+  2  31    0100580200000006 / 0100580200000006
+  2  32    14000001803e0001 / 14000001204e0001
+  2  33    0000000064646464 / 0000640000000000
+  2  34    03003800f4010100 / 03003800f4010100
+  2  35    a4013800f4010000 / a4013800f4010000
+  2  36    0000000000000000 / 2020202020202000
+  3  31    0000580200000006 / 0100580200000006
+  3  32    14000001803e0001 / 14000001204e0001
+  3  33    0000000064646464 / 0000006400000000
+  3  34    04003800f4010100 / 04003800f4010100
+  3  35    a4013800f4010000 / a4013800f4010000
+  3  36    0000000000000000 / 2020202020202000
+  4  31    0100580200000006 / 0100580200000006
+  4  32    1400000164000001 / 14000001204e0001
+  4  33    0000000000000000 / 0000000064000000
+  4  34    01003800f4010100 / 05003800f4010100
+  4  35    a4013800f4010000 / a4013800f4010000
+  4  36    0000000000000000 / 2020202020202000
+  5  31    0000580200000006 / 0100580200000006
+  5  32    e8030001803e0001 / 14000001204e0001
+  5  33    0000646400000000 / 0000000000640000
+  5  34    02003800f4010100 / 06003800f4010100
+  5  35    a4013800f4010000 / a4013800f4010000
+  5  36    0000000000000000 / 2020202020202000
+  6  31    0100580200000006 / 0100580200000006
+  6  32    3c000001803e0001 / 14000001204e0001
+  6  33    0000000000000000 / 0000000000006400
+  6  34    03003800f4010100 / 01003800f4010100
+  6  35    a4013800f4010000 / a4013800f4010000
+  6  36    0000000000000000 / 2020202020202000
+  7  31    0100580200000006 / 0100580200000006
+  7  32    3c000001803e0001 / 14000001204e0001
+  7  33    0000000000000000 / 0000000000000064
+  7  34    04003800f4010100 / 02003800f4010100
+  7  35    a4013800f4010000 / a4013800f4010000
+  7  36    0000000000000000 / 2020202020202000
+  8  31    0100580200000006 / 0100580200000006
+  8  32    1400000164000001 / 14000001204e0001
+  8  33    0000000000000000 / 6400000000000000
+  8  34    06003800f4010100 / 03003800f4010100
+  8  35    0000010000000001 / a4013800f4010000
+  8  36    0000000000000000 / 2020202020202000
+  9  31    0000580200000006 / 0100580200000006
+  9  32    1400000164000001 / 14000001204e0001
+  9  33    6464646464646464 / 0064000000000000
+  9  34    05003800f4010100 / 04003800f4010100
+  9  35    0000010000000001 / a4013800f4010000
+  9  36    0000000000000000 / 2020202020202000
+
+  r31 +2 [cao cho mã điều khiển, vừa cho level-like]: 600 ở cả 10 runtime và 10 fallback. Byte +0 khác fallback tại 0, 1, 3, 5, 9; byte +6 khác riêng output 0. +0/+6 là ứng viên toggle độc lập; không biết mute, phase, bypass hay cờ khác.
+  r32 [vừa], dạng hai nửa 4 byte như cặp cạnh crossover (HPF/LPF là ứng viên). +0 và +4 u16le; +2,+3 và +6,+7 là aux. Các cặp (thấp, cao) runtime:
+    0: 20/16000; 1: 20/16000; 2: 20/16000; 3: 20/16000; 4: 20/100; 5: 1000/16000; 6: 60/16000; 7: 60/16000; 8: 20/100; 9: 20/100. Fallback 20/20000 ở cả 10; runtime +4 khác cả 10, +0 khác ở 5/6/7.
+  Aux của từng nửa 04 runtime và fallback đều 00 01; 03 fallback cùng vị trí là 00 00. Chưa phân giải byte nào là filter type, slope, bypass, enable hoặc là một mã gộp/reserved; hai layout so sánh không chứng minh enum hay polarity. Không gọi 100/16000 là cutoff đo được.
+  r33 [vừa] giống vector routing/mix, mỗi lane u8 [thấp về nghĩa]. 0 và 100 là các mã quan sát, KHÔNG phải phần trăm, không chứng minh số cổng vào hay tên lane. Vị trí byte khác zero theo output:
+    0: [4, 5, 6, 7] / [0]
+    1: [4, 5, 6, 7] / [1]
+    2: [4, 5, 6, 7] / [2]
+    3: [4, 5, 6, 7] / [3]
+    4: [] / [4]
+    5: [2, 3] / [5]
+    6: [] / [6]
+    7: [] / [7]
+    8: [] / [0]
+    9: [0, 1, 2, 3, 4, 5, 6, 7] / [1]
+  Fallback 10/10 có một lane khác 0, nhưng runtime 0/10: {0: 4, 2: 1, 4: 4, 8: 1} (số lane khác 0 → số output). Runtime output 9 có cả 8 lane bằng 100. Loại cách đọc 'mọi output chỉ chọn đúng một nguồn' theo giả thuyết lane trực tiếp; dữ liệu phù hợp mask, hệ số mix hoặc bảng gán khác.
+  r34: byte +0 thay đổi theo output (không phải ID duy nhất), phần đuôi 00 38 00 F4 01 01 00 không đổi giữa các output và hai nguồn. r35: fallback A4 01 38 00 F4 01 00 00; runtime chỉ output 8/9 đổi sang 00 00 01 00 00 00 00 01 (đổi offset 0, 1, 2, 4, 5, 7). Đây có thể là cấu hình bổ sung, liên kết hoặc nhiều tham số; không gán delay, pha, limiter hay enum. Các số lặp 56/500 khi đọc u16le không đủ chứng minh nghĩa.
+  r36: runtime 8 byte zero cả 10, fallback bảy byte 20 rồi 00 cả 10. Dạng giống trường text được đệm bằng dấu cách, nhưng chưa tìm thấy consumer text hoặc chứng minh đó là tên/label. Full block có nó; không có payload USART2 cho record này trên các đường normal đã truy.
+
+4. Đường phát và xử lý cục bộ [cao cho hành vi mã]
+  0x080098EC: 0x080098FC–0x08009906 bỏ nhóm 01/02/03 trước khi phát. Ví dụ call-site 03: 0x080081BA, 0x0800A2F4, 0x0800A32C; không chứng minh có phát hay bank 03 là input EQ đang hoạt động.
+  04: 0x08009986–0x0800999A tính VA như trên (literal 0x080099FC) và LDRB từng byte +0…+7. 0x080099BE–0x080099CA phát nguyên byte, không đổi endian, làm tròn, clamp hoặc tách bit. Field offset k của record nằm tại byte 12+k trên USART2. Không có nhánh riêng tại serializer cho r31, r32/33 hoặc output 8/9.
+  Ví dụ 04/6/24 tại 0x20001556: 2e087b0270000000 là payload dự đoán, không phải 8813580234000000 của fallback tại 0x0800CD3E.
+  Khung 24 byte (offset từ 0): sync 0…3 = 5A 5A 5A EE; 4…6 = 51 01 03; 7…9 = group, block, record; 10 = byte RAM 0x200001C1; 11 = 08; 12…19 = payload; 20/21 lặp block/record; 22 = XOR byte 4…21; 23 = AA. Header/tail: 0x0800990E–0x08009966, 0x080099CC–0x080099E8. 0x08009A4C → 0x08009E64 (store tại 0x08009E68), literal 0x08009A6C = USART2 0x40004400, DR +4, đợi cờ 0x40 rồi vòng chờ 0x0800618A; không phải xử lý delay âm thanh.
+  0x080089E0–0x08008A54 bulk: 0x200001C1=1, lưu và zero byte 0x200019E6; gửi 09/0/1 rồi 09/0/0; call-site 0x08008A24 lặp 10 × 36 = 360 record 04 (2.880 byte payload); khôi phục byte global, gửi lại 09/0/1 và xóa cờ header. Cùng giới hạn r<36 ở apply 0x080084C4 và nhánh nhiều record 0x0800A430. Nhánh gửi đơn 0x0800A46C/0x0800A4B0 chỉ sau kiểm r!=36 tại 0x0800A412–0x0800A414, sau sao chép ở 0x0800A3F4–0x0800A410. Serializer không tự loại r36; kết luận giới hạn ở caller đã truy. 0x0800C2EA phát lại theo bộ ba đã lưu, không tính trường DSP.
+  0x080073F8 xử lý lưu/đọc nguyên khối hoặc 8 byte theo record, 0x0800739C gọi bulk sau load preset. Đọc slot 0 đã thu đi nhánh lấy RAM, không phải apply. Các VA thao tác ở trên chỉ là dấu vết đọc tĩnh; không thao tác thiết bị.
+  r31 là ngoại lệ ở caller, không ở serializer: 0x0800AC74–0x0800AC90 lấy byte unsigned ×10 rồi ghi halfword tại bank block+0xFA và gửi r31; 0x0800B334–0x0800B360 ghi tương tự hai output 4/5 (VA 0x20001340/0x20001468). 0x0800AB7A–0x0800AB92 tăng bước 1 chỉ khi <600, 0x0800AC28–0x0800AC32 giảm bước 1 khi khác 0. Nhánh ×10 riêng không clamp 600; 0…2550 là bound toán học cho byte đầu vào nhánh đó, không phải dải vận hành hay volume DSP.
+  Nhánh đọc 0x0800ADAC–0x0800ADB8 dùng u16 /10 lấy byte thấp; 0x0800B04A–0x0800B060 đọc cặp qua giá trị output 4, chia /10 và phát 2 byte. Đích này là USART1 (0x08009A70, base 0x40013800), KHÔNG phải USART2: 600 đọc lại thành mã 60 ở nhánh này, nhưng payload USART2 +2/+3 vẫn 58 02. Đây là encoding của đường điều khiển cục bộ, không phải hệ số âm lượng vật lý.
+  0x08008E94–0x08008E9A gửi 04/0/31 khi khởi tạo, kiểm 0x200001C0 tại 0x08008F0C rồi bulk qua thunk 0x08006BC0 tại 0x08008F30. RX 0x08009C30 nhận khung peer riêng, bắt đầu sau 3 byte 7F, lấy trạng thái/marker 5A; không đọc lại nội dung EQ. 0x0800A968–0x0800A9B4 và nhánh phụ 0x0800A9D4 giữ bảng 0x32 byte khác ở 0x200019A6 và phát r31 cho 0…5, không ghép bảng vào payload 04 (reload 0x08006E04–0x08006E10).
+  Global 09 nằm ngoài snapshot. 0x0800999C–0x080099B8: đọc từ 0x200019D8 + 8*r; 09/r1 +0 (RAM 0x200019E0) bị ép 00 nếu +0x0E (r1 +6) bằng 0; bản thân +6 cũng là byte trong payload. 09/r0 +0 còn được mirror sang 0x200001D7. 0x0800A602–0x0800A62A / 0x0800A0C0–0x0800A154 xử lý mode nguồn riêng: case 2 set PB9 ở 0x0800A102, các case khác clear, có gửi 09/r0 và 09/r1. Đây là GPIO/transport gating đã chứng minh, không phải giải mã r33, tên cổng, hoặc polarity mute âm thanh.
+
+5. Chưa xác định và vì sao
+  Không có ảnh firmware của peer, capture USART2 đồng thời, đối chiếu từng thay đổi từ UI hay đo đáp tuyến. MCU chủ yếu chuyển byte, lưu/đọc và lên lịch; không thấy tính EQ/crossover, chuyển dB, áp delay hoặc đảo phase trên các consumer đã truy. EQ gain, Q, loại/dốc lọc và gán lane chưa thể chốt. Mute có thể là gate global, một cờ output, hoặc chức năng peer khác; zero cưỡng bức chỉ chứng minh điều kiện trên byte, không chứng minh im lặng. Không xác định bit phase hay vị trí/đơn vị delay từ snapshot này. Không dùng dữ liệu sibling.
+  Cần bằng chứng target bổ sung đã có từ phía chủ thiết bị (ví dụ cặp snapshot có nhãn UI đã lưu, capture peer hay tài liệu nền DSP) để phân biệt các ứng viên. Không thu thêm dữ liệu hoặc thử cấu hình trong lần phân tích này.
+
+  Chi tiết từng byte, field, offset, mức tin cậy và dự đoán payload: export-01-dsp.json; view đầy đủ: export-01-dsp.txt.

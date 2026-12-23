@@ -1,0 +1,938 @@
+ZAC009 DSP — offline inspection
+Runtime data is read from the validated slot-0 export only. Templates are independent; null means unobserved/unavailable, not zero. USART2 payloads are static predictions, not captures. Output indices are logical, not connector labels. No acoustic units, polarity or enums assigned.
+Export complete: True; manifest SHA-256: 923a80c76aa427afce6a65fc09f8621c21c05c222aabc3353d1f5c874a422f89
+Version: ok / MLPH-EV1.03; pinned flash SHA-256: 97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386
+Confidence: high = direct byte observation or traced behavior (not acoustic interpretation); medium = target-specific structural or behavioral inference; low = plausible candidate, not identified; unknown = unidentified
+Columns: record (decimal), block offset (hex), runtime / fallback, predicted transport, interpretation. Field values use the same runtime / fallback order.
+
+Bank 03 observed zero bytes: 1440/1440 (unobserved blocks not counted)
+04 verbatim USART2 payload predictions: 360; EQ comparisons: 310; differing frequency slots: 4
+
+Bank 03 (5/5 observed)
+  Index 0 [ok] RAM 0x20000806, fallback 0x0800D23E, differing records/bytes 35/162
+    00 +0x000 0000000000000000 / 1400580234000000 TX=—  unidentified [unknown]
+    01 +0x008 0000000000000000 / 1900580234000000 TX=—  unidentified [unknown]
+    02 +0x010 0000000000000000 / 2000580234000000 TX=—  unidentified [unknown]
+    03 +0x018 0000000000000000 / 2800580234000000 TX=—  unidentified [unknown]
+    04 +0x020 0000000000000000 / 3200580234000000 TX=—  unidentified [unknown]
+    05 +0x028 0000000000000000 / 3f00580234000000 TX=—  unidentified [unknown]
+    06 +0x030 0000000000000000 / 5000580234000000 TX=—  unidentified [unknown]
+    07 +0x038 0000000000000000 / 6400580234000000 TX=—  unidentified [unknown]
+    08 +0x040 0000000000000000 / 7d00580234000000 TX=—  unidentified [unknown]
+    09 +0x048 0000000000000000 / a000580234000000 TX=—  unidentified [unknown]
+    10 +0x050 0000000000000000 / c800580234000000 TX=—  unidentified [unknown]
+    11 +0x058 0000000000000000 / fa00580234000000 TX=—  unidentified [unknown]
+    12 +0x060 0000000000000000 / 3b01580234000000 TX=—  unidentified [unknown]
+    13 +0x068 0000000000000000 / 9001580234000000 TX=—  unidentified [unknown]
+    14 +0x070 0000000000000000 / f401580234000000 TX=—  unidentified [unknown]
+    15 +0x078 0000000000000000 / 7602580234000000 TX=—  unidentified [unknown]
+    16 +0x080 0000000000000000 / 2003580234000000 TX=—  unidentified [unknown]
+    17 +0x088 0000000000000000 / e803580234000000 TX=—  unidentified [unknown]
+    18 +0x090 0000000000000000 / e204580234000000 TX=—  unidentified [unknown]
+    19 +0x098 0000000000000000 / 4006580234000000 TX=—  unidentified [unknown]
+    20 +0x0A0 0000000000000000 / d007580234000000 TX=—  unidentified [unknown]
+    21 +0x0A8 0000000000000000 / c409580234000000 TX=—  unidentified [unknown]
+    22 +0x0B0 0000000000000000 / 4e0c580234000000 TX=—  unidentified [unknown]
+    23 +0x0B8 0000000000000000 / a00f580234000000 TX=—  unidentified [unknown]
+    24 +0x0C0 0000000000000000 / 8813580234000000 TX=—  unidentified [unknown]
+    25 +0x0C8 0000000000000000 / 9c18580234000000 TX=—  unidentified [unknown]
+    26 +0x0D0 0000000000000000 / 401f580234000000 TX=—  unidentified [unknown]
+    27 +0x0D8 0000000000000000 / 1027580234000000 TX=—  unidentified [unknown]
+    28 +0x0E0 0000000000000000 / d430580234000000 TX=—  unidentified [unknown]
+    29 +0x0E8 0000000000000000 / 803e580234000000 TX=—  unidentified [unknown]
+    30 +0x0F0 0000000000000000 / 204e580234000000 TX=—  unidentified [unknown]
+    31 +0x0F8 0000000000000000 / 000001010000c201 TX=—  unidentified [unknown]
+    32 +0x100 0000000000000000 / 14000000204e0000 TX=—  unidentified [unknown]
+    33 +0x108 0000000000000000 / 0000000000000000 TX=—  unidentified [unknown]
+    34 +0x110 0000000000000000 / 20033800f4010000 TX=—  unidentified [unknown]
+    35 +0x118 0000000000000000 / 2020202020202000 TX=—  unidentified [unknown]
+  Index 1 [ok] RAM 0x20000926, fallback 0x0800D11E, differing records/bytes 35/162
+    00 +0x000 0000000000000000 / 1400580234000000 TX=—  unidentified [unknown]
+    01 +0x008 0000000000000000 / 1900580234000000 TX=—  unidentified [unknown]
+    02 +0x010 0000000000000000 / 2000580234000000 TX=—  unidentified [unknown]
+    03 +0x018 0000000000000000 / 2800580234000000 TX=—  unidentified [unknown]
+    04 +0x020 0000000000000000 / 3200580234000000 TX=—  unidentified [unknown]
+    05 +0x028 0000000000000000 / 3f00580234000000 TX=—  unidentified [unknown]
+    06 +0x030 0000000000000000 / 5000580234000000 TX=—  unidentified [unknown]
+    07 +0x038 0000000000000000 / 6400580234000000 TX=—  unidentified [unknown]
+    08 +0x040 0000000000000000 / 7d00580234000000 TX=—  unidentified [unknown]
+    09 +0x048 0000000000000000 / a000580234000000 TX=—  unidentified [unknown]
+    10 +0x050 0000000000000000 / c800580234000000 TX=—  unidentified [unknown]
+    11 +0x058 0000000000000000 / fa00580234000000 TX=—  unidentified [unknown]
+    12 +0x060 0000000000000000 / 3b01580234000000 TX=—  unidentified [unknown]
+    13 +0x068 0000000000000000 / 9001580234000000 TX=—  unidentified [unknown]
+    14 +0x070 0000000000000000 / f401580234000000 TX=—  unidentified [unknown]
+    15 +0x078 0000000000000000 / 7602580234000000 TX=—  unidentified [unknown]
+    16 +0x080 0000000000000000 / 2003580234000000 TX=—  unidentified [unknown]
+    17 +0x088 0000000000000000 / e803580234000000 TX=—  unidentified [unknown]
+    18 +0x090 0000000000000000 / e204580234000000 TX=—  unidentified [unknown]
+    19 +0x098 0000000000000000 / 4006580234000000 TX=—  unidentified [unknown]
+    20 +0x0A0 0000000000000000 / d007580234000000 TX=—  unidentified [unknown]
+    21 +0x0A8 0000000000000000 / c409580234000000 TX=—  unidentified [unknown]
+    22 +0x0B0 0000000000000000 / 4e0c580234000000 TX=—  unidentified [unknown]
+    23 +0x0B8 0000000000000000 / a00f580234000000 TX=—  unidentified [unknown]
+    24 +0x0C0 0000000000000000 / 8813580234000000 TX=—  unidentified [unknown]
+    25 +0x0C8 0000000000000000 / 9c18580234000000 TX=—  unidentified [unknown]
+    26 +0x0D0 0000000000000000 / 401f580234000000 TX=—  unidentified [unknown]
+    27 +0x0D8 0000000000000000 / 1027580234000000 TX=—  unidentified [unknown]
+    28 +0x0E0 0000000000000000 / d430580234000000 TX=—  unidentified [unknown]
+    29 +0x0E8 0000000000000000 / 803e580234000000 TX=—  unidentified [unknown]
+    30 +0x0F0 0000000000000000 / 204e580234000000 TX=—  unidentified [unknown]
+    31 +0x0F8 0000000000000000 / 0000010100005802 TX=—  unidentified [unknown]
+    32 +0x100 0000000000000000 / 14000000204e0000 TX=—  unidentified [unknown]
+    33 +0x108 0000000000000000 / 0000000000000000 TX=—  unidentified [unknown]
+    34 +0x110 0000000000000000 / 20033800f4010000 TX=—  unidentified [unknown]
+    35 +0x118 0000000000000000 / 2020202020202000 TX=—  unidentified [unknown]
+  Index 2 [ok] RAM 0x20000A46, fallback 0x0800D11E, differing records/bytes 35/162
+    00 +0x000 0000000000000000 / 1400580234000000 TX=—  unidentified [unknown]
+    01 +0x008 0000000000000000 / 1900580234000000 TX=—  unidentified [unknown]
+    02 +0x010 0000000000000000 / 2000580234000000 TX=—  unidentified [unknown]
+    03 +0x018 0000000000000000 / 2800580234000000 TX=—  unidentified [unknown]
+    04 +0x020 0000000000000000 / 3200580234000000 TX=—  unidentified [unknown]
+    05 +0x028 0000000000000000 / 3f00580234000000 TX=—  unidentified [unknown]
+    06 +0x030 0000000000000000 / 5000580234000000 TX=—  unidentified [unknown]
+    07 +0x038 0000000000000000 / 6400580234000000 TX=—  unidentified [unknown]
+    08 +0x040 0000000000000000 / 7d00580234000000 TX=—  unidentified [unknown]
+    09 +0x048 0000000000000000 / a000580234000000 TX=—  unidentified [unknown]
+    10 +0x050 0000000000000000 / c800580234000000 TX=—  unidentified [unknown]
+    11 +0x058 0000000000000000 / fa00580234000000 TX=—  unidentified [unknown]
+    12 +0x060 0000000000000000 / 3b01580234000000 TX=—  unidentified [unknown]
+    13 +0x068 0000000000000000 / 9001580234000000 TX=—  unidentified [unknown]
+    14 +0x070 0000000000000000 / f401580234000000 TX=—  unidentified [unknown]
+    15 +0x078 0000000000000000 / 7602580234000000 TX=—  unidentified [unknown]
+    16 +0x080 0000000000000000 / 2003580234000000 TX=—  unidentified [unknown]
+    17 +0x088 0000000000000000 / e803580234000000 TX=—  unidentified [unknown]
+    18 +0x090 0000000000000000 / e204580234000000 TX=—  unidentified [unknown]
+    19 +0x098 0000000000000000 / 4006580234000000 TX=—  unidentified [unknown]
+    20 +0x0A0 0000000000000000 / d007580234000000 TX=—  unidentified [unknown]
+    21 +0x0A8 0000000000000000 / c409580234000000 TX=—  unidentified [unknown]
+    22 +0x0B0 0000000000000000 / 4e0c580234000000 TX=—  unidentified [unknown]
+    23 +0x0B8 0000000000000000 / a00f580234000000 TX=—  unidentified [unknown]
+    24 +0x0C0 0000000000000000 / 8813580234000000 TX=—  unidentified [unknown]
+    25 +0x0C8 0000000000000000 / 9c18580234000000 TX=—  unidentified [unknown]
+    26 +0x0D0 0000000000000000 / 401f580234000000 TX=—  unidentified [unknown]
+    27 +0x0D8 0000000000000000 / 1027580234000000 TX=—  unidentified [unknown]
+    28 +0x0E0 0000000000000000 / d430580234000000 TX=—  unidentified [unknown]
+    29 +0x0E8 0000000000000000 / 803e580234000000 TX=—  unidentified [unknown]
+    30 +0x0F0 0000000000000000 / 204e580234000000 TX=—  unidentified [unknown]
+    31 +0x0F8 0000000000000000 / 0000010100005802 TX=—  unidentified [unknown]
+    32 +0x100 0000000000000000 / 14000000204e0000 TX=—  unidentified [unknown]
+    33 +0x108 0000000000000000 / 0000000000000000 TX=—  unidentified [unknown]
+    34 +0x110 0000000000000000 / 20033800f4010000 TX=—  unidentified [unknown]
+    35 +0x118 0000000000000000 / 2020202020202000 TX=—  unidentified [unknown]
+  Index 3 [ok] RAM 0x20000B66, fallback 0x0800D11E, differing records/bytes 35/162
+    00 +0x000 0000000000000000 / 1400580234000000 TX=—  unidentified [unknown]
+    01 +0x008 0000000000000000 / 1900580234000000 TX=—  unidentified [unknown]
+    02 +0x010 0000000000000000 / 2000580234000000 TX=—  unidentified [unknown]
+    03 +0x018 0000000000000000 / 2800580234000000 TX=—  unidentified [unknown]
+    04 +0x020 0000000000000000 / 3200580234000000 TX=—  unidentified [unknown]
+    05 +0x028 0000000000000000 / 3f00580234000000 TX=—  unidentified [unknown]
+    06 +0x030 0000000000000000 / 5000580234000000 TX=—  unidentified [unknown]
+    07 +0x038 0000000000000000 / 6400580234000000 TX=—  unidentified [unknown]
+    08 +0x040 0000000000000000 / 7d00580234000000 TX=—  unidentified [unknown]
+    09 +0x048 0000000000000000 / a000580234000000 TX=—  unidentified [unknown]
+    10 +0x050 0000000000000000 / c800580234000000 TX=—  unidentified [unknown]
+    11 +0x058 0000000000000000 / fa00580234000000 TX=—  unidentified [unknown]
+    12 +0x060 0000000000000000 / 3b01580234000000 TX=—  unidentified [unknown]
+    13 +0x068 0000000000000000 / 9001580234000000 TX=—  unidentified [unknown]
+    14 +0x070 0000000000000000 / f401580234000000 TX=—  unidentified [unknown]
+    15 +0x078 0000000000000000 / 7602580234000000 TX=—  unidentified [unknown]
+    16 +0x080 0000000000000000 / 2003580234000000 TX=—  unidentified [unknown]
+    17 +0x088 0000000000000000 / e803580234000000 TX=—  unidentified [unknown]
+    18 +0x090 0000000000000000 / e204580234000000 TX=—  unidentified [unknown]
+    19 +0x098 0000000000000000 / 4006580234000000 TX=—  unidentified [unknown]
+    20 +0x0A0 0000000000000000 / d007580234000000 TX=—  unidentified [unknown]
+    21 +0x0A8 0000000000000000 / c409580234000000 TX=—  unidentified [unknown]
+    22 +0x0B0 0000000000000000 / 4e0c580234000000 TX=—  unidentified [unknown]
+    23 +0x0B8 0000000000000000 / a00f580234000000 TX=—  unidentified [unknown]
+    24 +0x0C0 0000000000000000 / 8813580234000000 TX=—  unidentified [unknown]
+    25 +0x0C8 0000000000000000 / 9c18580234000000 TX=—  unidentified [unknown]
+    26 +0x0D0 0000000000000000 / 401f580234000000 TX=—  unidentified [unknown]
+    27 +0x0D8 0000000000000000 / 1027580234000000 TX=—  unidentified [unknown]
+    28 +0x0E0 0000000000000000 / d430580234000000 TX=—  unidentified [unknown]
+    29 +0x0E8 0000000000000000 / 803e580234000000 TX=—  unidentified [unknown]
+    30 +0x0F0 0000000000000000 / 204e580234000000 TX=—  unidentified [unknown]
+    31 +0x0F8 0000000000000000 / 0000010100005802 TX=—  unidentified [unknown]
+    32 +0x100 0000000000000000 / 14000000204e0000 TX=—  unidentified [unknown]
+    33 +0x108 0000000000000000 / 0000000000000000 TX=—  unidentified [unknown]
+    34 +0x110 0000000000000000 / 20033800f4010000 TX=—  unidentified [unknown]
+    35 +0x118 0000000000000000 / 2020202020202000 TX=—  unidentified [unknown]
+  Index 4 [ok] RAM 0x20000C86, fallback 0x0800D11E, differing records/bytes 35/162
+    00 +0x000 0000000000000000 / 1400580234000000 TX=—  unidentified [unknown]
+    01 +0x008 0000000000000000 / 1900580234000000 TX=—  unidentified [unknown]
+    02 +0x010 0000000000000000 / 2000580234000000 TX=—  unidentified [unknown]
+    03 +0x018 0000000000000000 / 2800580234000000 TX=—  unidentified [unknown]
+    04 +0x020 0000000000000000 / 3200580234000000 TX=—  unidentified [unknown]
+    05 +0x028 0000000000000000 / 3f00580234000000 TX=—  unidentified [unknown]
+    06 +0x030 0000000000000000 / 5000580234000000 TX=—  unidentified [unknown]
+    07 +0x038 0000000000000000 / 6400580234000000 TX=—  unidentified [unknown]
+    08 +0x040 0000000000000000 / 7d00580234000000 TX=—  unidentified [unknown]
+    09 +0x048 0000000000000000 / a000580234000000 TX=—  unidentified [unknown]
+    10 +0x050 0000000000000000 / c800580234000000 TX=—  unidentified [unknown]
+    11 +0x058 0000000000000000 / fa00580234000000 TX=—  unidentified [unknown]
+    12 +0x060 0000000000000000 / 3b01580234000000 TX=—  unidentified [unknown]
+    13 +0x068 0000000000000000 / 9001580234000000 TX=—  unidentified [unknown]
+    14 +0x070 0000000000000000 / f401580234000000 TX=—  unidentified [unknown]
+    15 +0x078 0000000000000000 / 7602580234000000 TX=—  unidentified [unknown]
+    16 +0x080 0000000000000000 / 2003580234000000 TX=—  unidentified [unknown]
+    17 +0x088 0000000000000000 / e803580234000000 TX=—  unidentified [unknown]
+    18 +0x090 0000000000000000 / e204580234000000 TX=—  unidentified [unknown]
+    19 +0x098 0000000000000000 / 4006580234000000 TX=—  unidentified [unknown]
+    20 +0x0A0 0000000000000000 / d007580234000000 TX=—  unidentified [unknown]
+    21 +0x0A8 0000000000000000 / c409580234000000 TX=—  unidentified [unknown]
+    22 +0x0B0 0000000000000000 / 4e0c580234000000 TX=—  unidentified [unknown]
+    23 +0x0B8 0000000000000000 / a00f580234000000 TX=—  unidentified [unknown]
+    24 +0x0C0 0000000000000000 / 8813580234000000 TX=—  unidentified [unknown]
+    25 +0x0C8 0000000000000000 / 9c18580234000000 TX=—  unidentified [unknown]
+    26 +0x0D0 0000000000000000 / 401f580234000000 TX=—  unidentified [unknown]
+    27 +0x0D8 0000000000000000 / 1027580234000000 TX=—  unidentified [unknown]
+    28 +0x0E0 0000000000000000 / d430580234000000 TX=—  unidentified [unknown]
+    29 +0x0E8 0000000000000000 / 803e580234000000 TX=—  unidentified [unknown]
+    30 +0x0F0 0000000000000000 / 204e580234000000 TX=—  unidentified [unknown]
+    31 +0x0F8 0000000000000000 / 0000010100005802 TX=—  unidentified [unknown]
+    32 +0x100 0000000000000000 / 14000000204e0000 TX=—  unidentified [unknown]
+    33 +0x108 0000000000000000 / 0000000000000000 TX=—  unidentified [unknown]
+    34 +0x110 0000000000000000 / 20033800f4010000 TX=—  unidentified [unknown]
+    35 +0x118 0000000000000000 / 2020202020202000 TX=—  unidentified [unknown]
+
+Bank 04 (10/10 observed)
+  Index 0 [ok] RAM 0x20000DA6, fallback 0x0800C58E, differing records/bytes 35/59
+    00 +0x000 1400580270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900580270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 20006d0270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=621/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800860270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200970270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=663/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f007e0270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 50008a0270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=650/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 64007a0270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=634/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d009f0270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a0008a0270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=650/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 9001580270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 76027e0270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 8813580270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f580270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 10276d0270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=621/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430540270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=596/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e750270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=629/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0000580200000106 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=0/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=1/0 +7:unknown_byte_7=6/6
+    32 +0x100 14000001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000064646464 / 6400000000000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/100 +1:lane_1=0/0 +2:lane_2=0/0 +3:lane_3=0/0 +4:lane_4=100/0 +5:lane_5=100/0 +6:lane_6=100/0 +7:lane_7=100/0
+    34 +0x110 01003800f4010100 / 01003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 1 [ok] RAM 0x20000ECE, fallback 0x0800C6B6, differing records/bytes 35/59
+    00 +0x000 1400580270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900690270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=617/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000920270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=658/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800750270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=629/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200a70270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=679/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f008e0270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=654/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 5000a30270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=675/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 64008e0270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=654/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d009b0270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=667/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000860270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 9001580270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 76027a0270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=634/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 8813580270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f580270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 10276d0270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=621/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d4305d0270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=605/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e750270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=629/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0000580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=0/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 14000001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000064646464 / 0064000000000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/100 +2:lane_2=0/0 +3:lane_3=0/0 +4:lane_4=100/0 +5:lane_5=100/0 +6:lane_6=100/0 +7:lane_7=100/0
+    34 +0x110 02003800f4010100 / 02003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 2 [ok] RAM 0x20000FF6, fallback 0x0800C7DE, differing records/bytes 34/57
+    00 +0x000 1400580270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 19007e0270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 20009f0270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 28008a0270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=650/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200580270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f007a0270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=634/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 50009f0270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400a30270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=675/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d007e0270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a0009b0270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=667/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 9001580270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602820270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=642/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 8813580270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f580270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 1027820270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=642/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430690270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=617/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e8a0270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=650/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0100580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=1/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 14000001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000064646464 / 0000640000000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/0 +2:lane_2=0/100 +3:lane_3=0/0 +4:lane_4=100/0 +5:lane_5=100/0 +6:lane_6=100/0 +7:lane_7=100/0
+    34 +0x110 03003800f4010100 / 03003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 3 [ok] RAM 0x2000111E, fallback 0x0800C906, differing records/bytes 35/60
+    00 +0x000 1400580270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900710270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=625/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 20008a0270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=650/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 28007a0270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=634/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 32005d0270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=605/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f008a0270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=650/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 5000a70270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=679/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400860270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00750270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=629/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a0008e0270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=654/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 9001580270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602860270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 8813580270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f7e0270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 1027820270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=642/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d4307a0270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=634/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e8e0270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=654/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0000580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=0/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 14000001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000064646464 / 0000006400000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/0 +2:lane_2=0/0 +3:lane_3=0/100 +4:lane_4=100/0 +5:lane_5=100/0 +6:lane_6=100/0 +7:lane_7=100/0
+    34 +0x110 04003800f4010100 / 04003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 4 [ok] RAM 0x20001246, fallback 0x0800CA2E, differing records/bytes 35/42
+    00 +0x000 1400580270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900580270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000580270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800580270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200580270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f00580270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 5000580270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400580270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00580270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000580270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 9001580270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602580270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 8813580270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f580270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 1027580270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430580270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e580270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0100580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=1/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 1400000164000001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=100/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000000000000 / 0000000064000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/0 +2:lane_2=0/0 +3:lane_3=0/0 +4:lane_4=0/100 +5:lane_5=0/0 +6:lane_6=0/0 +7:lane_7=0/0
+    34 +0x110 01003800f4010100 / 05003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 5 [ok] RAM 0x2000136E, fallback 0x0800CB56, differing records/bytes 36/60
+    00 +0x000 1400580270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900580270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000580270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800580270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200580270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f00580270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 5000580270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400580270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00580270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000580270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 9001580270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602580270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e2045d0270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=605/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006400270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=576/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007710270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=625/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c4093c0270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=572/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c060270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=518/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f230270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=547/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 8813400270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=576/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c181a0270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=538/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f8e0270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=654/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 10279f0270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d4309f0270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e2f0270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=559/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e400270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=576/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0000580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=0/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 e8030001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=1000/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000646400000000 / 0000000000640000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/0 +2:lane_2=100/0 +3:lane_3=100/0 +4:lane_4=0/0 +5:lane_5=0/100 +6:lane_6=0/0 +7:lane_7=0/0
+    34 +0x110 02003800f4010100 / 06003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 6 [ok] RAM 0x20001496, fallback 0x0800CC7E, differing records/bytes 35/55
+    00 +0x000 1400c40270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=708/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900650270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=613/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000860270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800d00270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=720/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200580270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f00580270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 5000580270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400580270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00580270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000580270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 c0018b0270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=448/400 +2:gain_code_candidate=651/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602580270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 2e087b0270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2094/5000 +2:gain_code_candidate=635/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18a30270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=675/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f650270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=613/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 10275d0270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=605/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430580270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e580270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0100580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=1/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 3c000001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=60/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000000000000 / 0000000000006400 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/0 +2:lane_2=0/0 +3:lane_3=0/0 +4:lane_4=0/0 +5:lane_5=0/0 +6:lane_6=0/100 +7:lane_7=0/0
+    34 +0x110 03003800f4010100 / 01003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 7 [ok] RAM 0x200015BE, fallback 0x0800CDA6, differing records/bytes 35/55
+    00 +0x000 1400c40270000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=708/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900650270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=613/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000860270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800d00270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=720/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200580270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f00580270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 5000580270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400580270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00580270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000580270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800580270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00580270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 c0018b0270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=448/400 +2:gain_code_candidate=651/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602580270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803580270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e204580270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 4006580270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007580270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c580270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 2e087b0270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2094/5000 +2:gain_code_candidate=635/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18a30270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=675/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f650270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=613/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 10275d0270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=605/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430580270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e580270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0100580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=1/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 3c000001803e0001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=60/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=16000/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000000000000 / 0000000000000064 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/0 +1:lane_1=0/0 +2:lane_2=0/0 +3:lane_3=0/0 +4:lane_4=0/0 +5:lane_5=0/0 +6:lane_6=0/0 +7:lane_7=0/100
+    34 +0x110 04003800f4010100 / 02003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 a4013800f4010000 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 8 [ok] RAM 0x200016E6, fallback 0x0800CECE, differing records/bytes 36/70
+    00 +0x000 1400e50170000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=485/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900610270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=609/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000820270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=642/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800a30270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=675/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200a70270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=679/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f00af0270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=687/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 50009f0270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400b80270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=696/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00860270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000580270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800750270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=629/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00270270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=551/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 90017e0270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602580270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803270270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=551/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e2046d0270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=621/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 40062f0270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=559/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007710270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=625/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c7e0270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 88132f0270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=559/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f330270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=563/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 1027860270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430580270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e9b0270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=667/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0100580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=1/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 1400000164000001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=100/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 0000000000000000 / 6400000000000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=0/100 +1:lane_1=0/0 +2:lane_2=0/0 +3:lane_3=0/0 +4:lane_4=0/0 +5:lane_5=0/0 +6:lane_6=0/0 +7:lane_7=0/0
+    34 +0x110 06003800f4010100 / 03003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 0000010000000001 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+  Index 9 [ok] RAM 0x2000180E, fallback 0x0800CFF6, differing records/bytes 37/77
+    00 +0x000 1400e50170000000 / 1400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20/20 +2:gain_code_candidate=485/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    01 +0x008 1900610270000000 / 1900580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=25/25 +2:gain_code_candidate=609/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    02 +0x010 2000820270000000 / 2000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=32/32 +2:gain_code_candidate=642/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    03 +0x018 2800a30270000000 / 2800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=40/40 +2:gain_code_candidate=675/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    04 +0x020 3200a70270000000 / 3200580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=50/50 +2:gain_code_candidate=679/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    05 +0x028 3f00af0270000000 / 3f00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=63/63 +2:gain_code_candidate=687/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    06 +0x030 50009f0270000000 / 5000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=80/80 +2:gain_code_candidate=671/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    07 +0x038 6400b80270000000 / 6400580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=100/100 +2:gain_code_candidate=696/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    08 +0x040 7d00860270000000 / 7d00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=125/125 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    09 +0x048 a000580270000000 / a000580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=160/160 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    10 +0x050 c800750270000000 / c800580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=200/200 +2:gain_code_candidate=629/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    11 +0x058 fa00270270000000 / fa00580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=250/250 +2:gain_code_candidate=551/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    12 +0x060 3b01580270000000 / 3b01580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=315/315 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    13 +0x068 90017e0270000000 / 9001580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=400/400 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    14 +0x070 f401580270000000 / f401580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=500/500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    15 +0x078 7602580270000000 / 7602580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=630/630 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    16 +0x080 2003580270000000 / 2003580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=800/800 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    17 +0x088 e803270270000000 / e803580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1000/1000 +2:gain_code_candidate=551/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    18 +0x090 e2046d0270000000 / e204580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1250/1250 +2:gain_code_candidate=621/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    19 +0x098 40062f0270000000 / 4006580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=1600/1600 +2:gain_code_candidate=559/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    20 +0x0A0 d007710270000000 / d007580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2000/2000 +2:gain_code_candidate=625/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    21 +0x0A8 c409580270000000 / c409580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=2500/2500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    22 +0x0B0 4e0c7e0270000000 / 4e0c580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=3150/3150 +2:gain_code_candidate=638/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    23 +0x0B8 a00f580270000000 / a00f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=4000/4000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    24 +0x0C0 88132f0270000000 / 8813580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=5000/5000 +2:gain_code_candidate=559/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    25 +0x0C8 9c18580270000000 / 9c18580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=6300/6300 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    26 +0x0D0 401f330270000000 / 401f580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=8000/8000 +2:gain_code_candidate=563/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    27 +0x0D8 1027860270000000 / 1027580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=10000/10000 +2:gain_code_candidate=646/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    28 +0x0E0 d430580270000000 / d430580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=12500/12500 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    29 +0x0E8 803e9b0270000000 / 803e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=16000/16000 +2:gain_code_candidate=667/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    30 +0x0F0 204e580270000000 / 204e580234000000 TX=runtime  EQ-like [medium]
+       +0:frequency_code_candidate=20000/20000 +2:gain_code_candidate=600/600 +4:Q_or_bandwidth_code_candidate=112/52 +6:unknown_tail=0000/0000
+    31 +0x0F8 0000580200000006 / 0100580200000006 TX=runtime  output level/control-like [medium]
+       +0:unknown_toggle_candidate=0/1 +1:unknown_byte_1=0/0 +2:adjustable_control_code=600/600 +4:unknown_middle=0000/0000 +6:unknown_toggle_candidate_6=0/0 +7:unknown_byte_7=6/6
+    32 +0x100 1400000164000001 / 14000001204e0001 TX=runtime  crossover-like pair [medium]
+       +0:lower_edge_code_candidate=20/20 +2:lower_edge_aux_bytes=0001/0001 +4:upper_edge_code_candidate=100/20000 +6:upper_edge_aux_bytes=0001/0001
+    33 +0x108 6464646464646464 / 0064000000000000 TX=runtime  routing/mixing-like vector [medium]
+       +0:lane_0=100/0 +1:lane_1=100/100 +2:lane_2=100/0 +3:lane_3=100/0 +4:lane_4=100/0 +5:lane_5=100/0 +6:lane_6=100/0 +7:lane_7=100/0
+    34 +0x110 05003800f4010100 / 04003800f4010100 TX=runtime  unidentified [unknown]
+    35 +0x118 0000010000000001 / a4013800f4010000 TX=runtime  unidentified [unknown]
+    36 +0x120 0000000000000000 / 2020202020202000 TX=—  stored tail, no send in traced paths [high]
+
+Evidence: verified-run/evidence/listing.tsv (SHA-256 1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819)
+  read03: 08008082–080080D2; base literal 08008438 → 20000806, stride 0x120
+  read04: 080081E8–08008244; base literal 08008450 → 20000DA6, stride 0x128
+  fallback: 03: 08008100–0800811A, literals 0800843C/40; 04: 08008286–0800831C, literals 08008454–08008478
+  eq_shape: Target 04 records 0–30: repeated 31-value frequency-like grid in both banks’ fallback bytes; compare 04 runtime slot-by-slot, not by sorted rank. No EQ parameter arithmetic established at the MCU.
+  xo_shape: Target 04 record 32, also 03 fallback record 32: paired 4-byte shapes, values overlapping the EQ grid; different short codes are adjacent.
+  route_shape: Target 04 record 33: compare fallback one-hot-like 0x64 positions and captured 0x00/0x64 positions across output indices.
+  serial04: 08009986–0800999A loads 8 bytes at 20000DA6 + 0x128*i + 8*r; 080099BE–080099CA emits each at frame byte 12+k unchanged.
+  serial03: 080098FC–08009906 excludes groups 01/02/03 before any TX, even when A1/A2 call the serializer for 03.
+  serial_tail: 0800990E–08009966 and 080099CC–080099E8: 24 bytes total, payload at offsets 12–19; bytes 20/21 repeat block/record, 22 is 8-bit XOR of bytes 4–21, 23 = AA.
+  usart2: 08009A4C–08009A68 → 08009E64–08009E6A; literal 08009A6C = 40004400, DR at 40004404, TC poll mask 0x40; 0800618A–08006196 is a busy wait.
+  bulk: 080089E0–08008A54: header flag at 200001C1 = 1; save/zero global 200019E6; send 09/0/1, 09/0/0, then 04 i=0..9/r=0..35; restore global byte, resend 09/0/1, clear header flag.
+  r36: 0800A3F4–0800A414 copies into the selected record before testing r=0x24 and skipping direct send/resend bookkeeping in that branch. 080084C4, 0800A430 and 08008A24 loops stop before 36. Full block read/storage includes it.
+  r31_local: 0800AB58–0800AB92, 0800AC28–0800AC32: u16le at block+0xFA increment only below 600, decrement only above 0. 0800AC74–0800AC90: zero-extended input byte ×10, store at +0xFA then send r31. 0800B334–0800B360: paired write/send for indices 4/5.
+  r31_read: 0800ADAC–0800ADB8: unsigned /10, low byte to USART1 (08009A70); 0800B04A–0800B060: paired-control readback splits quotient from index 4 into two bytes. Not a USART2 payload transformation.
+  r31_probe: 08008E94–08008E9A sends 04/0/31 at startup, before bulk, waiting for response status 200001C0; USART2 RX 08009C30 handles peer response and a 0x5A marker. Probe does not establish acoustic role.
+  r31_side: 0800A968–0800A9AE stores a separate 0x32-byte table at 200019A6 and triggers r31 sends for indices 0–5 (0800A98A/0800A9D4); EEPROM reload at 08006E04–08006E10. The serializer still sources the same 8 bytes in bank 04, not that table.
+  globals: 0800999C–080099B8: 09 payload from 200019D8+8*r; r1 byte +0 forced zero iff global +0x0E is zero; r0 mirrors +0 to 200001D7. 0800A602–0800A62A and 0800A0C0–0800A154 handle source-like global mode, PB9 set in case 2 at 0800A102, clear on other branches.
+  consumers: 0800A430/0800A46C/0800A4B0 (bank 04 dispatch); 080084C4 (bank 04 apply); 0800C2EA (deferred serializer); 080073F8 (record/block persistence and load); 0800739C calls bulk after preset load. Read-only slot-0 bank fetch does not apply.

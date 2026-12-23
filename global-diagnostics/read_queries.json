@@ -1,0 +1,47 @@
+{
+  "schema": "zac009-offline-global-reads-v1",
+  "scope": "App MLPH-EV1.03, normal USB HID long frames, source=0. Selected diagnostic arms only; no general opcode allowlist or device client.",
+  "firmware_sha256": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386",
+  "listing_sha256": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819",
+  "hardware_access_this_run": false,
+  "live_commands_sent": 0,
+  "header": {
+    "sync_0_3_hex": "777777ee",
+    "request_type_4_hex": "a2",
+    "reply_type_4_hex": "53",
+    "address_5": "Current logical address RAM 0x20000227; previously observed 01 in export-01, not assumed now; match required before dispatch.",
+    "selector_6": {"offline_canonical_hex": "00", "consumed_by_listed_arms": false, "notes": "Dispatcher maps values above 6 to 0 internally; original byte echoes."},
+    "group_7_hex": "09",
+    "opcode_8": "One listed opcode, hexadecimal.",
+    "selector_9": {"offline_canonical_hex": "00", "consumed_by_listed_arms": false, "notes": "77 is not needed here; it is a different group 03/04 selector."},
+    "opaque_10_11_offline_canonical_hex": "0000",
+    "echo_offsets_inclusive": [5, 11],
+    "length_field_offsets": [12, 13],
+    "length_endian": "little",
+    "offline_canonical_request_payload_bytes": 0,
+    "payload_offset": 14,
+    "checksum": "One byte XOR of bytes 4 through 13+N inclusive; stored at 14+N.",
+    "terminator_at_15_plus_n_hex": "aa",
+    "report_bytes": 64,
+    "on_wire_report_id": null,
+    "endpoint_out_hex": "01",
+    "endpoint_in_hex": "82"
+  },
+  "common_effects": {
+    "classification": "parameter-read-only, not side-effect-free",
+    "persistent_or_audio_effect_in_arm": false,
+    "collector": "0x080061B2/0x080061B6 -> 0x08007D78; addressed frame sets 0x20000162, 0x20000166 and clears 0x2000017E. USB activity affects foreground local-key scheduling at 0x0800C244/0x0800C266-0x0800C2A8.",
+    "reply": "0x080097DA-0x0800980E echoes header and dispatches; 0x0800853E-0x08008546 sets type 53 and tails to builder 0x0800982C; USB reply uses TX scratch and endpoint PMA/status.",
+    "conditional_gpio": "EP2 still at STAT_TX=0x30 through wait threshold 0x30D40: common USB sender clears then sets PA8 (GPIOA 0x40010800, mask 0x0100), addresses 0x0800A022/0x0800A034 for full chunks and 0x0800A090/0x0800A0A2 for remainder. This is not PB9 or an arm-specific audio update.",
+    "failure_paths": "Address mismatch does not dispatch; bad XOR/tail follows 0x080097CA before echo. Non-USB sources are outside scope. A2 by itself does not imply read-only."
+  },
+  "queries": [
+    {"opcode_hex":"02","reply_payload_bytes":8,"reply_frame_bytes":24,"reply_usb_reports":1,"source_kind":"sram","source_va":"0x200019D8","source_label":"09/r0 raw","literal_va":"0x080087AC","dispatch_path":["0x08008068","0x08008262","0x08008586"],"copy_xref":"0x0800858C","length_cmp_xref":"0x08008594","length_store_xref":"0x08008598","arm_exit_xref":"0x0800859A","confidence":"high_static","hardware_evidence":"none"},
+    {"opcode_hex":"04","reply_payload_bytes":11,"reply_frame_bytes":27,"reply_usb_reports":1,"source_kind":"flash","source_va":"0x08008000","source_label":"ASCII MLPH-EV1.03, no trailing NUL","literal_va":"0x080087B0","dispatch_path":["0x08008068","0x0800825E","0x080085E8"],"copy_xref":"0x080085EE","length_cmp_xref":"0x080085F6","length_store_xref":"0x080085FA","arm_exit_xref":"0x080085FC","confidence":"high_static","hardware_evidence":"Historical export-01 manifest version.status=ok and version.hex agree; no raw frame capture furnished, no new test."},
+    {"opcode_hex":"05","reply_payload_bytes":8,"reply_frame_bytes":24,"reply_usb_reports":1,"source_kind":"sram","source_va":"0x200019E0","source_label":"09/r1 raw, no USART2 zero substitution","literal_va":"0x080087AC","literal_addend":8,"dispatch_path":["0x08008068","0x0800825C","0x0800859C"],"copy_xref":"0x080085A4","length_cmp_xref":"0x080085AC","length_store_xref":"0x080085B0","arm_exit_xref":"0x080085B2","confidence":"high_static","hardware_evidence":"none"},
+    {"opcode_hex":"06","reply_payload_bytes":8,"reply_frame_bytes":24,"reply_usb_reports":1,"source_kind":"sram","source_va":"0x200019E8","source_label":"09/r2 raw","literal_va":"0x080087AC","literal_addend":16,"dispatch_path":["0x08008068","0x0800825A","0x080085B4"],"copy_xref":"0x080085BC","length_cmp_xref":"0x080085C4","length_store_xref":"0x080085C8","arm_exit_xref":"0x080085CA","confidence":"high_static","hardware_evidence":"none"},
+    {"opcode_hex":"15","reply_payload_bytes":1,"reply_frame_bytes":17,"reply_usb_reports":1,"source_kind":"sram","source_va":"0x20000227","source_label":"Logical address, equals accepted header address in stable state; not a channel index","literal_va":"0x080087D8","dispatch_path":["0x0800805E","0x08008152","0x08008714"],"copy_xref":"0x08008716","length_store_xref":"0x0800871A","arm_exit_xref":"0x0800871E","confidence":"high_static","hardware_evidence":"none"},
+    {"opcode_hex":"34","reply_payload_bytes":1,"reply_frame_bytes":17,"reply_usb_reports":1,"source_kind":"sram","source_va":"0x2000022F","source_label":"Selected preset metadata, not a channel index nor proof of which EEPROM slot was read at power-on","literal_va":"0x080087F4","dispatch_path":["0x0800852A","0x08008602","0x08008768"],"copy_xref":"0x0800876A","length_store_xref":"0x0800876E","arm_exit_xref":"0x08008772","confidence":"high_static","hardware_evidence":"none"},
+    {"opcode_hex":"40","reply_payload_bytes":50,"reply_frame_bytes":66,"reply_usb_reports":2,"source_kind":"sram","source_va":"0x200019A6","source_label":"Opaque 50-byte settings table related to r31 resend, not in bank exports","literal_va":"0x080087F8","dispatch_path":["0x08008530","0x08008774"],"copy_xref":"0x0800877A","length_cmp_xref":"0x08008782","length_store_xref":"0x08008786","arm_exit_xref":"0x08008788","confidence":"high_static","hardware_evidence":"none"}
+  ]
+}

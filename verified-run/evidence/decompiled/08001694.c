@@ -1,0 +1,23 @@
+
+void FUN_08001694(void)
+
+{
+  FUN_08001dc0(0x38);
+  FUN_08000e5e(0x14);
+  FUN_08001dc0(0x38);
+  FUN_08000e5e(0x14);
+  FUN_08001dc0(0x38);
+  FUN_08000e5e(0x14);
+  FUN_08001dc0(0x38);
+  FUN_08000e5e(0x14);
+  FUN_08001dc0(8);
+  FUN_08000e52();
+  FUN_08001dc0(1);
+  FUN_08000e5e(0x14);
+  FUN_08001dc0(6);
+  FUN_08000e52();
+  FUN_08001dc0(0xc);
+  FUN_08000e5e(0x14);
+  return;
+}
+

@@ -1,0 +1,632 @@
+{
+  "archive_sha256": "55dd8f8bf321943326458d10e70773f2d6e8f831b53cda1adaf099b735112803",
+  "members": {
+    "flash_64k.bin": {
+      "size": 65536,
+      "sha256": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386"
+    },
+    "flash_128k.bin": {
+      "size": 131072,
+      "sha256": "d74a1cfafbd9ccf6fb38cdbb0fa8c17d76d0e812dc62b9c2a66cbc0ecb3021f4"
+    },
+    "flash_size.bin": {
+      "size": 2,
+      "sha256": "eec4121f2a07b61aba16414812aa9afc39ab0a136360a5ace2240dc19b0464eb"
+    },
+    "option_bytes.bin": {
+      "size": 16,
+      "sha256": "c0b942fbb9fe967ec0e7b675e080d48c930fc5fe3fde70f6dd6f9646fdffc0d3"
+    }
+  },
+  "overlap_matches": 65536,
+  "upper_half_ff_count": 65536,
+  "size_word_hex": "40 00",
+  "size_word_kib": 64,
+  "option_complement_pairs": 8,
+  "instruction_checks": {
+    "0x08000736": {
+      "halfword": "0x0412",
+      "listing": "lsls r2,r2,#0x10"
+    },
+    "0x08000756": {
+      "halfword": "0x0600",
+      "listing": "lsls r0,r0,#0x18"
+    },
+    "0x080059B6": {
+      "halfword": "0x0412",
+      "listing": "lsls r2,r2,#0x10"
+    },
+    "0x080059D4": {
+      "halfword": "0x0600",
+      "listing": "lsls r0,r0,#0x18"
+    },
+    "0x0800619A": {
+      "halfword": "0x2240",
+      "listing": "movs r2,#0x40"
+    },
+    "0x0800619C": {
+      "halfword": "0x2198",
+      "listing": "movs r1,#0x98"
+    },
+    "0x080061B2": {
+      "halfword": "0x2100",
+      "listing": "movs r1,#0x0"
+    },
+    "0x08000E8A": {
+      "halfword": "0x2240",
+      "listing": "movs r2,#0x40"
+    },
+    "0x08001C02": {
+      "halfword": "0x2ACC",
+      "listing": "cmp r2,#0xcc"
+    },
+    "0x08001C62": {
+      "halfword": "0x2001",
+      "listing": "movs r0,#0x1"
+    },
+    "0x08001CF2": {
+      "halfword": "0x2877",
+      "listing": "cmp r0,#0x77"
+    },
+    "0x08001CF8": {
+      "halfword": "0x28EE",
+      "listing": "cmp r0,#0xee"
+    },
+    "0x08007DCA": {
+      "halfword": "0x2877",
+      "listing": "cmp r0,#0x77"
+    },
+    "0x08007DD8": {
+      "halfword": "0x28EE",
+      "listing": "cmp r0,#0xee"
+    },
+    "0x08007DEE": {
+      "halfword": "0x2903",
+      "listing": "cmp r1,#0x3"
+    },
+    "0x08008536": {
+      "halfword": "0x2CCC",
+      "listing": "cmp r4,#0xcc"
+    },
+    "0x080085F6": {
+      "halfword": "0x280B",
+      "listing": "cmp r0,#0xb"
+    },
+    "0x0800878C": {
+      "halfword": "0x2801",
+      "listing": "cmp r0,#0x1"
+    },
+    "0x08009802": {
+      "halfword": "0x2CA1",
+      "listing": "cmp r4,#0xa1"
+    },
+    "0x08009806": {
+      "halfword": "0x2CA2",
+      "listing": "cmp r4,#0xa2"
+    },
+    "0x08009830": {
+      "halfword": "0x2077",
+      "listing": "movs r0,#0x77"
+    },
+    "0x08009838": {
+      "halfword": "0x20EE",
+      "listing": "movs r0,#0xee"
+    },
+    "0x0800990E": {
+      "halfword": "0x205A",
+      "listing": "movs r0,#0x5a"
+    },
+    "0x08008092": {
+      "halfword": "0x2B77",
+      "listing": "cmp r3,#0x77"
+    },
+    "0x080081FC": {
+      "halfword": "0x2B77",
+      "listing": "cmp r3,#0x77"
+    },
+    "0x08002E80": {
+      "bytes": "ff f7 a0 bf",
+      "listing": "b.w 0x08002dc4"
+    },
+    "0x08007FFC": {
+      "bytes": "01 f0 80 bf",
+      "listing": "b.w 0x08009f00"
+    },
+    "0x08002E64": {
+      "bytes": "fd f7 42 bc",
+      "listing": "b.w 0x080006ec"
+    },
+    "0x08009FA0": {
+      "bytes": "fb f7 ea bc",
+      "listing": "b.w 0x08005978"
+    },
+    "0x08000EA6": {
+      "bytes": "00 f0 e9 fe",
+      "listing": "bl 0x08001c7c"
+    },
+    "0x080061A0": {
+      "bytes": "01 f0 fe fc",
+      "listing": "bl 0x08007ba0"
+    },
+    "0x080061B6": {
+      "bytes": "01 f0 df fd",
+      "listing": "bl 0x08007d78"
+    },
+    "0x080097B4": {
+      "bytes": "fc f7 ba f9",
+      "listing": "bl 0x08005b2c"
+    },
+    "0x0800980E": {
+      "bytes": "fe f7 0d fc",
+      "listing": "bl 0x0800802c"
+    },
+    "0x0800981C": {
+      "bytes": "00 f0 c0 fc",
+      "listing": "bl 0x0800a1a0"
+    },
+    "0x08009910": {
+      "bytes": "00 f0 9c f8",
+      "listing": "bl 0x08009a4c"
+    },
+    "0x08009A54": {
+      "bytes": "00 f0 06 fa",
+      "listing": "bl 0x08009e64"
+    },
+    "0x0800C21C": {
+      "bytes": "fd f7 c2 fa",
+      "listing": "bl 0x080097a4"
+    },
+    "0x08000840": {
+      "word": "0x20000078"
+    },
+    "0x08000844": {
+      "word": "0x2000005C"
+    },
+    "0x08005B20": {
+      "word": "0x20000084"
+    },
+    "0x08005B24": {
+      "word": "0x20000068"
+    },
+    "0x080087B0": {
+      "word": "0x08008000"
+    },
+    "0x08009A6C": {
+      "word": "0x40004400"
+    },
+    "0x0800A160": {
+      "word": "0x40010C00"
+    }
+  },
+  "images": {
+    "boot": {
+      "start": "0x08000000",
+      "last_non_ff": "0x08003F2F",
+      "vectors": [
+        "0x20001088",
+        "0x08000121",
+        "0x0800174B",
+        "0x08001549",
+        "0x08001749",
+        "0x080006E1",
+        "0x08002F29",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x08001DBD",
+        "0x08000E51",
+        "0x00000000",
+        "0x08001A39",
+        "0x080025D1",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x08000ED1",
+        "0x08000F41",
+        "0x08000FD1",
+        "0x0800013B",
+        "0x0800103D",
+        "0x08000B3D",
+        "0x0800013B",
+        "0x080C013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x08002E81",
+        "0x0800013B",
+        "0x0800013B",
+        "0x080010A9",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800262D",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x0800013B",
+        "0x08002B2D",
+        "0x08002B59",
+        "0x0800013B",
+        "0x08000F3D",
+        "0x0800013B",
+        "0x0800013B"
+      ],
+      "scatter": [
+        {
+          "table": "0x08003DD8",
+          "source": "0x08003E64",
+          "destination": "0x20000000",
+          "size": 576,
+          "handler": "0x08000676",
+          "source_end_exclusive": "0x08003F2F"
+        },
+        {
+          "table": "0x08003DE8",
+          "source": "0x08003F30",
+          "destination": "0x20000240",
+          "size": 3656,
+          "handler": "0x08003318",
+          "source_end_exclusive": null
+        }
+      ],
+      "ram_sha256": "cfea9f285fe4b83c6fd83d3ce084a151adfcbbd678a8f35defa1dd418171ae72",
+      "callbacks": {
+        "OUT": {
+          "array": "0x20000078",
+          "slot": "0x20000078",
+          "endpoint": 1,
+          "pointer": "0x08000E89",
+          "entry": "0x08000E88"
+        },
+        "IN": {
+          "array": "0x2000005C",
+          "slot": "0x20000060",
+          "endpoint": 2,
+          "pointer": "0x08000EB9",
+          "entry": "0x08000EB8"
+        }
+      },
+      "usb": {
+        "vid": "0x0483",
+        "pid": "0x5750",
+        "bcdUSB": "0x0200",
+        "bcdDevice": "0x0200",
+        "serial_index": 3,
+        "ep0_packet": 64,
+        "config_length": 41,
+        "interface_fields_after_type": [
+          0,
+          0,
+          2,
+          3,
+          0,
+          0,
+          0
+        ],
+        "hid_bcd": "0x0110",
+        "strings": [
+          "Audio_Equipment",
+          "Audio_Equipment"
+        ],
+        "language": "0x0409",
+        "endpoints": [
+          {
+            "descriptor": "0x08003DA5",
+            "address": "0x82",
+            "direction": "IN",
+            "attributes": 3,
+            "max_packet": 64,
+            "interval": 1
+          },
+          {
+            "descriptor": "0x08003DAC",
+            "address": "0x01",
+            "direction": "OUT",
+            "attributes": 3,
+            "max_packet": 64,
+            "interval": 1
+          }
+        ],
+        "report_hex": "05 8c 09 01 a1 01 09 03 15 00 26 00 ff 75 08 95 40 81 02 09 04 15 00 26 00 ff 75 08 95 40 91 02 c0",
+        "usage_page": 140,
+        "reports": [
+          {
+            "direction": "IN",
+            "usage": 3,
+            "bits": 512,
+            "report_id": null
+          },
+          {
+            "direction": "OUT",
+            "usage": 4,
+            "bits": 512,
+            "report_id": null
+          }
+        ],
+        "ram_refs": {
+          "0x08003D78": [
+            "0x2000009C"
+          ],
+          "0x08003D8A": [
+            "0x200000A4"
+          ],
+          "0x08003DB3": [
+            "0x200000AC"
+          ],
+          "0x08003DD4": [
+            "0x200000EC"
+          ],
+          "0x08003E11": [
+            "0x200000F4"
+          ],
+          "0x08003E39": [
+            "0x200000FC"
+          ]
+        }
+      }
+    },
+    "app": {
+      "start": "0x08005000",
+      "last_non_ff": "0x0800D473",
+      "vectors": [
+        "0x20001E10",
+        "0x08005101",
+        "0x080079C9",
+        "0x0800677F",
+        "0x080073F5",
+        "0x0800596D",
+        "0x0800A171",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x08007F1D",
+        "0x0800614D",
+        "0x00000000",
+        "0x08007BC5",
+        "0x08007FF1",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x080061E1",
+        "0x0800628D",
+        "0x08006321",
+        "0x0800511B",
+        "0x0800638D",
+        "0x08005E1D",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x08007FFD",
+        "0x0800511B",
+        "0x0800511B",
+        "0x080063F9",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x08009559",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x0800511B",
+        "0x08009C05",
+        "0x08009C31",
+        "0x08009CD9",
+        "0x0800624D",
+        "0x0800511B",
+        "0x0800511B"
+      ],
+      "scatter": [
+        {
+          "table": "0x0800D360",
+          "source": "0x0800D380",
+          "destination": "0x20000000",
+          "size": 704,
+          "handler": "0x080056E0",
+          "source_end_exclusive": "0x0800D470"
+        },
+        {
+          "table": "0x0800D370",
+          "source": "0x0800D470",
+          "destination": "0x200002C0",
+          "size": 6992,
+          "handler": "0x0800B8E8",
+          "source_end_exclusive": null
+        }
+      ],
+      "ram_sha256": "1c133769bcfd41b77d097dd8124a4415c53936f8106e0f442eba404622882642",
+      "callbacks": {
+        "OUT": {
+          "array": "0x20000084",
+          "slot": "0x20000084",
+          "endpoint": 1,
+          "pointer": "0x08006199",
+          "entry": "0x08006198"
+        },
+        "IN": {
+          "array": "0x20000068",
+          "slot": "0x2000006C",
+          "endpoint": 2,
+          "pointer": "0x080061C9",
+          "entry": "0x080061C8"
+        }
+      },
+      "usb": {
+        "vid": "0x0483",
+        "pid": "0x5750",
+        "bcdUSB": "0x0200",
+        "bcdDevice": "0x0200",
+        "serial_index": 3,
+        "ep0_packet": 64,
+        "config_length": 41,
+        "interface_fields_after_type": [
+          0,
+          0,
+          2,
+          3,
+          0,
+          0,
+          0
+        ],
+        "hid_bcd": "0x0110",
+        "strings": [
+          "Audio_Equipment",
+          "Audio_Equipment"
+        ],
+        "language": "0x0409",
+        "endpoints": [
+          {
+            "descriptor": "0x0800C499",
+            "address": "0x82",
+            "direction": "IN",
+            "attributes": 3,
+            "max_packet": 64,
+            "interval": 1
+          },
+          {
+            "descriptor": "0x0800C4A0",
+            "address": "0x01",
+            "direction": "OUT",
+            "attributes": 3,
+            "max_packet": 64,
+            "interval": 1
+          }
+        ],
+        "report_hex": "05 8c 09 01 a1 01 09 03 15 00 26 00 ff 75 08 95 40 81 02 09 04 15 00 26 00 ff 75 08 95 40 91 02 c0",
+        "usage_page": 140,
+        "reports": [
+          {
+            "direction": "IN",
+            "usage": 3,
+            "bits": 512,
+            "report_id": null
+          },
+          {
+            "direction": "OUT",
+            "usage": 4,
+            "bits": 512,
+            "report_id": null
+          }
+        ],
+        "ram_refs": {
+          "0x0800C46C": [
+            "0x200000A8"
+          ],
+          "0x0800C47E": [
+            "0x200000B0"
+          ],
+          "0x0800C4A7": [
+            "0x200000B8"
+          ],
+          "0x0800C4C8": [
+            "0x200000F8"
+          ],
+          "0x0800C4CC": [
+            "0x20000100"
+          ],
+          "0x0800C4F4": [
+            "0x20000108"
+          ]
+        }
+      }
+    }
+  },
+  "version_jump_table_target": "0x0800825E",
+  "app_default_address": 1,
+  "interstitial_non_ff": [
+    "0x08004C00",
+    "0x08004C01",
+    "0x08004C02",
+    "0x08004C03",
+    "0x08004C04",
+    "0x08004C05",
+    "0x08004C06",
+    "0x08004C07",
+    "0x08004C08",
+    "0x08004C09",
+    "0x08004C0A",
+    "0x08004C0B",
+    "0x08004C0C",
+    "0x08004C0D",
+    "0x08004C0E",
+    "0x08004C0F",
+    "0x08004C10",
+    "0x08004C11",
+    "0x08004C12",
+    "0x08004C13"
+  ],
+  "peripheral_literal_candidates": {
+    "SPI1": [],
+    "SPI2": [],
+    "I2C1": [],
+    "I2C2": [],
+    "USART1": [
+      "0x08002A14",
+      "0x08002B24",
+      "0x08002B54",
+      "0x08002D20",
+      "0x08009A20",
+      "0x08009A48",
+      "0x08009A8C",
+      "0x08009BF8",
+      "0x08009C2C",
+      "0x08009E58"
+    ],
+    "USART2": [
+      "0x08002A38",
+      "0x08002B28",
+      "0x08002BD4",
+      "0x08009A6C",
+      "0x08009BFC",
+      "0x08009CC8"
+    ],
+    "USART3": [
+      "0x08009AB4",
+      "0x08009C00",
+      "0x08009D00"
+    ],
+    "GPIOB": [
+      "0x08002148",
+      "0x080032A8",
+      "0x080067B0",
+      "0x08006874",
+      "0x0800724C",
+      "0x08008FAC",
+      "0x0800964C",
+      "0x08009BF4",
+      "0x0800A160",
+      "0x0800C450"
+    ]
+  },
+  "raw_prefix_hits": {
+    "68 68 68 ee": [],
+    "7c 7c 7c ee": [],
+    "5a 5a 5a ee": []
+  },
+  "listing_sha256": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819"
+}

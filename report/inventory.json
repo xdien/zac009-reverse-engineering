@@ -1,0 +1,2025 @@
+{
+  "archive_sha256": "55dd8f8bf321943326458d10e70773f2d6e8f831b53cda1adaf099b735112803",
+  "files": {
+    "flash_64k.bin": {
+      "bytes": 65536,
+      "sha256": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386"
+    },
+    "flash_128k.bin": {
+      "bytes": 131072,
+      "sha256": "d74a1cfafbd9ccf6fb38cdbb0fa8c17d76d0e812dc62b9c2a66cbc0ecb3021f4"
+    },
+    "option_bytes.bin": {
+      "bytes": 16,
+      "sha256": "c0b942fbb9fe967ec0e7b675e080d48c930fc5fe3fde70f6dd6f9646fdffc0d3"
+    },
+    "flash_size.bin": {
+      "bytes": 2,
+      "sha256": "eec4121f2a07b61aba16414812aa9afc39ab0a136360a5ace2240dc19b0464eb"
+    }
+  },
+  "difference_offsets": [],
+  "upper_halves_equal": false,
+  "last_non_ff": {
+    "flash_64k.bin": 54387,
+    "flash_128k.bin": 54387
+  },
+  "pages_1k": [
+    {
+      "address": 134217728,
+      "non_ff": 1024,
+      "non_00": 898
+    },
+    {
+      "address": 134218752,
+      "non_ff": 1019,
+      "non_00": 926
+    },
+    {
+      "address": 134219776,
+      "non_ff": 1020,
+      "non_00": 878
+    },
+    {
+      "address": 134220800,
+      "non_ff": 1022,
+      "non_00": 922
+    },
+    {
+      "address": 134221824,
+      "non_ff": 1016,
+      "non_00": 900
+    },
+    {
+      "address": 134222848,
+      "non_ff": 991,
+      "non_00": 909
+    },
+    {
+      "address": 134223872,
+      "non_ff": 1006,
+      "non_00": 939
+    },
+    {
+      "address": 134224896,
+      "non_ff": 1014,
+      "non_00": 913
+    },
+    {
+      "address": 134225920,
+      "non_ff": 993,
+      "non_00": 943
+    },
+    {
+      "address": 134226944,
+      "non_ff": 1011,
+      "non_00": 923
+    },
+    {
+      "address": 134227968,
+      "non_ff": 1021,
+      "non_00": 910
+    },
+    {
+      "address": 134228992,
+      "non_ff": 1006,
+      "non_00": 932
+    },
+    {
+      "address": 134230016,
+      "non_ff": 1005,
+      "non_00": 940
+    },
+    {
+      "address": 134231040,
+      "non_ff": 1020,
+      "non_00": 964
+    },
+    {
+      "address": 134232064,
+      "non_ff": 1019,
+      "non_00": 934
+    },
+    {
+      "address": 134233088,
+      "non_ff": 809,
+      "non_00": 893
+    },
+    {
+      "address": 134234112,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134235136,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134236160,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134237184,
+      "non_ff": 20,
+      "non_00": 1011
+    },
+    {
+      "address": 134238208,
+      "non_ff": 1022,
+      "non_00": 882
+    },
+    {
+      "address": 134239232,
+      "non_ff": 1017,
+      "non_00": 956
+    },
+    {
+      "address": 134240256,
+      "non_ff": 1022,
+      "non_00": 902
+    },
+    {
+      "address": 134241280,
+      "non_ff": 1012,
+      "non_00": 903
+    },
+    {
+      "address": 134242304,
+      "non_ff": 1022,
+      "non_00": 907
+    },
+    {
+      "address": 134243328,
+      "non_ff": 1014,
+      "non_00": 892
+    },
+    {
+      "address": 134244352,
+      "non_ff": 996,
+      "non_00": 927
+    },
+    {
+      "address": 134245376,
+      "non_ff": 962,
+      "non_00": 981
+    },
+    {
+      "address": 134246400,
+      "non_ff": 1014,
+      "non_00": 924
+    },
+    {
+      "address": 134247424,
+      "non_ff": 993,
+      "non_00": 971
+    },
+    {
+      "address": 134248448,
+      "non_ff": 1008,
+      "non_00": 946
+    },
+    {
+      "address": 134249472,
+      "non_ff": 1023,
+      "non_00": 948
+    },
+    {
+      "address": 134250496,
+      "non_ff": 1019,
+      "non_00": 968
+    },
+    {
+      "address": 134251520,
+      "non_ff": 1023,
+      "non_00": 927
+    },
+    {
+      "address": 134252544,
+      "non_ff": 1008,
+      "non_00": 908
+    },
+    {
+      "address": 134253568,
+      "non_ff": 1018,
+      "non_00": 943
+    },
+    {
+      "address": 134254592,
+      "non_ff": 1021,
+      "non_00": 919
+    },
+    {
+      "address": 134255616,
+      "non_ff": 1012,
+      "non_00": 924
+    },
+    {
+      "address": 134256640,
+      "non_ff": 1023,
+      "non_00": 913
+    },
+    {
+      "address": 134257664,
+      "non_ff": 1010,
+      "non_00": 926
+    },
+    {
+      "address": 134258688,
+      "non_ff": 1014,
+      "non_00": 961
+    },
+    {
+      "address": 134259712,
+      "non_ff": 1013,
+      "non_00": 942
+    },
+    {
+      "address": 134260736,
+      "non_ff": 994,
+      "non_00": 961
+    },
+    {
+      "address": 134261760,
+      "non_ff": 1018,
+      "non_00": 970
+    },
+    {
+      "address": 134262784,
+      "non_ff": 1009,
+      "non_00": 996
+    },
+    {
+      "address": 134263808,
+      "non_ff": 998,
+      "non_00": 988
+    },
+    {
+      "address": 134264832,
+      "non_ff": 1018,
+      "non_00": 951
+    },
+    {
+      "address": 134265856,
+      "non_ff": 1018,
+      "non_00": 947
+    },
+    {
+      "address": 134266880,
+      "non_ff": 1020,
+      "non_00": 953
+    },
+    {
+      "address": 134267904,
+      "non_ff": 1022,
+      "non_00": 545
+    },
+    {
+      "address": 134268928,
+      "non_ff": 1024,
+      "non_00": 588
+    },
+    {
+      "address": 134269952,
+      "non_ff": 1024,
+      "non_00": 590
+    },
+    {
+      "address": 134270976,
+      "non_ff": 1023,
+      "non_00": 637
+    },
+    {
+      "address": 134272000,
+      "non_ff": 115,
+      "non_00": 1024
+    },
+    {
+      "address": 134273024,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134274048,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134275072,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134276096,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134277120,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134278144,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134279168,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134280192,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134281216,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134282240,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134283264,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134284288,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134285312,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134286336,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134287360,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134288384,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134289408,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134290432,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134291456,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134292480,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134293504,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134294528,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134295552,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134296576,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134297600,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134298624,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134299648,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134300672,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134301696,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134302720,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134303744,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134304768,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134305792,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134306816,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134307840,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134308864,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134309888,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134310912,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134311936,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134312960,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134313984,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134315008,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134316032,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134317056,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134318080,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134319104,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134320128,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134321152,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134322176,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134323200,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134324224,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134325248,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134326272,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134327296,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134328320,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134329344,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134330368,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134331392,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134332416,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134333440,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134334464,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134335488,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134336512,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134337536,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134338560,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134339584,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134340608,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134341632,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134342656,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134343680,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134344704,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134345728,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134346752,
+      "non_ff": 0,
+      "non_00": 1024
+    },
+    {
+      "address": 134347776,
+      "non_ff": 0,
+      "non_00": 1024
+    }
+  ],
+  "vectors": [
+    {
+      "index": 0,
+      "word": 536875144,
+      "thumb": false,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 1,
+      "word": 134218017,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 2,
+      "word": 134223691,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 3,
+      "word": 134223177,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 4,
+      "word": 134223689,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 5,
+      "word": 134219489,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 6,
+      "word": 134229801,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 7,
+      "word": 0,
+      "thumb": false,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 8,
+      "word": 0,
+      "thumb": false,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 9,
+      "word": 0,
+      "thumb": false,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 10,
+      "word": 0,
+      "thumb": false,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 11,
+      "word": 134225341,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 12,
+      "word": 134221393,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 13,
+      "word": 0,
+      "thumb": false,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 14,
+      "word": 134224441,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 15,
+      "word": 134227409,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 16,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 17,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 18,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 19,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 20,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 21,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 22,
+      "word": 134221521,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 23,
+      "word": 134221633,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 24,
+      "word": 134221777,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 25,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 26,
+      "word": 134221885,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 27,
+      "word": 134220605,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 28,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 29,
+      "word": 135004475,
+      "thumb": true,
+      "in_first_dump": false,
+      "in_non_ff_bytes": false
+    },
+    {
+      "index": 30,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 31,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 32,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 33,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 34,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 35,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 36,
+      "word": 134229633,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 37,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 38,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 39,
+      "word": 134221993,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 40,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 41,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 42,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 43,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 44,
+      "word": 134227501,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 45,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 46,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 47,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 48,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 49,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 50,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 51,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 52,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 53,
+      "word": 134228781,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 54,
+      "word": 134228825,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 55,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 56,
+      "word": 134221629,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 57,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    },
+    {
+      "index": 58,
+      "word": 134218043,
+      "thumb": true,
+      "in_first_dump": true,
+      "in_non_ff_bytes": true
+    }
+  ],
+  "reset_sanity": {
+    "sp_8_aligned": true,
+    "sp_in_20k_sram_or_top": true,
+    "thumb": true,
+    "in_nominal_flash": true
+  },
+  "option_bytes_hex": "a5 5a ff 00 ff 00 ff 00 ff 00 ff 00 ff 00 ff 00",
+  "option_complements": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "flash_size_hex": "40 00",
+  "flash_size_kib": 64,
+  "patterns": {
+    "CHS": [],
+    "PXE": [],
+    "5A": [],
+    "vid_pid": [
+      134233472,
+      134268020
+    ],
+    "Audio_Equipment_ASCII": [],
+    "Audio_Equipment_UTF16": [
+      134233619,
+      134233659,
+      134268110,
+      134268150
+    ]
+  },
+  "strings": {
+    "ascii": [
+      [
+        134218568,
+        "(FAFGF\"F"
+      ],
+      [
+        134218632,
+        "HF1F*FCF"
+      ],
+      [
+        134218739,
+        "FPFYFBF"
+      ],
+      [
+        134218773,
+        "v,C7C"
+      ],
+      [
+        134218939,
+        "FPFYF"
+      ],
+      [
+        134219098,
+        "QA2F+F"
+      ],
+      [
+        134219311,
+        "@pG *"
+      ],
+      [
+        134219343,
+        "FpG *"
+      ],
+      [
+        134219522,
+        "JMJL@"
+      ],
+      [
+        134219869,
+        "zJ@AzQ@"
+      ],
+      [
+        134219885,
+        "{Q@B{Q@"
+      ],
+      [
+        134220563,
+        " pGpG"
+      ],
+      [
+        134220623,
+        "IH`pG"
+      ],
+      [
+        134220741,
+        "F\"FPF"
+      ],
+      [
+        134220826,
+        "0'5h5"
+      ],
+      [
+        134220873,
+        "F\"FHF"
+      ],
+      [
+        134220991,
+        "')hBx"
+      ],
+      [
+        134221689,
+        " `p x@"
+      ],
+      [
+        134221733,
+        "@``'p"
+      ],
+      [
+        134222134,
+        " aea i@"
+      ],
+      [
+        134222290,
+        "!i9@!a"
+      ],
+      [
+        134222311,
+        "IA`pG#"
+      ],
+      [
+        134222576,
+        "pbch#"
+      ],
+      [
+        134222627,
+        " pGAapG"
+      ],
+      [
+        134222641,
+        "apGAapG"
+      ],
+      [
+        134222803,
+        " %02X"
+      ],
+      [
+        134223015,
+        "\"YF(F"
+      ],
+      [
+        134223037,
+        "\"MFIF@F"
+      ],
+      [
+        134223057,
+        "\"QF@F"
+      ],
+      [
+        134223075,
+        "\"EF@F"
+      ],
+      [
+        134223097,
+        "\"9F(F"
+      ],
+      [
+        134223115,
+        "\"QF(F"
+      ],
+      [
+        134223129,
+        "\"9F(F"
+      ],
+      [
+        134223147,
+        "\"\\FYF(F"
+      ],
+      [
+        134223457,
+        "$0%7&"
+      ],
+      [
+        134223709,
+        "L$hEx"
+      ],
+      [
+        134223843,
+        "hAM(`?H"
+      ],
+      [
+        134223853,
+        "hh`=H"
+      ],
+      [
+        134223969,
+        "h(hjh"
+      ],
+      [
+        134224033,
+        "h(hjh"
+      ],
+      [
+        134224687,
+        "@B`Kh"
+      ],
+      [
+        134225115,
+        "]`pSpS"
+      ],
+      [
+        134225349,
+        "F)F x "
+      ],
+      [
+        134225372,
+        " x)F "
+      ],
+      [
+        134225405,
+        "F)F x@"
+      ],
+      [
+        134225424,
+        " x)F "
+      ],
+      [
+        134225501,
+        ",:@2CB"
+      ],
+      [
+        134225565,
+        "`pGP\\"
+      ],
+      [
+        134225772,
+        "A`pGP\\"
+      ],
+      [
+        134225977,
+        "`AhA`AhA`AhA"
+      ],
+      [
+        134225991,
+        "aA`Ah!"
+      ],
+      [
+        134226000,
+        "A`AhA"
+      ],
+      [
+        134226030,
+        "A`AhA"
+      ],
+      [
+        134226133,
+        "PiF8F"
+      ],
+      [
+        134226173,
+        "PiF F"
+      ],
+      [
+        134226319,
+        "paxAp"
+      ],
+      [
+        134226391,
+        "O)H*M"
+      ],
+      [
+        134226520,
+        "(p!FHF"
+      ],
+      [
+        134226530,
+        "(p1F@F"
+      ],
+      [
+        134226540,
+        "(p9FXF"
+      ],
+      [
+        134226610,
+        "Ay0M!"
+      ],
+      [
+        134227349,
+        "G hAy"
+      ],
+      [
+        134227535,
+        " Hp F"
+      ],
+      [
+        134227809,
+        "DiF F"
+      ],
+      [
+        134227915,
+        "pR  q"
+      ],
+      [
+        134227931,
+        "phy`q"
+      ],
+      [
+        134227943,
+        "q*z\"rkzcr"
+      ],
+      [
+        134228014,
+        "!Lw \"F p`p"
+      ],
+      [
+        134228029,
+        "p yay"
+      ],
+      [
+        134228043,
+        "yA@ zH@azA@"
+      ],
+      [
+        134228059,
+        "zA@ {H@a{A@"
+      ],
+      [
+        134228294,
+        "xyl@D@"
+      ],
+      [
+        134228665,
+        "MiF(F"
+      ],
+      [
+        134228679,
+        "\"9F0F"
+      ],
+      [
+        134228689,
+        "\"9F(F"
+      ],
+      [
+        134228911,
+        "sTxTs"
+      ],
+      [
+        134229446,
+        ")N0h)L`"
+      ],
+      [
+        134229469,
+        "00`%H@h"
+      ],
+      [
+        134229561,
+        "Q1`!xI"
+      ],
+      [
+        134229657,
+        " pGD\\"
+      ],
+      [
+        134229921,
+        "Nl!4 1`"
+      ],
+      [
+        134230940,
+        "\"F3F@FIF"
+      ],
+      [
+        134230955,
+        "F\"F3F"
+      ],
+      [
+        134231025,
+        "\"%K F1F"
+      ],
+      [
+        134231682,
+        "[F!F8F"
+      ],
+      [
+        134232204,
+        "0123456789abcdef"
+      ],
+      [
+        134232224,
+        "0123456789ABCDEF"
+      ],
+      [
+        134233367,
+        " ****************"
+      ],
+      [
+        134233416,
+        "Product  Updates"
+      ],
+      [
+        134233436,
+        " Don't turn off "
+      ],
+      [
+        134233596,
+        "boot-V1.02"
+      ],
+      [
+        134233848,
+        "121200("
+      ],
+      [
+        134233856,
+        "   DMX DK"
+      ],
+      [
+        134233872,
+        "KARAOKE LEAD"
+      ],
+      [
+        134238749,
+        "FPFYF"
+      ],
+      [
+        134238908,
+        "QA2F+F"
+      ],
+      [
+        134239486,
+        "(FAFGF\"F"
+      ],
+      [
+        134239550,
+        "HF1F*FCF"
+      ],
+      [
+        134239589,
+        "@pG *"
+      ],
+      [
+        134239723,
+        "FPFYFBF"
+      ],
+      [
+        134239757,
+        "v,C7C"
+      ],
+      [
+        134240457,
+        "$&K&M"
+      ],
+      [
+        134240513,
+        "L^x*4#"
+      ],
+      [
+        134240536,
+        "2\"*q0\"jq"
+      ],
+      [
+        134240648,
+        "aNbM@"
+      ],
+      [
+        134240757,
+        "GFHD0"
+      ],
+      [
+        134240834,
+        "0h8@)"
+      ],
+      [
+        134240912,
+        "0h8@)"
+      ],
+      [
+        134240986,
+        "0h8@)"
+      ],
+      [
+        134241073,
+        "yQyA@"
+      ],
+      [
+        134241087,
+        "zK@PzX@"
+      ],
+      [
+        134241103,
+        "{A@P{A@"
+      ],
+      [
+        134241779,
+        " pGpG"
+      ],
+      [
+        134241839,
+        "IH`pG"
+      ],
+      [
+        134242039,
+        "A!N4h"
+      ],
+      [
+        134242199,
+        "CcN0hBx"
+      ],
+      [
+        134243013,
+        " hp(x@"
+      ],
+      [
+        134243063,
+        "@h`/p"
+      ],
+      [
+        134243466,
+        " aea i@"
+      ],
+      [
+        134243628,
+        "!i9@!a"
+      ],
+      [
+        134243654,
+        "!i9@!a"
+      ],
+      [
+        134243675,
+        "IA`pG#"
+      ],
+      [
+        134243944,
+        "pbch#"
+      ],
+      [
+        134244001,
+        " pGAapG"
+      ],
+      [
+        134244433,
+        "NiF0F"
+      ],
+      [
+        134244455,
+        "@iF0F"
+      ],
+      [
+        134244606,
+        "\"F@!(F"
+      ],
+      [
+        134244718,
+        "\"F@!(F"
+      ],
+      [
+        134245836,
+        "jI2\"@1@"
+      ],
+      [
+        134245898,
+        "ZI2\"29@"
+      ],
+      [
+        134246489,
+        "%0&7'"
+      ],
+      [
+        134246575,
+        "tlpd)-"
+      ],
+      [
+        134246583,
+        "t({c!"
+      ],
+      [
+        134246746,
+        "n}%H&I&K"
+      ],
+      [
+        134246994,
+        "9L7H9Ka"
+      ],
+      [
+        134248527,
+        "u*FRI"
+      ],
+      [
+        134248903,
+        " pGpGp"
+      ],
+      [
+        134249079,
+        " 1M)hLx"
+      ],
+      [
+        134249532,
+        "B\\!:^*"
+      ],
+      [
+        134249705,
+        "@A`Th"
+      ],
+      [
+        134249920,
+        "VtVrS"
+      ],
+      [
+        134250061,
+        "Lhy$x"
+      ],
+      [
+        134250496,
+        "MLPH-EV1.03"
+      ],
+      [
+        134250517,
+        "DSP Audio"
+      ],
+      [
+        134250611,
+        "uuuuuuuuu"
+      ],
+      [
+        134252884,
+        "xxxxxxxx"
+      ],
+      [
+        134252920,
+        "AT+RELD"
+      ],
+      [
+        134252935,
+        " +ok="
+      ],
+      [
+        134252944,
+        "AT+FASSID"
+      ],
+      [
+        134252956,
+        "AT+ENTM"
+      ],
+      [
+        134252971,
+        " AT+FASSID="
+      ],
+      [
+        134252992,
+        "AT+FTCPTO=300"
+      ],
+      [
+        134253008,
+        "AT+FMAXSK=1"
+      ],
+      [
+        134253085,
+        "$\"F)F"
+      ],
+      [
+        134253313,
+        "`pGP\\"
+      ],
+      [
+        134253679,
+        "`AhA`AhA`AhA"
+      ],
+      [
+        134253693,
+        "aA`Ah!"
+      ],
+      [
+        134253702,
+        "A`AhA"
+      ],
+      [
+        134253732,
+        "A`AhA"
+      ],
+      [
+        134253953,
+        "PiFXF"
+      ],
+      [
+        134253967,
+        "piFHF"
+      ],
+      [
+        134254053,
+        "PiFHF"
+      ],
+      [
+        134254075,
+        "PiFPF"
+      ],
+      [
+        134254105,
+        "`iFHF"
+      ],
+      [
+        134254155,
+        "`iFHF"
+      ],
+      [
+        134254721,
+        "F*M*L"
+      ],
+      [
+        134254734,
+        "(h`a&N6"
+      ],
+      [
+        134254830,
+        " p(Fai"
+      ],
+      [
+        134254952,
+        "2KAy!"
+      ],
+      [
+        134255757,
+        "G hAy"
+      ],
+      [
+        134255984,
+        "`& x@"
+      ],
+      [
+        134256001,
+        " `p-I"
+      ],
+      [
+        134256107,
+        "v1F@F"
+      ],
+      [
+        134256587,
+        "pR  q"
+      ],
+      [
+        134256603,
+        "phy`q"
+      ],
+      [
+        134256615,
+        "q*z\"rkzcr"
+      ],
+      [
+        134256686,
+        "-Mw (php"
+      ],
+      [
+        134256699,
+        "p)yhyH@"
+      ],
+      [
+        134256711,
+        "yH@)zA@hzH@"
+      ],
+      [
+        134256727,
+        "zH@*{B@i{Q@"
+      ],
+      [
+        134256992,
+        "p@iyH@"
+      ],
+      [
+        134257517,
+        "\"AF0F"
+      ],
+      [
+        134257527,
+        "\"AF8F"
+      ],
+      [
+        134257537,
+        "\"AF(F"
+      ],
+      [
+        134257829,
+        "p&q x"
+      ],
+      [
+        134258434,
+        ")L h)Mh"
+      ],
+      [
+        134258457,
+        "0 `%H@h"
+      ],
+      [
+        134258549,
+        "Q!`)xI"
+      ],
+      [
+        134258641,
+        " pGD\\"
+      ],
+      [
+        134259659,
+        " |K}IN3"
+      ],
+      [
+        134260849,
+        "\"tI0F"
+      ],
+      [
+        134260859,
+        "\"tIXF"
+      ],
+      [
+        134261164,
+        "2\"7I@"
+      ],
+      [
+        134261423,
+        "!At(J"
+      ],
+      [
+        134261602,
+        "!F4KIx"
+      ],
+      [
+        134262417,
+        "\\!;^+"
+      ],
+      [
+        134264496,
+        "*p}H)x"
+      ],
+      [
+        134265196,
+        "\"F3F@FIF"
+      ],
+      [
+        134265211,
+        "F\"F3F"
+      ],
+      [
+        134265281,
+        "\"%K F1F"
+      ],
+      [
+        134265938,
+        "[F!F8F"
+      ],
+      [
+        134266460,
+        "0123456789abcdef"
+      ],
+      [
+        134266480,
+        "0123456789ABCDEF"
+      ],
+      [
+        134268590,
+        "       "
+      ],
+      [
+        134268886,
+        "       "
+      ],
+      [
+        134269182,
+        "       "
+      ],
+      [
+        134269478,
+        "       "
+      ],
+      [
+        134269774,
+        "       "
+      ],
+      [
+        134270070,
+        "       "
+      ],
+      [
+        134270366,
+        "       "
+      ],
+      [
+        134270662,
+        "       "
+      ],
+      [
+        134270958,
+        "       "
+      ],
+      [
+        134271254,
+        "       "
+      ],
+      [
+        134271542,
+        "       "
+      ],
+      [
+        134271830,
+        "       "
+      ],
+      [
+        134272003,
+        "BLE=SPP="
+      ],
+      [
+        134272016,
+        "DATA="
+      ],
+      [
+        134272022,
+        "=GATT"
+      ],
+      [
+        134272030,
+        "Custom"
+      ],
+      [
+        134272052,
+        "   Car Audio"
+      ],
+      [
+        134272070,
+        "DSP Processer"
+      ]
+    ],
+    "utf16le_candidates": [
+      [
+        134233619,
+        "Audio_Equipment"
+      ],
+      [
+        134233659,
+        "Audio_Equipment"
+      ],
+      [
+        134268110,
+        "Audio_Equipment"
+      ],
+      [
+        134268150,
+        "Audio_Equipment"
+      ]
+    ]
+  }
+}
