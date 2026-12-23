@@ -1,0 +1,201 @@
+# ZAC-009 (MLPH-EV1.03) — Parameter map cho GUI
+
+Tổng hợp từ các báo cáo trước + đợt phân tích này. Bản máy đọc: `parameter-map.json`.
+Chỉ phân tích tĩnh/offline; không gửi/ghi thiết bị.
+
+Tin cậy:
+* **verified** — thấy trực tiếp trong instruction/byte của firmware.
+* **unverified-data** — suy từ giá trị preset/export/ảnh hưởng quan sát được.
+* **unverified-peer** — cần firmware/capture phía DSP mới xác nhận.
+
+---
+
+## 1. Bảng tổng hợp nhanh
+
+| Nhóm | Nơi lưu | Kích thước | Đường đọc | Đường ghi | Tin cậy |
+|---|---|---:|---|---|---|
+| **G0.mode** | RAM `0x200019D8`, EEPROM `0x390` | 1 B | A2 `0x02`; USB A2/09/02; USART2 g9 r0 | A1 `0x02/0x09/0x0A`; USB A1/09/02; key local; main loop PB8 | verified |
+| **G0.flags** | `0x200019DA` (`+2`) | 1 B | USB A2/09/02; g9 r0 | restore bit0; USART2 IRQ bit1 (status&0x30) | verified |
+| **G0.field3** | `0x200019DB` (`+3`) | 1 B | A2 `0x23`; A2/09/02; g9 r0 | A1 `0x23`; A1/09/02 | unverified-data |
+| **G0.1,4..7** | `+1`, `+4..7` | 5 B | A2/09/02; g9 r0 | A1/09/02 | unverified-data |
+| **G1.level** | `0x200019E0`, EEPROM `0x398` | 2 B (u16) | A1 `0x07/0x08` reply; A2 `0x03`; USB A2/09/05; g9 r1 | A1 `0x03/0x07/0x08`; USB A1/09/05 | verified (storage)/unverified-peer (unit) |
+| **G1.gate** | `0x200019E6` (`+6`) | 1 B | serializers | restore=1; tạm 0 khi switch/bulk/0x23 | verified |
+| **G1.2,3,4,5,7** | `0x200019E2..` | 5 B | USB A2/09/05; g9 r1 | A1/09/05 | unverified-data |
+| **G2 (8B)** | `0x200019E8`, EEPROM `0x3A0` | 8 B | USB A2/09/06; g9 r2 | A1/09/06 | unverified-data |
+| **blob50** | `0x200019A6`, EEPROM `0x355` | 50 B | USB A2/09/40 | USB A1/09/40 | verified (storage)/unverified-data (nghĩa) |
+| **Preset name** | `0x20001936 + slot*16`, EEPROM `0x80+slot*16` | 7 slot × 15 B | A2 `0x01`; USB A2/09/00/01 | A1 `0x01` (copy từ slot); USB A1/09/?? | verified |
+| **Bank04 block** | RAM `0x20000DA6 + blk*0x128`, template `0x0800C58E` | 10 block × 296 B | USB A2 group 4; USART2 group 4 | USB A1 group 4; panel chỉ mức r31+2 | verified |
+| **Bank04 r00..r30** | block+0..+0xF7 | 31 × 8 B | như trên | như trên | verified layout |
+| **Bank04 r31** | block+0xF8 | 8 B | — | panel (chỉ `+0xFA`), USB | verified layout/unverified-peer |
+| **Bank04 r32** | block+0x100 | 8 B | — | USB | verified |
+| **Bank04 r33** | block+0x108 | 8 B | — | USB | unverified-data |
+| **Bank04 r34** | block+0x110 | 8 B | — | USB | unverified-data |
+| **Bank04 r35** | block+0x118 | 8 B | — | USB | unverified-data |
+| **Bank04 r36** | block+0x120 | 8 B | — | USB | unverified-data |
+| **Bank03 block** | RAM `0x20000806 + blk*0x120`, template `0x0800D23E`/`0x0800D11E` | 5 × 288 B | USB A2 group 3 (op 0x77) | USB A1 group 3 | verified; **USART2 group 3 bị tắt** |
+
+Ghi chú EEPROM Bank04: `0x400 + slot*0x1120 + 0x5A0 + blk*0x128 + rec*8` (slot 0 → `0x9A0`).
+EEPROM Bank03: `0x400 + slot*0x1120 + blk*0x120` (re).
+
+---
+
+## 2. Global (G0/G1/G2) — field id cho GUI
+
+Xem chi tiết: `globals-g0-g1-g2.md`.
+
+### G0 (`0x200019D8`, EEPROM `0x390`, 8B)
+
+| Field id | Offset | Kiểu | Mặc định | Quan sát | Tin cậy | Ghi chú |
+|---|---:|---|---|---|---|---|
+| `G0.mode` | 0 | u8 | 4 | 2, 4 | verified | panel ±1 clamp 1..3; A1 0x02 không clamp; PB8 → mode 2 |
+| `G0.unknown1` | 1 | u8 | 0 | 0 | unverified-data | |
+| `G0.flags` | 2 | u8 bitmap | 1 | 3 | verified | bit0: boot/ready; bit1: DSP status &0x30 |
+| `G0.field3` | 3 | u8 | 0 | 0 | unverified-data | A1 `0x23`/A2 `0x23` |
+| `G0.reserved` | 4..7 | 4 B | 00.. | 00.. | unverified-data | |
+
+### G1 (`0x200019E0`, EEPROM `0x398`, 8B)
+
+| Field id | Offset | Kiểu | Mặc định | Quan sát | Tin cậy | Ghi chú |
+|---|---:|---|---|---|---|---|
+| `G1.level` | 0..1 | u16 | 60 | 66 | verified/peer | panel ±1, max 66 (`0x42`); gửi g9 r1 (byte0=0 nếu gate=0) |
+| `G1.unknown2` | 2 | u8 | 25 (`0x19`) | 25 | unverified-data | |
+| `G1.unknown3_4` | 3..4 | 2 B | 0 | 0 | unverified-data | |
+| `G1.unknown5` | 5 | u8 | 50 (`0x32`) | 50 | unverified-data | |
+| `G1.gate` | 6 | u8 | 1 | 1 | verified | gate group 9 rec1 |
+| `G1.unknown7` | 7 | u8 | 0 | 0 | unverified-data | |
+
+### G2 (`0x200019E8`, EEPROM `0x3A0`, 8B)
+
+| Field id | Offset | Kiểu | Mặc định | Quan sát | Tin cậy |
+|---|---:|---|---|---|---|
+| `G2.raw` | 0..7 | bytes | `06 0C 0F 12 16 17 00 00` | same | unverified-data |
+
+### Blob 50B (`0x200019A6`, EEPROM `0x355`)
+
+| Field id | Kiểu | Mặc định | Quan sát | Tin cậy |
+|---|---|---|---|---|
+| `blob50` | 50 B | 00 × 50 | 00 × 50 | verified (storage)/unverified-data |
+
+### Preset names
+
+7 slot × 16 B (dùng 15 ký tự) tại `0x20001936`, EEPROM `0x80 + slot*0x10`; slot hiện tại
+`0x2000022F` (u8). **verified**.
+
+---
+
+## 3. Bank04 — per-output, 10 block (H1..H10), 37 record × 8B = 296B
+
+`block` = output index (0..9). Record r = byte offset `r*8`.
+
+| Record | Offset | Field id | Kiểu | Đơn vị/mặc định | Tin cậy | Consumer MCU |
+|---|---:|---|---|---|---|---|
+| r00..r30 | 0..0xF7 | `eq[i].freq` | u16 | Hz; ISO 20..20000 (template: `20,25,32,40,50,63,…`) | verified | không |
+| | | `eq[i].gain` | u16 | 0.1 dB (600 = 0 dB) | verified layout / peer unit | không |
+| | | `eq[i].q` | u16 | 52 mặc định (0x34) | verified layout / unverified-data | không |
+| | | `eq[i].pad` | 2 B | 0 | verified | không |
+| r31 | 0xF8 | `r31.enable` | u8 | 0/1 | verified (data) | không |
+| | | `r31.pad1` | u8 | 0 | verified | không |
+| | | `r31.level` | u16 | 600 mặc định; panel ÷10/×10 | verified | **có** — panel sub 0x0B..0x12, 0x04, 0x13..0x22; A2 0x0B..0x12 |
+| | | `r31.pad45` | u16 | 0 | verified | không |
+| | | `r31.flag6` | u8 | 0/1 (mode02 H1=1; template 0) | verified (data) | không |
+| | | `r31.ver7` | u8 | 6 | verified | không |
+| r32 | 0x100 | `crossover.hpf_freq` | u16 | Hz; 20 | verified | không |
+| | | `crossover.hpf_oct` | u8 | 0 | verified | không |
+| | | `crossover.hpf_type` | u8 | 1 | verified | không |
+| | | `crossover.lpf_freq` | u16 | Hz; 20000 | verified | không |
+| | | `crossover.lpf_oct` | u8 | 0 | verified | không |
+| | | `crossover.lpf_type` | u8 | 1 | verified | không |
+| r33 | 0x108 | `routing.lane[0..7]` | u8[8] | 0x00/0x64 (100) | unverified-data | không |
+| r34 | 0x110 | `r34.id` | u16 | 1..6 | unverified-data | không |
+| | | `r34.c56` | u16 | 56 | unverified-data | không |
+| | | `r34.c500` | u16 | 500 | unverified-data | không |
+| | | `r34.flag` | u8 | 1 | unverified-data | không |
+| | | `r34.pad` | u8 | 0 | unverified-data | không |
+| r35 | 0x118 | `r35.c420` | u16 | 420 (form B: 0) | unverified-data | không |
+| | | `r35.c56` | u16 | 56 (form B: 0) | unverified-data | không |
+| | | `r35.c500` | u16 | 500 (form B: 1) | unverified-data | không |
+| | | `r35.flag` | u8 | 0 | unverified-data | không |
+| | | `r35.dd` | u8 | 0/1 | unverified-data | không |
+| r36 | 0x120 | `r36.name` | char[8] | 7 space + NUL (template); 00 trong preset | unverified-data | không |
+
+Template Bank04 block0 (verified bytes): r31 `0100580200000006`, r32 `14000001204e0001`,
+r33 `6400000000000000`, r34 `01003800f4010100`, r35 `a4013800f4010000`,
+r36 `2020202020202000`.
+
+Form B của r35 (mode02 H9/H10): `00 00 01 00 00 00 00 01`.
+
+---
+
+## 4. Bank03 — 5 block × 288 B (36 record), group 3 (USB)
+
+| Record | Offset | Field id | Kiểu | Mặc định | Tin cậy | Consumer |
+|---|---:|---|---|---|---|---|
+| r00..r30 | 0..0xF7 | `eq[i].*` | 8B | giống Bank04 EQ (freq ISO, gain 600, Q 52) | verified | không |
+| r31 | 0xF8 | `b3.r31` | 8B | `00 00 01 01 00 00 C2 01` (block0: level=450) / `…58 02` (block1: 600) | unverified-data | không |
+| r32 | 0x100 | `b3.crossover` | 8B | `14 00 00 00 20 4E 00 00` (HPF 20, LPF 20000, type 0) | verified | không |
+| r33 | 0x108 | `b3.r33` | 8B | 0 | unverified-data | không |
+| r34 | 0x110 | `b3.r34` | 8B | `20 03 38 00 F4 01 00 00` = [800,56,500,0,0] | unverified-data | không |
+| r35 | 0x118 | `b3.name` | char[8] | 7 space + NUL | verified (template) | không |
+
+Điều kiện `block == G0[0]` → `080098EC(3,…)` no-op (xem `bank03-condition-g0.md`).
+**Bank03 hiện chỉ truy cập được qua USB group 3 (A1 ghi/A2 đọc op 0x77); không gửi DSP.**
+
+---
+
+## 5. Lệnh panel (UART1) — tóm tắt cho GUI
+
+Request: `55 55 55 DD A1|A2 sub p1 p2 p3 xor A5`; Response: `55 55 55 DD len 51|53 … A5`.
+
+| Nhóm | Sub | Ý nghĩa | Ghi field |
+|---|---|---|---|
+| A1 | `0x01` | chọn preset p1 | preset slot + Bank04 bulk |
+| A1 | `0x02` | mode = p1 | `G0.mode` |
+| A1 | `0x09` / `0x0A` | mode ∓1 (clamp 1..3) | `G0.mode` |
+| A1 | `0x03` | G1.level = p1 | `G1.level` |
+| A1 | `0x07` / `0x08` | G1.level ±1 (0..66) | `G1.level` |
+| A1 | `0x04` | block4+5 level = p1×10 | `r31.level` (blk 4,5) |
+| A1 | `0x0B..0x12` | block 0..7 level = p1×10 | `r31.level` |
+| A1 | `0x13..0x22` | block 8..15 level ±1 (BUG: block = sub−0x0B, tới 23) | `r31.level` |
+| A1 | `0x23` | G0[3] = p1 | `G0.field3` |
+| A2 | `0x01` | đọc tên slot p1 | preset name |
+| A2 | `0x02` | đọc mode | `G0.mode` |
+| A2 | `0x03` | đọc G1.level (2B) | `G1.level` |
+| A2 | `0x04` | đọc block4 level (÷10) | `r31.level` |
+| A2 | `0x0B..0x12` | đọc block 0..7 level (÷10) | `r31.level` |
+| A2 | `0x23` | đọc G0[3] | `G0.field3` |
+| A2 | `0x51` | ping → `05 51 53 07 A5` | — |
+| cả hai | khác | lỗi `04 52 56 A5` (A2) / im lặng (A1) | — |
+
+Chi tiết/hằng xor: `usart1-command-map.md`.
+
+---
+
+## 6. USB A1/A2 — đường chỉnh "read-only fields"
+
+Các field không chỉnh được qua panel (EQ, crossover, routing, r34, r35, r36, G2) chỉ
+chỉnh được qua USB A1 (group 4 = Bank04, group 3 = Bank03, group 9 = G0/G1/G2 8B).
+File `usart1-command-map.md` chỉ mô tả USART1 (panel); USB A1/A2 nằm ở
+`verified-run/evidence/decompiled/0800a1a0.c`, `0800802c.c`. **verified**.
+
+---
+
+## 7. Trạng thái "consumer" và việc cần test/capture để nâng tin cậy
+
+| Item | Hiện trạng | Cần gì |
+|---|---|---|
+| `G1.level`, `r31.level`, `r34/r35` đơn vị | unverified-peer | capture USART2 + tài liệu/firmware DSP |
+| `r34/r35` delay/phase/compressor | unverified-data | capture + thay đổi tham số và/hoặc app CHS source-level |
+| `r33` routing semantics | unverified-data | quan sát âm thanh/đổi từng lane |
+| `G0[1,3,4..7]`, `G1[2..5,7]`, `G2` | unverified-data | thay đổi qua USB A1/09/* và đo DSP |
+| EEPROM layout thực | chưa có dump | dump EEPROM `0x390..0x3A7` / `0x9A0+` |
+| Bank03 | chức năng USB OK; DSP gửi no-op | xác nhận bằng capture (không có frame group 3) |
+| Reset flags | firmware không đọc RCC_CSR | — |
+
+---
+
+## 8. Script/nguồn
+
+`paramap_dump.py`, `paramap_b3dump.py`, `paramap_check.py`; JSON: `parameter-map.json`;
+báo cáo liên quan: `usart1-command-map.md`, `globals-g0-g1-g2.md`,
+`startup-clock-dsp.md`, `r34-r35-hypotheses.md`, `bank03-condition-g0.md`,
+`dsp-schema-compare.md`, `usart2-decoder/README.md`.

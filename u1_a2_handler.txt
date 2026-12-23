@@ -1,0 +1,310 @@
+0800adf8  push {r4,r5,r6,r7,r8,lr}                      
+0800adfc  ldr r6,[0x0800b184]                          0800b184:READ  =>0x200007D2(536872914)
+0800adfe  ldr r4,[0x0800b188]                          0800b188:READ  =>0x200019D8(536877528)
+0800ae00  ldrb r0,[r6,#0x1]                            200007d3:READ 
+0800ae02  cmp r0,#0xe                                   
+0800ae04  beq 0x0800af02                               0800af02:CONDITIONAL_JUMP 
+0800ae06  bgt 0x0800ae1c                               0800ae1c:CONDITIONAL_JUMP 
+0800ae08  bcs 0x0800ae38                               0800ae38:CONDITIONAL_JUMP 
+0800ae0a  tbb [pc,r0]                                  0800ae38:COMPUTED_JUMP 0800ae6c:COMPUTED_JUMP 0800af1c:COMPUTED_JUMP 0800af84:COMPUTED_JUMP 0800b002:COMPUTED_JUMP 0800b008:COMPUTED_JUMP 0800b006:COMPUTED_JUMP 0800b004:COMPUTED_JUMP 0800ae0e:DATA 
+0800ae1c  cmp r0,#0x12                                  
+0800ae1e  beq 0x0800af04                               0800af04:CONDITIONAL_JUMP 
+0800ae20  bgt 0x0800ae30                               0800ae30:CONDITIONAL_JUMP 
+0800ae22  cmp r0,#0xf                                   
+0800ae24  beq 0x0800af06                               0800af06:CONDITIONAL_JUMP 
+0800ae26  cmp r0,#0x10                                  
+0800ae28  beq 0x0800af08                               0800af08:CONDITIONAL_JUMP 
+0800ae2a  cmp r0,#0x11                                  
+0800ae2c  bne 0x0800ae38                               0800ae38:CONDITIONAL_JUMP 
+0800ae2e  b 0x0800b0c2                                 0800b0c2:UNCONDITIONAL_JUMP 
+0800ae30  cmp r0,#0x23                                  
+0800ae32  beq 0x0800af0a                               0800af0a:CONDITIONAL_JUMP 
+0800ae34  cmp r0,#0x51                                  
+0800ae36  beq 0x0800af0c                               0800af0c:CONDITIONAL_JUMP 
+0800ae38  movs r0,#0x55                                 
+0800ae3a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae3e  movs r0,#0x55                                 
+0800ae40  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae44  movs r0,#0x55                                 
+0800ae46  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae4a  movs r0,#0xdd                                 
+0800ae4c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae50  movs r0,#0x4                                  
+0800ae52  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae56  movs r0,#0x52                                 
+0800ae58  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae5c  movs r0,#0x56                                 
+0800ae5e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae62  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800ae66  movs r0,#0xa5                                 
+0800ae68  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 
+0800ae6c  movs r0,#0x55                                 
+0800ae6e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae72  movs r0,#0x55                                 
+0800ae74  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae78  movs r0,#0x55                                 
+0800ae7a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae7e  movs r0,#0xdd                                 
+0800ae80  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800ae84  movs r1,#0x0                                  
+0800ae86  movs r0,#0x0                                  
+0800ae88  ldr r7,[0x0800b18c]                          0800b18c:READ  =>0x20001936(536877366)
+0800ae8a  ldrb r2,[r6,#0x2]                            200007d4:READ 
+0800ae8c  add.w r2,r7,r2, lsl #0x4                      
+0800ae90  ldrb r3,[r2,r0]                              20001936:DATA 20001937:DATA 
+0800ae92  subs r3,#0x21                                 
+0800ae94  cmp r3,#0x5e                                  
+0800ae96  bcs 0x0800ae9c                               0800ae9c:CONDITIONAL_JUMP 
+0800ae98  adds r1,r1,#0x1                               
+0800ae9a  uxtb r1,r1                                    
+0800ae9c  adds r0,r0,#0x1                               
+0800ae9e  uxtb r0,r0                                    
+0800aea0  cmp r0,#0xf                                   
+0800aea2  bcc 0x0800ae90                               0800ae90:CONDITIONAL_JUMP 
+0800aea4  adds r1,r1,#0x7                               
+0800aea6  uxtb r0,r1                                    
+0800aea8  mov r4,r0                                     
+0800aeaa  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aeae  movs r0,#0x53                                 
+0800aeb0  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aeb4  eor r4,r4,#0x53                               
+0800aeb8  movs r0,#0xa2                                 
+0800aeba  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aebe  eor r4,r4,#0xa2                               
+0800aec2  movs r0,#0x1                                  
+0800aec4  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aec8  eor r4,r4,#0x1                                
+0800aecc  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800aece  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aed2  ldrb r5,[r6,#0x2]                            200007d4:READ 
+0800aed4  eors r5,r4                                    
+0800aed6  movs r4,#0x0                                  
+0800aed8  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800aeda  add.w r0,r7,r0, lsl #0x4                      
+0800aede  ldrb r0,[r0,r4]                              20001936:DATA 20001937:DATA 
+0800aee0  sub.w r1,r0,#0x21                             
+0800aee4  cmp r1,#0x5e                                  
+0800aee6  bcs 0x0800aef6                               0800aef6:CONDITIONAL_JUMP 
+0800aee8  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aeec  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800aeee  add.w r0,r7,r0, lsl #0x4                      
+0800aef2  ldrb r0,[r0,r4]                              20001936:DATA 
+0800aef4  eors r5,r0                                    
+0800aef6  adds r4,r4,#0x1                               
+0800aef8  uxtb r4,r4                                    
+0800aefa  cmp r4,#0xf                                   
+0800aefc  bcc 0x0800aed8                               0800aed8:CONDITIONAL_JUMP 
+0800aefe  mov r0,r5                                     
+0800af00  b 0x0800af0e                                 0800af0e:UNCONDITIONAL_JUMP 
+0800af02  b 0x0800b0aa                                 0800b0aa:UNCONDITIONAL_JUMP 
+0800af04  b 0x0800b0ca                                 0800b0ca:UNCONDITIONAL_JUMP 
+0800af06  b 0x0800b0b2                                 0800b0b2:UNCONDITIONAL_JUMP 
+0800af08  b 0x0800b0ba                                 0800b0ba:UNCONDITIONAL_JUMP 
+0800af0a  b 0x0800b0d2                                 0800b0d2:UNCONDITIONAL_JUMP 
+0800af0c  b 0x0800b14a                                 0800b14a:UNCONDITIONAL_JUMP 
+0800af0e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af12  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800af16  movs r0,#0xa5                                 
+0800af18  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 
+0800af1c  movs r0,#0x55                                 
+0800af1e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af22  movs r0,#0x55                                 
+0800af24  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af28  movs r0,#0x55                                 
+0800af2a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af2e  movs r0,#0xdd                                 
+0800af30  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af34  movs r0,#0xa                                  
+0800af36  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af3a  movs r0,#0x53                                 
+0800af3c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af40  movs r0,#0xa2                                 
+0800af42  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af46  movs r0,#0x2                                  
+0800af48  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af4c  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800af4e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af52  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800af54  eor r5,r0,#0xf9                               
+0800af58  ldrb r0,[r4,#0x0]                            200019d8:READ 
+0800af5a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af5e  ldrb r4,[r4,#0x0]                            200019d8:READ 
+0800af60  eors r4,r5                                    
+0800af62  movs r0,#0x1                                  
+0800af64  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af68  eor r4,r4,#0x1                                
+0800af6c  movs r0,#0x3                                  
+0800af6e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af72  eor r0,r4,#0x3                                
+0800af76  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af7a  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800af7e  movs r0,#0xa5                                 
+0800af80  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 
+0800af84  movs r0,#0x55                                 
+0800af86  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af8a  movs r0,#0x55                                 
+0800af8c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af90  movs r0,#0x55                                 
+0800af92  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af96  movs r0,#0xdd                                 
+0800af98  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800af9c  movs r0,#0xd                                  
+0800af9e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afa2  movs r0,#0x53                                 
+0800afa4  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afa8  movs r0,#0xa2                                 
+0800afaa  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afae  movs r0,#0x3                                  
+0800afb0  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afb4  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800afb6  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afba  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800afbc  eor r5,r0,#0xff                               
+0800afc0  ldrb r6,[r4,#0x8]                            200019e0:READ 
+0800afc2  mov r0,r6                                     
+0800afc4  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afc8  eors r5,r6                                    
+0800afca  ldrh r0,[r4,#0x8]                            200019e0:READ 
+0800afcc  lsrs r4,r0,#0x8                               
+0800afce  mov r0,r4                                     
+0800afd0  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afd4  eors r5,r4                                    
+0800afd6  movs r0,#0x0                                  
+0800afd8  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afdc  movs r0,#0x0                                  
+0800afde  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afe2  movs r0,#0x42                                 
+0800afe4  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800afe8  eor r4,r5,#0x42                               
+0800afec  movs r0,#0x0                                  
+0800afee  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aff2  mov r0,r4                                     
+0800aff4  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800aff8  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800affc  movs r0,#0xa5                                 
+0800affe  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 
+0800b002  b 0x0800b00a                                 0800b00a:UNCONDITIONAL_JUMP 
+0800b004  b 0x0800b0a2                                 0800b0a2:UNCONDITIONAL_JUMP 
+0800b006  b 0x0800b09a                                 0800b09a:UNCONDITIONAL_JUMP 
+0800b008  b 0x0800b092                                 0800b092:UNCONDITIONAL_JUMP 
+0800b00a  movs r0,#0x55                                 
+0800b00c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b010  movs r0,#0x55                                 
+0800b012  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b016  movs r0,#0x55                                 
+0800b018  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b01c  movs r0,#0xdd                                 
+0800b01e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b022  movs r0,#0xd                                  
+0800b024  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b028  movs r0,#0x53                                 
+0800b02a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b02e  movs r0,#0xa2                                 
+0800b030  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b034  movs r0,#0x4                                  
+0800b036  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b03a  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800b03c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b040  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800b042  eor r5,r0,#0xf8                               
+0800b046  ldr r0,[0x0800b190]                          0800b190:READ  =>0x20000DA6(536874406)
+0800b048  movs r1,#0xa                                  
+0800b04a  ldrh.w r0,[r0,#0x59a]                        20001340:READ 
+0800b04e  udiv r4,r0,r1                                 
+0800b052  uxtb r6,r4                                    
+0800b054  mov r0,r6                                     
+0800b056  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b05a  eors r5,r6                                    
+0800b05c  lsrs r4,r4,#0x8                               
+0800b05e  mov r0,r4                                     
+0800b060  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b064  eors r5,r4                                    
+0800b066  movs r0,#0x0                                  
+0800b068  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b06c  movs r0,#0x0                                  
+0800b06e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b072  movs r0,#0x3c                                 
+0800b074  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b078  eor r4,r5,#0x3c                               
+0800b07c  movs r0,#0x0                                  
+0800b07e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b082  mov r0,r4                                     
+0800b084  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b088  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b08c  movs r0,#0xa5                                 
+0800b08e  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 
+0800b092  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b096  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b09a  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b09e  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0a2  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b0a6  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0aa  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b0ae  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0b2  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b0b6  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0ba  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b0be  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0c2  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b0c6  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0ca  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b0ce  b.w 0x0800ad54                               0800ad54:UNCONDITIONAL_JUMP 
+0800b0d2  movs r0,#0x55                                 
+0800b0d4  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0d8  movs r0,#0x55                                 
+0800b0da  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0de  movs r0,#0x55                                 
+0800b0e0  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0e4  movs r0,#0xdd                                 
+0800b0e6  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0ea  movs r0,#0xd                                  
+0800b0ec  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0f0  movs r0,#0x53                                 
+0800b0f2  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0f6  movs r0,#0xa2                                 
+0800b0f8  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b0fc  movs r0,#0x3                                  
+0800b0fe  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b102  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800b104  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b108  ldrb r0,[r6,#0x2]                            200007d4:READ 
+0800b10a  eor r5,r0,#0xff                               
+0800b10e  ldrb r4,[r4,#0x3]                            200019db:READ 
+0800b110  mov r0,r4                                     
+0800b112  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b116  eors r5,r4                                    
+0800b118  movs r0,#0x0                                  
+0800b11a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b11e  movs r0,#0x0                                  
+0800b120  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b124  movs r0,#0x0                                  
+0800b126  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b12a  movs r0,#0x42                                 
+0800b12c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b130  eor r4,r5,#0x42                               
+0800b134  movs r0,#0x0                                  
+0800b136  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b13a  mov r0,r4                                     
+0800b13c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b140  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b144  movs r0,#0xa5                                 
+0800b146  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 
+0800b14a  movs r0,#0x55                                 
+0800b14c  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b150  movs r0,#0x55                                 
+0800b152  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b156  movs r0,#0x55                                 
+0800b158  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b15c  movs r0,#0xdd                                 
+0800b15e  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b162  movs r0,#0x5                                  
+0800b164  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b168  movs r0,#0x51                                 
+0800b16a  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b16e  movs r0,#0x53                                 
+0800b170  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b174  movs r0,#0x7                                  
+0800b176  bl 0x08009a70                                08009a70:UNCONDITIONAL_CALL 
+0800b17a  pop.w {r4,r5,r6,r7,r8,lr}                     
+0800b17e  movs r0,#0xa5                                 
+0800b180  b.w 0x08009a70                               08009a70:UNCONDITIONAL_CALL 

@@ -1,0 +1,72 @@
+== immediates #0x.. ==
+val 56 (0x38): 28 hits
+    08001696 08001694   movs r0,#0x38
+    080016a2 08001694   movs r0,#0x38
+    080016ae 08001694   movs r0,#0x38
+    080016ba 08001694   movs r0,#0x38
+    08003332 08003328   ldr.w r11,[sp,#0x38]
+    080037be 0800348c   add r0,sp,#0x38
+    08003948 0800348c   add r0,sp,#0x38
+    08003952 0800348c   ldr r2,[sp,#0x38]
+    0800396e 0800348c   add r0,sp,#0x38
+    0800397a 0800348c   ldr r3,[sp,#0x38]
+    080039c0 0800348c   add r0,sp,#0x38
+    080039ca 0800348c   ldr r2,[sp,#0x38]
+val 500 (0x1f4): 2 hits
+    08008834 080087fc   mov.w r8,#0x1f4
+    0800c230 0800c1ec   mov.w r5,#0x1f4
+val 420 (0x1a4): 0 hits
+val 800 (0x320): 2 hits
+    08006d38 08006bc4   mov.w r0,#0x320
+    08006f10 08006bc4   mov.w r0,#0x320
+val 48000 (0xbb80): 0 hits
+val 343 (0x157): 0 hits
+val 344 (0x158): 0 hits
+val 10 (0xa): 185 hits
+    08000196 08000144   lsrs r4,r0,#0xa
+    08000198 08000144   lsrs r7,r2,#0xa
+    080001a8 08000144   lsrs r5,r1,#0xa
+    080001ae 08000144   lsr.w r12,r3,#0xa
+    0800042c 080003ae   adds r0,#0xa
+    08000864 08000848   ldrb r2,[r0,#0xa]
+    08000cce 08000cb4   cmp r2,#0xa
+    08000d2c 08000cb4   ldrb r0,[r0,#0xa]
+    08000d7e 08000cb4   ldrb r2,[r0,#0xa]
+    08000f90 08000f40   subs r0,#0xa
+    08001660 0800165c   movs r4,#0xa
+    0800172e 0800172c   ldrb r1,[r0,#0xa]
+val 360 (0x168): 0 hits
+val 1000 (0x3e8): 1 hits
+    080031cc 08002f58   mov.w r10,#0x3e8
+val 52 (0x34): 15 hits
+    08001822 080017dc   movs r0,#0x34
+    080018b8 080017dc   movs r0,#0x34
+    08001bfe 08001ba4   cmp r2,#0x34
+    08002238 080021d4   movs r0,#0x34
+    08002fa4 08002f58   movs r0,#0x34
+    08008528 0800802c   cmp r4,#0x34
+    080090e2 0800907c   movs r0,#0x34
+    0800a4ee 0800a1a0   cmp r6,#0x34
+    0800a71e 0800a1a0   movs r0,#0x34
+    0800a8c0 0800a1a0   movw r0,#0x342
+    0800a8d2 0800a1a0   movw r0,#0x343
+    0800a8e4 0800a1a0   mov.w r0,#0x344
+
+== flash u16 literal occurrences (non-template) ==
+val 56 0x38: 23 occurrences; first: 08006b29, 0800c6a0, 0800c6a8, 0800c7c8, 0800c7d0, 0800c8f0, 0800c8f8, 0800ca18, 0800ca20, 0800cb40, 0800cb48, 0800cc68, 0800cc70, 0800cd90, 0800cd98
+val 500 0x1f4: 39 occurrences; first: 0800a5d8, 0800ac44, 0800ad38, 0800b5bc, 0800c434, 0800c5fe, 0800c6a2, 0800c6aa, 0800c726, 0800c7ca, 0800c7d2, 0800c84e, 0800c8f2, 0800c8fa, 0800c976
+val 420 0x1a4: 10 occurrences; first: 0800c6a6, 0800c7ce, 0800c8f6, 0800ca1e, 0800cb46, 0800cc6e, 0800cd96, 0800cebe, 0800cfe6, 0800d10e
+val 800 0x320: 23 occurrences; first: 08000626, 08000afb, 08003613, 08005197, 0800555c, 08005ddb, 080064d5, 08007207, 0800bbe3, 0800c60e, 0800c736, 0800c85e, 0800c986, 0800caae, 0800cbd6
+val 48000 0xbb80: 0 occurrences; first: 
+val 343 0x157: 1 occurrences; first: 08002ac5
+val 344 0x158: 1 occurrences; first: 08009b6b
+val 10 0xa: 32 occurrences; first: 080002f8, 080003d0, 08000482, 08000f30, 08001030, 0800109c, 080029cc, 08002aaa, 0800370f, 08003729, 08003802, 08003992, 080051e4, 080054ae, 080055c8
+val 360 0x168: 25 occurrences; first: 08001551, 08001865, 080018a5, 08001901, 08002185, 080021ad, 0800228f, 08002399, 080023dd, 08002cd1, 08003c63, 08003c77, 08005fa5, 0800670d, 08006b65
+val 1000 0x3e8: 12 occurrences; first: 0800c616, 0800c73e, 0800c866, 0800c98e, 0800cab6, 0800cbde, 0800cd06, 0800ce2e, 0800cf56, 0800d07e, 0800d1a6, 0800d2c6
+val 52 0x34: 383 occurrences; first: 08000f28, 08001028, 08001094, 08001783, 08002660, 080037f7, 08006238, 08006378, 080063e4, 08009638, 0800bdc7, 0800c592, 0800c59a, 0800c5a2, 0800c5aa
+
+== relevant printable strings ==
+  08008978 'AT+RELD'
+  08008ee8 '5HZF'
+  08009847 'yH@)zA@hzH@'
+  0800d416 '=GATT'
