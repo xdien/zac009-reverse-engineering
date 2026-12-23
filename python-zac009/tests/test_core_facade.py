@@ -1,0 +1,695 @@
+"""Offline tests for the Core SDK v0.1 ZAC009 facade and safety regression.
+
+Everything runs against the in-memory ``MockDsp`` / ``MockTransport``; no
+hardware, HID or serial device is ever opened.
+"""
+import hashlib
+import unittest
+from pathlib import Path
+
+from zac009 import APP_VERSION, ZAC009
+from zac009.core import (CORE_VERSION, EVIDENCE_LEVELS, FIELD_EVIDENCE, INFERRED,
+                         UNKNOWN, VERIFIED_RUNTIME, VERIFIED_STATIC, Channel,
+                         bandwidth_oct_to_raw, eq_gain_db_to_raw, evidence_of,
+                         gain_db_to_raw, normalize_channel, normalize_lanes,
+                         raw_to_gain_db)
+from zac009_sdk import ExperimentalGateError, MockDsp, MockTransport, SafetyLayer
+from zac009_sdk import SafetyViolation, ValidationError
+from zac009_sdk.safety import validate_write_target, verify_backup_integrity
+
+ROOT = Path(__file__).resolve().parents[2]
+BANK_MODE4 = (ROOT / 'preset-mode4/bank-04.bin').read_bytes()
+BANK03 = (ROOT / 'python-zac009/export-01/bank-03.bin').read_bytes()
+BLOCK7 = 7 * 296
+
+
+def crafted_bank():
+    """Bank04 with non-zero UNKNOWN bytes in block 7 (H8) to prove RMW safety."""
+    bank = bytearray(BANK_MODE4)
+    b = BLOCK7
+    bank[b + 248 + 1] = 0x01                               # r31 polarity (UNKNOWN)
+    bank[b + 248 + 4:b + 248 + 6] = bytes([0x34, 0x12])    # r31 time alignment (UNKNOWN)
+    bank[b + 248 + 6] = 0x01                               # r31 eq_on
+    bank[b + 248 + 7] = 0x06                               # r31 eq_preset
+    bank[b + 256 + 2] = 0x02                               # r32 hpf type code (UNKNOWN)
+    bank[b + 256 + 3] = 0x05                               # r32 hpf filter code (INFERRED)
+    bank[b + 256 + 6] = 0x01                               # r32 lpf type code
+    bank[b + 256 + 7] = 0x07                               # r32 lpf filter code
+    bank[b + 0x110:b + 0x118] = bytes([0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44])  # r34
+    bank[b + 0x118:b + 0x120] = bytes([0x55, 0x66, 0x77, 0x88, 0x99, 0x01, 0x02, 0x03])  # r35
+    bank[b + 0x120:b + 0x128] = b'name1234'                # r36
+    eq19 = b + 19 * 8
+    bank[eq19 + 6] = 0x5A                                  # r19 pad +6..7 (UNKNOWN)
+    bank[eq19 + 7] = 0xA5
+    return bytes(bank)
+
+
+CRAFTED_BANK = crafted_bank()
+FIXED_R34 = bytes([0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44])
+FIXED_R35 = bytes([0x55, 0x66, 0x77, 0x88, 0x99, 0x01, 0x02, 0x03])
+FIXED_R36 = b'name1234'
+FIXED_PAD19 = bytes([0x5A, 0xA5])
+DEFAULT_GLOBALS_HEX = '0400010000000000' '3c00190000320100' '060c0f1216170000'
+
+
+class SpyTransport:
+    """DspTransport proxy that records every write_record call."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.write_calls = []
+
+    def read_version(self):
+        return self.inner.read_version()
+
+    def read_block(self, group, index):
+        return self.inner.read_block(group, index)
+
+    def read_globals(self):
+        return self.inner.read_globals()
+
+    def write_record(self, group, index, record, payload):
+        self.write_calls.append((group, index, record, bytes(payload)))
+        return self.inner.write_record(group, index, record, payload)
+
+
+class RaiseOnWrite(SpyTransport):
+    def write_record(self, group, index, record, payload):
+        raise AssertionError('write_record must never be called on a dry run')
+
+
+class IndexMappingTests(unittest.TestCase):
+    def test_public_channels_map_to_internal_blocks(self):
+        for n in range(1, 11):
+            for index in (n, f'H{n}', f'h{n}', f' H{n} ', str(n)):
+                with self.subTest(index=index):
+                    self.assertEqual(normalize_channel(index), (n - 1, f'H{n}'))
+        self.assertEqual(normalize_channel(8), (7, 'H8'))
+        self.assertEqual(normalize_channel('H10'), (9, 'H10'))
+
+    def test_channel_object_mapping(self):
+        dsp = ZAC009.mock(bank04=CRAFTED_BANK)
+        ch = dsp.channel(8)
+        self.assertIsInstance(ch, Channel)
+        self.assertEqual((ch.block, ch.channel_id, ch.number), (7, 'H8', 8))
+        self.assertEqual(repr(ch), 'Channel(H8, block=7)')
+        self.assertEqual(dsp.channel('H8').block, 7)
+        self.assertEqual((dsp.channel(10).block, dsp.channel(10).channel_id), (9, 'H10'))
+        self.assertEqual(dsp.channel('H10').block, 9)
+        self.assertEqual(dsp.channel(1).block, 0)
+
+    def test_invalid_channels_rejected(self):
+        for bad in (0, -1, 11, 12, 100, True, False, 8.0, 'H0', 'H11', 'H-1', 'H', '',
+                    '8.0', 'H8x', None, [8], '0', '11'):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                normalize_channel(bad)
+        with self.assertRaises(ValueError):
+            normalize_channel(0)
+        dsp = ZAC009.mock(bank04=CRAFTED_BANK)
+        for bad in (0, 11, True):
+            with self.subTest(channel=bad), self.assertRaises(ValidationError):
+                dsp.channel(bad)
+
+    def test_routing_lanes_validation(self):
+        self.assertEqual(normalize_lanes([2, 0]), (0, 2))
+        self.assertEqual(normalize_lanes([7]), (7,))
+        self.assertEqual(normalize_lanes([]), ())
+        for bad in ([8], [-1], [0, 0], [True], '02', None, {'0': 1}, [0.5], [0, 8]):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                normalize_lanes(bad)
+
+    def test_block_ten_and_invalid_write_targets_rejected(self):
+        device = MockDsp(bank04=CRAFTED_BANK)
+        spy = SpyTransport(MockTransport(device))
+        dsp = ZAC009(spy, address=1, experimental=True, risk_acknowledged=True,
+                     mock_device=device)
+        ch = dsp.channel(8)
+        with self.assertRaises(ValidationError):
+            dsp._read_block(10)
+        with self.assertRaises(ValidationError):
+            Channel(dsp, 11)
+        with self.assertRaises(SafetyViolation):
+            validate_write_target(4, 10, 31, bytes(8))
+        with self.assertRaises(ValidationError):
+            ch._plan_and_write(31, bytes(7), dry_run=True, confirm=False,
+                               note='size probe', evidence=VERIFIED_RUNTIME, basis='probe')
+        with self.assertRaises(SafetyViolation):
+            ch._plan_and_write(37, bytes(8), dry_run=True, confirm=False,
+                               note='record probe', evidence=VERIFIED_RUNTIME, basis='probe')
+        with self.assertRaises(SafetyViolation):
+            ch._plan_and_write(33, bytes([0x32] * 8), dry_run=True, confirm=False,
+                               note='r33 policy probe', evidence=VERIFIED_RUNTIME,
+                               basis='probe')
+        self.assertEqual(spy.write_calls, [])
+        self.assertEqual(bytes(device.bank04), CRAFTED_BANK)
+
+
+class ReadSurfaceTests(unittest.TestCase):
+    def setUp(self):
+        self.dsp = ZAC009.mock(bank04=CRAFTED_BANK)
+
+    def test_version_and_info(self):
+        self.assertEqual(APP_VERSION, b'MLPH-EV1.03')
+        self.assertEqual(self.dsp.version, 'MLPH-EV1.03')
+        self.assertEqual(self.dsp.version_bytes, b'MLPH-EV1.03')
+        self.assertIs(self.dsp.experimental, False)
+        self.assertIs(self.dsp.risk_acknowledged, False)
+        info = self.dsp.info()
+        self.assertEqual(info['core_version'], CORE_VERSION)
+        self.assertEqual(info['core_version'], '0.1')
+        self.assertEqual(info['version'], 'MLPH-EV1.03')
+        self.assertEqual(info['app_version'], 'MLPH-EV1.03')
+        self.assertIs(info['mock'], True)
+        self.assertIs(info['writes_enabled'], False)
+        self.assertEqual(info['indexing']['public_channel'], 'H1..H10 or 1..10')
+        self.assertEqual(info['indexing']['internal_block'], '0..9 (public channel minus 1)')
+        self.assertEqual(info['block_geometry'],
+                         {'group': 4, 'blocks': 10, 'block_size': 296, 'records_per_block': 37})
+        self.assertIn('factory reset', info['not_available_in_core_v0_1'])
+
+    def test_globals_status_and_source_are_read_only(self):
+        raw24 = self.dsp.read_globals_raw()
+        self.assertEqual(raw24, bytes.fromhex(DEFAULT_GLOBALS_HEX))
+        gv = self.dsp.read_globals()
+        self.assertEqual(gv['G0']['source_or_mode_byte']['raw'], 4)
+        self.assertEqual(gv['G0']['source_or_mode_byte']['label'], 'UNKNOWN')
+        self.assertEqual(gv['G0']['source_or_mode_byte']['evidence'], UNKNOWN)
+        self.assertEqual(gv['G0']['flags']['raw'], 1)
+        self.assertIs(gv['G0']['flags']['boot_ready_bit0'], True)
+        self.assertEqual(gv['G0']['flags']['evidence'], VERIFIED_STATIC)
+        self.assertEqual(gv['G1']['gate']['raw'], 1)
+        self.assertIs(gv['G1']['gate']['open'], True)
+        self.assertEqual(gv['G2']['evidence'], UNKNOWN)
+
+        st = self.dsp.status()
+        self.assertEqual(st['version'], 'MLPH-EV1.03')
+        self.assertEqual(st['master_volume']['raw'], 60)
+        self.assertEqual(st['source']['source_byte']['raw'], 4)
+        self.assertEqual(st['source']['source_byte']['label'], 'UNKNOWN')
+
+        src = self.dsp.source
+        self.assertEqual(src.read_raw(), raw24[0:8])
+        quick = src.get_status()
+        self.assertEqual(quick['source_byte']['raw'], 4)
+        self.assertEqual(quick['source_byte']['label'], 'UNKNOWN')
+        self.assertIsNone(quick['source_byte']['name'])
+        self.assertEqual(quick['source_byte']['evidence'], UNKNOWN)
+        self.assertEqual(quick['flags']['raw'], 1)
+        self.assertEqual(quick['flags']['evidence'], VERIFIED_STATIC)
+        self.assertIs(quick['read_only'], True)
+        self.assertIs(quick['switch_api'], False)
+        self.assertEqual(quick['unknown_bytes']['reserved4_7_hex'], '00000000')
+        self.assertTrue(quick['pending_hardware_validation'])
+        for forbidden in ('set', 'write', 'switch'):
+            self.assertFalse(hasattr(src, forbidden))
+        bad_names = [name for name in dir(src)
+                     if not name.startswith('__')
+                     and any(token in name.lower() for token in ('set', 'write', 'switch'))]
+        self.assertEqual(bad_names, [])
+
+    def test_master_volume_formula_and_verified_window(self):
+        mv = self.dsp.master_volume()
+        self.assertEqual(mv['raw'], 60)
+        self.assertEqual(mv['gain_db'], -6)
+        self.assertEqual(mv['gain_db_formula'], 'raw - 66')
+        self.assertEqual(mv['reference_raw'], 66)
+        self.assertEqual(mv['reference_gain_db'], 0.0)
+        self.assertEqual(mv['evidence'], VERIFIED_RUNTIME)
+        self.assertIs(mv['in_verified_window'], True)
+        self.assertEqual(mv['verified_window']['raw_min'], 48)
+        self.assertEqual(mv['verified_window']['raw_max'], 66)
+        self.assertEqual(mv['verified_window']['test'], 'TEST-009')
+
+        at_ref = ZAC009.mock(bank04=CRAFTED_BANK, globals_raw=bytes.fromhex(
+            '0400010000000000' '4200190000320100' '060c0f1216170000'))
+        mv_ref = at_ref.master_volume()
+        self.assertEqual((mv_ref['raw'], mv_ref['gain_db']), (66, 0))
+        self.assertIs(mv_ref['in_verified_window'], True)
+
+        below = ZAC009.mock(bank04=CRAFTED_BANK, globals_raw=bytes.fromhex(
+            '0400010000000000' '2800190000320100' '060c0f1216170000'))
+        mv_below = below.master_volume()
+        self.assertEqual((mv_below['raw'], mv_below['gain_db']), (40, -26))
+        self.assertIs(mv_below['in_verified_window'], False)
+
+    def test_channel_read_codecs(self):
+        ch = self.dsp.channel(8)
+        snap = ch.read()
+        self.assertEqual(snap['channel'], 'H8')
+        self.assertEqual(snap['block'], 7)
+        self.assertEqual(snap['block_size'], 296)
+        self.assertEqual(snap['block_sha256'],
+                         hashlib.sha256(CRAFTED_BANK[BLOCK7:BLOCK7 + 296]).hexdigest())
+        self.assertEqual(snap['enabled']['raw'], 1)
+        self.assertIs(snap['enabled']['enabled'], True)
+        self.assertEqual(snap['enabled']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(snap['gain']['raw'], 600)
+        self.assertEqual(snap['gain']['gain_db'], 0.0)
+        self.assertEqual(snap['gain']['gain_db_formula'], '(raw - 600) / 10')
+        self.assertEqual(snap['gain']['reference_raw'], 600)
+        self.assertIs(snap['gain']['in_verified_window'], True)
+        self.assertEqual(snap['gain']['verified_window']['raw_min'], 480)
+        self.assertEqual(snap['gain']['verified_window']['raw_max'], 600)
+        self.assertEqual(snap['gain']['verified_window']['test'], 'TEST-006')
+        self.assertEqual(snap['crossover']['hpf_freq']['raw'], 60)
+        self.assertEqual(snap['crossover']['hpf_freq']['hz'], 60)
+        self.assertEqual(snap['crossover']['hpf_freq']['unit'], 'Hz')
+        self.assertEqual(snap['crossover']['hpf_freq']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(snap['crossover']['lpf_freq']['raw'], 16000)
+        self.assertEqual(snap['crossover']['lpf_freq']['hz'], 16000)
+        self.assertEqual(snap['crossover']['hpf_type_code']['raw'], 0x02)
+        self.assertEqual(snap['crossover']['hpf_type_code']['evidence'], UNKNOWN)
+        self.assertIsNone(snap['crossover']['hpf_type_code']['label'])
+        self.assertEqual(snap['crossover']['hpf_filter_code']['raw'], 0x05)
+        self.assertEqual(snap['crossover']['hpf_filter_code']['evidence'], INFERRED)
+        self.assertEqual(snap['crossover']['lpf_type_code']['raw'], 0x01)
+        self.assertEqual(snap['crossover']['lpf_type_code']['evidence'], UNKNOWN)
+        self.assertEqual(snap['crossover']['lpf_filter_code']['raw'], 0x07)
+        self.assertEqual(snap['crossover']['lpf_filter_code']['evidence'], UNKNOWN)
+        self.assertIs(snap['crossover']['no_slope_db_claim'], True)
+        self.assertIs(snap['crossover']['filter_code_bytes_preserved_by_rmw'], True)
+        self.assertEqual(snap['routing']['lanes'], [0x64] * 8)
+        self.assertEqual(snap['routing']['active_lanes'], list(range(8)))
+        self.assertEqual(snap['routing']['outside_verified_values'], [])
+        self.assertEqual(snap['routing']['verified_values'], {'off': 0, 'on': 0x64})
+        self.assertEqual(snap['routing']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(snap['routing']['lane_semantics']['evidence'], INFERRED)
+        self.assertEqual(snap['record_hex'], {
+            'r31': '0101580234120106', 'r32': '3c000205803e0107', 'r33': '64' * 8,
+            'r34': FIXED_R34.hex(), 'r35': FIXED_R35.hex(), 'r36': FIXED_R36.hex()})
+
+        en = ch.get_enabled()
+        self.assertEqual((en['raw'], en['enabled'], en['evidence']),
+                         (1, True, VERIFIED_RUNTIME))
+        gain = ch.get_gain()
+        self.assertEqual((gain['raw'], gain['gain_db']), (600, 0.0))
+        cr = ch.get_crossover()
+        self.assertEqual(cr['hpf_freq']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(cr['lpf_freq']['evidence'], VERIFIED_RUNTIME)
+        rt = ch.get_routing()
+        self.assertEqual(rt['lanes'], [0x64] * 8)
+
+        eq = ch.get_eq(19)
+        self.assertEqual(eq['band'], 19)
+        self.assertEqual(eq['record_hex'], '4006580270005aa5')
+        self.assertEqual((eq['freq']['raw'], eq['freq']['hz_candidate']), (1600, 1600))
+        self.assertEqual(eq['freq']['evidence'], INFERRED)
+        self.assertEqual((eq['gain']['raw'], eq['gain']['gain_db_candidate']), (600, 0.0))
+        self.assertEqual(eq['gain']['evidence'], INFERRED)
+        self.assertEqual((eq['bandwidth']['raw'], eq['bandwidth']['octaves_candidate']),
+                         (112, 1.12))
+        self.assertEqual(eq['bandwidth']['evidence'], INFERRED)
+        self.assertEqual(eq['reserved_hex'], '5aa5')
+        self.assertEqual(eq['reserved']['evidence'], UNKNOWN)
+
+    def test_out_of_window_gain_readings_are_flagged(self):
+        bank = bytearray(CRAFTED_BANK)
+        bank[BLOCK7 + 248 + 2:BLOCK7 + 248 + 4] = bytes([0xD6, 0x01])  # raw 470
+        ch = ZAC009.mock(bank04=bytes(bank)).channel(8)
+        g = ch.get_gain()
+        self.assertEqual((g['raw'], g['gain_db']), (470, -13.0))
+        self.assertIs(g['in_verified_window'], False)
+        bank[BLOCK7 + 248 + 2:BLOCK7 + 248 + 4] = bytes([0x1C, 0x02])  # raw 540
+        g2 = ZAC009.mock(bank04=bytes(bank)).channel(8).get_gain()
+        self.assertEqual((g2['raw'], g2['gain_db']), (540, -6.0))
+        self.assertIs(g2['in_verified_window'], True)
+
+    def test_eq_band_validation(self):
+        ch = self.dsp.channel(8)
+        for bad in (31, -1, True, '19', None):
+            with self.subTest(band=bad), self.assertRaises(ValidationError):
+                ch.get_eq(bad)
+
+    def test_channel_1_and_channel_10_read_their_own_blocks(self):
+        dsp = ZAC009.mock(bank04=BANK_MODE4)
+        r1 = dsp.channel(1).read()
+        self.assertEqual((r1['channel'], r1['block']), ('H1', 0))
+        self.assertEqual(r1['record_hex']['r31'], '0100580200000006')
+        self.assertEqual(r1['record_hex']['r33'], '6400000000000000')
+        r10 = dsp.channel(10).read()
+        self.assertEqual((r10['channel'], r10['block']), ('H10', 9))
+        self.assertEqual(r10['record_hex']['r33'], '0000000000640000')
+        self.assertEqual(r10['crossover']['hpf_freq']['raw'], 60)
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_evidence_vocabulary_and_field_matrix(self):
+        self.assertEqual(EVIDENCE_LEVELS,
+                         ('VERIFIED_STATIC', 'VERIFIED_RUNTIME', 'INFERRED', 'UNKNOWN'))
+        for field, (level, basis) in FIELD_EVIDENCE.items():
+            with self.subTest(field=field):
+                self.assertIn(level, EVIDENCE_LEVELS)
+                self.assertTrue(basis)
+                self.assertEqual(evidence_of(field),
+                                 {'field': field, 'level': level, 'basis': basis})
+        with self.assertRaises(ValidationError):
+            evidence_of('nope')
+        for field, expected in (('output.enable', VERIFIED_RUNTIME),
+                                ('output.gain', VERIFIED_RUNTIME),
+                                ('master_volume', VERIFIED_RUNTIME),
+                                ('crossover.hpf_freq', VERIFIED_RUNTIME),
+                                ('crossover.lpf_freq', VERIFIED_RUNTIME),
+                                ('routing.lanes', VERIFIED_RUNTIME),
+                                ('crossover.hpf_filter_code', INFERRED),
+                                ('source.g0_flags', VERIFIED_STATIC),
+                                ('globals.g1_gate', VERIFIED_STATIC),
+                                ('output.polarity', UNKNOWN),
+                                ('source.g0_0', UNKNOWN),
+                                ('globals.g2', UNKNOWN)):
+            with self.subTest(field=field):
+                self.assertEqual(FIELD_EVIDENCE[field][0], expected)
+
+    def test_legacy_metadata_confidence_unchanged(self):
+        import zac009_sdk.metadata as legacy_meta
+        legacy = legacy_meta.ParameterMap()
+        self.assertEqual(legacy.meta('r31.enable').confidence, 'unverified-peer')
+        self.assertEqual(legacy.meta('r31.level').confidence, 'unverified-peer')
+        self.assertEqual(legacy.meta('G1.level').confidence, 'unverified-peer')
+        self.assertEqual(legacy.meta('eq.q').confidence, 'unverified-data')
+        self.assertEqual(legacy.meta('G0.mode').confidence, 'verified-static')
+
+
+class DryRunTests(unittest.TestCase):
+    def setUp(self):
+        self.device = MockDsp(bank04=CRAFTED_BANK)
+        self.transport = MockTransport(self.device)
+        self.spy = RaiseOnWrite(self.transport)
+        self.dsp = ZAC009(self.spy, address=1, experimental=True, risk_acknowledged=True)
+        self.ch = self.dsp.channel(8)
+
+    def test_all_setters_default_to_dry_run_without_touching_write_record(self):
+        plans = [
+            self.ch.set_enabled(False),
+            self.ch.set_gain(-6.0),
+            self.ch.set_crossover(hpf_hz=1000),
+            self.ch.set_crossover(lpf_hz=100),
+            self.ch.set_routing([0, 2]),
+            self.ch.set_eq(19, gain_db=-3.0),
+            self.ch.set_eq(19, freq_hz=2500),
+            self.ch.set_eq(19, bandwidth_oct=1.12),
+        ]
+        for plan in plans:
+            self.assertIs(plan['dry_run'], True)
+            self.assertIs(plan['written'], False)
+            self.assertEqual(plan['status'], 'dry_run')
+            self.assertIs(plan['persisted_verified'], False)
+            self.assertEqual(plan['channel'], 'H8')
+            self.assertEqual(plan['block'], 7)
+            self.assertEqual(plan['changed_bytes'], len(plan['diff']))
+            self.assertTrue(all(d['record'] == plan['record'] for d in plan['diff']))
+        self.assertEqual(self.spy.write_calls, [])
+        self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
+
+    def test_dry_run_diffs_and_unknown_bytes_are_exact(self):
+        plan = self.ch.set_gain(-6.0)
+        self.assertEqual((plan['record'], plan['gain_raw'], plan['gain_db']), (31, 540, -6.0))
+        self.assertEqual(plan['diff'], [{'offset': 0xFA, 'record': 31, 'record_offset': 2,
+                                         'old': '58', 'new': '1c'}])
+        self.assertEqual(plan['new_record_hex'], '01011c0234120106')
+
+        plan = self.ch.set_enabled(False)
+        self.assertEqual(plan['diff'], [{'offset': 0xF8, 'record': 31, 'record_offset': 0,
+                                         'old': '01', 'new': '00'}])
+
+        plan = self.ch.set_crossover(hpf_hz=1000)
+        self.assertEqual(plan['diff'], [
+            {'offset': 0x100, 'record': 32, 'record_offset': 0, 'old': '3c', 'new': 'e8'},
+            {'offset': 0x101, 'record': 32, 'record_offset': 1, 'old': '00', 'new': '03'}])
+        self.assertEqual(plan['new_record_hex'], 'e8030205803e0107')
+        self.assertEqual(plan['hpf_hz'], 1000)
+
+        plan = self.ch.set_routing([0, 2])
+        self.assertEqual(plan['new_record_hex'], '6400640000000000')
+        self.assertEqual(plan['active_lanes'], [0, 2])
+        self.assertEqual(plan['changed_bytes'], 6)
+
+        plan = self.ch.set_eq(19, gain_db=-3.0)
+        self.assertEqual(plan['record'], 19)
+        self.assertEqual(plan['new_record_hex'], '40063a0270005aa5')
+        self.assertEqual(plan['patched_fields'], ['gain'])
+        self.assertEqual(self.spy.write_calls, [])
+        self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
+
+    def test_dry_run_works_with_closed_write_gates(self):
+        dsp = ZAC009.mock(bank04=CRAFTED_BANK)
+        plan = dsp.channel(8).set_gain(-6.0)
+        self.assertEqual(plan['status'], 'dry_run')
+        self.assertEqual(plan['new_record_hex'], '01011c0234120106')
+
+
+class WriteGateTests(unittest.TestCase):
+    def setUp(self):
+        self.device = MockDsp(bank04=CRAFTED_BANK)
+        self.spy = SpyTransport(MockTransport(self.device))
+        self.closed = ZAC009(self.spy, address=1)
+        self.ch = self.closed.channel(8)
+
+    def test_real_write_requires_confirm_true(self):
+        with self.assertRaises(SafetyViolation):
+            self.ch.set_gain(-6.0, dry_run=False, confirm=False)
+        with self.assertRaises(SafetyViolation):
+            self.ch.set_gain(-6.0, dry_run=False)
+        self.assertEqual(self.spy.write_calls, [])
+        self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
+
+    def test_closed_experimental_gates_raise_before_write(self):
+        with self.assertRaises(ExperimentalGateError):
+            self.ch.set_gain(-6.0, dry_run=False, confirm=True)
+        self.assertEqual(self.spy.write_calls, [])
+        self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
+
+    def test_argument_validation_before_any_write(self):
+        for args in ((-12.1,), (0.1,), (13,), (-13,), ('x',), (True,), (float('inf'),),
+                     (float('nan'),)):
+            with self.subTest(gain=args), self.assertRaises(ValidationError):
+                self.ch.set_gain(*args)
+        self.assertEqual(gain_db_to_raw(-12.0), 480)
+        self.assertEqual(gain_db_to_raw(0.0), 600)
+        self.assertEqual(raw_to_gain_db(600), 0.0)
+        self.assertEqual(raw_to_gain_db(570), -3.0)
+        self.assertEqual(raw_to_gain_db(480), -12.0)
+        for bad in (1, 0, 'on'):
+            with self.subTest(enabled=bad), self.assertRaises(ValidationError):
+                self.ch.set_enabled(bad)
+        with self.assertRaises(ValidationError):
+            self.ch.set_crossover()
+        for kwargs in ({'hpf_hz': 0}, {'lpf_hz': 20001}, {'hpf_hz': 60.5},
+                       {'lpf_hz': True}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValidationError):
+                self.ch.set_crossover(**kwargs)
+        with self.assertRaises(ValidationError):
+            self.ch.set_eq(19)
+        with self.assertRaises(ValidationError):
+            self.ch.set_eq(31, gain_db=-3.0)
+        for kwargs in ({'gain_db': 100}, {'bandwidth_oct': 0}, {'bandwidth_oct': 50},
+                       {'freq_hz': 0}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValidationError):
+                self.ch.set_eq(19, **kwargs)
+        self.assertEqual(eq_gain_db_to_raw(0.0), 600)
+        self.assertEqual(eq_gain_db_to_raw(-3.0), 570)
+        self.assertEqual(bandwidth_oct_to_raw(1.12), 112)
+        self.assertEqual(bandwidth_oct_to_raw(0.33), 33)
+        self.assertEqual(self.spy.write_calls, [])
+
+
+class RmwWriteTests(unittest.TestCase):
+    def setUp(self):
+        self.device = MockDsp(bank04=CRAFTED_BANK)
+        self.spy = SpyTransport(MockTransport(self.device))
+        self.dsp = ZAC009(self.spy, address=1, experimental=True, risk_acknowledged=True,
+                          mock_device=self.device)
+        self.ch = self.dsp.channel(8)
+
+    def block7(self):
+        return bytes(self.device.bank04)[BLOCK7:BLOCK7 + 296]
+
+    def assert_unknown_bytes_intact(self, block):
+        self.assertEqual(block[248:256], bytes([0x01, 0x01, 0x1C, 0x02, 0x34, 0x12, 0x01, 0x06]))
+        self.assertEqual(block[0x110:0x118], FIXED_R34)
+        self.assertEqual(block[0x118:0x120], FIXED_R35)
+        self.assertEqual(block[0x120:0x128], FIXED_R36)
+        self.assertEqual(block[19 * 8 + 6:19 * 8 + 8], FIXED_PAD19)
+
+    def test_set_gain_real_write_verified_and_unknown_bytes_preserved(self):
+        res = self.ch.set_gain(-6.0, dry_run=False, confirm=True)
+        self.assertIs(res['written'], True)
+        self.assertIs(res['dry_run'], False)
+        self.assertEqual(res['status'], 'verified')
+        self.assertEqual((res['gain_raw'], res['gain_db']), (540, -6.0))
+        self.assertIs(res['persisted_verified'], False)
+        self.assertIn('EEPROM', res['persistence_note'])
+        self.assertEqual(res['readback_record_hex'], '01011c0234120106')
+        self.assertEqual(res['diff'], [{'offset': 0xFA, 'old': '58', 'new': '1c',
+                                        'record': 31, 'record_offset': 2}])
+        self.assertIs(res['diff_within_expected_record'], True)
+        self.assertEqual(res['block_sha256_before'],
+                         hashlib.sha256(CRAFTED_BANK[BLOCK7:BLOCK7 + 296]).hexdigest())
+        self.assertEqual(res['block_sha256_after'],
+                         hashlib.sha256(self.block7()).hexdigest())
+        self.assertEqual(len(self.spy.write_calls), 1)
+        self.assertEqual(self.spy.write_calls[0][:3], (4, 7, 31))
+        blk = self.block7()
+        self.assertEqual(blk[256:264], bytes.fromhex('3c000205803e0107'))  # r32 untouched
+        self.assert_unknown_bytes_intact(blk)
+        self.assertEqual(bytes(self.device.bank04)[:BLOCK7], CRAFTED_BANK[:BLOCK7])
+        self.assertEqual(bytes(self.device.bank04)[BLOCK7 + 296:], CRAFTED_BANK[BLOCK7 + 296:])
+
+    def test_set_enabled_real_write_toggles_only_r31_byte0(self):
+        res = self.ch.set_enabled(False, dry_run=False, confirm=True)
+        self.assertEqual(res['readback_record_hex'], '0001580234120106')
+        self.assertEqual(res['diff'], [{'offset': 0xF8, 'old': '01', 'new': '00',
+                                        'record': 31, 'record_offset': 0}])
+        res = self.ch.set_enabled(True, dry_run=False, confirm=True)
+        self.assertEqual(res['readback_record_hex'], '0101580234120106')
+        self.assertEqual(res['diff'], [{'offset': 0xF8, 'old': '00', 'new': '01',
+                                        'record': 31, 'record_offset': 0}])
+        self.assertEqual(len(self.spy.write_calls), 2)
+
+    def test_set_crossover_real_write_preserves_filter_codes(self):
+        res = self.ch.set_crossover(hpf_hz=1000, dry_run=False, confirm=True)
+        self.assertEqual(res['readback_record_hex'], 'e8030205803e0107')
+        self.assertEqual(res['diff'], [
+            {'offset': 0x100, 'old': '3c', 'new': 'e8', 'record': 32, 'record_offset': 0},
+            {'offset': 0x101, 'old': '00', 'new': '03', 'record': 32, 'record_offset': 1}])
+        self.assertEqual(res['diff'], res['record_diff'])
+        self.assertEqual(self.block7()[256:264], bytes.fromhex('e8030205803e0107'))
+
+    def test_set_routing_real_write_only_00_or_64(self):
+        res = self.ch.set_routing([0, 2], dry_run=False, confirm=True)
+        self.assertEqual(res['readback_record_hex'], '6400640000000000')
+        self.assertEqual(res['active_lanes'], [0, 2])
+        self.assertEqual(res['lanes'], [0x64, 0, 0x64, 0, 0, 0, 0, 0])
+        self.assertEqual(res['changed_bytes'], 6)
+        res = self.ch.set_routing([], dry_run=False, confirm=True)
+        self.assertEqual(res['readback_record_hex'], '0000000000000000')
+        self.assertEqual(res['readback_record_hex'], '00' * 8)
+
+    def test_set_eq_real_write_preserves_pad_and_untouched_words(self):
+        res = self.ch.set_eq(19, gain_db=-3.0, dry_run=False, confirm=True)
+        self.assertEqual(res['readback_record_hex'], '40063a0270005aa5')
+        self.assertEqual(res['changed_bytes'], 1)
+        self.assertEqual(res['diff'], [{'offset': 19 * 8 + 2, 'old': '58', 'new': '3a',
+                                        'record': 19, 'record_offset': 2}])
+        self.assertEqual(res['readback_record_hex'][-4:], '5aa5')
+        res = self.ch.set_eq(19, freq_hz=2500, bandwidth_oct=1.12, dry_run=False,
+                             confirm=True)
+        self.assertEqual(res['readback_record_hex'], 'c4093a0270005aa5')
+        self.assertEqual(self.block7()[19 * 8:19 * 8 + 8].hex(), 'c4093a0270005aa5')
+
+    def test_full_sequence_then_reads_reflect_state(self):
+        self.ch.set_gain(-6.0, dry_run=False, confirm=True)
+        self.ch.set_enabled(False, dry_run=False, confirm=True)
+        self.ch.set_enabled(True, dry_run=False, confirm=True)
+        self.ch.set_crossover(hpf_hz=1000, dry_run=False, confirm=True)
+        self.ch.set_routing([0, 2], dry_run=False, confirm=True)
+        self.ch.set_eq(19, gain_db=-3.0, dry_run=False, confirm=True)
+        self.ch.set_eq(19, freq_hz=2500, bandwidth_oct=1.12, dry_run=False, confirm=True)
+        blk = self.block7()
+        self.assertEqual(blk[248:256], bytes([0x01, 0x01, 0x1C, 0x02, 0x34, 0x12, 0x01, 0x06]))
+        self.assertEqual(blk[256:264], bytes.fromhex('e8030205803e0107'))
+        self.assertEqual(blk[264:272], bytes.fromhex('6400640000000000'))
+        self.assertEqual(blk[19 * 8:19 * 8 + 8].hex(), 'c4093a0270005aa5')
+        self.assert_unknown_bytes_intact(blk)
+
+        g = self.ch.get_gain()
+        self.assertEqual((g['raw'], g['gain_db']), (540, -6.0))
+        self.assertIs(g['in_verified_window'], True)
+        self.assertIs(self.ch.get_enabled()['enabled'], True)
+        self.assertEqual(self.ch.get_crossover()['hpf_freq']['raw'], 1000)
+        self.assertEqual(self.ch.get_crossover()['hpf_filter_code']['raw'], 0x05)
+        self.assertEqual(self.ch.get_routing()['active_lanes'], [0, 2])
+        eq_read = self.ch.get_eq(19)
+        self.assertEqual((eq_read['freq']['raw'], eq_read['gain']['raw']), (2500, 570))
+        self.assertEqual(eq_read['reserved_hex'], '5aa5')
+
+    def test_context_manager_closes_facade(self):
+        with ZAC009.mock(bank04=CRAFTED_BANK) as d:
+            self.assertEqual(d.version, 'MLPH-EV1.03')
+        self.assertIs(d._closed, True)
+
+
+class RollbackRegressionTests(unittest.TestCase):
+    """Regression for SafetyLayer._rollback_one_record multi-record-in-one-block."""
+
+    def baseline_device(self):
+        return MockDsp(bank04=BANK_MODE4, bank03=BANK03)
+
+    def make_layer(self, transport):
+        return SafetyLayer(transport, experimental=True, risk_acknowledged=True)
+
+    def test_rollback_restores_three_records_in_the_same_block(self):
+        device = self.baseline_device()
+        transport = MockTransport(device)
+        layer = self.make_layer(transport)
+        backup = layer.backup()
+        base = 7 * 296
+        device.bank04[base + 31 * 8] = 0x00
+        device.bank04[base + 33 * 8:base + 33 * 8 + 8] = bytes.fromhex('6400640000000000')
+        device.bank04[base + 36 * 8 + 7] = 0xFF
+        self.assertNotEqual(bytes(device.bank04), BANK_MODE4)
+        transport.reset_session()
+        layer = self.make_layer(transport)
+        self.assertTrue(verify_backup_integrity(backup))
+        self.assertIs(layer.verify_diff_zero(backup), False)
+
+        result = layer.rollback(backup)
+        self.assertEqual(result['status'], 'restored')
+        self.assertIs(result['diff_zero'], True)
+        self.assertEqual(len(result['writes']), 3)
+        self.assertEqual([(w['block'], w['record']) for w in result['writes']],
+                         [(7, 31), (7, 33), (7, 36)])
+        self.assertEqual(bytes(device.bank04), BANK_MODE4)
+        self.assertIs(result['persisted_verified'], False)
+        self.assertIn('asynchronous', result['persistence_note'])
+        self.assertIs(layer.verify_diff_zero(backup), True)
+
+    def test_strict_whole_block_check_remains_when_expected_block_is_unset(self):
+        device = self.baseline_device()
+        transport = MockTransport(device)
+        layer = self.make_layer(transport)
+        backup = layer.backup()
+        base = 7 * 296
+        device.bank04[base + 31 * 8] = 0x00
+        device.bank04[base + 33 * 8:base + 33 * 8 + 8] = bytes.fromhex('6400640000000000')
+        transport.reset_session()
+        layer = self.make_layer(transport)
+        layer.read_version()
+        # Default (expected_block=None) keeps the strict whole-block comparison
+        # used by write_record's unexpected-diff path: another differing record
+        # in the same block makes the check fail even though r31 was restored.
+        ok, info = layer._rollback_one_record(backup, 7, 31)
+        self.assertFalse(ok)
+        self.assertIn('rollback readback still differs', info)
+        self.assertEqual(device.bank04[base + 31 * 8], BANK_MODE4[base + 31 * 8])
+
+    def test_scoped_rollback_restores_selected_block_then_remaining_block(self):
+        device = self.baseline_device()
+        transport = MockTransport(device)
+        layer = self.make_layer(transport)
+        backup = layer.backup()
+        base = 7 * 296
+        device.bank04[0] ^= 0x01
+        device.bank04[base + 31 * 8] = 0x00
+        device.bank04[base + 33 * 8:base + 33 * 8 + 8] = bytes.fromhex('6400640000000000')
+        device.bank04[base + 36 * 8 + 7] = 0xFF
+        transport.reset_session()
+        layer = self.make_layer(transport)
+
+        scoped = layer.rollback(backup, blocks=[7])
+        self.assertEqual(scoped['status'], 'restored')
+        self.assertEqual(scoped['blocks'], [7])
+        self.assertEqual(len(scoped['writes']), 3)
+        self.assertEqual([(w['block'], w['record']) for w in scoped['writes']],
+                         [(7, 31), (7, 33), (7, 36)])
+        self.assertIs(scoped['diff_zero'], True)
+        self.assertEqual(bytes(device.bank04)[base:base + 296], BANK_MODE4[base:base + 296])
+        self.assertEqual(device.bank04[0], BANK_MODE4[0] ^ 0x01)
+
+        rest = layer.rollback(backup)
+        self.assertEqual(rest['status'], 'restored')
+        self.assertEqual([(w['block'], w['record']) for w in rest['writes']], [(0, 0)])
+        self.assertEqual(bytes(device.bank04), BANK_MODE4)
+
+
+if __name__ == '__main__':
+    unittest.main()
