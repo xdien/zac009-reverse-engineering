@@ -1,0 +1,22 @@
+{
+  "status": "READY_FOR_G0_BASELINE_MEASUREMENT",
+  "test": "TEST-009 G1 stage G0",
+  "stage": "G0",
+  "stamp_utc": "20261223T142325Z",
+  "version": "MLPH-EV1.03",
+  "raw_target": 66,
+  "g0_g1_g2_before": {
+    "02": "04 00 03 00 00 00 00 00",
+    "05": "42 00 19 00 00 32 01 00",
+    "06": "06 0C 0F 12 16 17 00 00"
+  },
+  "g0_g1_g2_after": {
+    "02": "04 00 03 00 00 00 00 00",
+    "05": "42 00 19 00 00 32 01 00",
+    "06": "06 0C 0F 12 16 17 00 00"
+  },
+  "bank04_block7_sha256_before": "e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d",
+  "bank04_block7_sha256_after": "e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d",
+  "bank04_block7_unchanged": true,
+  "baseline_no_write": true
+}

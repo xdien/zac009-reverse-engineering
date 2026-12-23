@@ -1,0 +1,134 @@
+TEST-009 — G1 / Master Volume verification (USB protocol, range, dB, all-output effect)
+
+1. Mục tiêu
+
+Xác minh thực nghiệm G1 (group 09, sub 05):
+- Cách ghi G1 bằng USB protocol A1/09/05: ACK, readback, diff byte.
+- Giới hạn giá trị hợp lệ của G1 word0 (raw volume) trong thực tế.
+- Quan hệ giữa G1 word0 raw và mức suy giảm dB.
+- Thay đổi Master Volume có ảnh hưởng đồng thời đến tất cả output hay không.
+
+2. Trạng thái và nguyên tắc an toàn
+
+- Firmware yêu cầu: MLPH-EV1.03.
+- Trạng thái bắt đầu dự kiến sau TEST-008A M2:
+  - G1 = 42 00 19 00 00 32 01 00 (word0 raw 66; các byte khác giữ default).
+  - G0 = 02 00 03 00 00 00 00 00 hoặc 04 00 03 00 00 00 00 00 tùy nguồn Bluetooth; ghi lại và không thay đổi.
+  - G2 = 06 0C 0F 12 16 17 00 00.
+  - Bank 04 block 7:
+    r19 = 40 06 58 02 70 00 00 00
+    r31 = 01 00 58 02 00 00 00 06
+    r32 = 3C 00 00 01 80 3E 00 01
+    r33 = 64 00 00 00 00 00 00 00 (lane 0)
+    r34 = 04 00 38 00 F4 01 01 00
+    r35 = A4 01 38 00 F4 01 00 01
+  - SHA-256 block 7 dự kiến: e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d.
+  - Nếu trạng thái khác, dừng và báo cáo (không tự ghi đè).
+- Không thay đổi r19, r31, r32, r33, r34, r35, EQ, routing hoặc mode trong toàn bộ TEST-009.
+- Không thử raw ngoài 0..66. Không thử G1+6 = 0; giữ G1+6 = 1.
+- Không ghi EEPROM trực tiếp; không flash firmware; không factory reset.
+- Không tự động retry lệnh write khi timeout/lỗi.
+- Mỗi bước chỉ ghi một lần A1/09/05, đọc lại đầy đủ G0/G1/G2 và Bank04 block 7, xác minh ACK/checksum/echo/readback/diff, rồi dừng chờ người dùng xác nhận.
+- Chỉ chuyển bước tiếp theo sau khi người dùng xác nhận và cung cấp số đo.
+- Không tự động rollback giữa các bước đo. Cuối cùng chạy RESTORE về raw 66.
+
+3. Ghi G1 bằng USB protocol
+
+USB HID long frame 24 byte, không retry:
+- Command: A1
+- Address: 01
+- Slot: 00
+- Group: 09 (global)
+- Index: 05 (G1)
+- Selector: 00
+- Echo: 00 00
+- N: 08 00
+- Payload: 8 byte G1
+- XOR: XOR các byte từ byte 4..21 (tính cả header/echo/length/payload)
+- Terminator: AA
+
+Công thức payload:
+  G1 = [word0 low, word0 high] + 19 00 00 32 01 00
+  word0 là uint16 little-endian, raw 0..66.
+
+Ví dụ payload raw 66 (baseline):
+  42 00 19 00 00 32 01 00
+TX:
+  77 77 77 EE A1 01 00 09 05 00 00 00 08 00 42 00 19 00 00 32 01 00 CC AA
+ACK 0x51 kỳ vọng:
+  77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA
+
+Đọc lại bằng A2/09/05 (N=0):
+  77 77 77 EE A2 01 00 09 05 00 00 00 00 00 <XOR> AA
+Kiểm tra response echo 01 00 09 05 00 00 00, length 8, payload đúng 8 byte G1.
+
+4. Các mức thử
+
+Baseline G0 là raw hiện tại 66, không gửi write; sau đó giảm dần để đo độ suy giảm.
+Mỗi mức dùng đúng một lệnh A1/09/05; giữ nguyên byte cố định 19 00 00 32 01 00.
+
+| Bước | Raw | Payload G1 | TX frame |
+|---|---:|---|---|
+| G0 | 66 | `42 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 42 00 19 00 00 32 01 00 CC AA` |
+| G1 | 60 | `3C 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 3C 00 19 00 00 32 01 00 B2 AA` |
+| G2 | 54 | `36 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 36 00 19 00 00 32 01 00 B8 AA` |
+| G3 | 48 | `30 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 30 00 19 00 00 32 01 00 BE AA` |
+| G4 | 42 | `2A 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 2A 00 19 00 00 32 01 00 A4 AA` |
+| G5 | 36 | `24 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 24 00 19 00 00 32 01 00 AA AA` |
+| G6 | 30 | `1E 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 1E 00 19 00 00 32 01 00 90 AA` |
+| G7 | 24 | `18 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 18 00 19 00 00 32 01 00 96 AA` |
+| G8 | 18 | `12 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 12 00 19 00 00 32 01 00 9C AA` |
+| G9 | 12 | `0C 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 0C 00 19 00 00 32 01 00 82 AA` |
+| G10 | 6 | `06 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 06 00 19 00 00 32 01 00 88 AA` |
+| G11 | 0 | `00 00 19 00 00 32 01 00` | `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 00 00 19 00 00 32 01 00 8E AA` |
+
+Ghi chú: nếu tín hiệu xuống gần mức nhiễu nền ở các mức thấp, đánh dấu độ tin cậy thấp; không cần đo tiếp các mức thấp hơn nếu đã chạm noise floor.
+
+5. Quy trình đo dB — Phase A (H8)
+
+- Giữ nguyên Bluetooth/nguồn phát, âm lượng nguồn, điểm đo và thiết lập oscilloscope như TEST-006/007/008A.
+- Nguồn tín hiệu: sóng sin 1000 Hz Left-only, mức thấp cố định; không tăng đến clipping.
+- Trước khi đo: xác nhận H8 đang phát bình thường, âm lượng thấp.
+- Chạy `python3 test-009-g1-write.py G0` (chỉ đọc baseline raw 66; không write).
+  - Đo RMS và Vpp tại H8, ghi dạng sóng nếu có.
+- Sau khi người dùng xác nhận, lần lượt:
+  G1 raw 60 → G2 raw 54 → G3 raw 48 → G4 raw 42 → G5 raw 36 → G6 raw 30 →
+  G7 raw 24 → G8 raw 18 → G9 raw 12 → G10 raw 6 → G11 raw 0.
+- Mỗi bước:
+  1. Người dùng xác nhận sẵn sàng.
+  2. Chạy `python3 test-009-g1-write.py Gk`.
+  3. Script ghi một lần A1/09/05, capture TX/RX và ACK.
+  4. Script đọc lại G0/G1/G2 + toàn bộ 296 byte Bank04 block 7.
+  5. Script xác minh G1 đúng payload, chỉ G1 word0 thay đổi, G0/G2 và block 7 không đổi.
+  6. Dừng; người dùng đo RMS/Vpp/dạng sóng và gửi kết quả.
+  7. Chỉ chuyển bước tiếp theo sau khi người dùng xác nhận.
+- Các số đo cần ghi: RMS mV, Vpp mV, ghi chú clipping/nhiễu nền/dạng sóng.
+
+6. Phase B — ảnh hưởng đồng thời đến tất cả output
+
+Mục tiêu: xác minh G1 master có làm thay đổi mức của mọi output đang phát cùng lúc hay không.
+
+- Thực hiện sau Phase A, dùng cùng nguồn/tín hiệu/âm lượng nguồn cố định.
+- Không thay đổi routing/crossover/EQ/r31/r32/r33/r34/r35 trong TEST-009.
+- Tại mức tham chiếu G0 raw 66 (baseline), đo RMS/Vpp trên tất cả output đang có tín hiệu (ghi rõ output nào và kênh Left/Right; H8 hiện chỉ lane 0 theo r33).
+- Ghi nhận output nào không có tín hiệu hoặc không đo được; không kết luận cho output đó.
+- Sau đó chuyển sang một mức thấp hơn, ví dụ G4 raw 42 (hoặc G5 raw 36), đo lại cùng các output đó.
+- Nếu tất cả output đang phát đều giảm cùng một mức dB → ủng hộ G1 là master volume toàn cục.
+- Nếu chỉ một số output giảm hoặc không giảm → ghi nhận đặc tính phụ thuộc output/mode, không gán master toàn cục.
+- Nếu muốn đo tất cả 10 output vật lý nhưng có output không phát do cấu hình hiện tại: ghi rõ giới hạn; không tự thay routing trong TEST-009. Có thể mở một test routing riêng sau khi báo cáo.
+
+7. Restore / rollback
+
+- Sau khi hoàn tất các phép đo, hoặc khi có bất thường/yêu cầu dừng:
+  `python3 test-009-g1-write.py RESTORE`
+- Script chỉ chấp nhận G1 hiện tại thuộc các raw đã thử, giữ nguyên các byte khác; ghi một A1/09/05 để đưa G1 về:
+  `42 00 19 00 00 32 01 00` (raw 66).
+- Xác minh ACK, readback G1/G0/G2, chỉ G1 word0 thay đổi, block 7 giữ nguyên.
+- Nếu script báo lỗi hoặc readback không khớp: dừng ngay, báo cáo, không tự gửi lệnh khác.
+
+8. Tiêu chí kết thúc
+
+- Ghi nhận đầy đủ các file artifact cho từng bước: `test-009-<stage>-<stamp>/`.
+- Báo cáo: bảng raw → RMS/Vpp → dB so với G0; nhận xét tuyến tính/bảng phi tuyến; kết quả Phase B theo từng output.
+- G1 trở lại `42 00 19 00 00 32 01 00`; G0/G2 và Bank04 block 7 giữ nguyên như baseline.
+- Ghi rõ mục nào đã verified thực nghiệm, mục nào chưa kết luận được.
