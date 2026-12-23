@@ -335,3 +335,28 @@ Tất cả script chỉ đọc file local, không truy cập thiết bị:
   `byte2==byte6==0`, diff mode02/mode04 vs template, dump r32 Bank03 template.
 - `r32_manifest.py` — kiểm danh sách query trong backup manifest (chỉ có bank04 block,
   không có EEPROM slot dump).
+
+---
+
+## 9. Bổ sung sau quan sát thực tế (đính chính 2026-12-23)
+
+Người dùng đính chính (mode 04, trạng thái sau `A1 09 02`):
+- **H8 là full-range** (không phải sub).
+- **H9 và H10 mới là sub**; H9 thấy **20 → 250 Hz**, H10 thấy **80 → 1000 Hz** (có thể cao hơn).
+
+Đối chiếu `preset-mode4/bank-04.bin` (mode 04):
+
+| Field | H8 (block 7) | H9 (block 8) | H10 (block 9) |
+|---|---|---|---|
+| r32 | `3c 00 00 01 80 3e 00 01` = (60, 256, 16000, 256) | `14 00 00 03 20 4e 00 03` = (20, 768, 20000, 768) | `3c 00 00 01 80 3e 00 01` = (60, 256, 16000, 256) |
+| r33 | `64` × 8 (all lanes) | `64` × 8 (all lanes) | `00 00 00 00 00 64 00 00` (lane 5) |
+| r34[0] | 4 | 6 | 5 |
+| r35 last | `01` | `00` | `01` |
+| r00–r30 | giống H7 | khác toàn bộ | giống H7 |
+
+Diễn giải (cập nhật):
+- **H9**: HPF `[0] = 20` khớp cận dưới quan sát 20 Hz; nhưng LPF `[2] = 20000` (20 kHz) không khớp cận trên ~250 Hz.
+- **H10**: r32 giống hệt H8 `(60,256,16000,256)` → **r32 không phân biệt được H10 sub với H8 full-range**. Khác biệt H10 vs H8 chỉ ở r33 (lane 5 only vs all lanes) và r34[0] = 5 vs 4 (r31, r35, r00–r32 giống nhau).
+- Cận trên thực tế (250 Hz ở H9, 1000 Hz ở H10) **không nằm trong r32 mode 04**: có thể do (a) loa vật lý gắn theo từng output, (b) peer DSP (r34[0] = 5/6 hoặc lane 5), (c) EQ/khác — **unverified (peer)**.
+- Mode 02 trước đó: H9/H10 r32 = (20, 256, 100, 256) (~LPF 100 Hz) khớp vai trò sub; H8 = (60, 256, 16000, 256).
+- Kết luận tĩnh `r32 = pass-through, không consumer` **không đổi**.
