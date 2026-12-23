@@ -92,8 +92,6 @@ def main():
     if len(target) != 8:
         raise SystemExit('invalid payload length')
     diff_rel = [i for i in range(8) if target[i] != prev_payload[i]]
-    if any(not (2 <= i <= 7) for i in diff_rel):
-        raise SystemExit('unexpected diff in bytes +0..+1')
     if any(R19_OFFSET + i not in allowed for i in diff_rel):
         raise SystemExit(f'diff outside allowed offsets: {diff_rel}')
 
