@@ -1,0 +1,42 @@
+resource types: {1: 5, 12: 3, 14: 3, 16: 1, 2: 635, 240: 1, 241: 1, 3: 4, 4: 9, 5: 27, 6: 36, 9: 2, None: 166}
+
+dialog resource entries: 27
+DID=100 sz=266 ex=False cdit=4 title='About DK3000' items=4
+DID=101 sz=700 ex=False cdit=19 title='' items=19
+DID=102 sz=184 ex=False cdit=3 title='参数值显示' items=3
+DID=104 sz=176 ex=False cdit=2 title='Data transmission' items=2
+DID=108 sz=7900 ex=True cdit=153 title='' items=153
+DID=109 sz=258 ex=False cdit=7 title='Lock' items=7
+DID=110 sz=94 ex=False cdit=2 title='' items=2
+DID=115 sz=188 ex=True cdit=3 title='AfxMessageBox' items=3
+DID=136 sz=15172 ex=True cdit=339 title='' items=339
+DID=144 sz=390 ex=False cdit=5 title='Link' items=5
+DID=170 sz=170 ex=False cdit=3 title='' items=3
+DID=227 sz=94 ex=False cdit=2 title='' items=2
+DID=269 sz=374 ex=False cdit=8 title='Help' items=8
+DID=270 sz=642 ex=False cdit=14 title='软件升级' items=14
+DID=369 sz=428 ex=False cdit=5 title='L/R Link' items=5
+DID=370 sz=278 ex=False cdit=5 title='Link' items=5
+DID=382 sz=13528 ex=True cdit=297 title='' items=297
+DID=522 sz=6720 ex=True cdit=163 title='' items=163
+DID=653 sz=346 ex=False cdit=11 title='' items=11
+DID=666 sz=218 ex=False cdit=4 title='Save_Programe to MCU' items=4
+DID=675 sz=1290 ex=False cdit=29 title='Advanced' items=29
+DID=676 sz=126 ex=False cdit=2 title='DCP680 Software' items=2
+DID=711 sz=198 ex=False cdit=4 title='ReSet' items=4
+DID=719 sz=222 ex=False cdit=4 title='DCP680-Exiting Application' items=4
+DID=30721 sz=232 ex=False cdit=5 title='New' items=5
+DID=30722 sz=286 ex=False cdit=7 title='' items=7
+DID=30723 sz=346 ex=False cdit=7 title='' items=7
+
+=== interesting controls ===
+
+DIALOG 108 '' (153 items)
+  id=5610 cls='ORD:128' text='CH1  Limiter &&Compression' style=0x50000307 rect=(39,35,166,108)
+  id=5611 cls='ORD:128' text='CH2  Limiter && Compression' style=0x50000307 rect=(210,35,166,108)
+  id=5612 cls='ORD:128' text='CH3  Limiter && Compression' style=0x50000307 rect=(382,35,166,108)
+  id=5613 cls='ORD:128' text='CH4  Limiter && Compression' style=0x50000307 rect=(554,35,168,108)
+  id=5614 cls='ORD:128' text='CH5  Limiter && Compression' style=0x50000307 rect=(39,153,166,108)
+  id=5615 cls='ORD:128' text='CH6  Limiter && Compression' style=0x50000307 rect=(210,153,166,108)
+  id=5616 cls='ORD:128' text='CH7  Limiter && Compression' style=0x50000307 rect=(382,153,166,108)
+  id=5617 cls='ORD:128' text='CH8  Limiter && Compression' style=0x50000307 rect=(554,153,168,108)

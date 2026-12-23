@@ -165,3 +165,14 @@ cũng không có bằng chứng ủng hộ; **Ủng hộ yếu** = có bằng ch
 
 `r3435_scan.py` (immediate/literal/string scan; output `r3435_scan.out`),
 `paramap_dump.py` (dữ liệu 3 nguồn), `r34_*.py`/`r35_*.py` (báo cáo trước — không chạy lại).
+
+---
+
+## 6. Cập nhật 2026-12-23 — đối chiếu DCP680 (không thay đổi hypothesis)
+
+Xem `dcp680-zac-r31-r35-compare.md`. DCP680 296B r31..r36 và ZAC Bank04 r31..r36 có
+schema/kích thước tương đồng: r31 byte 0–5 (`01 00 58 02 00 00`), r32 8B, r34 4×u16
+(DCP 300,56,100,1 vs ZAC id,56,500,1), r35 3×u16+2B (DCP 420,56,100 vs ZAC 420,56,500),
+r36 name 8B. Tuy nhiên đây là **schema similarity**, không chứng minh ngữ nghĩa
+delay/phase/compressor; các giả thuyết cũ giữ nguyên mức **unverified-data**.
+DCP680 296B chỉ dùng 9 EQ band (r00–r08), r09–r30 trống; ZAC Bank04 dùng 31 band.

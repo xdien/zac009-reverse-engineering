@@ -1,0 +1,152 @@
+===== FUNCTION FUN_004b1860 @ 004b1860 =====
+
+undefined2 __fastcall FUN_004b1860(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined2 *)(param_1 + 0x1e76);
+}
+
+
+
+===== FUNCTION FUN_004b18e0 @ 004b18e0 =====
+
+undefined2 __fastcall FUN_004b18e0(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined2 *)(param_1 + 0x1e7a);
+}
+
+
+
+===== FUNCTION FUN_004b1920 @ 004b1920 =====
+
+undefined1 __fastcall FUN_004b1920(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined1 *)(param_1 + 0x1e7c);
+}
+
+
+
+===== FUNCTION FUN_004b1960 @ 004b1960 =====
+
+undefined1 __fastcall FUN_004b1960(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined1 *)(param_1 + 0x1e7e);
+}
+
+
+
+===== FUNCTION FUN_004b19e0 @ 004b19e0 =====
+
+undefined2 __fastcall FUN_004b19e0(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined2 *)(param_1 + 0x1e70);
+}
+
+
+
+===== FUNCTION FUN_004b1a20 @ 004b1a20 =====
+
+undefined2 __fastcall FUN_004b1a20(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined2 *)(param_1 + 0x1e72);
+}
+
+
+
+===== FUNCTION FUN_004b1a60 @ 004b1a60 =====
+
+undefined1 __fastcall FUN_004b1a60(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined1 *)(param_1 + 0x1e74);
+}
+
+
+
+===== FUNCTION FUN_004b1aa0 @ 004b1aa0 =====
+
+undefined1 __fastcall FUN_004b1aa0(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined1 *)(param_1 + 0x1e7f);
+}
+
+
+

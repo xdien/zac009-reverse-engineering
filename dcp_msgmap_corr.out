@@ -1,0 +1,84 @@
+=== message maps with id overlap to dialogs ===
+MAP 0x7bc028 n=1 ids=0..0 topdialogs=[]
+MAP 0x7bc868 n=2 ids=2251..2252 topdialogs=[('369', 2)]
+MAP 0x7bca38 n=4 ids=0..0 topdialogs=[]
+MAP 0x7bcc68 n=3 ids=0..0 topdialogs=[]
+   sample controls:
+MAP 0x7bd1b8 n=4 ids=0..0 topdialogs=[]
+   sample controls:
+MAP 0x7bd390 n=1 ids=0..0 topdialogs=[]
+MAP 0x7bd4e0 n=3 ids=1781..1837 topdialogs=[('227', 2)]
+MAP 0x7bd780 n=1 ids=0..0 topdialogs=[]
+MAP 0x7bd990 n=2 ids=2258..2259 topdialogs=[('370', 2)]
+MAP 0x7be0c0 n=5 ids=0..0 topdialogs=[]
+   sample controls:
+MAP 0x7be740 n=4 ids=1798..1896 topdialogs=[('144', 4), ('270', 2)]
+   sample controls:
+     id=1798 dlg=144 cls=ORD:128 text='Use the USB connect to the device'
+     id=1798 dlg=270 cls=ORD:128 text='USB'
+     id=1799 dlg=144 cls=ORD:128 text='Use the WIFI connect to the device'
+     id=1888 dlg=144 cls=ORD:128 text='Use the COM connect to the device'
+     id=1888 dlg=270 cls=ORD:128 text='COM'
+     id=1896 dlg=144 cls=ORD:133 text=''
+MAP 0x7be970 n=127 ids=2059..9577 topdialogs=[('108', 127), ('675', 1)]
+   sample controls:
+     id=2063 dlg=108 cls=ORD:133 text=''
+     id=2059 dlg=108 cls=ORD:129 text=''
+     id=5620 dlg=108 cls=ORD:129 text=''
+     id=5621 dlg=108 cls=ORD:129 text=''
+     id=5622 dlg=108 cls=ORD:129 text=''
+     id=5623 dlg=108 cls=ORD:129 text=''
+     id=5624 dlg=108 cls=ORD:129 text=''
+     id=5625 dlg=108 cls=ORD:129 text=''
+     id=5626 dlg=108 cls=ORD:129 text=''
+     id=5627 dlg=108 cls=ORD:129 text=''
+     id=5630 dlg=108 cls=ORD:129 text=''
+     id=5631 dlg=108 cls=ORD:129 text=''
+MAP 0x7bfcc0 n=3 ids=1366..1369 topdialogs=[('102', 2), ('101', 1)]
+MAP 0x7c0c68 n=4 ids=57600..57664 topdialogs=[]
+MAP 0x7c1958 n=1 ids=6600..6600 topdialogs=[]
+MAP 0x7c27a0 n=2 ids=0..0 topdialogs=[]
+MAP 0x7c2820 n=1 ids=1825..1825 topdialogs=[]
+MAP 0x7c3238 n=1 ids=0..0 topdialogs=[]
+MAP 0x7c3890 n=1 ids=8..8 topdialogs=[]
+MAP 0x7c4128 n=13 ids=2704..2715 topdialogs=[('653', 11)]
+MAP 0x7c45a8 n=2 ids=0..0 topdialogs=[]
+MAP 0x7c4610 n=2 ids=0..0 topdialogs=[]
+MAP 0x7c7b18 n=1 ids=0..0 topdialogs=[]
+MAP 0x7c7cb8 n=1 ids=1222..1222 topdialogs=[('109', 1)]
+MAP 0x7c7e98 n=3 ids=8000..32774 topdialogs=[]
+MAP 0x7c8080 n=1 ids=0..0 topdialogs=[]
+MAP 0x7c8248 n=1 ids=0..0 topdialogs=[]
+MAP 0x7c83e0 n=2 ids=0..0 topdialogs=[]
+MAP 0x7c86d0 n=4 ids=0..0 topdialogs=[]
+MAP 0x7c89d0 n=3 ids=0..0 topdialogs=[]
+MAP 0x7cb430 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cb650 n=3 ids=713..715 topdialogs=[]
+MAP 0x7cba10 n=1 ids=2768..2768 topdialogs=[('711', 1)]
+MAP 0x7cbbd0 n=1 ids=2790..2790 topdialogs=[('675', 1), ('719', 1)]
+MAP 0x7cc150 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cc280 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cc480 n=3 ids=0..0 topdialogs=[]
+MAP 0x7cc628 n=2 ids=0..0 topdialogs=[]
+MAP 0x7cd1a8 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cd4a0 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cd630 n=3 ids=732..6600 topdialogs=[]
+MAP 0x7cda78 n=4 ids=0..0 topdialogs=[]
+MAP 0x7cdea8 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cf650 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cf688 n=1 ids=0..0 topdialogs=[]
+MAP 0x7cf6f8 n=1 ids=0..0 topdialogs=[]
+MAP 0x7d0770 n=1 ids=0..0 topdialogs=[]
+MAP 0x7d0b18 n=4 ids=0..0 topdialogs=[]
+MAP 0x7d0d70 n=4 ids=0..0 topdialogs=[]
+MAP 0x7d1c98 n=3 ids=57616..57665 topdialogs=[]
+MAP 0x7d1fa8 n=3 ids=57602..57604 topdialogs=[]
+MAP 0x7d2148 n=19 ids=58112..58118 topdialogs=[('30723', 12)]
+MAP 0x7d2c90 n=1 ids=1024..1024 topdialogs=[('109', 1)]
+MAP 0x7d30f8 n=1 ids=0..0 topdialogs=[]
+MAP 0x7d40e8 n=1 ids=0..0 topdialogs=[]
+MAP 0x7d4688 n=1 ids=0..0 topdialogs=[]
+MAP 0x7d4e90 n=1 ids=100..100 topdialogs=[('30721', 1)]
+MAP 0x7d6b90 n=1 ids=0..0 topdialogs=[]
+MAP 0x7d81c0 n=4 ids=57610..57665 topdialogs=[]
+MAP 0x7d88b0 n=4 ids=59392..59393 topdialogs=[]

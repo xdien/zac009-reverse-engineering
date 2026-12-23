@@ -1,0 +1,34 @@
+total res 893
+types Counter({2: 635, None: 166, 6: 36, 5: 27, 4: 9, 1: 5, 3: 4, 12: 3, 14: 3, 9: 2, 16: 1, 240: 1, 241: 1})
+string entries 560
+
+=== matching RT_STRING entries ===
+  id=6150 (0x1806): 'About(&A)'
+  id=57680 (0xe150): 'Display program information, version number and copyright\nAbout'
+  id=57681 (0xe151): 'Quit the application; prompts to save documents\nExit'
+  id=61490 (0xf032): 'A required resource was unavailable.'
+  id=61491 (0xf033): 'Out of memory.'
+  id=61526 (0xf056): 'Output.prn'
+  id=61725 (0xf11d): 'This program requires the file %s, which was not found on this system.'
+
+custom types count 168 examples:
+   (None, 582, 2052) size 5137 head 89504e470d0a1a0a0000000d49484452
+   (None, 583, 2052) size 5347 head 89504e470d0a1a0a0000000d49484452
+   (None, 584, 2052) size 5737 head 89504e470d0a1a0a0000000d49484452
+   (None, 585, 2052) size 5275 head 89504e470d0a1a0a0000000d49484452
+   (None, 586, 2052) size 5469 head 89504e470d0a1a0a0000000d49484452
+   (None, 587, 2052) size 5823 head 89504e470d0a1a0a0000000d49484452
+   (None, 588, 2052) size 5379 head 89504e470d0a1a0a0000000d49484452
+   (None, 589, 2052) size 5547 head 89504e470d0a1a0a0000000d49484452
+   (None, 590, 2052) size 5895 head 89504e470d0a1a0a0000000d49484452
+   (None, 654, 2052) size 15795 head 89504e470d0a1a0a0000000d49484452
+   (None, 655, 2052) size 15333 head 89504e470d0a1a0a0000000d49484452
+   (None, 656, 2052) size 15989 head 89504e470d0a1a0a0000000d49484452
+   (None, 657, 2052) size 17514 head 89504e470d0a1a0a0000000d49484452
+   (None, 658, 2052) size 15281 head 89504e470d0a1a0a0000000d49484452
+   (None, 659, 2052) size 15897 head 89504e470d0a1a0a0000000d49484452
+   (None, 660, 2052) size 17467 head 89504e470d0a1a0a0000000d49484452
+   (None, 661, 2052) size 15439 head 89504e470d0a1a0a0000000d49484452
+   (None, 662, 2052) size 16086 head 89504e470d0a1a0a0000000d49484452
+   (None, 663, 2052) size 17532 head 89504e470d0a1a0a0000000d49484452
+   (None, 667, 2052) size 26520 head 89504e470d0a1a0a0000000d49484452

@@ -2,8 +2,11 @@
 
 `u2dec.py` — đọc capture logic-analyzer (`.sr` của sigrok, raw, hoặc CSV) và decode:
 
-* UART 8N1 (mặc định **57600 baud** — đã xác minh tĩnh từ firmware: BRR `0x04E2` cho
-  USART2 @PCLK2=72 MHz; xem `../startup-clock-dsp.md` §4);
+* UART 8N1 (mặc định **57600 baud** — đã xác minh tĩnh từ firmware: cfg baud `0xE100`
+  = 57600; BRR do `08009DA0` tính: USART1 @PCLK2=72 MHz → `0x04E2`, USART2/3 @PCLK1=36 MHz
+  → `0x0271`. **Sửa 2026-12-23**: bản trước ghi nhầm USART2 BRR `0x04E2` / APB2; nếu
+  ghi `0x04E2` vào USART2 ở PCLK1=36 MHz thì baud mới là 28800. Xem
+  `../baud-usart2-audit.md`, `../baud_calc.py --check`);
 * Frame **USART2 MCU→DSP** (`5A 5A 5A EE 51 01 03 grp p2 p3 flag 08 d0..d7 p2 p3 xor AA`,
   24 byte; kiểm XOR);
 * Frame **USART2 DSP→MCU** (`7F 7F 7F` + 17 byte, byte[16] phải `5A`; in `status=byte[15]`);

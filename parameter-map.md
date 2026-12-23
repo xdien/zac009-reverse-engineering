@@ -199,3 +199,29 @@ File `usart1-command-map.md` chỉ mô tả USART1 (panel); USB A1/A2 nằm ở
 báo cáo liên quan: `usart1-command-map.md`, `globals-g0-g1-g2.md`,
 `startup-clock-dsp.md`, `r34-r35-hypotheses.md`, `bank03-condition-g0.md`,
 `dsp-schema-compare.md`, `usart2-decoder/README.md`.
+
+---
+
+## 9. Cập nhật 2026-12-23 — audit DCP680 + baud + I²C
+
+- **Confidence chuẩn hoá**: `verified-static`, `verified-dynamic-offline`,
+  `unverified-data`, `unverified-peer` (map trong `parameter-map.json.meta`). Không có
+  `verified-dynamic-offline` nào được tạo (không chạy app/không có preset sample).
+- **USART2**: sửa `startup-clock-dsp.md` — USART2 là APB1 36 MHz, BRR `0x0271`
+  (57600), không phải `0x04E2`/APB2. `baud-usart2-audit.md`, `baud_calc.py --check`.
+- **Đối chiếu DCP680**: `dcp680-zac-r31-r35-compare.md`
+  - schema trùng: Bank04 r31 byte0–5 (`01 00 58 02 00 00`), r32 8B, r34 4×u16, r35
+    3×u16+2B, r36 name 8B; Bank03 r35 name.
+  - ngữ nghĩa chứng minh: chỉ name string; DCP chứng minh r31+2=Gain (×0.1 dB−60) và
+    r32 byte+2=filter type (0..2), byte+3=slope (0..6) — **chưa** chứng minh cho ZAC.
+  - DCP680 296B chỉ dùng 9 EQ band (r00–r08), r09–r30 trống; ZAC Bank04 dùng 31 band.
+- **Handler DCP680**: dialog 108 message map `0x7BE970` + groups (`dcp680-gui-handlers.md`);
+  Delay/POL/Mute/Gain/EQ Q/HPF/LPF/filter type/slope/compressor: data-path/formatting
+  verified, GUI event handler cho các control này **chưa tìm thấy** (dialog 136/382/522
+  không có message map tĩnh).
+- **Preset**: string tên file có, nhưng không có sample/wine → `dcp_preset_diff.py`
+  sẵn sàng (`--selftest` PASS), **không có kết quả dynamic**.
+- **I²C**: 15 byte tại 0x390 là do capture 1 MHz undersample; firmware yêu cầu 24 byte
+  (`08006bc4:117`). Xem `i2c-audit-report.md`; parser cũ đã sửa (`i2c-analysis/parse_i2c.py`),
+  decoder raw mới `i2caudit_decode.py`.
+- **Mock**: `dcp680-mock/` (PTY mock, `mock_pty_test.py` PASS; không chạm cổng thật).

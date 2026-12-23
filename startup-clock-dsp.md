@@ -27,9 +27,11 @@ Quy ước: **verified (static)** / **unverified (data-based)** / **unverified (
    control; NVIC bật IRQ 37/38/39. `cfg[0]=0xE100=57600`; BRR được tính bởi
    `08009DA0` (công thức `USARTDIV = fPCLK/(16·baud)`):
    * USART1 (`0x40013800`, APB2 72 MHz): **BRR = 0x04E2** (78.125 → mantissa 78, frac 2)
-   * USART2 (`0x40004400`, APB2 72 MHz): **BRR = 0x04E2**
+   * USART2 (`0x40004400`, **APB1 36 MHz**): **BRR = 0x0271** (39.0625 → 39, frac 1)
    * USART3 (`0x40004800`, APB1 36 MHz): **BRR = 0x0271** (39.0625 → 39, frac 1)
-   **verified (static)**.
+   **verified (static)**. (Đã sửa lại theo audit: bản cũ ghi USART2 APB2/0x04E2 là sai;
+   `08009DA0` chỉ chọn PCLK2 cho base `0x40013800`, còn USART2/3 lấy PCLK1. Xem
+   `baud-usart2-audit.md`, `baud_calc.py --check`.)
 4. **GPIO chính** (theo `08008CC4`, `08006780`, `0800683C`, `08009AB8`):
    PA9/PA10 = USART1 TX/RX; PA2/PA3 = USART2 TX/RX; PB10/PB11 = USART3 TX/RX;
    PB6/PB7 = I²C bit-bang open-drain (SCL/SDA); PB9 = output mode-2 (set ở
@@ -165,7 +167,7 @@ fPCLK = 72 MHz nếu base == USART1 (0x40013800), còn lại 36 MHz (APB1)
 | USART | Base | PCLK | Baud | BRR | Ghi chú |
 |---|---|---|---:|---|---|
 | USART1 (panel) | `0x40013800` | 72 MHz | 57600 | `0x04E2` | PA9 TX / PA10 RX |
-| USART2 (DSP) | `0x40004400` | 72 MHz | 57600 | `0x04E2` | PA2 TX / PA3 RX |
+| USART2 (DSP) | `0x40004400` | 36 MHz (APB1) | 57600 | `0x0271` | PA2 TX / PA3 RX |
 | USART3 | `0x40004800` | 36 MHz | 57600 | `0x0271` | PB10 TX / PB11 RX |
 
 IRQ: `0x25=37` USART1 (`08009C04`), `0x26=38` USART2 (`08009C30`), `0x27=39` USART3

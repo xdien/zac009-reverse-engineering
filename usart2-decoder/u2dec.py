@@ -9,7 +9,9 @@ No device I/O. Reads captured logic-analyzer data:
   * text CSV: lines "sample,value" or just 0/1 per line         [--csv FILE --rate HZ]
 
 UART: 8N1 by default; baud default 57600 (verified from firmware: USART1/2/3
-BRR computed from cfg baud=0xE100=57600 at PCLK2=72MHz / PCLK1=36MHz).
+cfg baud=0xE100=57600; BRR computed at runtime: USART1 PCLK2=72MHz -> 0x04E2,
+USART2/3 PCLK1=36MHz -> 0x0271. Do NOT use 0x04E2 for USART2: at 36MHz that
+would be 28800 baud. See ../baud-usart2-audit.md).
 
 Frame formats (from static firmware analysis, MLPH-EV1.03):
   USART2 MCU->DSP (24 bytes):

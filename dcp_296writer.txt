@@ -1,0 +1,216 @@
+===== FUNCTION FUN_0043e090 @ 0043e090 =====
+
+void FUN_0043e090(int param_1,undefined4 param_2,int param_3)
+
+{
+  undefined1 uVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_58 [16];
+  int local_18;
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  undefined4 local_8;
+  
+  puStack_c = &LAB_006818c9;
+  local_10 = ExceptionList;
+  puVar3 = local_58;
+  for (iVar2 = 0x12; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_8 = 0;
+  ExceptionList = &local_10;
+  local_14 = FUN_0060b430();
+  if (local_14 < param_3) {
+    for (local_18 = 0; local_18 < local_14; local_18 = local_18 + 1) {
+      uVar1 = FUN_0060b653(local_18);
+      *(undefined1 *)(param_1 + local_18) = uVar1;
+    }
+    for (local_18 = local_14; local_18 < param_3; local_18 = local_18 + 1) {
+      *(undefined1 *)(param_1 + local_18) = 0;
+    }
+    local_8 = 0xffffffff;
+    FUN_005b71fc();
+  }
+  else {
+    if (DAT_008282fc == 0) {
+      AfxMessageBox("Char len error!",0,0xfffffffd);
+    }
+    else {
+      AfxMessageBox(&DAT_007bfc04,0,0xfffffffe);
+    }
+    local_8 = 0xffffffff;
+    FUN_005b71fc();
+  }
+  ExceptionList = local_10;
+  local_8 = 0x43e189;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_0043e5b0 @ 0043e5b0 =====
+
+void FUN_0043e5b0(int param_1,int param_2)
+
+{
+  undefined1 uVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_58 [16];
+  int local_18;
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  undefined4 local_8;
+  
+  puStack_c = &LAB_00681989;
+  local_10 = ExceptionList;
+  puVar3 = local_58;
+  for (iVar2 = 0x12; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_8 = 0;
+  ExceptionList = &local_10;
+  local_14 = FUN_0060b430();
+  if (local_14 < param_2) {
+    for (local_18 = 0; local_18 < local_14; local_18 = local_18 + 1) {
+      uVar1 = FUN_0060b653(local_18);
+      *(undefined1 *)(param_1 + local_18) = uVar1;
+    }
+    for (local_18 = local_14; local_18 < param_2 + -1; local_18 = local_18 + 1) {
+      *(undefined1 *)(param_1 + local_18) = 0;
+    }
+    *(undefined1 *)(param_1 + param_2 + -1) = 0;
+    local_8 = 0xffffffff;
+    FUN_005b71fc();
+  }
+  else {
+    if (DAT_008282fc == 0) {
+      AfxMessageBox("Char len error!",0,0xfffffffd);
+    }
+    else {
+      AfxMessageBox(&DAT_007bfc04,0,0xfffffffe);
+    }
+    local_8 = 0xffffffff;
+    FUN_005b71fc();
+  }
+  ExceptionList = local_10;
+  local_8 = 0x43e6b6;
+  __chkesp();
+  return;
+}
+
+
+
+NOFUNC @43f8e0
+===== FUNCTION FUN_0043df50 @ 0043df50 =====
+
+void FUN_0043df50(undefined4 param_1,int param_2,uint param_3)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_64 [16];
+  uint local_24;
+  void *local_20;
+  int local_1c;
+  void *local_18;
+  undefined1 local_14 [4];
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_006818a0;
+  local_10 = ExceptionList;
+  puVar2 = local_64;
+  for (iVar1 = 0x15; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_24 = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  local_20 = operator_new(param_3);
+  for (local_1c = 0; local_1c <= (int)(param_3 - 2); local_1c = local_1c + 1) {
+    *(undefined1 *)((int)local_20 + local_1c) = *(undefined1 *)(param_2 + local_1c);
+  }
+  *(undefined1 *)((int)local_20 + (param_3 - 1)) = 0;
+  local_18 = local_20;
+  FUN_005b74ad(local_20);
+  FUN_00581ec6(local_14,&DAT_007bfbec,local_18);
+  FUN_005821ea();
+  FUN_005823a7();
+  FUN_005b6e2a(local_14);
+  local_24 = local_24 | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x43e04c;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_0043e700 @ 0043e700 =====
+
+void FUN_0043e700(int param_1,int param_2)
+
+{
+  undefined1 uVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_58 [16];
+  int local_18;
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  undefined4 local_8;
+  
+  puStack_c = &LAB_006819a9;
+  local_10 = ExceptionList;
+  puVar3 = local_58;
+  for (iVar2 = 0x12; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_8 = 0;
+  ExceptionList = &local_10;
+  local_14 = FUN_0060b430();
+  if (local_14 < param_2) {
+    for (local_18 = 0; local_18 < local_14; local_18 = local_18 + 1) {
+      uVar1 = FUN_0060b653(local_18);
+      *(undefined1 *)(param_1 + local_18) = uVar1;
+    }
+    for (local_18 = local_14; local_18 < param_2 + -1; local_18 = local_18 + 1) {
+      *(undefined1 *)(param_1 + local_18) = 0;
+    }
+    *(undefined1 *)(param_1 + param_2 + -1) = 0;
+    local_8 = 0xffffffff;
+    FUN_005b71fc();
+  }
+  else {
+    if (DAT_008282fc == 0) {
+      AfxMessageBox("Char len error!",0,0xfffffffd);
+    }
+    else {
+      AfxMessageBox(&DAT_007bfc04,0,0xfffffffe);
+    }
+    local_8 = 0xffffffff;
+    FUN_005b71fc();
+  }
+  ExceptionList = local_10;
+  local_8 = 0x43e806;
+  __chkesp();
+  return;
+}
+
+
+

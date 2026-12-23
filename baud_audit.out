@@ -1,0 +1,95 @@
+=== constant words ===
+DAT_08007d5c (RCC ptr)           @0x08007d5c = 0x40021000  bytes=0010024000127a00
+DAT_08007d60 (HSI 8MHz)          @0x08007d60 = 0x007a1200  bytes=00127a009a020020
+DAT_08007d64 (shift table ptr)   @0x08007d64 = 0x2000029a  bytes=9a02002000093d00
+DAT_08007d68 (HSE 8MHz)          @0x08007d68 = 0x003d0900  bytes=00093d0001490860
+DAT_08009e58 (USART1 base)       @0x08009e58 = 0x40013800  bytes=003801408088c0f3
+DAT_08009bf0 (GPIOA)             @0x08009bf0 = 0x40010800  bytes=00080140000c0140
+DAT_08009bf4 (GPIOC)             @0x08009bf4 = 0x40010c00  bytes=000c014000380140
+DAT_08009bf8 (USART1)            @0x08009bf8 = 0x40013800  bytes=0038014000440040
+DAT_08009bfc (USART2)            @0x08009bfc = 0x40004400  bytes=0044004000480040
+DAT_08009c00 (USART3)            @0x08009c00 = 0x40004800  bytes=0048004010b5094c
+
+=== shift tables ===
+AHB shift table 0x2000029a
+  (RAM table, initialized elsewhere)
+
+=== clock constants at 0x08008cbc/0x08008cc0/0x08008fa8.. ===
+  0x08008fac: 0x40010c00
+  0x08008fb0: 0x40011000
+  0x08008fb4: 0x40010800
+  0x08008fb8: 0x2000002c
+  0x08008fbc: 0x200001c0
+  0x08008fc0: 0x20000018
+  0x08008fc4: 0x08004c04
+  0x08008fc8: 0xe000ed0c
+  0x08008fcc: 0x05fa0004
+  0x08008fd0: 0x200019d8
+  0x08008fd4: 0x20000048
+  0x08008fd8: 0x20000222
+  0x08008fdc: 0x200001e4
+  0x08008fe0: 0x200001e5
+  0x08008fe4: 0x200001e6
+  0x08008fe8: 0x2000020c
+  0x08008fec: 0x20000026
+  0x08008ff0: 0x20000028
+
+=== USART INIT writes in listing (08009ab8 block) ===
+(inspect listing.tsv 08009ab8..08009e00 for 40021018/4002101C/40004408/4000440C/40013808)
+listing header: ['address', 'function', 'instruction', 'references'] rows: 15705
+['080000ec', '080000ec', 'ldr.w sp,[0x080000fc]', '080000fc:READ']
+['080000f0', '080000ec', 'bl 0x080005f0', '080005f0:UNCONDITIONAL_CALL']
+['080000f4', '080000f4', 'ldr r0,[0x080000f8]', '080000f8:READ 08003bed:PARAM']
+
+-- 40004408: 0 refs, 0 writes, 0 reads
+
+-- 4000440C: 0 refs, 0 writes, 0 reads
+
+-- 40004410: 0 refs, 0 writes, 0 reads
+
+-- 40004414: 0 refs, 0 writes, 0 reads
+
+-- 40013808: 0 refs, 0 writes, 0 reads
+
+-- 40004808: 0 refs, 0 writes, 0 reads
+
+-- 40021004: 54 refs, 18 writes, 36 reads
+  W ['0800203c', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08002040', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08002048', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08002050', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08002058', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['0800206e', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08002076', '08001fe8', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['080025ee', '080025dc', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08002606', '080025dc', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08008c72', '08008c14', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08008c76', '08008c14', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08008c7e', '08008c14', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08008c86', '08008c14', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08008c8e', '08008c14', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  W ['08008ca4', '08008c14', 'str r1,[r0,#0x4]', '40021004:WRITE']
+  R ['08001b0c', '08001b08', 'ldr r2,[r1,#0x4]', '40021004:READ']
+  R ['08001b20', '08001b08', 'ldr r2,[r1,#0x4]', '40021004:READ']
+  R ['08001b32', '08001b08', 'ldr r3,[r1,#0x4]', '40021004:READ']
+  R ['08001b42', '08001b08', 'ldr r3,[r1,#0x4]', '40021004:READ']
+  R ['08001b4e', '08001b08', 'ldr r1,[r1,#0x4]', '40021004:READ']
+  R ['08001b62', '08001b08', 'ldr r2,[r1,#0x4]', '40021004:READ']
+  R ['08001b64', '08001b08', 'ldr r3,[r1,#0x4]', '40021004:READ']
+  R ['08001b78', '08001b08', 'ldr r3,[r1,#0x4]', '40021004:READ']
+
+-- 40021018: 6 refs, 3 writes, 3 reads
+  W ['08001afe', '08001af0', 'str r1,[r2,#0x18]', '40021018:WRITE']
+  W ['08007cae', '08007ca4', 'str r1,[r2,#0x18]', '40021018:WRITE']
+  W ['08007cb6', '08007ca4', 'str r1,[r2,#0x18]', '40021018:WRITE']
+  R ['08001af4', '08001af0', 'ldr r1,[r2,#0x18]', '40021018:READ']
+  R ['08007caa', '08007ca4', 'ldr r1,[r2,#0x18]', '40021018:READ']
+  R ['08007cb2', '08007ca4', 'ldr r1,[r2,#0x18]', '40021018:READ']
+
+-- 4002101C: 6 refs, 3 writes, 3 reads
+  W ['08001ae6', '08001ad8', 'str r1,[r2,#0x1c]', '4002101c:WRITE']
+  W ['08007c92', '08007c88', 'str r1,[r2,#0x1c]', '4002101c:WRITE']
+  W ['08007c9a', '08007c88', 'str r1,[r2,#0x1c]', '4002101c:WRITE']
+  R ['08001adc', '08001ad8', 'ldr r1,[r2,#0x1c]', '4002101c:READ']
+  R ['08007c8e', '08007c88', 'ldr r1,[r2,#0x1c]', '4002101c:READ']
+  R ['08007c96', '08007c88', 'ldr r1,[r2,#0x1c]', '4002101c:READ']

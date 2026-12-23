@@ -1,170 +1,112 @@
 #!/usr/bin/env python3
-"""Parse sigrok I2C CSV and reconstruct transactions."""
-import sys
-import json
+"""Parse sigrok I2C annotation CSV and reconstruct transactions.
 
-path = sys.argv[1]
-with open(path) as f:
-    lines = [l.strip() for l in f if l.strip()]
+FIXED 2026-12-23 (i2c-audit-report.md):
+  * annotations carry the value on the SAME line ("i2c-1: Address write: 40");
+    old code expected a separate line and never matched.
+  * handle "Start repeat" as repeated_start (flush prior segment, keep flag).
+  * reset bit accumulator correctly at ACK/NACK/address/data boundaries.
+  * record whether the transaction is a read/write transfer with inline data.
 
-# Reconstruct bytes from bit lines + address/data annotations
-transactions = []
-current = None
-bits = []
-expected_bits = 8
+WARNING: CSV produced by sigrok at 1 MHz for a ~350 kHz bit-bang bus can be
+misdecoded upstream (false Stop/Start, wrong addresses). Prefer decoding the raw
+logic-1-* files with ../i2caudit_decode.py (independent state machine).
+"""
+import sys, json, re
 
-def flush_bits(target):
-    """Convert accumulated bits into a byte value."""
-    if len(bits) >= 8:
-        val = 0
-        for b in bits[:8]:
-            val = (val << 1) | (1 if b == '1' else 0)
-        return val, bits[8:]
-    return None, bits
+HEX = re.compile(r'^([0-9a-fA-F]{1,4})$')
 
-i = 0
-while i < len(lines):
-    line = lines[i]
-    
-    if line == 'i2c-1: Start' or line == 'i2c-1: Start repeat':
-        # Flush any pending
-        if current:
-            transactions.append(current)
-        current = {
-            'start': line,
-            'addr_byte': None,
-            'addr_rw': None,
-            'addr_7bit': None,
-            'bytes': [],
-            'acks': [],
-            'stop': False,
-            'notes': []
-        }
-        bits = []
-        i += 1
-        continue
-    
-    if line == 'i2c-1: Stop':
-        if current:
-            current['stop'] = True
-            transactions.append(current)
-            current = None
-        bits = []
-        i += 1
-        continue
-    
-    if current is None:
-        i += 1
-        continue
-    
-    if line in ('i2c-1: 0', 'i2c-1: 1'):
-        bits.append(line[-1])
-        i += 1
-        continue
-    
-    if line.startswith('i2c-1: Write') or line.startswith('i2c-1: Read'):
-        # Direction bit - combine with prior bits
-        rw_bit = 0 if line.endswith('Write') else 1
-        if len(bits) >= 7:
-            addr_high = 0
-            for b in bits[-7:]:
-                addr_high = (addr_high << 1) | (1 if b == '1' else 0)
-            current['addr_7bit'] = addr_high
-            current['addr_rw'] = rw_bit
+def parse_val(s):
+    s = s.strip()
+    m = HEX.match(s)
+    if not m:
+        return None
+    return int(s, 16)
+
+def parse(path):
+    txs = []
+    cur = None
+    bits = []
+    def new_seg(kind='start'):
+        return {'start': kind, 'addr_byte': None, 'addr_7bit': None, 'rw': None,
+                'data': [], 'acks': [], 'stop': False, 'notes': []}
+    def flush(reason):
+        nonlocal cur
+        if cur is not None:
+            cur['stop'] = (reason == 'stop')
+            cur['notes'].append(reason)
+            txs.append(cur)
+            cur = None
+    for raw in open(path, encoding='utf-8', errors='replace'):
+        line = raw.strip()
+        if not line or not line.startswith('i2c-1:'):
+            continue
+        body = line[len('i2c-1:'):].strip()
+        if body == 'Start' or body == 'Start repeat':
+            flush('repeated_start' if cur is not None else 'leading_start')
+            cur = new_seg('start_repeat' if 'repeat' in body else 'start')
             bits = []
-        i += 1
-        continue
-    
-    if line == 'i2c-1: Address write' or line == 'i2c-1: Address read':
-        # Next line is the value
-        i += 1
-        if i < len(lines):
-            try:
-                val = int(lines[i], 16)
-                current['addr_byte'] = val
-                current['addr_7bit'] = val >> 1
-                current['addr_rw'] = val & 1
-            except ValueError:
-                pass
-        bits = []
-        i += 1
-        continue
-    
-    if line == 'i2c-1: Data write' or line == 'i2c-1: Data read':
-        # Next line is the value
-        i += 1
-        if i < len(lines):
-            try:
-                val = int(lines[i], 16)
-                current['bytes'].append(('data', val, 'W' if line.endswith('write') else 'R'))
-            except ValueError:
-                pass
-        bits = []
-        i += 1
-        continue
-    
-    if line == 'i2c-1: ACK':
-        current['acks'].append('ACK')
-        bits = []
-        i += 1
-        continue
-    
-    if line == 'i2c-1: NACK':
-        current['acks'].append('NACK')
-        bits = []
-        i += 1
-        continue
-    
-    i += 1
+            continue
+        if body == 'Stop':
+            flush('stop')
+            bits = []
+            continue
+        if cur is None:
+            continue
+        if body in ('0', '1'):
+            bits.append(1 if body == '1' else 0)
+            continue
+        key, _, val = body.partition(':')
+        key = key.strip()
+        val = val.strip()
+        if key in ('Address write', 'Address read'):
+            v = parse_val(val)
+            if v is None and bits:
+                # reconstruct from 7 bits + direction
+                v = 0
+                for b in bits[-7:]:
+                    v = (v << 1) | b
+                v = (v << 1) | (1 if key.endswith('read') else 0)
+            if v is not None:
+                cur['addr_byte'] = v
+                cur['addr_7bit'] = v >> 1
+                cur['rw'] = 'R' if (v & 1) else 'W'
+            bits = []
+            continue
+        if key in ('Data write', 'Data read'):
+            v = parse_val(val)
+            if v is None and len(bits) >= 8:
+                v = 0
+                for b in bits[:8]:
+                    v = (v << 1) | b
+            if v is not None:
+                cur['data'].append({'value': v, 'rw': 'R' if key.endswith('read') else 'W'})
+            bits = []
+            continue
+        if key in ('ACK', 'NACK') or body in ('ACK', 'NACK'):
+            cur['acks'].append('ACK' if (key == 'ACK' or body == 'ACK') else 'NACK')
+            bits = []
+            continue
+        # ignore other annotation kinds (address/data bit labels etc.)
+    flush('eof')
+    return txs
 
-if current:
-    transactions.append(current)
+def main():
+    if len(sys.argv) < 2:
+        print('usage: parse_i2c.py <csv> [out.json]'); return 1
+    txs = parse(sys.argv[1])
+    out = sys.argv[2] if len(sys.argv) > 2 else None
+    if out:
+        json.dump(txs, open(out, 'w'), indent=1)
+    print("transactions:", len(txs))
+    for i, t in enumerate(txs[:60]):
+        print("[%3d] %s addr=%s rw=%s data=%s acks=%s stop=%s" % (
+            i, t['start'], hex(t['addr_7bit']) if t['addr_7bit'] is not None else None,
+            t['rw'], [hex(x['value']) for x in t['data'][:16]],
+            ''.join('+' if a == 'ACK' else '-' for a in t['acks']), t['stop']))
+    print("WARNING: if this CSV came from a 1 MHz capture of a fast bus, prefer raw decoder"
+          " (../i2caudit_decode.py); see i2c-audit-report.md.")
+    return 0
 
-# Also handle "bit + ack" pattern: after Address/Data annotation, there may be remaining bits before ACK
-# Let's count by addr_7bit
-from collections import Counter
-addr_counts = Counter()
-for t in transactions:
-    if t['addr_7bit'] is not None:
-        addr_counts[t['addr_7bit']] += 1
-
-print("=== I2C transactions by 7-bit address ===")
-for addr, count in addr_counts.most_common():
-    rw_label = ""
-    print(f"  0x{addr:02X} ({addr}): {count} transactions")
-
-print(f"\nTotal transactions: {len(transactions)}")
-
-# Show first N transactions detail
-print("\n=== First 30 transactions ===")
-for idx, t in enumerate(transactions[:30]):
-    addr7 = t['addr_7bit']
-    rw = 'R' if t['addr_rw'] == 1 else 'W'
-    data_bytes = [b[1] for b in t['bytes']]
-    data_hex = ' '.join(f'{b:02X}' for b in data_bytes[:16])
-    if len(data_bytes) > 16:
-        data_hex += ' ...'
-    print(f"[{idx:3d}] 7bit=0x{addr7:02X} {rw} data=[{data_hex}] stop={t['stop']} acks={len(t['acks'])}")
-
-# Find AT24C256C (expected 0x50 7-bit)
-print("\n=== Transactions at 7-bit 0x50 (expected AT24C256C) ===")
-at24_trans = [t for t in transactions if t['addr_7bit'] == 0x50]
-print(f"Count: {len(at24_trans)}")
-for idx, t in enumerate(at24_trans[:20]):
-    rw = 'R' if t['addr_rw'] == 1 else 'W'
-    data_bytes = [b[1] for b in t['bytes']]
-    data_hex = ' '.join(f'{b:02X}' for b in data_bytes[:32])
-    print(f"  [{idx}] {rw} data=[{data_hex}]")
-
-# Save transactions JSON
-with open('/home/xdien/.hermes/cache/scratch/zac009/i2c-analysis/transactions.json', 'w') as f:
-    json.dump([{
-        'start': t['start'],
-        'addr_7bit': t['addr_7bit'],
-        'addr_byte': t['addr_byte'],
-        'rw': 'R' if t['addr_rw'] == 1 else 'W',
-        'bytes': t['bytes'],
-        'acks': t['acks'],
-        'stop': t['stop']
-    } for t in transactions], f, indent=2)
-print("\nSaved transactions.json")
+if __name__ == '__main__':
+    sys.exit(main())

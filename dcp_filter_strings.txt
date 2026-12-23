@@ -1,0 +1,73 @@
+STRING @007c2f6c [CFilter]
+  REF from 00804db0 type=DATA instr= func=?
+STRING @007c2f98 [%0.1fdB]
+  REF from 00477c20 type=DATA instr=PUSH 0x7c2f98 func=FUN_00477ba0@00477ba0
+  REF from 004df22d type=DATA instr=PUSH 0x7c2f98 func=FUN_004df0b0@004df0b0
+  REF from 004b4595 type=DATA instr=PUSH 0x7c2f98 func=FUN_004b4510@004b4510
+STRING @007c2fa4 [0.0dB]
+  REF from 00477c00 type=DATA instr=PUSH 0x7c2fa4 func=FUN_00477ba0@00477ba0
+STRING @007c2fac [%0.2fOct]
+  REF from 00477d09 type=DATA instr=PUSH 0x7c2fac func=FUN_00477cb0@00477cb0
+STRING @007c2fdc [Butter_W]
+  REF from 004ea8e0 type=DATA instr=PUSH 0x7c2fdc func=FUN_004ea4a0@004ea4a0
+  REF from 004eaa2b type=DATA instr=PUSH 0x7c2fdc func=FUN_004ea4a0@004ea4a0
+  REF from 00477fcb type=DATA instr=PUSH 0x7c2fdc func=FUN_00477ee0@00477ee0
+STRING @007c2fe8 [Bessel]
+  REF from 004ea8cd type=DATA instr=PUSH 0x7c2fe8 func=FUN_004ea4a0@004ea4a0
+  REF from 004eaa18 type=DATA instr=PUSH 0x7c2fe8 func=FUN_004ea4a0@004ea4a0
+  REF from 00477fbc type=DATA instr=PUSH 0x7c2fe8 func=FUN_00477ee0@00477ee0
+STRING @007c2ff0 [Link_Ril]
+  REF from 004ea8ba type=DATA instr=PUSH 0x7c2ff0 func=FUN_004ea4a0@004ea4a0
+  REF from 004eaa05 type=DATA instr=PUSH 0x7c2ff0 func=FUN_004ea4a0@004ea4a0
+  REF from 00477fad type=DATA instr=PUSH 0x7c2ff0 func=FUN_00477ee0@00477ee0
+STRING @007c3018 [12dB/Oct]
+  REF from 004f2aba type=DATA instr=PUSH 0x7c3018 func=FUN_004f29d0@004f29d0
+  REF from 004f2a30 type=DATA instr=PUSH 0x7c3018 func=FUN_004f29d0@004f29d0
+  REF from 004ea589 type=DATA instr=PUSH 0x7c3018 func=FUN_004ea4a0@004ea4a0
+  REF from 004ea947 type=DATA instr=PUSH 0x7c3018 func=FUN_004ea4a0@004ea4a0
+  REF from 004780f1 type=DATA instr=PUSH 0x7c3018 func=FUN_00478080@00478080
+  REF from 004782aa type=DATA instr=PUSH 0x7c3018 func=FUN_00478180@00478180
+  REF from 00478209 type=DATA instr=PUSH 0x7c3018 func=FUN_00478180@00478180
+  REF from 004e8a40 type=DATA instr=PUSH 0x7c3018 func=FUN_004e8400@004e8400
+  REF from 004e8ced type=DATA instr=PUSH 0x7c3018 func=FUN_004e8400@004e8400
+STRING @007c3024 [6dB/Oct]
+  REF from 004780e2 type=DATA instr=PUSH 0x7c3024 func=FUN_00478080@00478080
+STRING @007c3048 [36dB/Oct]
+  REF from 004f2b06 type=DATA instr=PUSH 0x7c3048 func=FUN_004f29d0@004f29d0
+  REF from 004f2a7c type=DATA instr=PUSH 0x7c3048 func=FUN_004f29d0@004f29d0
+  REF from 004ea5d5 type=DATA instr=PUSH 0x7c3048 func=FUN_004ea4a0@004ea4a0
+  REF from 004ea993 type=DATA instr=PUSH 0x7c3048 func=FUN_004ea4a0@004ea4a0
+  REF from 00478245 type=DATA instr=PUSH 0x7c3048 func=FUN_00478180@00478180
+  REF from 004e8a8c type=DATA instr=PUSH 0x7c3048 func=FUN_004e8400@004e8400
+  REF from 004e8d39 type=DATA instr=PUSH 0x7c3048 func=FUN_004e8400@004e8400
+STRING @007c3078 [Hi_Shf]
+  REF from 0047849b type=DATA instr=PUSH 0x7c3078 func=FUN_004783b0@004783b0
+STRING @007c3080 [Lo_Shf]
+  REF from 0047848c type=DATA instr=PUSH 0x7c3080 func=FUN_004783b0@004783b0
+STRING @007c66bc [-60.0dB]
+  REF from 004b4564 type=DATA instr=PUSH 0x7c66bc func=FUN_004b4510@004b4510
+STRING @007c66ec [%0.1fms]
+  REF from 004db4cf type=DATA instr=PUSH 0x7c66ec func=FUN_004db410@004db410
+  REF from 004d2b0b type=DATA instr=PUSH 0x7c66ec func=FUN_004d2a70@004d2a70
+  REF from 004d2b26 type=DATA instr=PUSH 0x7c66ec func=FUN_004d2a70@004d2a70
+  REF from 004d642b type=DATA instr=PUSH 0x7c66ec func=FUN_004d6390@004d6390
+  REF from 004d6446 type=DATA instr=PUSH 0x7c66ec func=FUN_004d6390@004d6390
+  REF from 004b48d6 type=DATA instr=PUSH 0x7c66ec func=FUN_004b4830@004b4830
+  REF from 004b48f1 type=DATA instr=PUSH 0x7c66ec func=FUN_004b4830@004b4830
+  REF from 004b4afb type=DATA instr=PUSH 0x7c66ec func=FUN_004b4a80@004b4a80
+STRING @007c66f8 [%0.1fdBu]
+  REF from 004d2d28 type=DATA instr=PUSH 0x7c66f8 func=FUN_004d2cb0@004d2cb0
+  REF from 004df252 type=DATA instr=PUSH 0x7c66f8 func=FUN_004df0b0@004df0b0
+  REF from 004df2ac type=DATA instr=PUSH 0x7c66f8 func=FUN_004df0b0@004df0b0
+  REF from 004d6648 type=DATA instr=PUSH 0x7c66f8 func=FUN_004d65d0@004d65d0
+  REF from 004b49fa type=DATA instr=PUSH 0x7c66f8 func=FUN_004b4990@004b4990
+STRING @007c8880 [%0.3fMS]
+  REF from 004d9e15 type=DATA instr=PUSH 0x7c8880 func=FUN_004d9d00@004d9d00
+  REF from 004d9e30 type=DATA instr=PUSH 0x7c8880 func=FUN_004d9d00@004d9d00
+STRING @007c88b0 [%0.0fCM]
+  REF from 004da27a type=DATA instr=PUSH 0x7c88b0 func=FUN_004da180@004da180
+  REF from 004da32e type=DATA instr=PUSH 0x7c88b0 func=FUN_004da180@004da180
+STRING @007cceb4 [Whether the PEQ Mode convert to GEQ Mode?]
+  REF from 0050a5f8 type=DATA instr=PUSH 0x7cceb4 func=FUN_0050a5e0@0050a5e0
+STRING @007ccee8 [Whether the GEQ Mode convert to PEQ Mode?]
+  REF from 0050a718 type=DATA instr=PUSH 0x7ccee8 func=FUN_0050a700@0050a700

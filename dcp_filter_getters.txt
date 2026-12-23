@@ -1,0 +1,701 @@
+===== FUNCTION FUN_004794b0 @ 004794b0 =====
+
+undefined4 __fastcall FUN_004794b0(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x7f8);
+}
+
+
+
+===== FUNCTION FUN_00478610 @ 00478610 =====
+
+undefined4 __fastcall FUN_00478610(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x820);
+}
+
+
+
+===== FUNCTION FUN_00478650 @ 00478650 =====
+
+undefined4 __fastcall FUN_00478650(int param_1)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_48 [17];
+  
+  puVar2 = local_48;
+  for (iVar1 = 0x11; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  return *(undefined4 *)(param_1 + 0x824);
+}
+
+
+
+===== FUNCTION FUN_004b2310 @ 004b2310 =====
+
+void FUN_004b2310(void)
+
+{
+  code *pcVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_50 [16];
+  undefined4 local_10;
+  int local_c;
+  undefined4 local_8;
+  
+  puVar3 = local_50;
+  for (iVar2 = 0x13; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_c = FUN_0060cc16();
+  FUN_0060cc52(local_c + -2);
+  iVar2 = thunk_FUN_004796f0();
+  if ((iVar2 == 3) ||
+     (iVar2 = AfxAssertFailedLine(s_F__M680_3_Audio_KTV_OutData_cpp_00805170,DAT_008051c0 + 4),
+     iVar2 == 0)) {
+    local_10 = FUN_0060cc52(local_c + -2);
+    local_8 = 0x4b23a7;
+    __chkesp();
+    return;
+  }
+  pcVar1 = (code *)swi(3);
+  (*pcVar1)();
+  return;
+}
+
+
+
+===== FUNCTION FUN_004b23e0 @ 004b23e0 =====
+
+void FUN_004b23e0(void)
+
+{
+  code *pcVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_50 [16];
+  undefined4 local_10;
+  int local_c;
+  undefined4 local_8;
+  
+  puVar3 = local_50;
+  for (iVar2 = 0x13; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_c = FUN_0060cc16();
+  FUN_0060cc52(local_c + -1);
+  iVar2 = thunk_FUN_004796f0();
+  if ((iVar2 == 4) ||
+     (iVar2 = AfxAssertFailedLine(s_F__M680_3_Audio_KTV_OutData_cpp_00805170,DAT_008051c4 + 4),
+     iVar2 == 0)) {
+    local_10 = FUN_0060cc52(local_c + -1);
+    local_8 = 0x4b2477;
+    __chkesp();
+    return;
+  }
+  pcVar1 = (code *)swi(3);
+  (*pcVar1)();
+  return;
+}
+
+
+
+===== FUNCTION FUN_004b4510 @ 004b4510 =====
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void FUN_004b4510(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_60 [16];
+  int local_20;
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_0068b210;
+  local_10 = ExceptionList;
+  puVar2 = local_60;
+  for (iVar1 = 0x14; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  if (*(int *)(local_14 + 0x1e64) == 0) {
+    local_20 = (int)*(short *)(local_14 + 0x1e62);
+    FUN_00581ec6(local_18,"%0.1fdB",(double)local_20 * _DAT_007c2c78 - _DAT_007c66b0);
+  }
+  else {
+    FUN_005b74ad();
+  }
+  FUN_005b6e2a();
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x4b45e1;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_00477ba0 @ 00477ba0 =====
+
+void FUN_00477ba0(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_5c [16];
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_00688530;
+  local_10 = ExceptionList;
+  puVar2 = local_5c;
+  for (iVar1 = 0x13; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  if ((*(int *)(local_14 + 0x80c) == 0) && (*(int *)(local_14 + 0x808) == 0)) {
+    FUN_00581ec6(local_18,"%0.1fdB",*(undefined4 *)(local_14 + 0x800),
+                 *(undefined4 *)(local_14 + 0x804));
+  }
+  else {
+    FUN_005b74ad("0.0dB");
+  }
+  FUN_005b6e2a(local_18);
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x477c6c;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_00477cb0 @ 00477cb0 =====
+
+void FUN_00477cb0(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_5c [16];
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_00688570;
+  local_10 = ExceptionList;
+  puVar2 = local_5c;
+  for (iVar1 = 0x13; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  FUN_00581ec6(local_18,"%0.2fOct",*(undefined4 *)(local_14 + 0x818),
+               *(undefined4 *)(local_14 + 0x81c));
+  FUN_005b6e2a(local_18);
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x477d55;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_00477ee0 @ 00477ee0 =====
+
+void FUN_00477ee0(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_64 [16];
+  int local_24;
+  int local_20;
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_006885f0;
+  local_10 = ExceptionList;
+  puVar2 = local_64;
+  for (iVar1 = 0x15; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  if (DAT_008282fc == 0) {
+    local_24 = *(int *)(local_14 + 0x820);
+    if (local_24 == 0) {
+      FUN_005b74ad("Link_Ril");
+    }
+    else if (local_24 == 1) {
+      FUN_005b74ad("Bessel");
+    }
+    else if (local_24 == 2) {
+      FUN_005b74ad("Butter_W");
+    }
+    else {
+      FUN_005b74ad(&DAT_007bc7f8);
+    }
+  }
+  else {
+    local_20 = *(int *)(local_14 + 0x820);
+    if (local_20 == 0) {
+      FUN_005b74ad(&DAT_007c3010);
+    }
+    else if (local_20 == 1) {
+      FUN_005b74ad(&DAT_007c3008);
+    }
+    else if (local_20 == 2) {
+      FUN_005b74ad(&DAT_007c2ffc);
+    }
+    else {
+      FUN_005b74ad(&DAT_007bc7f8);
+    }
+  }
+  FUN_005b6e2a(local_18);
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x478022;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_00478080 @ 00478080 =====
+
+void FUN_00478080(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_60 [16];
+  int local_20;
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_00688630;
+  local_10 = ExceptionList;
+  puVar2 = local_60;
+  for (iVar1 = 0x14; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  local_20 = *(int *)(local_14 + 0x824);
+  if (local_20 == 0) {
+    FUN_005b74ad("6dB/Oct");
+  }
+  else if (local_20 == 1) {
+    FUN_005b74ad("12dB/Oct");
+  }
+  else {
+    FUN_005b74ad(&DAT_007bc7f8);
+  }
+  FUN_005b6e2a(local_18);
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x478147;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_00478180 @ 00478180 =====
+
+void FUN_00478180(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_68 [16];
+  int local_28;
+  undefined4 local_24;
+  int local_20;
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_00688670;
+  local_10 = ExceptionList;
+  puVar2 = local_68;
+  for (iVar1 = 0x16; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  local_20 = *(int *)(local_14 + 0x840);
+  if (local_20 == 0) {
+    local_24 = *(undefined4 *)(local_14 + 0x824);
+    switch(local_24) {
+    case 0:
+      FUN_005b74ad("12dB/Oct");
+      break;
+    case 1:
+      FUN_005b74ad("18dB/Oct");
+      break;
+    case 2:
+      FUN_005b74ad("24dB/Oct");
+      break;
+    case 3:
+      FUN_005b74ad("30dB/Oct");
+      break;
+    case 4:
+      FUN_005b74ad("36dB/Oct");
+      break;
+    case 5:
+      FUN_005b74ad("42dB/Oct");
+      break;
+    case 6:
+      FUN_005b74ad("48dB/Oct");
+      break;
+    case 7:
+      FUN_005b74ad(&DAT_007bc81c);
+      break;
+    default:
+      FUN_005b74ad(&DAT_007bc7f8);
+    }
+  }
+  else if (local_20 == 1) {
+    local_28 = *(int *)(local_14 + 0x824);
+    if (local_28 == 0) {
+      FUN_005b74ad("12dB/Oct");
+    }
+    else if (local_28 == 1) {
+      FUN_005b74ad("24dB/Oct");
+    }
+    else {
+      FUN_005b74ad(&DAT_007bc7f8);
+    }
+  }
+  FUN_005b6e2a(local_18);
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x478310;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_004783b0 @ 004783b0 =====
+
+void FUN_004783b0(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_64 [16];
+  int local_24;
+  int local_20;
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_006886b0;
+  local_10 = ExceptionList;
+  puVar2 = local_64;
+  for (iVar1 = 0x15; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  if (DAT_008282fc == 0) {
+    local_24 = *(int *)(local_14 + 0x7f0);
+    if (local_24 == 0) {
+      FUN_005b74ad(&DAT_007c3088);
+    }
+    else if (local_24 == 1) {
+      FUN_005b74ad("Lo_Shf");
+    }
+    else if (local_24 == 2) {
+      FUN_005b74ad("Hi_Shf");
+    }
+    else {
+      FUN_005b74ad(&DAT_007bc7f8);
+    }
+  }
+  else {
+    local_20 = *(int *)(local_14 + 0x7f0);
+    if (local_20 == 0) {
+      FUN_005b74ad(&DAT_007c309c);
+    }
+    else if (local_20 == 1) {
+      FUN_005b74ad(&DAT_007c3094);
+    }
+    else if (local_20 == 2) {
+      FUN_005b74ad(&DAT_007c308c);
+    }
+    else {
+      FUN_005b74ad(&DAT_007bc7f8);
+    }
+  }
+  FUN_005b6e2a(local_18);
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x4784f2;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_004b4830 @ 004b4830 =====
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void FUN_004b4830(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_6c [16];
+  int local_2c;
+  int local_28;
+  uint local_24;
+  undefined8 local_20;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_0068b2d0;
+  local_10 = ExceptionList;
+  puVar2 = local_6c;
+  for (iVar1 = 0x17; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_24 = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  if (*(short *)(local_14 + 0x1e68) < 100) {
+    local_28 = (int)*(short *)(local_14 + 0x1e68);
+    local_20 = (double)local_28 * _DAT_007c2c78;
+  }
+  else {
+    local_2c = *(short *)(local_14 + 0x1e68) + -100;
+    local_20 = (double)local_2c + _DAT_007be310;
+  }
+  if (local_20 < _DAT_007be310) {
+    FUN_00581ec6(local_18,"%0.1fms",(undefined4)local_20,local_20._4_4_);
+  }
+  else {
+    FUN_00581ec6(local_18,"%0.1fms",(undefined4)local_20,local_20._4_4_);
+  }
+  FUN_005b6e2a(local_18);
+  local_24 = local_24 | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x4b493d;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_004b4990 @ 004b4990 =====
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void FUN_004b4990(void)
+
+{
+  int iVar1;
+  undefined4 *puVar2;
+  undefined4 local_60 [16];
+  int local_20;
+  uint local_1c;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_0068b310;
+  local_10 = ExceptionList;
+  puVar2 = local_60;
+  for (iVar1 = 0x14; iVar1 != 0; iVar1 = iVar1 + -1) {
+    *puVar2 = 0xcccccccc;
+    puVar2 = puVar2 + 1;
+  }
+  local_1c = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  local_20 = (int)*(short *)(local_14 + 0x1e6e);
+  FUN_00581ec6(local_18,"%0.1fdBu",(double)local_20 * _DAT_007c2c78 - _DAT_007c6708);
+  FUN_005b6e2a();
+  local_1c = local_1c | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x4b4a46;
+  __chkesp();
+  return;
+}
+
+
+
+===== FUNCTION FUN_004b4a80 @ 004b4a80 =====
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void FUN_004b4a80(void)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  undefined4 *puVar3;
+  undefined4 local_6c [16];
+  int local_2c;
+  int local_28;
+  uint local_24;
+  double local_20;
+  undefined1 local_18 [4];
+  int local_14;
+  void *local_10;
+  undefined1 *puStack_c;
+  uint local_8;
+  
+  local_8 = 0xffffffff;
+  puStack_c = &LAB_0068b350;
+  local_10 = ExceptionList;
+  puVar3 = local_6c;
+  for (iVar2 = 0x17; iVar2 != 0; iVar2 = iVar2 + -1) {
+    *puVar3 = 0xcccccccc;
+    puVar3 = puVar3 + 1;
+  }
+  local_24 = 0;
+  ExceptionList = &local_10;
+  FUN_0060b3d7();
+  local_8 = 1;
+  if (*(short *)(local_14 + 0x1e70) < 7) {
+    local_28 = *(short *)(local_14 + 0x1e70) + 3;
+    local_20 = (double)local_28 * _DAT_007c2c78;
+    FUN_00581ec6(local_18,"%0.1fms",local_20);
+  }
+  else {
+    local_2c = *(short *)(local_14 + 0x1e70) + -6;
+    local_20 = (double)local_2c;
+    uVar1 = __ftol();
+    FUN_00581ec6(local_18,&DAT_007c2c64,uVar1);
+  }
+  FUN_005b6e2a(local_18);
+  local_24 = local_24 | 1;
+  local_8 = local_8 & 0xffffff00;
+  FUN_005b71fc();
+  ExceptionList = local_10;
+  local_8 = 0x4b4b76;
+  __chkesp();
+  return;
+}
+
+
+
