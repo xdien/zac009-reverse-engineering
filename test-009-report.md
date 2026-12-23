@@ -18,3 +18,12 @@
 - Status: `READY_FOR_G1_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 60.
 - User RMS at H8 for raw 60: **271 mV** (Vpp chưa cung cấp).
 - Relative to G0 (536 mV): ratio 0.5056, **−5.92 dB**; delta 6 raw units → about **−0.99 dB/raw** (tentative, 2 points only).
+
+## G2 — raw 54
+
+- Artifacts: `test-009-G2-20261223T142808Z`.
+- Pre-state G1 `3C 00 19 00 00 32 01 00`; post-state `36 00 19 00 00 32 01 00`.
+- TX: `77 77 77 EE A1 01 00 09 05 00 00 00 08 00 36 00 19 00 00 32 01 00 B8 AA`.
+- ACK: `77 77 77 EE 51 01 00 09 05 00 00 00 00 00 5C AA` (echo khớp, XOR `0x5C`, padding zero).
+- Diff: only `G1[0]: 0x3C -> 0x36`; G1 other bytes unchanged; G0 `04 00 03 00 00 00 00 00`, G2 unchanged; Bank04 block7 SHA `e1480ffd...` unchanged.
+- Status: `READY_FOR_G2_MEASUREMENT` — waiting for user RMS/Vpp at H8 for raw 54.
