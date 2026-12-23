@@ -36,12 +36,14 @@ CONFIGS = {
     'E1': ('40 06 FE 01 70 00 00 00', 'gain 600->510 (only 0x9A-0x9B may change)'),
     'E2': ('C4 09 FE 01 70 00 00 00', 'frequency 1600->2500 (only 0x98-0x99 may change)'),
     'E3': ('C4 09 FE 01 E0 00 00 00', 'Q 112->224 (only 0x9C-0x9D may change)'),
+    'E4': ('C4 09 FE 01 37 01 00 00', 'Q 224->311 (only 0x9C-0x9D may change)'),
 }
-PREDECESSOR = {'E1': 'E0', 'E2': 'E1', 'E3': 'E2'}
+PREDECESSOR = {'E1': 'E0', 'E2': 'E1', 'E3': 'E2', 'E4': 'E3'}
 ALLOWED_DIFF_OFFSETS = {
     'E1': {0x9A, 0x9B},
     'E2': {0x98, 0x99},
     'E3': {0x9C, 0x9D},
+    'E4': {0x9C, 0x9D},
 }
 ALL_EQ_PAYLOADS = {v[0]: k for k, v in CONFIGS.items()}
 
