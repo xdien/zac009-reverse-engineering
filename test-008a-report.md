@@ -58,5 +58,7 @@
 - SHA-256 after M2: `e1480ffdcfbb36437da3632538aabf7eb95feeb94927190c46f00bd03eb9cc6d` (TEST-007 initial state; matches pre-M1 state).
 - G0/G1/G2 before/after unchanged (`G0 = 02 00 03 00 00 00 00 00`); r19/r32/r33/r34/r35 and other EQ unchanged.
 - **Status: READY_FOR_M2_AUDIO_CHECK** — wait for user confirmation that H8 audio is restored.
+- M2 result: user confirmed **H8 có tiếng trở lại bình thường** after restoring `r31+0 = 0x01`.
+- **Status: TEST_008A_COMPLETE** — live audio validation of `r31+0` completed: `0x01` enables output, `0x00` disables/mutes output. Other values and exact internal mute-vs-channel-disable distinction remain unverified.
 - Full-range baseline `f30966…` not restored in this step; r33 remains lane0 for TEST-008A. Full-range rollback needs r33 `64 64 64 64 64 64 64 64`; prepared TX `77 77 77 EE A1 01 00 04 07 21 00 00 08 00 64 64 64 64 64 64 64 64 8A AA` (not sent).
 
