@@ -68,7 +68,7 @@ Legacy `zac009_sdk.metadata` labels (`verified-static`, `unverified-data`,
 | Long frame sync `77 77 77 EE`, XOR over `[4, 14+N)`, terminator `AA`, zero padding, no extra report on exact multiple of 64 | VERIFIED_STATIC | `EVIDENCE.md`, `report/protocol.md` |
 | `A2/09/04` version returns 11 bytes `MLPH-EV1.03` | VERIFIED_STATIC + runtime precondition (owner-reported payload match, `tests/version_fixture.json`) | `EVIDENCE.md`, `README.md` |
 | `A2/09/02,05,06` G0/G1/G2 read; `A2/04/<block>` selector `77` read; `A2/03/<block>` selector `77` diagnostic read | VERIFIED_STATIC | `EVIDENCE.md` |
-| `A1/04/<block>/<record>` N=8 record write accepted, ACK `0x51` echo | VERIFIED_RUNTIME for r31/r32/r33/r19/r36 as tested | TEST-001..008A |
+| `A1/04/<block>/<record>` N=8 record write accepted, ACK `0x51` echo | VERIFIED_RUNTIME for r31/r32/r33/r19 as tested; the record `0x24` (r36) write path is static-verified only (RAM-only, not forwarded to the peer; no committed bench report writes record `0x24`) | TEST-001..008A (r31/r32/r33/r19); static analysis for r36 |
 | `A1/09/05` G1 write accepted, ACK `0x51` echo `01 00 09 05 00 00 00` | VERIFIED_RUNTIME (TEST-009); not exposed by Core SDK v0.1 API/CLI | `test-009-report.md` |
 | Slot-0 writes may flush to EEPROM asynchronously; RAM readback does not prove persistence | VERIFIED_STATIC / design note | `zac009_sdk/safety.py` persistence note; reports keep `persisted_verified=False` |
 | Factory reset, firmware update, mode/source switch, Bank03 write | Not implemented in Core SDK v0.1 | CLI/API surface, `SafetyLayer` |

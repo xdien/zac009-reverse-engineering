@@ -124,7 +124,7 @@ rejected by `SafetyLayer`).
 
 | Purpose | Request shape | Status |
 |---|---|---|
-| Record write | `A1 slot=00 group=04 index=<block 0..9> selector=<record 0..36> N=8` + 8-byte payload | VERIFIED_RUNTIME for r31/r32/r33/r19/r36 as tested; general path static-verified; `SafetyLayer` gates it |
+| Record write | `A1 slot=00 group=04 index=<block 0..9> selector=<record 0..36> N=8` + 8-byte payload | VERIFIED_RUNTIME for r31/r32/r33/r19 as tested; general path static-verified, including the record `0x24`/r36 path (RAM-only, not forwarded to the peer; no committed bench report writes record `0x24`); `SafetyLayer` gates it |
 | G1 master volume write | `A1 slot=00 group=09 index=05 selector=00 N=8` + 8-byte G1 | VERIFIED_RUNTIME via TEST-009 (H8, raw 66/60/54/48/42); **not exposed** by Core SDK v0.1 write API/CLI |
 | G0 mode/source write (`A1/09/02`) | `A1 slot=00 group=09 index=02 ...` | **Not exposed** in Core SDK v0.1 |
 | Factory reset / firmware update | — | **Not implemented / forbidden** in Core SDK v0.1 |

@@ -42,10 +42,11 @@ is not distributed with the package).
 | `test_sdk_transport.py` | 4 | transport protocol framing |
 | `test_mock_dsp.py` | 13 | in-memory device behavior and faults |
 | `test_safety.py` | 14 | Experimental gate, backup, verified write, rollback, diagnostics, new backup-version mismatch rejection |
-| `test_experiments.py` | 5 | experimental workflow helpers |
+| `test_experiments.py` | 6 | experimental workflow helpers |
 | `test_core_import_contract.py` | 8 | lazy import contract and subprocess import orders |
 | `test_core_facade.py` | 31 | public `ZAC009` facade: indexing, read codecs, evidence labels, dry-run, write gates, RMW, safety regression, set_eq per-field basis |
 | `test_core_cli.py` | 11 | CLI read commands, channel writes/dry-run/confirmation, backup, rollback, version-mismatch refusal |
+| **Total** | **146** | 15 modules (96 in the 12 baseline modules + 50 in the 3 new Core SDK modules) |
 
 ## 3. What the new Core SDK v0.1 tests cover
 
