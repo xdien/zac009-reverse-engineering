@@ -92,7 +92,7 @@ python3 python-zac009/tools/verify_bt_catalogue_b.py --emit --check-doc
   OK: 119 Catalogue B records verified against pinned static evidence
       (VERIFIED_STATIC=99, INFERRED=5, UNKNOWN=13, AUXILIARY_OBSERVATION=2); 723 raw checks
 python3 python-zac009/tools/verify_bt_analysis_report.py
-  OK: 314 synthesis-report checks verified against pinned static evidence
+  OK: 342 synthesis-report checks verified against pinned static evidence
 ```
 
 ### 2.2 Storage map (`VERIFIED_STATIC`, CB-B01..B10)
@@ -194,7 +194,9 @@ mirrors to `0x20000002` (`0x0800b250`), persists 8 B to EEPROM `0x390`
 (`0x0800b636..0x0800b652`, branch table entry `0x0800b3c4`) decrements
 current `G0[0]` if >1; `A1/0A` (`0x0800b6aa..0x0800b6c6`) increments
 current `G0[0]` if <3; both then persist, call `FUN_0800a0c0`, and reply on
-USART1 with the received byte echoed only.
+USART1 with `<b2><current G0[0]><checksum>`, where the received byte `b3` only
+enters the checksum (`0x0800b698..0x0800b69a`, `0x0800b70c..0x0800b70e`; unlike
+A1/02 it is not echoed).
 
 **C3 — panel cases (CB-E01..E07).** `FUN_0800aaa4` cases `0x02`, `0x09`, `0x0A`
 as above; case `0x23` writes `G0[3]` and runs a G1-gated USART2 sequence.
@@ -361,7 +363,7 @@ tracked **outside** the MCU's timer logic.
 | # | Item | Ruling |
 | --- | --- | --- |
 | A1 | **Catalogue B `CB-I03` vs Catalogue A `CA-16`/`CA-17`/`CA-18`/`CA-19`** | **`CB-I03` is wrong as written and is superseded.** `CB-I03` traced only the `0x20000166` lock consumer (`0x0800c268` → direct call to empty `FUN_08005bf0` at `0x0800c298`) and concluded tag-6 frames cannot actuate `G0`/PB9/USART2; `FUN_08006f8c` is the separate latch-clear / 4000-pass path (also only empty stubs). Both collector frame forms are channel-independent: a tag-6 `55 55 55 DD …A5` frame sets `0x2000016f` → `FUN_0800aaa4` A1/02 writes `G0[0]` + EEPROM `0x390` + `FUN_0800a0c0` (CA-16..CA-18); and a tag-6 `77 77 77 EE` frame sets `0x20000162` → `FUN_080097a4` → `FUN_0800a1a0` A1/09/02 writes all of `G0` + `FUN_0800a0c0`. Neither handler tests `0x20000170`. `CB-I03`'s own falsifier ("additional static path shows a USART3 RX frame changing G0/G1/G2, PB9 or USART2") is met by the pinned listing. Adopt `CA-19` (`INFERRED`, medium) and **do not** assert rubric §7.4 A2 exclusion. |
-| A2 | **`CB-E03`/`CB-E04`/`CB-E05`/`CB-E06` wording** | The *clamp constants* are right (floor 1 for 0x09, ceiling 3 for 0x0A) but the *operand* is mislabelled "relative to the received byte". `bVar17`/`r2` is the **current `G0[0]`**: `0800b1be ldrb r2,[r5,#0x0] 200019d8:READ` (r5 = `G0` base) → `0800b636 cmp r2,#0x1` / `0800b63a subs r2,r2,#1` / `0800b63c strb r2,[r5,#0x0]`; `0800b6aa cmp r2,#0x3` / `0800b6ae adds r2,r2,#1` / `0800b6b0 strb r2,[r5,#0x0]`; decompiled `0800aaa4.c:272` `bVar17 = *DAT_0800b598`. The received byte at frame+3 (`0x200007d5`) is only echoed in the reply. Corrected reading: case 0x09 = decrement current `G0[0]` down to floor 1; case 0x0A = increment current `G0[0]` up to ceiling 3. |
+| A2 | **`CB-E03`/`CB-E04`/`CB-E05`/`CB-E06` wording** | The *clamp constants* are right (floor 1 for 0x09, ceiling 3 for 0x0A) but the *operand* is mislabelled "relative to the received byte". `bVar17`/`r2` is the **current `G0[0]`**: `0800b1be ldrb r2,[r5,#0x0] 200019d8:READ` (r5 = `G0` base) → `0800b636 cmp r2,#0x1` / `0800b63a subs r2,r2,#1` / `0800b63c strb r2,[r5,#0x0]`; `0800b6aa cmp r2,#0x3` / `0800b6ae adds r2,r2,#1` / `0800b6b0 strb r2,[r5,#0x0]`; decompiled `0800aaa4.c:272` `bVar17 = *DAT_0800b598`. The received byte at frame+3 (`0x200007d5`) feeds only the reply checksum, not the clamp operand. Corrected reading: case 0x09 = decrement current `G0[0]` down to floor 1; case 0x0A = increment current `G0[0]` up to ceiling 3. |
 | A3 | **`CB-U06` vs `CA-43`/`CA-45`/`CA-46`** | Catalogue B did not verify TIM2 period; Catalogue A does (72 MHz APB1 timer clock, `PSC=0xE0F`, `ARR=0x14` → 1.05 ms). Merge: `CB-U06`'s seconds conversion is resolved to 5.25 ms per main-loop pass, which turns 500 passes into ≈2.6 s and 4000 passes into ≈21 s — and still yields **no** 15–30 s source-changing carrier. |
 | A4 | **Auxiliary artifact `app_init_ram.bin`** (`CA-14A`, `CB-P05`, `CB-G10`/`G11`) | Outside the rubric §1 pin table. Used only for RAM-initialised strings/bytes; records `CA-14A`/`CB-G10`/`CB-G11` are relabelled `AUXILIARY_OBSERVATION` (non-rubric observation, **not** `VERIFIED_STATIC`), hashed in the verifiers. Not used for the locus conclusion or for any `VERIFIED_STATIC` sentence; the USART3 name is already `INFERRED`. |
 | A5 | **Interface role names** (USART1 = panel, USART2 = DSP, USART3 = BT) | Working labels only (`INFERRED`); no pinned artifact names any peer (CA-90, CA-91). `CB-I04`'s "USART1 peer is Bluetooth-class" is plausible but not verified; note that AT+ traffic goes out USART1, so "BT is on USART3" and "AT+ is ATS2825" cannot both be assumed. |
@@ -461,7 +463,7 @@ the pinned set (`CA-92` scope).
   PB14/15, panel commands), a host/USB command (tag 0/2), or a peer frame
   (tag 6) whose handler runs only when such a frame arrives; none is a
   Bluetooth playback-state signal, and the MCU image has no playback flag
-  (CB-U10) and no 15–30 s timer carrier (CA-43/44/45/46). The lock
+  (verified runtime-flag inventory, §2.11; CB-U10) and no 15–30 s timer carrier (CA-43/44/45/46). The lock
   `0x20000166`'s consumer calls empty `FUN_08005bf0` directly at
   `0x0800c298`; the 4000-pass path calls `FUN_08006f8c`, which clears RAM flags
   and calls empty stubs `FUN_0800734c` (twice) and `FUN_08005bf0` (CB-T02).
@@ -498,8 +500,8 @@ any link state (CA-36, CA-37, CA-38, CB-H03, CB-H04). Cannot produce P2–P4.
 
 | Locus | Disposition | Evidence / criteria |
 | --- | --- | --- |
-| **STM32** (app image `0x08005000..0x0800ffff`) | **As autonomous decider: `EXCLUDED`** (rubric §7.2 E1–E4; §7.3 S1–S5; `INFERRED`, high). **As executor/relay: `RULED IN` / `VERIFIED_STATIC`** — `C1`/`C2`/`C7`, `0x0800b24c`, `0x0800a58e`, `0x0800a0c0`, PB9, USART2 group 9. | E1 §4 H3; E2 S2 closure; E3 §5.2 S1–S3 closure; E4 §5.2 S5 wording; closures CA-13, CA-22, CA-31..CA-38, CA-43..CA-46, CA-50..CA-52, CB-B11, CB-B13 (alias-aware), CB-B14 (alias-aware), CB-D09, CB-F01..F04, CB-H09, CB-T01..T04. |
-| **ATS2825 / external Bluetooth module** | **RULED IN (`INFERRED`, medium, H1)** as preferred locus; **A3 residual: internal/analog behaviour `NOT EXCLUDED / UNKNOWN`**. | A1 (positive evidence): the MCU exposes two verified tag-independent digital source-change paths to whatever drives USART3 RX (`0x08007dc0`, `0x08007e56` → `0x0800b24c`/`0x0800a58e` → `0x0800a0c0`). A2 (digital-control-path exclusion) is unavailable: the MCU does provide the command path, so the module is not excluded; no "ATS2825 excluded" claim. A3 (residual): module firmware, wiring, internal/analog gating, and the 15–30 s timer are outside the pinned evidence (CA-91, CA-92). A4 (no false absences): AT+ command strings do exist on USART1 (`FUN_080087fc`, CA-50..CA-52); their target/identity is unproven, not absent; token scan shows no `ATS2825`/`Bluetooth`/`priority`/`auto` literal (CA-90, CB-G16..G18); USART3 RX path exists (`0x08009cd8`, tag 6); the image has no playback-state flag (CB-U10). A5 (ruling in): 15–30 s carrier absent in the MCU (CA-43/45/46), present nowhere else in the pinned set → external side is the remaining owner. |
+| **STM32** (app image `0x08005000..0x0800ffff`) | **As autonomous decider: `EXCLUDED`** (rubric §7.2 E1–E4; §7.3 S1–S5; `INFERRED`, high). **As executor/relay: `RULED IN` / `VERIFIED_STATIC`** — `C1`/`C2`/`C7`, `0x0800b24c`, `0x0800a58e`, `0x0800a0c0`, PB9, USART2 group 9. | E1 §4 H3; E2 S2 closure; E3 §5.2 S1–S3 closure; E4 §4 H3; S5 §5.2 wording; closures CA-13, CA-22, CA-31..CA-38, CA-43..CA-46, CA-50..CA-52, CB-B11, CB-B13 (alias-aware), CB-B14 (alias-aware), CB-D09, CB-F01..F04, CB-H09, CB-T01..T04. |
+| **ATS2825 / external Bluetooth module** | **RULED IN (`INFERRED`, medium, H1)** as preferred locus; **A3 residual: internal/analog behaviour `NOT EXCLUDED / UNKNOWN`**. | A1 (positive evidence): the MCU exposes two verified tag-independent digital source-change paths to whatever drives USART3 RX (`0x08007dc0`, `0x08007e56` → `0x0800b24c`/`0x0800a58e` → `0x0800a0c0`). A2 (digital-control-path exclusion) is unavailable: the MCU does provide the command path, so the module is not excluded; no "ATS2825 excluded" claim. A3 (residual): module firmware, wiring, internal/analog gating, and the 15–30 s timer are outside the pinned evidence (CA-91, CA-92). A4 (no false absences): AT+ command strings do exist on USART1 (`FUN_080087fc`, CA-50..CA-52); their target/identity is unproven, not absent; token scan shows no `ATS2825`/`Bluetooth`/`priority`/`auto` literal (CA-90, CB-G16..G18); USART3 RX path exists (`0x08009cd8`, tag 6); the image has no playback-state flag (§2.11 verified runtime-flag inventory; CB-U10). A5 (ruling in): 15–30 s carrier absent in the MCU (CA-43/45/46), present nowhere else in the pinned set → external side is the remaining owner. |
 | **DSP subsystem** | **NOT EXCLUDED / `UNKNOWN`** (candidate hypothesis H2 `INFERRED` low-medium). No DSP runtime image in the pinned set. | D1: no DSP firmware, ROM dump, or datasheet in the pinned evidence (CA-92 scope). D2: the MCU-visible USART2 command path contains **no** source-selection command (USART2 RX only sets `G0[2]` bit1 and the peer-ready flag; `FUN_080098ec` is MCU→peer). D3: `G0[2]` bit1 has no in-image decision consumer (it is forwarded in the USART2 group-9 payload and in an A2 reply on USART1; CA-22) and `G0[1]` has no in-image decision consumer. D4: the only MCU evidence tying DSP to source is indirect (the `'DSP Audio'` AT string, `'DSP Processer'` preset name, `status & 0x30` → `G0[2]` bit1). Because D1 blocks inspection, the DSP cannot be excluded. |
 
 ### 5.2 Exclusion-evidence conformance (rubric §7.2 E1–E4 and §7.3 S1–S5)
@@ -583,7 +585,7 @@ E1–E4 and have been replaced.)
   separated: `C1` (host `77/EE` A1/09/02), `C2` (7-byte A1/02/09/0A),
   `C3` (panel cases), `C4` (PB8), `C5` (PB14/15 key), `C6` (boot apply) and
   `C7` (`mode_apply`). No MCU-visible Bluetooth-playback-specific input exists
-  (no playback flag, CB-U10); no timer/tick-delta branch in the 15–30 s window
+  (no playback flag — §2.11 verified runtime-flag inventory, CB-U10); no timer/tick-delta branch in the 15–30 s window
   writes G0, calls `FUN_0800a0c0`, or changes PB9; the only ≈18.4 s threshold is
   the boot-only handshake ending in a bootloader jump (CA-46). A tag-6 frame
   can command a source change only when an external peer sends it (C1/C2);
@@ -847,10 +849,10 @@ python3 python-zac009/tools/verify_bt_analysis_report.py    # this report
 
 Expected output of the last command:
 
-    OK: 314 synthesis-report checks verified against pinned static evidence
+    OK: 342 synthesis-report checks verified against pinned static evidence
       candidates           7 literal 55/DD frames XOR-valid + effects checked
       closures             15 complete listing closures re-derived; 24 alias-aware byte stores; 15 pointer literals
-      anchors              140 instructions, 15 literals, 5 decompiled lines
+      anchors              142 instructions, 15 literals, 7 decompiled lines
 ```
 
 `verify_bt_analysis_report.py` checks, against the pinned artifacts only:
