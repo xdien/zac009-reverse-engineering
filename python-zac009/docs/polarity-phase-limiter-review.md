@@ -154,3 +154,40 @@ The conclusion that records `0x22`/`0x23` are accepted and serialized is correct
 ## 8. Final verdict
 
 **CHANGES REQUIRED** due to D1–D3 in Track B (incorrect A1 group-4 gate/range, incorrect USART2 framing header, and mislabeled `L-ZAC-23` citation). The underlying polarity/phase Track A evidence, DCP680 limiter host evidence, ZAC raw storage/serialization conclusions, Track C signals/plan/checklist/SDK proposal, and offline test results otherwise support PASS at the stated static/hypothesis/unknown confidence levels. After those Track B corrections are made and the verifiers/tests are re-run cleanly, the task should be ready for PASS on re-review; no hardware execution is required for that re-review.
+
+## Re-review addendum — 2026-12-25 20:54 +0700
+
+- **Re-review commit:** `a647607` (fix commit on top of prior review commit `8772128`)
+- **Re-review verdict:** **PASS**
+
+### Verification of required changes
+
+- **D1 fixed:** `limiter-analysis.md` §2.2 now states the A1 group-4 block gate `<= 0x0A` (`0..10`; block 10 is outside the Bank04 `0..9` geometry) and record gate `<= 0x24` (`0..0x24`); record `0x24` is stored and EEPROM-persisted but its serializer send is skipped; r34/r35 (`0x22`/`0x23`) are accepted and serialized. Table rank 14 and `limiter-candidates.csv` rank 14 match this wording. Independently rechecked `verified-run/evidence/decompiled/0800a1a0.c` (lines 144–219) and the pinned listing (citation line N is the N-th data row after the header, so file line = N+1): `0800a368 cmp r6,#0xa` / `0800a36a bhi`, `0800a36e cmp r7,#0x24` / `0800a370 bhi`, raw store at `0800a402..0800a410`, EEPROM copy at `0800a382..0800a398`, and `0800a412 cmp r7,#0x24` / `0800a414 beq 0x0800a3a2` skipping the serializer block for record `0x24` (`if (param_4 != 0x24)` in decompilation).
+- **D2 fixed:** `limiter-analysis.md` §2.2 now describes the DSP-bound USART2 frame as `5A 5A 5A EE 51 01 03 <group> <block> <record> <flag> 08 <8 payload bytes> <block> <record> <xor> AA`, explicitly distinguishing it from host/USART1 request framing `55 55 55 DD ... A5`. Semantically checked `verified-run/evidence/decompiled/080098ec.c` (pinned sha256 `3584d07a…bc5d`): lines 14–20 emit `0x5a,0x5a,0x5a,0xee,0x51,1,3`; lines 21–23 emit group/block/record; line 25 flag; line 26 length `8`; lines 30–46 emit 8 payload bytes; lines 47–50 emit block/record/xor/`0xaa`.
+- **D3 fixed:** `limiter-citations.csv` now defines `L-ZAC-23` at listing line 12733 / addr `0800a368` (`cmp r6,#0xa`), with added `L-ZAC-26` (line 12735 / addr `0800a36e`, `cmp r7,#0x24`), `L-ZAC-27` (line 12800 / addr `0800a412`, `cmp r7,#0x24`), and `L-ZAC-28..35` (decompiled `080098ec.c` lines 14–20 and 50). Each of those line/address pairs was independently checked against the pinned listing/decompiled file. No remaining `0800a1f4` group-4 claim exists in deliverables (the only remaining occurrence is this report's historical §5.3 description). No remaining DSP-bound `55 55 55 DD` framing claim exists; remaining occurrences in `limiter-analysis.md` explicitly label it host/USART1 framing.
+- **§5.4 clean-ups verified:** Track A `polarity-phase-analysis.md` caveat now describes the same-path bounds and the requirement to restrict writes to blocks `0..9` and intended records with no out-of-range fuzzing; `hardware-validation-plan.md` now names base `4cfeb4b` and uses “schema-corresponding candidate” wording; `plot_limiter_transfer.py` `estimate_threshold` sets `gain_reduction_db` for every row before selecting the first crossing; `test_limiter_verifier.py` expects 172 limiter citation checks.
+
+### Commands re-run (exact results)
+
+```text
+$ python3 tools/verify_polarity_phase_citations.py --check
+OK: 223 citation rows verified from pinned artifacts
+OK: 11 candidate rows valid (schema + ranks + status)
+OK: analysis doc citation/candidate reference & guard checks (polarity-phase-analysis.md)
+EXIT:0
+
+$ python3 tools/verify_limiter_citations.py --check
+OK: 172 limiter citation checks + 36 candidate rows + 10 pinned artifacts + doc consistency verified
+EXIT:0
+
+$ python3 -m unittest tests.test_polarity_phase_limiter tests.test_limiter_verifier -v
+Ran 18 tests in 15.018s
+OK
+```
+
+### Residual non-blocking notes
+
+- The citation verifiers still prove line/instruction/byte presence and document wiring, not full semantic path correctness; the semantic spot-checks above are independent reviewer checks. `L-ZAC-27` cites the compare at `0800a412`; the skip-send branch itself is the immediately following `0800a414 beq 0x0800a3a2`, confirmed in the listing/decompilation but not a separate citation row.
+- Candidate row 15's evidence list still includes `L-ZAC-23` (now the A1 group-4 block-gate citation); harmless, though not specific to the serializer path. Candidate row 14 has the corrected group-4 citations.
+- Scope and prior residual risks are unchanged: static/offline only, no hardware/device/A1/EEPROM/flash/injection/preset access, PXE-DSP APP AV1.08 absent, no runtime evidence fabricated, and no `VERIFIED_RUNTIME` promotion. §7 items (no runtime validation, missing DSP firmware, static-only consumer absence, write-side out-of-range caveat, PP-CAND-01 `HYPOTHESIS`, EEPROM persistence timing) remain as stated.
+- Only this review report was modified by the re-review; the fix commit changed only the seven Track A/B/C deliverable files listed in `git show --stat a647607`.
