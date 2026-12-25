@@ -1,0 +1,290 @@
+{
+  "assertions": [
+    {
+      "kind": "sha256",
+      "locator": "sha256",
+      "note": "15705 data rows",
+      "observed": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819",
+      "ref_id": "P-01",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "sha256",
+      "locator": "sha256",
+      "note": "65536 bytes",
+      "observed": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386",
+      "ref_id": "P-02",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "sha256",
+      "locator": "sha256",
+      "note": "341 functions",
+      "observed": "3745a371947b1cc2b48bef0a1857261e60a16172df11ba3902f7b1a425c23297",
+      "ref_id": "P-03",
+      "source": "verified-run/evidence/ghidra_functions.csv"
+    },
+    {
+      "kind": "sha256-dir",
+      "locator": "sorted name:sha256 list",
+      "note": "341 decompiled C files",
+      "observed": "25f1e0d249f2f27a2a7fa70be426b7c8131427affcd999c939bd531e3105b332",
+      "ref_id": "P-04",
+      "source": "verified-run/evidence/decompiled/*.c"
+    },
+    {
+      "kind": "vector",
+      "locator": "offset 0x50d4 (app table +53*4)",
+      "note": "boot table offset 0xd4 = 0x08002b2d (boot_vector_53)",
+      "observed": "0x08009c05 -> entry 0x08009c04 app_vector_53 (IRQ37 USART1)",
+      "ref_id": "V-53",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "vector",
+      "locator": "offset 0x50d8 (app table +54*4)",
+      "note": "boot table offset 0xd8 = 0x08002b59 (boot_vector_54)",
+      "observed": "0x08009c31 -> entry 0x08009c30 app_vector_54 (IRQ38 USART2)",
+      "ref_id": "V-54",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "vector",
+      "locator": "offset 0x50dc (app table +55*4)",
+      "note": "boot table offset 0xdc = 0x0800013b (default_handler)",
+      "observed": "0x08009cd9 -> entry 0x08009cd8 app_vector_55 (IRQ39 USART3)",
+      "ref_id": "V-55",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "vector",
+      "locator": "offset 0x50b0 (app table +44*4)",
+      "note": "boot table = 0x0800262d (boot_vector_44)",
+      "observed": "0x08009559 -> entry 0x08009558 app_vector_44 (IRQ28 TIM2)",
+      "ref_id": "V-44",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "vector",
+      "locator": "offset 0x503c (app table +15*4)",
+      "note": "boot table = 0x080025d1 (boot_vector_15)",
+      "observed": "0x08007ff1 -> entry 0x08007ff0 app_vector_15 (SysTick)",
+      "ref_id": "V-15",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "vtor",
+      "locator": "0800c1ec-0800c1f4 + 08007a44-08007a4c",
+      "note": "boot SystemInit 080025dc writes 0x08000000 at 08002618; app SystemInit 08009508 writes 0x08000000 at 08009544",
+      "observed": "app_main writes ((0x5000 & 0x1FFFFF80) | 0x08000000) = 0x08005000 to 0xE000ED08",
+      "ref_id": "V-VTOR-1",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "handoff",
+      "locator": "08001444-08001464",
+      "note": "boot table @0x08000000 is active until app_main's VTOR write at 0800c1f4",
+      "observed": "boot reads app SP @0x08005000, reset @0x08005004 (0x08005101), jumps 0x08005100",
+      "ref_id": "V-VTOR-2",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "channel",
+      "locator": "callsite 080061b6 in 08006198 (FUN_08006198)",
+      "note": "indirect (no static caller edge; presumed USB HID OUT callback)",
+      "observed": "channel 0; decompiled/08006198.c:13 -> FUN_08007d78(*(undefined *)(iVar1 + uVar2),0);",
+      "ref_id": "CH-0",
+      "source": "verified-run/evidence/listing.tsv + decompiled"
+    },
+    {
+      "kind": "channel",
+      "locator": "callsite 08009c24 in 08009c04 (app_vector_53)",
+      "note": "app vector[53] USART1 (IRQ 37)",
+      "observed": "channel 2; decompiled/08009c04.c:13 -> FUN_08007d78(uVar2,2);",
+      "ref_id": "CH-2",
+      "source": "verified-run/evidence/listing.tsv + decompiled"
+    },
+    {
+      "kind": "channel",
+      "locator": "callsite 08009cf8 in 08009cd8 (app_vector_55)",
+      "note": "app vector[55] USART3 (IRQ 39)",
+      "observed": "channel 6; decompiled/08009cd8.c:13 -> FUN_08007d78(uVar2,6);",
+      "ref_id": "CH-6",
+      "source": "verified-run/evidence/listing.tsv + decompiled"
+    },
+    {
+      "kind": "negative",
+      "locator": "app_vector_54 08009c30 body",
+      "note": "USART2 has its own frame parser (0x7F sync -> 17-byte payload) at 08009c50-08009ca6; it never enters FUN_08007d78",
+      "observed": "no UNCONDITIONAL_CALL ref to 08007d78 in 08009c30",
+      "ref_id": "CH-USART2",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "vector",
+      "locator": "app table 0x080050dc (index 55)",
+      "note": "boot table 0x080000dc = 0x0800013b (default_handler; Ghidra name boot_vector_16); reading the boot table is the source of the 'no USART3 RX' contradiction",
+      "observed": "0x08009cd9 -> entry 0x08009cd8 app_vector_55 (USART3 IRQ39)",
+      "ref_id": "U3-01",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "decompiled",
+      "locator": "lines 2 and 13",
+      "note": "ghidra_functions.csv: 08009cd8 app_vector_55, body 38 bytes",
+      "observed": "void app_vector_55(void); FUN_08007d78(uVar2,6);",
+      "ref_id": "U3-02",
+      "source": "verified-run/evidence/decompiled/08009cd8.c"
+    },
+    {
+      "kind": "listing",
+      "locator": "08009cd8-08009cfc",
+      "note": "full RX ISR body, tail-call forwards received byte to channel 6",
+      "observed": "base literal 0x08009d00=0x40004800; 08009ce2 bl 0x08009d2a(SR,0x525); 08009cec bl 0x08009e5c(DR); 08009cf6 movs r1,#0x6; 08009cf8 b.w 0x08007d78",
+      "ref_id": "U3-03",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "listing",
+      "locator": "08009b5e-08009b9e",
+      "note": "same init sequence as USART1 (0x40013800) and USART2 (0x40004400)",
+      "observed": "USART3 base 0x40004800 configured (08009da0), RXNEIE set (08009d6a,0x525,1), UE set (08009d04,1)",
+      "ref_id": "U3-04",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "listing",
+      "locator": "08009bd2-08009be6 + 08007a12",
+      "note": "NVIC IRQ39 is enabled alongside RXNEIE; a TX-only path would need neither",
+      "observed": "r0=0x27 (IRQ39) struct {0x27,1,1,1}; bl 080079cc -> str.w r6,[r0,#0x100] @0xE000E100 (NVIC ISER)",
+      "ref_id": "U3-05",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "listing",
+      "locator": "08008ce4-08008cf0 + 08007c92",
+      "note": "USART2EN is the preceding 1<<17 enable at 08008ce6/08008ce8",
+      "observed": "RCC_APB1ENR (0x4002101C) bit18 USART3EN set via 08007c88",
+      "ref_id": "U3-06",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "listing",
+      "locator": "08009ac6-08009af0",
+      "note": "PB11 = USART3_RX per startup-clock-dsp.md; PB10=USART3_TX configured with AF mode at 08009b1c-08009b24",
+      "observed": "GPIOB (0x40010C00) pin mask 0x800 (PB11) configured with 0x48 pull-up selector",
+      "ref_id": "U3-07",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "verdict",
+      "locator": "USART3 RX contradiction",
+      "note": "the contradiction came from reading boot vector table 0x08000000 index 55 (0x0800013b default handler) instead of live VTOR table 0x08005000 index 55 (0x08009cd9)",
+      "observed": "USART3 DOES have a static RX path: app_vector_55 -> FUN_08007d78(byte, 6); the 'no RX' claim is false",
+      "ref_id": "U3-08",
+      "source": "derived from U3-01..U3-07"
+    },
+    {
+      "kind": "unknown",
+      "locator": "PB11 board net / ATS2825 TX",
+      "note": "static firmware evidence proves the MCU-side RX channel exists; hardware capture required to prove the peer source",
+      "observed": "external wiring of PB11 and whether ATS2825 drives it is UNKNOWN (no schematic/capture in repo)",
+      "ref_id": "U3-09",
+      "source": "static analysis boundary"
+    },
+    {
+      "kind": "correction",
+      "locator": "app vectors 26 and 39",
+      "note": "brief listed 0x0800638d as EXTI9_5; the EXTI9_5 handler is 0x080063f8",
+      "observed": "vector[26]=0x0800638d -> app_vector_26 = EXTI4 (IRQ10), mask 0x10; vector[39]=0x080063f9 -> app_vector_39 = EXTI9_5 (IRQ23), mask 0x20 (line 5 only)",
+      "ref_id": "C-01",
+      "source": "verified-run/input/flash_64k.bin + decompiled"
+    },
+    {
+      "kind": "correction",
+      "locator": "app vector[56]",
+      "note": "not to be confused with EXTI9_5",
+      "observed": "0x0800624d -> app_vector_56 = EXTI15_10 (IRQ40), masks 0x2000/0x4000/0x8000 (lines 13/14/15)",
+      "ref_id": "C-02",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "correction",
+      "locator": "boot table 0x08000000 vs app table 0x08005000",
+      "note": "never infer USART handlers from the boot table at 0x0",
+      "observed": "USART slots: boot 53/54/55 = 0x08002b2d/0x08002b59/0x0800013b; app 53/54/55 = 0x08009c05/0x08009c31/0x08009cd9",
+      "ref_id": "C-03",
+      "source": "verified-run/input/flash_64k.bin"
+    },
+    {
+      "kind": "closure",
+      "locator": "all refs in 0x40010400-0x400107FF",
+      "note": "consequence is UNKNOWN: with reset-default IMR=0 these IRQ handlers cannot fire without a writer outside the flash image; do not assume EXTI events drive auto-switch",
+      "observed": "only EXTI_PR 0x40010414 is written; 0x40010400 (IMR) read-only; no writes to IMR/RTSR/FTSR/SWIER",
+      "ref_id": "C-04",
+      "source": "verified-run/evidence/listing.tsv"
+    },
+    {
+      "kind": "negative",
+      "locator": "FUN_08007d78 call sites",
+      "note": "USART2 app_vector_54 is NOT a FUN_08007d78 caller",
+      "observed": "exactly 3 call sites: 080061b6 (ch 0), 08009c24 (ch 2), 08009cf8 (ch 6)",
+      "ref_id": "C-05",
+      "source": "verified-run/evidence/listing.tsv"
+    }
+  ],
+  "counts": {
+    "assertions": 29,
+    "call_edges": 1288,
+    "channels": 3,
+    "functions": 341,
+    "peripheral_access_rows": 52,
+    "vector_entries": 59
+  },
+  "generator": "python-zac009/tools/build_reference_index.py",
+  "inputs": {
+    "verified-run/evidence/decompiled": {
+      "files": 341,
+      "sha256_of_sorted_name:sha256_list": "25f1e0d249f2f27a2a7fa70be426b7c8131427affcd999c939bd531e3105b332"
+    },
+    "verified-run/evidence/ghidra_functions.csv": {
+      "functions": 341,
+      "sha256": "3745a371947b1cc2b48bef0a1857261e60a16172df11ba3902f7b1a425c23297"
+    },
+    "verified-run/evidence/listing.tsv": {
+      "rows": 15705,
+      "sha256": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819"
+    },
+    "verified-run/input/flash_64k.bin": {
+      "bytes": 65536,
+      "sha256": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386"
+    }
+  },
+  "outputs": {
+    "reference-index-call-edges.csv": {
+      "lines": 1289,
+      "sha256": "3cccf5f0d529a545085a1555bb98c9e22b6501e0a9b6a9b4c192ce39d9f21069"
+    },
+    "reference-index-fun-08007d78-channels.csv": {
+      "lines": 4,
+      "sha256": "b8bfd1881fa471ce059130a17d7d5dc4b1b7c22dad4f8330066daaaf7124f55f"
+    },
+    "reference-index-functions.csv": {
+      "lines": 342,
+      "sha256": "717194de061fa1ce18be70741bb23fbad6686bddef71877390aee54cfdf489d6"
+    },
+    "reference-index-peripherals.csv": {
+      "lines": 53,
+      "sha256": "510ea6e5ee71c75ac546f70144e5286120e8b846e2382937777c22c22d7c129a"
+    },
+    "reference-index-vectors.csv": {
+      "lines": 60,
+      "sha256": "edae59a06e97ac01bea3fd480d29f4d8e56b27e35abea8211870884133b5cb67"
+    },
+    "reference-index.md": {
+      "lines": 783,
+      "sha256": "b474e75d1642b9162bcd2f776c4dc8c13f9c81fc89c5a6eca7a981e09cf5533f"
+    }
+  },
+  "schema": "zac009-shared-reference-index/v1"
+}

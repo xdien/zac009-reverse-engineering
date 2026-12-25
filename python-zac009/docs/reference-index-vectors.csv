@@ -1,0 +1,60 @@
+ref_id,vector_index,kind,irq,label,boot_raw,boot_entry,boot_function,app_raw,app_entry,app_function,same_target
+V-00,0,system,,MSP (initial stack pointer),0x20001088,0x20001088,(initial MSP),0x20001e10,0x20001e10,(initial MSP),False
+V-01,1,system,,Reset,0x08000121,0x08000120,boot_vector_1,0x08005101,0x08005100,app_vector_1,False
+V-02,2,system,,NMI,0x0800174b,0x0800174a,boot_vector_2,0x080079c9,0x080079c8,app_vector_2,False
+V-03,3,system,,HardFault,0x08001549,0x08001548,boot_vector_3,0x0800677f,0x0800677e,app_vector_3,False
+V-04,4,system,,MemManage,0x08001749,0x08001748,boot_vector_4,0x080073f5,0x080073f4,app_vector_4,False
+V-05,5,system,,BusFault,0x080006e1,0x080006e0,boot_vector_5,0x0800596d,0x0800596c,app_vector_5,False
+V-06,6,system,,UsageFault,0x08002f29,0x08002f28,boot_vector_6,0x0800a171,0x0800a170,app_vector_6,False
+V-07,7,system,,Reserved (vector 7),0x00000000,0x00000000,out_of_image_00000000,0x00000000,0x00000000,out_of_image_00000000,True
+V-08,8,system,,Reserved (vector 8),0x00000000,0x00000000,out_of_image_00000000,0x00000000,0x00000000,out_of_image_00000000,True
+V-09,9,system,,Reserved (vector 9),0x00000000,0x00000000,out_of_image_00000000,0x00000000,0x00000000,out_of_image_00000000,True
+V-10,10,system,,Reserved (vector 10),0x00000000,0x00000000,out_of_image_00000000,0x00000000,0x00000000,out_of_image_00000000,True
+V-11,11,system,,SVCall,0x08001dbd,0x08001dbc,boot_vector_11,0x08007f1d,0x08007f1c,app_vector_11,False
+V-12,12,system,,DebugMon,0x08000e51,0x08000e50,boot_vector_12,0x0800614d,0x0800614c,app_vector_12,False
+V-13,13,system,,Reserved (vector 13),0x00000000,0x00000000,out_of_image_00000000,0x00000000,0x00000000,out_of_image_00000000,True
+V-14,14,system,,PendSV,0x08001a39,0x08001a38,boot_vector_14,0x08007bc5,0x08007bc4,app_vector_14,False
+V-15,15,system,,SysTick,0x080025d1,0x080025d0,boot_vector_15,0x08007ff1,0x08007ff0,app_vector_15,False
+V-16,16,irq,0,WWDG,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-17,17,irq,1,PVD,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-18,18,irq,2,TAMPER,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-19,19,irq,3,RTC,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-20,20,irq,4,FLASH,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-21,21,irq,5,RCC,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-22,22,irq,6,EXTI0,0x08000ed1,0x08000ed0,boot_vector_22,0x080061e1,0x080061e0,app_vector_22,False
+V-23,23,irq,7,EXTI1,0x08000f41,0x08000f40,boot_vector_23,0x0800628d,0x0800628c,app_vector_23,False
+V-24,24,irq,8,EXTI2,0x08000fd1,0x08000fd0,boot_vector_24,0x08006321,0x08006320,app_vector_24,False
+V-25,25,irq,9,EXTI3,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-26,26,irq,10,EXTI4,0x0800103d,0x0800103c,boot_vector_26,0x0800638d,0x0800638c,app_vector_26,False
+V-27,27,irq,11,DMA1_Channel1,0x08000b3d,0x08000b3c,boot_vector_27,0x08005e1d,0x08005e1c,app_vector_27,False
+V-28,28,irq,12,DMA1_Channel2,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-29,29,irq,13,DMA1_Channel3,0x080c013b,0x080c013a,out_of_image_080c013b,0x0800511b,0x0800511a,app_vector_16,False
+V-30,30,irq,14,DMA1_Channel4,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-31,31,irq,15,DMA1_Channel5,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-32,32,irq,16,DMA1_Channel6,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-33,33,irq,17,DMA1_Channel7,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-34,34,irq,18,ADC1_2,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-35,35,irq,19,USB_HP_CAN1_TX,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-36,36,irq,20,USB_LP_CAN1_RX0,0x08002e81,0x08002e80,thunk_FUN_08002dc4,0x08007ffd,0x08007ffc,thunk_FUN_08009f00,False
+V-37,37,irq,21,CAN1_RX1,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-38,38,irq,22,CAN1_SCE,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-39,39,irq,23,EXTI9_5,0x080010a9,0x080010a8,boot_vector_39,0x080063f9,0x080063f8,app_vector_39,False
+V-40,40,irq,24,TIM1_BRK,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-41,41,irq,25,TIM1_UP,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-42,42,irq,26,TIM1_TRG_COM,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-43,43,irq,27,TIM1_CC,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-44,44,irq,28,TIM2,0x0800262d,0x0800262c,boot_vector_44,0x08009559,0x08009558,app_vector_44,False
+V-45,45,irq,29,TIM3,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-46,46,irq,30,TIM4,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-47,47,irq,31,I2C1_EV,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-48,48,irq,32,I2C1_ER,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-49,49,irq,33,I2C2_EV,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-50,50,irq,34,I2C2_ER,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-51,51,irq,35,SPI1,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-52,52,irq,36,SPI2,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-53,53,irq,37,USART1,0x08002b2d,0x08002b2c,boot_vector_53,0x08009c05,0x08009c04,app_vector_53,False
+V-54,54,irq,38,USART2,0x08002b59,0x08002b58,boot_vector_54,0x08009c31,0x08009c30,app_vector_54,False
+V-55,55,irq,39,USART3,0x0800013b,0x0800013a,default_handler,0x08009cd9,0x08009cd8,app_vector_55,False
+V-56,56,irq,40,EXTI15_10,0x08000f3d,0x08000f3c,boot_vector_56,0x0800624d,0x0800624c,app_vector_56,False
+V-57,57,irq,41,RTC_Alarm,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
+V-58,58,irq,42,USBWakeUp,0x0800013b,0x0800013a,default_handler,0x0800511b,0x0800511a,app_vector_16,False
