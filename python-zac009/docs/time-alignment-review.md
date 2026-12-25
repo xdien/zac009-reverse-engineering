@@ -1,6 +1,10 @@
 # ZAC-009 Time Alignment Phase-1 — independent final review
 
-- **Task:** `t_c34fb0d0` (tenant `agora-zac009-time-alignment`).
+- **Current verdict (after re-review, §7): PASS** — F1 and F2 fixed in
+  `7f7f36c` and independently re-verified; the original CHANGES REQUIRED
+  record (§1–§6) is retained below as history.
+- **Task:** `t_c34fb0d0` (original review) and `t_3d9720d3` (re-review)
+  (tenant `agora-zac009-time-alignment`).
 - **Reviewer role:** `code-reviewer` (independent).
 - **Reviewed tree:** `python-zac009` repository at `HEAD`
   `2765e2e4db4bd9ca9841fa773522b3439623c6e3` (`2765e2e`, after the Track B
@@ -12,9 +16,9 @@
   and none was available to be performed. The only file written/committed by
   this review is this report.
 
-## 1. Verdict
+## 1. Verdict (original review — retained as history; superseded by §7 PASS)
 
-**CHANGES REQUIRED — approval is not granted.**
+**CHANGES REQUIRED (at commit `2765e2e`) — approval was not granted.**
 
 The static evidence and citation tools are substantively sound and every
 substantive candidate claim re-derived correctly from the pinned binary and
@@ -242,3 +246,110 @@ evidence; this is a citation-locality note only, not a false claim.
 - Until F1 is fixed, the candidate CSV cannot be relied on as a complete
   per-candidate hypothesis register; the synthesis report's H1–H3 falsifiers
   remain the only report-level falsifiers.
+
+## 7. Re-review addendum (`t_3d9720d3`) — F1/F2 fixes verified, verdict PASS
+
+- **Re-review task:** `t_3d9720d3` (tenant `agora-zac009-time-alignment`),
+  independent `code-reviewer` pass; fix commits were independently approved
+  in `t_3da55b31`.
+- **Reviewed tree:** `python-zac009` repository at `HEAD`
+  `7f7f36c99a00881e00d9142ed749dbbd92a9a4da` (`7f7f36c`), read on
+  `2026-12-25T17:07:00+07:00`. Working tree clean apart from the pre-existing
+  untracked `AGENTS.md` (`git status --short` → `?? ../AGENTS.md` only).
+- **What changed since the original review (`git diff --name-only 446b83c..HEAD`):**
+  `python-zac009/docs/time-alignment-analysis.md`,
+  `python-zac009/docs/time-alignment-candidates.csv`,
+  `python-zac009/tests/test_time_alignment_verifier.py`. No other path in the
+  Phase-1 scope changed; `--check-doc` guards and the citation artifacts are
+  byte-identical to those re-verified in §2–§3.
+- **Scope:** strictly static. No hardware, USB/HID, UART, EEPROM, GPIO,
+  firmware flashing, preset modification, A1 command or fuzzing was performed
+  and none was available; the only file written/committed by this re-review is
+  this report.
+
+### 7.1 F1 verification — candidate matrix now complete
+
+Independently re-parsed `python-zac009/docs/time-alignment-candidates.csv` with
+`csv.DictReader` (not by trusting the new test):
+
+- Header: `candidate_id,rank,field,address_space,offset,status,disposition,confidence,falsifier,evidence,notes`
+  (**11 columns**; `status` and `falsifier` now explicit).
+- 8 data rows, `CAND-01`..`CAND-08`, ranks `1`..`8`; **zero empty cells**.
+- `confidence` is machine-normalized to exactly one token from the required
+  vocabulary per row: `HYPOTHESIS` (CAND-01..06), `UNKNOWN` (CAND-07),
+  `VERIFIED_STATIC` (CAND-08). The instruction-absence / meaning nuance moved
+  to `notes`.
+- `status` is present and non-empty for every row: `OPEN`
+  (CAND-01..07), `EVIDENCE_ONLY` (CAND-08); `disposition` retained as the
+  descriptive field.
+- Every row has a concrete, non-empty `falsifier` (138–156 chars) naming an
+  observation that would disprove the candidate (second fixed-displacement
+  `B+0xFA` consumer or contradicting runtime/DSP evidence for CAND-01; fixed-
+  displacement consumer in `B+0xFC..B+0xFE` / `B+0x100..B+0x11F` ranges for
+  CAND-02..06; static proof Bank03 group3 emits/transforms through USART2/A1
+  for CAND-07; raw-byte hit for the delay/time or unit strings in
+  `flash_64k.bin` for CAND-08).
+- Every `evidence` ID resolves in `docs/time-alignment-citations.csv` (0
+  unresolved).
+- A contract test, `test_candidates_matrix_contract_and_h3_locality`, was added
+  in the same commit to enforce the 11-column header, CAND/rank ordering,
+  non-empty cells, confidence vocabulary, falsifier length, evidence
+  resolution and H3 locality.
+
+### 7.2 F2 verification — H3 citation locality fixed
+
+- `time-alignment-analysis.md` H3 now cites `[B-012] [B-013] [B-014] [B-015]`
+  directly on the no-op/empty-return serializer sentence (the USART2-emits-no-
+  output citations `[B-134] [B-140] [B-142]` remain on the following clause).
+- The cited rows resolve in `docs/time-alignment-track-b-citations.csv`:
+  `B-012` `cmp r4,#0x1` gate (`080098fc`), `B-013` `cmp r4,#0x3` group3 test
+  (`08009904`), `B-014` `beq 0x080099ec` (`08009906`), `B-015` `pop.w {...pc}`
+  early return at `080099ec` — `VERIFIED_STATIC`, all before any USART2 byte.
+
+### 7.3 Commands re-run at `7f7f36c` and exact results
+
+Run from `/home/xdien/workspaces/zac009-core-sdk/python-zac009`:
+
+| Command | Exact result |
+|---|---|
+| `git status --short` (repo root) | `?? ../AGENTS.md` only (pre-existing untracked; no tracked changes) |
+| `python3 tools/verify_time_alignment_citations.py --check` | `OK: 471 citations verified` (exit 0) |
+| `python3 tools/verify_time_alignment_citations.py --check-doc` | `OK --check-doc` then `OK: 471 citations verified` (exit 0) |
+| `python3 tools/verify_time_alignment_citations.py --audit-tracks A,B` | `TRACK A: OK: 167 citations verified`, `TRACK B: OK: 304 citations verified`, `OK: 471 citations verified` (exit 0) |
+| `python3 tools/verify_time_alignment_citations.py --audit-tracks all` | `TRACK A: OK: 167 citations verified`, `TRACK B: OK: 304 citations verified`, `TRACK C: OK: 0 citations verified`, `OK: 471 citations verified` (exit 0) |
+| `python3 -m unittest discover tests` | `Ran 216 tests in 16.001s` — `OK (skipped=2)`; reference index `OK: 7 generated outputs match on-disk bytes` |
+| `python3 -m unittest discover -s tests -p 'test_time_alignment_verifier.py' -v` | `Ran 30 tests in 7.158s` — `OK` |
+
+Test counts rose from 29→30 verifier tests and 215→216 full-suite tests,
+matching the single added contract test. The two suite skips remain the
+pre-existing environment skips (pinned flash / optional original firmware not
+distributed).
+
+### 7.4 Static constraints re-confirmed
+
+- **F1 resolved; F2 resolved.** No new defects were found in `7f7f36c`: the
+  change touches only the candidate matrix, the H3 citation sentence and the
+  added contract test, and preserves all previously re-derived conclusions
+  (§3.1–§3.3).
+- **No field is promoted to confirmed Time Alignment.** Every candidate stays
+  `OPEN` or `EVIDENCE_ONLY`; confidence remains `HYPOTHESIS`/`UNKNOWN`/
+  `VERIFIED_STATIC` — static evidence only, never a confirmed Time Alignment
+  field.
+- **No runtime confirmation exists.** Static conclusions are unchanged as
+  static evidence; no hardware, A1, EEPROM, UART/GUI, flashing or preset
+  modification occurs in any deliverable.
+- **Hardware validation plan remains `NOT EXECUTED — PENDING OPERATOR
+  APPROVAL`** (§3.3, `time-alignment-hardware-validation-plan.md`), unchanged
+  since the original review and not evidence that any run occurred.
+- The §6 bullet "Until F1 is fixed, the candidate CSV cannot be relied on…"
+  is now historical: F1 is fixed and re-verified above. PXE-DSP APP AV1.08
+  remains `PENDING/BLOCKED`; no PXE analysis was invented.
+
+### 7.5 Verdict after re-review
+
+**PASS.** The required F1 fix (complete, normalized 11-column candidate
+register with explicit status/rank/confidence/falsifier) and the F2 citation-
+locality fix are both verified at `HEAD = 7f7f36c`, all verifier modes and the
+full unittest suite pass, no regressions were introduced, and the static
+limitations and `NOT EXECUTED` hardware plan are intact. The original
+CHANGES REQUIRED verdict in §1 is retained above as history only.
