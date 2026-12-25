@@ -149,7 +149,9 @@ INSTR_ANCHORS = [
     ("0800b574", "strh r1,[r5,#0x8]", "200019e0:WRITE"),
     # B2: A1/02 operand b3 -> G0[0], b2 reply-only; A2/03 reply tail
     ("0800b1c0", "ldrb r0,[r0,#0x3]", "200007d5:READ"),
-    ("0800b230", "eor r5,r0,#0xf9", ""),
+    ("0800b230", "eor r5,r0,#0xf9", ""),          # A1/01 reply checksum (case 1)
+    ("0800b29c", "eor r5,r0,#0xfa", ""),          # A1/02 reply checksum preload (case 2)
+    ("0800b2a8", "eors r0,r5", ""),               # A1/02: b3 ^ (b2 ^ 0xFA)
     ("0800b294", "ldrb r0,[r4,#0x2]", "200007d4:READ"),
     ("0800afb4", "ldrb r0,[r6,#0x2]", "200007d4:READ"),
     ("0800afc0", "ldrb r6,[r4,#0x8]", "200019e0:READ"),
@@ -294,6 +296,8 @@ BYTE_WRITERS = {
 
 # Decompiled line anchors: (file, 1-based line, required substring)
 DECOMP_ANCHORS = [
+    ("0800aaa4.c", 290, "0xf9"),   # case 1 = A1/01 reply checksum
+    ("0800aaa4.c", 309, "0xfa"),   # case 2 = A1/02 reply checksum
     ("0800aaa4.c", 272, "bVar17 = *DAT_0800b598;"),
     ("0800aaa4.c", 448, "if (1 < bVar17)"),
     ("0800aaa4.c", 469, "if (bVar17 < 3)"),
@@ -356,6 +360,14 @@ REQUIRED_STRINGS = [
     "AUXILIARY_OBSERVATION",
     "No in-image decision/branch consumer",
     "0x080099a0", "0x0800858c", "0x0800a642", "0x0800a58e",
+    # A1/02 reply checksum = b2^b3^0xFA (case 2); 0xF9 belongs to A1/01
+    "<b2^b3^0xFA> A5", "A1/02 `b2^b3^0xFA`", "0800aaa4.c:309",
+    "0x0800b29c", "0x0800b2a8", "A1/01 `b2^b3^0xF9`",
+    # reader closure: 31 exact token rows (incl. 0x0800858c) + 1 indexed alias
+    "consumer closure is 32",
+    "distinct rows — the 31 exact `200019d8:READ` token rows",
+    "single indexed alias read `0x080099a0`",
+    "no lookup table indexed by mode exists (CA-22",
     "00 00 42 00",
     "Set `G0[0] = 0x00` (b3 = 0x00; b2 = 0x01 echoed only, `G0[1]` untouched)",
     "Set `G0[0] = 0x02`", "Set `G0[0] = 0x04`",
@@ -381,6 +393,15 @@ NEGATIVE_STRINGS = [
     "no consumer in the image",
     "has no BT stack",
     "E1–E4 exclusion (rubric §7.3)",
+    # A1/02 checksum previously mis-cited as 0xF9 / 0800aaa4.c:290
+    "<b2^b3^0xF9> A5",
+    "A1/02 `b2^b3^0xF9`",
+    # reader closure formerly double-counted 0x0800858c and cited the writer closure
+    "indexed reads `0x080099a0`/`0x0800858c`",
+    "indexed by mode (CB-B11",
+    "mode exists (CB-B11",
+    # UNKNOWN record must not appear in the STM32 exclusion evidence column
+    "CA-22, CA-23, CA-31",
 ]
 
 HEX_FRAME = re.compile(r"(?<![\dA-Fa-f])((?:[0-9A-F]{2} ){10}[0-9A-F]{2})(?![\dA-Fa-f])")
@@ -516,6 +537,25 @@ def main() -> int:
     if pb9_set != ["0800a102"] or pb9_reset != ["0800a0f6", "0800a0fc", "0800a108", "0800a10e", "0800a114", "0800a11a"]:
         errors.append(f"PB9 set/reset sites = {pb9_set}/{pb9_reset}")
 
+    # 3e. 0x200019d8 reader closure: 31 exact token rows (incl. 0x0800858c) + 1
+    #     indexed alias read 0x080099a0 = 32 distinct rows (no double count)
+    reader_tokens = {r["addr"] for r in rows if "200019d8:READ" in r["refs"]}
+    reader_alias = {r["addr"] for r in rows
+                    if r["instr"] == "ldrb r7,[r0,r5]" and "200019d8:DATA" in r["refs"]}
+    checked += 1
+    if reader_tokens != READER_SET or len(reader_tokens) != 31:
+        errors.append(f"200019d8:READ token rows = {len(reader_tokens)} {sorted(reader_tokens)}")
+    if "0800858c" not in reader_tokens:
+        errors.append("0x0800858c is not one of the 31 200019d8:READ token rows")
+    checked += 1
+    if reader_alias != {"080099a0"}:
+        errors.append(f"indexed alias readers of 0x200019d8 = {sorted(reader_alias)}, expected ['080099a0']")
+    if reader_alias & reader_tokens:
+        errors.append(f"alias readers overlap token rows: {sorted(reader_alias & reader_tokens)}")
+    checked += 1
+    if len(reader_tokens | reader_alias) != 32:
+        errors.append(f"distinct 0x200019d8 reader rows = {len(reader_tokens | reader_alias)}, expected 32")
+
     # 4. flash pointer literals
     for va, expected in LITERALS:
         checked += 1
@@ -534,6 +574,20 @@ def main() -> int:
         if lineno < 1 or lineno > len(lines) or needle not in lines[lineno - 1]:
             got = lines[lineno - 1] if 0 < lineno <= len(lines) else "<out of range>"
             errors.append(f"decompiled/{fname}:{lineno} = {got!r} missing {needle!r}")
+
+    # 5b. A1/02 reply checksum: b2^b3^0xFA (A1/01 is 0xF9)
+    checked += 1
+    if "0xfa" not in by_addr["0800b29c"]["instr"] or "0xf9" not in by_addr["0800b230"]["instr"]:
+        errors.append(
+            "A1/02 checksum split wrong: "
+            f"0x0800b29c={by_addr['0800b29c']['instr']!r}, 0x0800b230={by_addr['0800b230']['instr']!r}")
+    checked += 1
+    if by_addr["0800b2a8"]["instr"] != "eors r0,r5":
+        errors.append(f"0x0800b2a8 = {by_addr['0800b2a8']['instr']!r}, expected 'eors r0,r5'")
+    # the report must not attribute 0xFA to A1/09 or 0xF9 to A1/02
+    checked += 1
+    if re.search(r"A1/02[^\n]{0,40}0x[fF]9", report) or re.search(r"A1/02[^\n]{0,30}0800aaa4\.c:290", report):
+        errors.append("report still attributes 0xF9 / 0800aaa4.c:290 to A1/02")
 
     # 6. candidate frames: present in report, well formed, XOR-valid
     for frame in CANDIDATES:
@@ -585,6 +639,21 @@ def main() -> int:
         checked += 1
         if s in report:
             errors.append(f"report contains forbidden regression string: {s!r}")
+
+    # 8c. §5.1 STM32 evidence column must cite only VERIFIED_STATIC/INFERRED
+    #     records — an UNKNOWN record (CA-23) is not exclusion evidence
+    stm32_rows = [ln for ln in report_lines if ln.startswith("| **STM32**")]
+    checked += 1
+    if len(stm32_rows) != 1:
+        errors.append(f"§5.1 STM32 disposition rows = {len(stm32_rows)}, expected 1")
+    else:
+        cols = stm32_rows[0].split("|")
+        evidence_col = cols[3] if len(cols) > 3 else ""
+        checked += 1
+        if "CA-23" in evidence_col:
+            errors.append("STM32 evidence column cites CA-23 (UNKNOWN record)")
+        if "CA-22" not in evidence_col:
+            errors.append("STM32 evidence column does not cite CA-22 (alias-aware reader closure)")
 
     # 9. no locus may be declared EXCLUDED without a criterion reference
     checked += 1

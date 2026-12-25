@@ -188,7 +188,8 @@ it only sends USART2 `9/0/0` and delays 5.
 `b3` (from `0x200007d5`, loaded at `0x0800b1c0`) into `G0[0]` (`0x0800b24c`),
 mirrors to `0x20000002` (`0x0800b250`), persists 8 B to EEPROM `0x390`
 (`0x0800b25a`), calls `FUN_0800a0c0` (`0x0800b260`), replies
-`55 55 55 DD 08 51 A1 02 <b2> <b3> <b2^b3^0xF9> A5` on USART1; `b2`
+`55 55 55 DD 08 51 A1 02 <b2> <b3> <b2^b3^0xFA> A5` on USART1 (`0x0800b29c`
+`eor r5,r0,#0xfa`, `0x0800b2a8` `eors r0,r5`; `0800aaa4.c:309`); `b2`
 (`0x200007d4`) is reply-only and never written to `G0`. `A1/09`
 (`0x0800b636..0x0800b652`, branch table entry `0x0800b3c4`) decrements
 current `G0[0]` if >1; `A1/0A` (`0x0800b6aa..0x0800b6c6`) increments
@@ -226,10 +227,12 @@ resets PB9 (`FUN_080066a4`, GPIOB BRR `0x40010c14`). Delays 10, sends USART2
 `9/0/0`; delays 50, restores `G1[6]`, sends `9/0/1`; delays 50; writes the
 resend triplet `0x200001e4..e6 = (9, 0, 1)`. **The MCU's only source outputs are
 the single PB9 level and USART2 group-9 frames** — there is no mode→routing
-table in the image: the complete `0x200019d8:READ` consumer closure (31 exact
-rows plus indexed reads `0x080099a0`/`0x0800858c`; §5.2 S1) contains only
-compare, mirror, readback/reply and `mode_apply` consumers, and no table
-indexed by mode (CB-B11 alias-aware closure; §5.2 S1).
+table in the image: the complete `0x200019d8:READ` consumer closure is 32
+distinct rows — the 31 exact `200019d8:READ` token rows (which already include
+the A2 reply copy `0x0800858c`) plus the single indexed alias read `0x080099a0`
+(group-9 serializer, base `0x200019d8`, `p3 = 0/1/2`; §5.2 S1). It contains
+only compare, mirror, readback/reply and `mode_apply` consumers, and no table
+indexed by mode (CA-22 alias-aware closure; §5.2 S1).
 
 **Writer closures (`VERIFIED_STATIC`).**
 
@@ -495,9 +498,9 @@ any link state (CA-36, CA-37, CA-38, CB-H03, CB-H04). Cannot produce P2–P4.
 
 | Locus | Disposition | Evidence / criteria |
 | --- | --- | --- |
-| **STM32** (app image `0x08005000..0x0800ffff`) | **As autonomous decider: `EXCLUDED`** (rubric §7.2 E1–E4; §7.3 S1–S5; `INFERRED`, high). **As executor/relay: `RULED IN` / `VERIFIED_STATIC`** — `C1`/`C2`/`C7`, `0x0800b24c`, `0x0800a58e`, `0x0800a0c0`, PB9, USART2 group 9. | E1 §4 H3; E2 S2 closure; E3 §5.2 S1–S3 closure; E4 §5.2 S5 wording; closures CA-13, CA-22, CA-23, CA-31..CA-38, CA-43..CA-46, CA-50..CA-52, CB-B11, CB-B13 (alias-aware), CB-B14 (alias-aware), CB-D09, CB-F01..F04, CB-H09, CB-T01..T04. |
+| **STM32** (app image `0x08005000..0x0800ffff`) | **As autonomous decider: `EXCLUDED`** (rubric §7.2 E1–E4; §7.3 S1–S5; `INFERRED`, high). **As executor/relay: `RULED IN` / `VERIFIED_STATIC`** — `C1`/`C2`/`C7`, `0x0800b24c`, `0x0800a58e`, `0x0800a0c0`, PB9, USART2 group 9. | E1 §4 H3; E2 S2 closure; E3 §5.2 S1–S3 closure; E4 §5.2 S5 wording; closures CA-13, CA-22, CA-31..CA-38, CA-43..CA-46, CA-50..CA-52, CB-B11, CB-B13 (alias-aware), CB-B14 (alias-aware), CB-D09, CB-F01..F04, CB-H09, CB-T01..T04. |
 | **ATS2825 / external Bluetooth module** | **RULED IN (`INFERRED`, medium, H1)** as preferred locus; **A3 residual: internal/analog behaviour `NOT EXCLUDED / UNKNOWN`**. | A1 (positive evidence): the MCU exposes two verified tag-independent digital source-change paths to whatever drives USART3 RX (`0x08007dc0`, `0x08007e56` → `0x0800b24c`/`0x0800a58e` → `0x0800a0c0`). A2 (digital-control-path exclusion) is unavailable: the MCU does provide the command path, so the module is not excluded; no "ATS2825 excluded" claim. A3 (residual): module firmware, wiring, internal/analog gating, and the 15–30 s timer are outside the pinned evidence (CA-91, CA-92). A4 (no false absences): AT+ command strings do exist on USART1 (`FUN_080087fc`, CA-50..CA-52); their target/identity is unproven, not absent; token scan shows no `ATS2825`/`Bluetooth`/`priority`/`auto` literal (CA-90, CB-G16..G18); USART3 RX path exists (`0x08009cd8`, tag 6); the image has no playback-state flag (CB-U10). A5 (ruling in): 15–30 s carrier absent in the MCU (CA-43/45/46), present nowhere else in the pinned set → external side is the remaining owner. |
-| **DSP subsystem** | **NOT EXCLUDED / `UNKNOWN`** (candidate hypothesis H2 `INFERRED` low-medium). No DSP runtime image in the pinned set. | D1: no DSP firmware, ROM dump, or datasheet in the pinned evidence (CA-92 scope). D2: the MCU-visible USART2 command path contains **no** source-selection command (USART2 RX only sets `G0[2]` bit1 and the peer-ready flag; `FUN_080098ec` is MCU→peer). D3: `G0[2]` bit1 has no in-image decision consumer (it is forwarded in the USART2 group-9 payload and in an A2 reply on USART1; CA-22/23) and `G0[1]` has no in-image decision consumer. D4: the only MCU evidence tying DSP to source is indirect (the `'DSP Audio'` AT string, `'DSP Processer'` preset name, `status & 0x30` → `G0[2]` bit1). Because D1 blocks inspection, the DSP cannot be excluded. |
+| **DSP subsystem** | **NOT EXCLUDED / `UNKNOWN`** (candidate hypothesis H2 `INFERRED` low-medium). No DSP runtime image in the pinned set. | D1: no DSP firmware, ROM dump, or datasheet in the pinned evidence (CA-92 scope). D2: the MCU-visible USART2 command path contains **no** source-selection command (USART2 RX only sets `G0[2]` bit1 and the peer-ready flag; `FUN_080098ec` is MCU→peer). D3: `G0[2]` bit1 has no in-image decision consumer (it is forwarded in the USART2 group-9 payload and in an A2 reply on USART1; CA-22) and `G0[1]` has no in-image decision consumer. D4: the only MCU evidence tying DSP to source is indirect (the `'DSP Audio'` AT string, `'DSP Processer'` preset name, `status & 0x30` → `G0[2]` bit1). Because D1 blocks inspection, the DSP cannot be excluded. |
 
 ### 5.2 Exclusion-evidence conformance (rubric §7.2 E1–E4 and §7.3 S1–S5)
 
@@ -549,12 +552,13 @@ E1–E4 and have been replaced.)
     EXTI cannot fire (CA-31/33); AT+ `FUN_080087fc` has exactly 3 call sites,
     all inside command handlers (CA-51) and is never autonomously started;
     PB8/local-key are user inputs (`C4`/`C5`).
-  - **`0x200019d8` reader closure (positive, no UNKNOWN citations):** exact
-    token closure is 31 rows (verified), plus indexed alias reads at
-    `0x080099a0` (`ldrb r7,[r0,r5]`, `r10` = `0x200019d8`, `p3` selects
-    G0/G1/G2) and `0x0800858c` (`ldrb r2,[r1,r0]`, 8-byte A2 reply copy). Every
+  - **`0x200019d8` reader closure (positive, no UNKNOWN citations):** 32
+    distinct rows — the 31 exact `200019d8:READ` token rows (verified; they
+    already include the A2 reply copy `0x0800858c`, `ldrb r2,[r1,r0]`,
+    `r1` = `0x200019d8`), plus the single indexed alias read `0x080099a0`
+    (`ldrb r7,[r0,r5]`, `r10` = `0x200019d8`, `p3` selects G0/G1/G2). Every
     consumer is a compare, mirror/store, readback/reply, serializer copy or
-    `mode_apply` input; no lookup table indexed by mode exists (CB-B11
+    `mode_apply` input; no lookup table indexed by mode exists (CA-22
     alias-aware closure). Source outputs remain only PB9 and USART2 group-9
     frames.
 - **S2 Input-surface closure (rubric §7.3).** Enumerated from pinned listing:
@@ -648,8 +652,10 @@ last byte `0xA5`; wire form `55 55 55 DD b0 b1 b2 b3 b4 b5 A5`. Replies go out
 | Read `G0[0]` | `55 55 55 DD A2 02 00 00 00 A0 A5` | `0x0800af58` reads `G0[0]`; reply `55 55 55 DD 0A 53 A2 02 <b2> <G0[0]> 01 03 <xor> A5` | no |
 | Read `G1[0..1]` (u16) | `55 55 55 DD A2 03 00 00 00 A1 A5` | `0x0800afc0` reads `G1[0]`; reply `55 55 55 DD 0D 53 A2 03 <b2> <G1[0]> <G1[1]> 00 00 42 00 <xor> A5` | no |
 
-Reply checksum formulas (`VERIFIED_STATIC`): A1/02 `b2^b3^0xF9`
-(`0800aaa4.c:290`), A1/09 `b2^b3^0xF1` (`:465`), A1/0A `b2^b3^0xF2` (`:486`).
+Reply checksum formulas (`VERIFIED_STATIC`): A1/02 `b2^b3^0xFA`
+(`0800aaa4.c:309`; listing `0x0800b29c` `eor r5,r0,#0xfa` / `0x0800b2a8`
+`eors r0,r5`), A1/01 `b2^b3^0xF9` (`:290`; `0x0800b230`), A1/09
+`b2^b3^0xF1` (`:465`), A1/0A `b2^b3^0xF2` (`:486`).
 Error reply for bad XOR or unknown opcode: `55 55 55 DD 04 52 56 A5`
 (`0x0800ab18..0x0800ab48`).
 
