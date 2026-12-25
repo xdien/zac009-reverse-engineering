@@ -1,0 +1,17 @@
+# ZAC-009 time-alignment candidate matrix (static synthesis)
+
+All rows are static-only evidence. Confidence vocabulary: `VERIFIED_STATIC`
+(instruction/byte fact), `HYPOTHESIS` (interpretation), `UNKNOWN` (needs future
+operator validation or absent scope). No PXE-DSP AV1.08 analysis is included;
+it remains `PENDING/BLOCKED`.
+
+| candidate_id | field | address space | offset | disposition | confidence | evidence |
+|---|---|---|---|---|---|---|
+| CAND-01 | Bank04 `r31+2..3` | ZAC live RAM base `0x20000DA6`, block stride `0x128` | `B+0xFA` | MCU scalar read/write path via UART1 panel display/direct-set/readback; physical unit unknown | HYPOTHESIS (instructions VERIFIED_STATIC) | B-046, B-048, B-063, B-206, B-207, B-212, B-213 |
+| CAND-02 | Bank04 `r31[4:6]` | same | `B+0xFC..B+0xFE` | no fixed-displacement MCU consumer; raw copies only | VERIFIED_STATIC for absence; meaning UNKNOWN | B-064 |
+| CAND-03 | Bank04 `r32` | same | `B+0x100..B+0x107` | no fixed-displacement MCU consumer; opaque peer lane | VERIFIED_STATIC for absence; meaning UNKNOWN | B-066 |
+| CAND-04 | Bank04 `r33` | same | `B+0x108..B+0x10F` | no fixed-displacement MCU consumer; opaque peer lane | VERIFIED_STATIC for absence; meaning UNKNOWN | B-067 |
+| CAND-05 | Bank04 `r34` | same | `B+0x110..B+0x117` | no fixed-displacement MCU consumer; delay/compressor labels not admissible | VERIFIED_STATIC for absence; meaning UNKNOWN | B-068 |
+| CAND-06 | Bank04 `r35` | same | `B+0x118..B+0x11F` | no fixed-displacement MCU consumer; opaque peer lane | VERIFIED_STATIC for absence; meaning UNKNOWN | B-069 |
+| CAND-07 | Bank03 block mirror (`block == G0[0]`) | ZAC live RAM base `0x20000806`, stride `0x128` | block/record stream | group3 send path is no-op/empty-return; not assumed Time Alignment | UNKNOWN | B-134, B-140, B-142, B-270, B-271 |
+| CAND-08 | Delay/time string evidence in ZAC image | `verified-run/input/flash_64k.bin` | whole image | raw-byte search finds no delay/time or unit strings | VERIFIED_STATIC for absence | B-079, B-080 |
