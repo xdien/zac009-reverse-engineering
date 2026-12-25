@@ -62,10 +62,11 @@ Rank: 3
 
 Rationale: Bank03 live base `0x20000806` and group3 path bounds blocks/records
 at `0x5`/`0x23`; G0 block compare gates a send path, the serializer path is a
-no-op/empty return, and USART2 emits no Bank03 group3 output [B-134] [B-140]
-[B-142]. Bank03 uses `1<<block` dirty masking at `0x0800A29C`-adjacent paths
-[B-270] [B-271], distinct from Bank04 `0x20<<block` [B-262] [B-263]. Nothing
-in the static listing proves a Bank03 Time Alignment semantic.
+no-op/empty return [B-012] [B-013] [B-014] [B-015], and USART2 emits no Bank03
+group3 output [B-134] [B-140] [B-142]. Bank03 uses `1<<block` dirty masking at
+`0x0800A29C`-adjacent paths [B-270] [B-271], distinct from Bank04
+`0x20<<block` [B-262] [B-263]. Nothing in the static listing proves a Bank03
+Time Alignment semantic.
 
 Falsifier: static proof of a group3 consumer/formatter using Bank03 bytes, or
 a proven USART2/A1 packet path emitting a field-aligned Bank03 delay value;

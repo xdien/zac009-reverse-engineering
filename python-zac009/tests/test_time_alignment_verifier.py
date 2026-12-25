@@ -763,6 +763,42 @@ class VerifierRepoIntegration(unittest.TestCase):
             with self.subTest(token=token):
                 self.assertIn(token, hw)
 
+    def test_candidates_matrix_contract_and_h3_locality(self):
+        docs = REPO / "python-zac009" / "docs"
+        with (docs / "time-alignment-citations.csv").open(newline="") as fh:
+            cite_ids = {r["cite_id"] for r in csv.DictReader(fh)}
+        with (docs / "time-alignment-candidates.csv").open(newline="") as fh:
+            reader = csv.DictReader(fh)
+            fields = reader.fieldnames or []
+            rows = list(reader)
+        for col in (
+            "candidate_id", "rank", "field", "address_space", "offset",
+            "status", "disposition", "confidence", "falsifier", "evidence",
+        ):
+            self.assertIn(col, fields)
+        self.assertEqual(
+            [r["candidate_id"] for r in rows],
+            [f"CAND-{i:02d}" for i in range(1, 9)],
+        )
+        self.assertEqual([r["rank"] for r in rows], [str(i) for i in range(1, 9)])
+        vocab = {"VERIFIED_STATIC", "HYPOTHESIS", "UNKNOWN"}
+        for row in rows:
+            with self.subTest(candidate=row["candidate_id"]):
+                for col in fields:
+                    self.assertTrue(row[col].strip(), f"empty {col}")
+                self.assertIn(row["confidence"], vocab)
+                self.assertGreater(len(row["falsifier"].strip()), 20)
+                evidence = [x.strip() for x in row["evidence"].split(",")]
+                self.assertTrue(evidence)
+                for cid in evidence:
+                    self.assertIn(cid, cite_ids)
+        analysis = (docs / "time-alignment-analysis.md").read_text(encoding="utf-8")
+        start = analysis.index("### H3")
+        end = analysis.index("\n## ", start)
+        h3 = analysis[start:end]
+        for cid in ("[B-012]", "[B-013]", "[B-014]", "[B-015]"):
+            self.assertIn(cid, h3)
+
     def test_canonical_pe_and_str_vectors(self):
         # Exercise the two new-kind canonical vectors through a temp docs dir
         # but with the real preflight enabled.
