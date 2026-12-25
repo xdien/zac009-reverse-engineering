@@ -338,6 +338,35 @@ MCU consumer:
    cited static paths; do not use destructive `record=0, N=296` or slot
    overwrite as a "restore" shortcut.
 
+## PENDING ITEMS
+
+All items below are open questions for future operator-approved DSP/hardware
+work. They are **NOT EXECUTED — PENDING OPERATOR APPROVAL**; no hardware, A1,
+EEPROM, UART, GPIO or flashing action was performed in this static phase.
+
+- **PENDING — physical unit of `r31+2..3` (`B+0xFA`)**: the ZAC MCU manages the
+  value as `0..600` with `raw/10` display, but no ZAC bytes prove dB/gain/volume
+  versus delay/time [B-046]–[B-057] [B-206]–[B-213]; needs an approved operator
+  measurement.
+- **PENDING — peer DSP interpretation of `r31[4:6]` (`+0xFC..+0xFE`)**: no ZAC
+  MCU formatter/clamp/consumer exists [B-064]; whether the DSP treats it as
+  delay/time is `UNKNOWN` and outside `flash_64k.bin`.
+- **PENDING — peer DSP interpretation of `r32`, `r33`, `r34`, `r35`**: no
+  fixed-displacement MCU consumer across all 10 live blocks [B-066]–[B-069];
+  delay/phase/compressor/distance labels remain `UNKNOWN`.
+- **PENDING — Bank03 `block == G0[0]` meaning**: static code compares the block
+  index with `G0[0]` and gates a no-op group3 send path [B-140] [B-141] [B-014]
+  [B-015]; the purpose of `G0[0]` and any Bank03 semantics are `UNKNOWN`
+  (Bank03 is not assumed to be Time Alignment).
+- **PENDING — runtime delay measurement**: the two-channel oscilloscope
+  procedure (RCA line-level outputs, pulse/burst source, 0/1/2/5 ms plus
+  restore, relative-delay measurement) is documented in
+  `time-alignment-hardware-validation-plan.md` and is **NOT EXECUTED —
+  PENDING OPERATOR APPROVAL**. The operator currently has only one probe, so a
+  second probe is required before any two-channel measurement.
+- **PENDING/BLOCKED — PXE-DSP APP AV1.08**: the artifact is absent, so no
+  PXE-side comparison can be made until the operator supplies the binary.
+
 ## 8. Rework errata (append-only)
 
 - Corrected false exhaustive count: `r31+2..3` (`+0xFA`) has **eight** fixed-displacement refs across the 10 live blocks, not five; added alias-aware count row [B-063], block4/5 path rows [B-201]–[B-221], UART1 literals [B-201] [B-203] [B-204], EEPROM persistence rows [B-222]–[B-233], and A2 block1..9 base literals/copies [B-234]–[B-260].

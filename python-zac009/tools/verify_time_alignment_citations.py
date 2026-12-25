@@ -526,13 +526,16 @@ def prime_pe_wanted(rows: list[dict[str, str]]) -> None:
         _PE_CACHE["_need_reload"] = True
 
 
+_STR_ESCAPES = {"\\": "\\", "n": "\n", "r": "\r", "t": "\t"}
+
+
 def _unescape_expected(s: str) -> str:
-    return (
-        s.replace("\\\\", "\\")
-        .replace("\\n", "\n")
-        .replace("\\r", "\r")
-        .replace("\\t", "\t")
-    )
+    """Contract §4.2 single-pass unescape: \\\\, \\n, \\r, \\t left to right.
+
+    A single regex pass avoids re-interpreting an escaped backslash followed by
+    'n'/'r'/'t' as a control character.
+    """
+    return re.sub(r"\\([\\nrt])", lambda m: _STR_ESCAPES[m.group(1)], s)
 
 
 def parse_pe_resource_dir(data: bytes):
@@ -655,7 +658,8 @@ def symbol_index():
 def _ref_tokens(note: str) -> list[str]:
     pat = re.compile(
         r"\b([0-9a-fA-F]{8}):(UNCONDITIONAL_CALL|CONDITIONAL_JUMP|UNCONDITIONAL_JUMP|"
-        r"COMPUTED_CALL|COMPUTED_JUMP|READ|WRITE|PARAM|DATA)\b"
+        r"COMPUTED_CALL|COMPUTED_JUMP|READ|WRITE|PARAM|DATA)\b",
+        re.IGNORECASE,
     )
     return [f"{a.lower()}:{t.lower()}" for a, t in pat.findall(note)]
 
@@ -816,7 +820,9 @@ def derive_str(row: dict[str, str]) -> list[str]:
         count = 0
         for key in sorted(blocks, key=lambda k: (k[0], k[1])):
             for s in blocks[key]:
-                if s and rx.search(s):
+                # Contract §4.2: count every decoded RT_STRING entry where
+                # re.search matches, including empty entries.
+                if rx.search(s):
                     count += 1
         try:
             want = int(exp.strip())
@@ -1046,7 +1052,8 @@ def derive_kind(row: dict[str, str]) -> list[str]:
             return [f"{cid}: ghidra field {field} unknown"]
         actual = rec[header.index(field)].strip()
         want = "" if exp == "EMPTY" else exp
-        if actual.lower() != want.lower():
+        # Contract §3: exact cell value (EMPTY means the empty cell).
+        if actual != want:
             errs.append(f"{cid}: ghidra {entry}.{field} = {actual!r} != {want!r}")
         return errs
 
@@ -1345,32 +1352,37 @@ def audit_tracks(spec: str) -> int:
     all_errors: list[str] = []
     synth_rows = None
     synth_errs: list[str] = []
-    if SYNTH_CSV.exists() or "C" in selected:
+    synth_present = SYNTH_CSV.exists()
+    if synth_present or "C" in selected:
         synth_rows, synth_errs = load_synth()
+        if synth_present:
+            # Fail closed (contract §6.2 + §1.1): a malformed synthesis CSV
+            # (bad header, missing column, duplicate cite_id, empty id) breaks
+            # the synthesis cross-check for every selected partition, not just C.
+            all_errors.extend(synth_errs)
     for track in selected:
         rows = None
+        track_errs: list[str] = []
         if track == "A":
-            rows, errs = load_csv_rows(TRACK_A_CSV, FIELDS)
+            rows, track_errs = load_csv_rows(TRACK_A_CSV, FIELDS)
             fname = TRACK_A_CSV.name
         elif track == "B":
-            rows, errs = load_csv_rows(TRACK_B_CSV, FIELDS)
+            rows, track_errs = load_csv_rows(TRACK_B_CSV, FIELDS)
             fname = TRACK_B_CSV.name
         else:
             if synth_rows is None:
-                # missing synthesis CSV already reported in synth_errs
-                all_errors.extend(synth_errs or [f"synthesis CSV missing: {SYNTH_CSV.name}"])
-                print(f"TRACK C: FAIL: 0 rows")
+                if not synth_present:
+                    # missing synthesis CSV already reported in synth_errs
+                    all_errors.extend(synth_errs or [f"synthesis CSV missing: {SYNTH_CSV.name}"])
+                print("TRACK C: FAIL: 0 rows")
                 continue
             rows = [r for r in synth_rows if r["track"] == "C"]
             fname = SYNTH_CSV.name
         if rows is None:
-            all_errors.extend(errs)
+            all_errors.extend(track_errs)
             print(f"TRACK {track}: FAIL: 0 rows")
             continue
-        all_errors.extend(errs)
-        if track == "C" and synth_errs and rows is not None:
-            # invalid header etc.
-            pass
+        all_errors.extend(track_errs)
         all_errors.extend(validate_track_rows(rows, track, fname))
         # synthesis cross-check for A/B when synthesis exists
         if track in ("A", "B") and synth_rows is not None:

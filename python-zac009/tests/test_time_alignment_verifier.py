@@ -11,6 +11,7 @@ import contextlib
 import csv
 import importlib.util
 import io
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -314,6 +315,70 @@ Confidence: UNKNOWN
         self.assertEqual(rc, 1)
         self.assertIn("synthesis A", out)
 
+    def test_audit_tracks_fails_on_malformed_synthesis_header(self):
+        # Contract §6.2 fail-closed: a malformed synthesis CSV must fail the
+        # synthesis cross-check for A/B and the C audit, not be silently ignored.
+        self.emit()
+        self.mod.SYNTH_CSV.write_text("wrong,header\nfoo,bar\n", encoding="utf-8")
+        rc, out, _ = self.run_main(["--audit-tracks", "A"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("unexpected columns", out)
+        self.assertNotIn("TRACK A: OK", out)
+        rc, out, _ = self.run_main(["--audit-tracks", "B"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("unexpected columns", out)
+        rc, out, _ = self.run_main(["--audit-tracks", "C"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("unexpected columns", out)
+        self.assertIn("TRACK C: FAIL", out)
+        self.check_fail(["--check"])
+
+    def test_audit_tracks_fails_on_duplicate_synthesis_rows(self):
+        # Duplicate cite_ids (even C suffix rows) must fail --audit-tracks C
+        # and the A/B cross-check exactly as --check does (§1.1, §6.2).
+        self.emit()
+        with self.mod.SYNTH_CSV.open(newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        dup = {
+            "cite_id": "C-DUP", "claim_id": "SYNTH-DUP", "kind": "absent_refs",
+            "source": "verified-run/evidence/listing.tsv",
+            "locator": "refs regex deadbeefdeadbeef",
+            "enclosing_function": "", "expected": "0",
+            "refs_or_note": "synthetic duplicate C row", "label": "HYPOTHESIS",
+            "track": "C",
+        }
+        rows.extend([dict(dup), dict(dup)])
+        write_rows(self.mod.SYNTH_CSV, rows, SYNTH_FIELDS)
+        rc, out, _ = self.run_main(["--audit-tracks", "C"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("duplicate cite_id C-DUP", out)
+        self.assertNotIn("TRACK C: OK", out)
+        rc, out, _ = self.run_main(["--audit-tracks", "A"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("duplicate cite_id C-DUP", out)
+        self.check_fail(["--check"])
+
+    def test_ref_tokens_case_insensitive_and_wrong_ref_fails(self):
+        # §3 refs_or_note addr:TYPE tokens are matched case-insensitively ...
+        self.assertEqual(self.mod._ref_tokens("refs 0800ad2c:read"), ["0800ad2c:read"])
+        self.assertEqual(self.mod._ref_tokens("refs 0800AD2C:READ"), ["0800ad2c:read"])
+        self.assertEqual(
+            self.mod._ref_tokens("refs 20000ea0:Data"), ["20000ea0:data"]
+        )
+        # ... and a real row with a wrong ref token must FAIL (B-046 idx 4
+        # carries a lowercase 'refs 20000ea0:data' note).
+        self.assertIn("B-046", self.good_b[4]["cite_id"])
+        self.assertEqual(
+            self.mod._ref_tokens(self.good_b[4]["refs_or_note"]), ["20000ea0:data"]
+        )
+        out = self.mutate_b_and_fail(4, refs_or_note="refs deadbeef:data")
+        self.assertIn("deadbeef:data", out)
+        self.write_tracks()
+        # wrong TYPE for the real address also fails
+        out = self.mutate_b_and_fail(4, refs_or_note="refs 20000ea0:write")
+        self.assertIn("20000ea0:write", out)
+        self.write_tracks()
+
     def test_c_rows_allowed_and_validated(self):
         base_rows = self.a_rows + self.b_rows
         c_row = {
@@ -452,6 +517,47 @@ Confidence: UNKNOWN
         # ghidra_absent with an existing entry -> expected must be 1 -> fail
         self.mutate_b_and_fail(10, locator="entries 080000ec", expected="0")
         self.write_tracks()
+
+    def test_ghidra_exact_case_match(self):
+        # Contract §3: ghidra compares the exact cell value (no case folding).
+        self.assertIn("B-900", self.good_b[9]["cite_id"])
+        out = self.mutate_b_and_fail(9, expected="fun_080000ec")
+        self.assertIn("B-900", out)
+        self.write_tracks()
+        out = self.mutate_b_and_fail(9, expected="FUN_080000EC")
+        self.assertIn("B-900", out)
+        self.write_tracks()
+
+    def test_str_search_counts_empty_entries_and_unescape_order(self):
+        # §4.2 single-pass unescape: an escaped backslash before n/r/t is not a
+        # control character, while real escapes still decode.
+        self.assertEqual(self.mod._unescape_expected(r"a\\nb"), "a\\nb")
+        self.assertEqual(self.mod._unescape_expected(r"a\nb"), "a\nb")
+        self.assertEqual(self.mod._unescape_expected(r"\t\r\\"), "\t\r\\")
+        # §4.2 search counts every decoded entry where re.search matches,
+        # including empty RT_STRING entries.
+        blocks = self.mod.rt_string_blocks(self.mod.pe_bytes())
+        empties = sum(1 for key in blocks for s in blocks[key] if re.search("^$", s))
+        self.assertGreater(empties, 0)
+        a_rows = [dict(r) for r in self.good_a]
+        a_rows.append({
+            "cite_id": "A-STR-EMPTY", "claim_id": "STR-EMPTY", "kind": "str",
+            "source": "/home/xdien/zac-chs-re-ghidra/DCP680.exe",
+            "locator": "search ^$; encoding utf-16le",
+            "enclosing_function": "", "expected": str(empties),
+            "refs_or_note": "", "label": "VERIFIED_STATIC",
+        })
+        write_rows(self.mod.TRACK_A_CSV, a_rows)
+        self.set_groups(a_rows, self.b_rows)
+        out = self.check_ok(["--audit-tracks", "A"])
+        self.assertEqual(out.splitlines()[-1], f"OK: {len(a_rows)} citations verified")
+        bad = [dict(r) for r in a_rows]
+        bad[-1]["expected"] = str(empties + 1)
+        write_rows(self.mod.TRACK_A_CSV, bad)
+        self.set_groups(bad, self.b_rows)
+        rc, out, _ = self.run_main(["--audit-tracks", "A"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn("A-STR-EMPTY", out)
 
     def test_sha_mismatch_and_unpinned_absolute_source(self):
         # Replace B-PIN-01 with wrong sha
@@ -605,6 +711,24 @@ class VerifierRepoIntegration(unittest.TestCase):
         self.assertIn(f"TRACK A: OK: {expected_a} citations verified", lines)
         self.assertIn(f"TRACK B: OK: {expected_b} citations verified", lines)
         self.assertEqual(lines[-1], f"OK: {expected_a + expected_b} citations verified")
+
+    def test_track_b_evidence_pending_items_and_hw_plan_procedure(self):
+        tb = (REPO / "python-zac009/docs/time-alignment-track-b-evidence.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("## PENDING ITEMS", tb)
+        hw = (
+            REPO / "python-zac009/docs/time-alignment-hardware-validation-plan.md"
+        ).read_text(encoding="utf-8")
+        for token in (
+            "NOT EXECUTED", "PENDING OPERATOR APPROVAL", "two-channel", "RCA",
+            "pulse", "burst", "0 ms", "1 ms", "2 ms", "5 ms",
+            "Restore the original value", "trigger", "Probe setup",
+            "Expected waveform", "state capture/backup", "restore",
+            "Only one probe",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, hw)
 
     def test_canonical_pe_and_str_vectors(self):
         # Exercise the two new-kind canonical vectors through a temp docs dir

@@ -113,6 +113,9 @@ Confidence: UNKNOWN
 - Correction: raw-byte whole-image search finds no delay/phase/distance/time
   or cm/ms/db strings [B-079] [B-080]; earlier printable-run>=4 scan was
   vacuous.
+- Correction: `time-alignment-candidates.csv` is now a real CSV (was a
+  Markdown table); CAND-07 Bank03 block stride is `0x120` [B-122] [B-123], not
+  `0x128` [B-010] [B-011] (the Bank04 block stride).
 - Further contradictions, if discovered, must be appended below this line by
   future workers; do not edit prior entries.
 
