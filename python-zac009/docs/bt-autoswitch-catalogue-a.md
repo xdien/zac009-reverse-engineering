@@ -28,7 +28,7 @@ From the rubric §1 pinned set (sha256 checked by the verifier):
 | `verified-run/evidence/listing.tsv` | `1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819` |
 | `verified-run/evidence/ghidra_functions.csv` | `3745a371947b1cc2b48bef0a1857261e60a16172df11ba3902f7b1a425c23297` |
 | `verified-run/evidence/decompiled/` (341 files) | manifest `2b7c9395514b985e01d9f550d3324cb68cac7220f2afa76b8affe7a7d0845118` |
-| `verified-run/evidence/app_init_ram.bin` (auxiliary, CA-14A only) | `1c133769bcfd41b77d097dd8124a4415c53936f8106e0f442eba404622882642` |
+| `verified-run/evidence/app_init_ram.bin` (auxiliary, non-rubric, outside §1 pin set; CA-14A is `AUXILIARY_OBSERVATION`) | `1c133769bcfd41b77d097dd8124a4415c53936f8106e0f442eba404622882642` |
 
 ```bash
 python3 python-zac009/tools/verify_bt_catalogue_a.py        # OK: 900 Catalogue A anchor/contract checks verified
@@ -58,7 +58,7 @@ The JSONL pins mirror the rubric (§1) and the verifier re-checks them on every 
 | USART2 | `0x40004400` | PA3 / PA2 | 54 (`0x080050d8`) → `0x08009c30` | **no collector call** (own parser) |
 | USART3 | `0x40004800` | PB11 / PB10 | 55 (`0x080050dc`) → `0x08009cd8` | **6** |
 
-All three get the same stack config (0xE100 divisor, zeros, and 0x000c ORed into CR1 = TE|RE) via `FUN_08009da0` with its masks clearing CR1 M/PCE and CR2 STOP → 8 data bits, no parity, 1 stop bit; `FUN_08009d6a(base, 0x525, 1)` sets CR1 bit5 (`RXNEIE`), `FUN_08009d04(base, 1)` sets UE, and `FUN_080079cc` enables NVIC IRQ 37/38/39 (CA-07, CA-32).
+All three get the same stack config (baud argument 0xE100 = 57600 and zeros in the common init; `FUN_08009da0` computes BRR from PCLK: USART1 PCLK2 72 MHz → BRR 0x04E2; USART2/3 PCLK1 36 MHz → BRR 0x0271; 0x000c ORed into CR1 = TE|RE) via `FUN_08009da0` with its masks clearing CR1 M/PCE and CR2 STOP → 8 data bits, no parity, 1 stop bit; `FUN_08009d6a(base, 0x525, 1)` sets CR1 bit5 (`RXNEIE`), `FUN_08009d04(base, 1)` sets UE, and `FUN_080079cc` enables NVIC IRQ 37/38/39 (CA-07, CA-32).
 
 ### 4.2 RX handlers
 
@@ -107,7 +107,8 @@ Consequences:
   - zero → `bic r1,r1,#0x2`; `strb r1,[0x200019da]` at `0x08009c9a`.
 - The same frame handler also copies bytes `0x200007f8/9/a` into `0x20000802/3/4`, clears the sync state, and if byte `0x200007fa == 0x5A` sets peer-ready flags `0x200001bf=1` and `0x200001c0=1` (`0x08009ca0..0x08009ca6`, CA-21). `0x200001c0` is the flag the boot handshake waits on (CA-46).
 - **Exact-byte closure** over all 15,705 rows: exactly six rows reference `0x200019da` — the four ISR read-modify-write rows (`0x08009c8a/8c/90` and `0x08009c94/96/9a`) plus two byte stores in the EEPROM-restore path `FUN_08006bc4` (`0x08006e90`, `0x08006f6c`) (CA-22).
-- **UNKNOWN (CA-23):** no instruction in the pinned image reads `0x200019da` other than that ISR RMW itself. Its semantic meaning ("peer status") and any consumer path are not established; the only readers are the two ISR loads. Resolving it needs a live read of `G0[2]` during playback/pause or external documentation.
+- **Alias-aware closure (B1 correction):** G0 is read as an 8-byte block by the A2 reply copy `0x08008586..0x08008596` (`ldrb r2,[r1,r0]`, `r1=0x200019d8`, reply on USART1) and by the group-9 serializer `FUN_080098ec` at `0x0800999c..0x080099ca` (`r10=0x200019d8`, `p3=0`, `ldrb r7,[r0,r5]`, `r5=0..7`, sent on USART2 via `0x08009a4c`); writers add the indexed `A1/09/02` 8-byte store `0x0800a58e` to `G0[0..7]` (5 byte-level write sites). **No in-image decision/branch consumer uses bit1**; the byte is forwarded on USART2 group-9 and in an A2 reply on USART1 (CA-22).
+- **UNKNOWN (CA-23):** the meaning and consumer of `G0[2]` bit1 are not established by the pinned image: there is no in-image decision consumer, but the byte is not unread — it is loaded as part of the 8-byte G0 block by `0x0800858c` (A2 reply copy) and `0x080099a0` (group-9 serializer indexed read). Its semantic meaning ("peer status") is a working label; resolving it needs a live read of `G0[2]` during playback/pause or external documentation.
 
 ## 6. EXTI and GPIO poll loops
 
@@ -200,7 +201,7 @@ This is a real 15–30 s timer candidate but it is **boot-only, one-shot, before
 | CA-90 | Interface role names: `ATS2825`, `ATS282`, `Bluetooth`, `BT`, `panel` occur **0** times in flash, decompiled C and listing (token scan); `DSP` occurs 2× in raw flash inside ASCII `DSP Audio` (`0x08008015`) and `DSP Processer` (`0x0800d446`), 0× in decompiled C/listing. No pinned code or data names the USART peers. | schematic / board photo / module marking |
 | CA-91 | Electrical wiring: whether PB10/PB11 (USART3) is the external module, whether it can emit the `55 55 55 DD` + 7-byte `A1` frame, and what drives PB8 and PB14/PB15 (user switch vs module sideband). | schematic / board trace or logic capture |
 | CA-92 | Origin of the 15–30 s pause-restore delay (no STM32 timer carrier; no external-module firmware, DSP runtime image, ROM/register map, or capture in the pinned set). | external firmware dump or bench/UART/logic capture over the pause window |
-| CA-23 | Meaning/consumer of `G0[2]` bit1 (`0x200019da`): no reader other than the USART2 ISR RMW; no path to any output. | live `G0[2]` read during playback/pause; external docs |
+| CA-23 | Meaning/consumer of `G0[2]` bit1 (`0x200019da`): no in-image decision consumer; byte forwarded on USART2 group-9 and A2 reply on USART1 | live `G0[2]` read during playback/pause; external docs |
 
 No `UNKNOWN` record names a mechanism as fact; each carries `search_scope`, `grep_command` and a falsifier.
 
@@ -216,13 +217,13 @@ All rows live in `python-zac009/docs/bt-autoswitch-catalogue-a.jsonl`; `anchors`
 | `CA-04` | VERIFIED_STATIC | 18 | boot pre-jump NVIC clear + SP validation + branch to app reset |
 | `CA-05` | VERIFIED_STATIC | 23 | app (and boot contrast) vector entries for listed handlers |
 | `CA-06` | VERIFIED_STATIC | 11 | handler pointer uniqueness closure (flash word scan) |
-| `CA-07` | VERIFIED_STATIC | 70 | board-init USART pins, config word 0xE100, 8-N1 setup, RXNEIE, UE, NVIC |
+| `CA-07` | VERIFIED_STATIC | 70 | board-init USART pins, baud argument 0xE100 (=57600), BRR computed from PCLK (0x04E2/0x0271), 8-N1 setup, RXNEIE, UE, NVIC |
 | `CA-10` | VERIFIED_STATIC | 27 | USART1 RX handler → `FUN_08007d78(byte, 2)` |
 | `CA-11` | VERIFIED_STATIC | 11 | USART3 RX handler → `FUN_08007d78(byte, 6)` |
 | `CA-12` | VERIFIED_STATIC | 25 | USART2 RX handler + own 3×0x7F/17-byte parser |
 | `CA-13` | VERIFIED_STATIC | 7 | `FUN_08007d78` exact 3 call sites and tags |
 | `CA-14` | VERIFIED_STATIC | 23 | tag 0 USB EP1 64-byte feed |
-| `CA-14A` | VERIFIED_STATIC | 5 | auxiliary: callback table `0x20000084` → `0x08006199` |
+| `CA-14A` | AUXILIARY_OBSERVATION | 5 | auxiliary (non-rubric, outside §1 pin set): callback table `0x20000084` → `0x08006199` |
 | `CA-15` | VERIFIED_STATIC | 24 | collector state, channel lock, tag 2 special case |
 | `CA-16` | VERIFIED_STATIC | 22 | 7-byte frame (`55 55 55 DD … A5`) path, channel-independent |
 | `CA-17` | VERIFIED_STATIC | 26 | parser trigger, XOR checksum, opcode dispatch |
@@ -230,7 +231,7 @@ All rows live in `python-zac009/docs/bt-autoswitch-catalogue-a.jsonl`; `anchors`
 | `CA-19` | INFERRED | 13 | channel-6 stream reaches A1 source-change path (medium) |
 | `CA-20` | VERIFIED_STATIC | 16 | `G0[2]` bit1 set/clear at `0x08009c8c/0x08009c96` |
 | `CA-21` | VERIFIED_STATIC | 12 | USART2 frame → `0x20000802..4`, peer-ready flags `0x200001bf/c0` |
-| `CA-22` | VERIFIED_STATIC | 3 | exact-byte closure of `0x200019da` (6 rows) |
+| `CA-22` | VERIFIED_STATIC | 3 | exact-byte closure of `0x200019da` (6 rows) plus alias-aware block readers/writer (`0x0800858c`, `0x080099a0`, `0x0800a58e`) |
 | `CA-23` | UNKNOWN | 2 | semantics/consumer of `G0[2]` bit1 |
 | `CA-30` | VERIFIED_STATIC | 46 | EXTI handler gates/masks; EXTI1 ungated; EXTI9_5 reads `G0[0]` |
 | `CA-31` | VERIFIED_STATIC | 12 | no EXTI IMR/EMR/RTSR/FTSR/SWIER or EXTICR writes |
@@ -262,17 +263,17 @@ These are evidence-level implications from Catalogue A only; the final locus con
 1. **Channel-6 command reachability (CA-19, medium):** the STM32 does not treat USART3 as read-only telemetry. If PB11 is driven by the external module, that module has a digital command path to `G0[0]` + source actuation (A1/sub2). This contradicts any "ATS2825/external module is excluded from the digital control path" premise (rubric §7.4 A2). Conversely, no autonomous STM32 playback→source rule was found: every source-changing path in this catalogue is trigger-driven — USART2 frame (`G0[2]` + ready flags), host/USB/USART1/USART3 7-byte frame (`FUN_0800aaa4`), PB8 held key, PB14/PB15 event, or AT+ commands invoked by host/peer handlers.
 2. **No STM32 timer carrier for 15–30 s (CA-43/45, high):** the only 15–30 s threshold is the boot-only USART2 handshake (18.4 s, CA-46); runtime timeouts cap at 10.5 s (CA-52/43). SysTick is never periodic. Main-loop counters are workload-dependent.
 3. **EXTI is dead in this image (CA-33, high):** GPIO edge inputs are not delivered by EXTI; all GPIO handling is polled (CA-34/36/38). `EXTI9_5` contains a G0[0] check but its IRQ is never enabled.
-4. **`G0[2]` bit1 has no consumer in the pinned image (CA-23):** written only by USART2 ISR and EEPROM restore; nothing reads it back. It cannot be used as a readback of "peer status" in the code, only as a byte observed over JTAG/other tooling.
+4. **`G0[2]` bit1 has no in-image decision consumer (CA-23):** written only by USART2 ISR and EEPROM restore; no branch tests bit1. It is not unread: the 8-byte G0 block is forwarded in the USART2 group-9 payload (`0x080099a0`, `p3=0`) and in an A2 reply on USART1 (`0x0800858c`), so it is observable over those links, not usable as an in-code readback of "peer status".
 5. **AT+ is USART1 outbound, host-triggered (CA-50/51/52):** token scan finds no `ATS2825`/`Bluetooth` string; `DSP` only as UI strings `DSP Audio` / `DSP Processer`. Role naming remains UNKNOWN (CA-90).
-6. **Points where a plausible reading of earlier notes would be wrong**: (a) "USART3 RX has no consumer" — false (CA-11, CA-16, CA-19); (b) "EXTI handlers participate in source logic" — they cannot execute (CA-33); (c) "SysTick provides a 1 ms tick" — only one-shot busy delays, TICKINT never set (CA-44); (d) "G0[2] is a peer-status flag read by logic" — bit1 is written, never read back (CA-22/23); (e) "AT+ strings imply the BT module" — AT+ goes out USART1 while USART3 is an independent RX channel (CA-07/50), so device naming is unresolved.
+6. **Points where a plausible reading of earlier notes would be wrong**: (a) "USART3 RX has no consumer" — false (CA-11, CA-16, CA-19); (b) "EXTI handlers participate in source logic" — they cannot execute (CA-33); (c) "SysTick provides a 1 ms tick" — only one-shot busy delays, TICKINT never set (CA-44); (d) "G0[2] is a peer-status flag read by logic" — bit1 is written and forwarded, never tested by a branch (CA-22/23); (e) "AT+ strings imply the BT module" — AT+ goes out USART1 while USART3 is an independent RX channel (CA-07/50), so device naming is unresolved.
 7. **Hotspot warning:** `FUN_08006bc4` (`0x08006bc4..0x08006fa8`) writes G0 bytes (incl. `0x200019da` at `0x08006e90/0x08006f6c`) and `0x200001bf/c0`; it overlaps Catalogue B's EEPROM-restore territory. Treat its G0 writes as Catalogue B's evidence and only the `0x200019da` closure as shared boundary (CA-22).
-8. **Cross-catalogue conflict — Catalogue B `CB-I03` is overbroad (needs synthesis/reviewer adjudication):** `python-zac009/docs/bt-autoswitch-catalogue-b.md` §8.2 and record `CB-I03` conclude that incoming USART3 (collector tag 6) frames "do not directly actuate G0/PB9/USART2", based on the channel-6 flag `0x20000166` whose only consumer (`0x0800c266..`) sets latch `0x200001b6`, calls the empty stub `FUN_08005bf0`, and clears counters. That reasoning covers only the **77/EE length-prefixed** frame form (`state[5]=1` path `0x08007e16..0x08007e64`, where tag != 2 sets `0x20000166`). It misses the second, tag-independent **55/DD 7-byte** frame form in the same collector: `3×0x55` → `state[7]=3`, `0xDD` → `state[6]=1` (`0x08007e10`), bytes stored at `0x200007d2` (`0x08007dac`), and on the 7th byte `0xA5` the collector sets `0x2000016f` (`0x08007dc0`). Main's `FUN_0800aaa4` consumes `0x2000016f` unconditionally (`0x0800c220`; flag check `0x0800aaa8`, XOR check `0x0800aab2..0x0800aac8`, opcode switch `0x0800aacc`), reaching A1/sub2 `G0[0]` write + `FUN_0800a0c0` (CA-16/17/18/19). The 7-byte path has no tag branch; its only tag-sensitive gate is the entry lock (`state[8]==1` and stored tag != incoming tag → return at `0x08007d86`; `state[8]==1` also blocks `0xDD` arming at `0x08007e0c`), which is clear at boot. CB-I03's action should therefore not be accepted as written; synthesis should use CA-19 (medium confidence, with its recorded assumption/falsifier), and the reviewer should adjudicate. Related: the shared `reference-index-fun-08007d78-channels.csv` rows likewise list only the `0x20000166/0x2000017e` completion flags for the 77/EE form and omit the `0x2000016f` trigger from the 55/DD form.
+8. **Cross-catalogue conflict — resolved (report §3 A1):** Catalogue B `CB-I03` (tag-6 frames do not actuate G0/PB9/USART2) was adjudicated against CA-19; the synthesis report §3 adopts the collector channel-independence finding (both `55/DD` and `77/EE` frame forms reach the `A1` handlers regardless of tag), marks `CB-I03` superseded with the corrected record text, and amends `CB-E03..E06`/`CB-I02`/`md §5.1/§12`. `verify_bt_catalogue_b.py` now asserts the corrected record claims.
 
 ## 12. Proposed hardware verification (UNEXECUTED — for synthesis/bench)
 
 No hardware was used. If a bench test is approved, the following observation points follow directly from the verified loci:
 
-- Logic analyzer / UART decode at **57600 8-N1** (config word `0xE100`; framing = 8 data bits, no parity, 1 stop bit; CA-07) on:
+- Logic analyzer / UART decode at **57600 8-N1** (baud argument `0xE100` = 57600, BRR computed from PCLK; framing = 8 data bits, no parity, 1 stop bit; CA-07) on:
   - USART3 PB10/PB11 — capture during BT playback → pause → 15–30 s restore; check for `55 55 55 DD A1 02 b2 b3 b4 XOR A5` (CA-19) or any frame at the pause edge;
   - USART1 PA9/PA10 — outbound AT+ strings (CA-50) and replies; correlate AT+ bursts with host commands (CA-51);
   - USART2 PA2/PA3 — group-4/group-9 frames and the 17-byte `0x7F` frames (CA-12, CA-18);

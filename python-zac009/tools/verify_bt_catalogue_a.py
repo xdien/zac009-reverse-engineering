@@ -110,7 +110,7 @@ def main() -> int:
     by_id = {r["id"]: r for r in records}
 
     # ---- rubric field contracts (rubric §9)
-    allowed_labels = {"VERIFIED_STATIC", "INFERRED", "UNKNOWN"}
+    allowed_labels = {"VERIFIED_STATIC", "INFERRED", "UNKNOWN", "AUXILIARY_OBSERVATION"}
     for r in records:
         rid = r.get("id", "?")
         label = r.get("label")
@@ -131,6 +131,13 @@ def main() -> int:
                 errors.append(f"{rid}: VERIFIED_STATIC has no anchors")
             if r.get("scope") not in ("stm32_flash_image", "stm32_auxiliary_ram_init"):
                 errors.append(f"{rid}: unexpected VERIFIED_STATIC scope {r.get('scope')!r}")
+            if r.get("scope") == "stm32_auxiliary_ram_init":
+                errors.append(f"{rid}: auxiliary scope must not be labelled VERIFIED_STATIC")
+        elif label == "AUXILIARY_OBSERVATION":
+            if r.get("scope") != "stm32_auxiliary_ram_init":
+                errors.append(f"{rid}: AUXILIARY_OBSERVATION scope must be stm32_auxiliary_ram_init")
+            if not r.get("anchors"):
+                errors.append(f"{rid}: AUXILIARY_OBSERVATION has no anchors")
         elif label == "INFERRED":
             for k in ("assumption", "falsifier", "confidence"):
                 if not r.get(k):

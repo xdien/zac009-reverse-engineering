@@ -113,7 +113,7 @@ def add(rid: str, label: str, claim: str, scope: str, **kw) -> dict:
 
 
 def label_ok(rid: str, label: str) -> bool:
-    if label not in ("VERIFIED_STATIC", "INFERRED", "UNKNOWN"):
+    if label not in ("VERIFIED_STATIC", "INFERRED", "UNKNOWN", "AUXILIARY_OBSERVATION"):
         errors.append(f"{rid}: bad label {label}")
         return False
     return True
@@ -295,10 +295,10 @@ def decomp(rid, claim, scope, notes, supports=(), ptr=None):
     )
 
 
-def blob(rid, claim, scope, items, supports=(), filename="flash_64k.bin"):
+def blob(rid, claim, scope, items, supports=(), filename="flash_64k.bin", label="VERIFIED_STATIC"):
     """items: list of (va, expected_bytes, null_terminated_bool, source)."""
     global checked
-    if not label_ok(rid, "VERIFIED_STATIC"):
+    if not label_ok(rid, label):
         return
     parts = []
     cmds = []
@@ -332,7 +332,7 @@ def blob(rid, claim, scope, items, supports=(), filename="flash_64k.bin"):
         cmds.append(f"xxd -s 0x{off:04x} -l {len(data)} {src_file}")
     add(
         rid,
-        "VERIFIED_STATIC",
+        label,
         claim,
         scope,
         address=",".join(f"0x{va:08x}" for va, *_ in items),
@@ -551,11 +551,32 @@ instr(
         ("08006cf0", "b 0x08006e04", "08006e04:UNCONDITIONAL_JUMP"),
     ],
 )
-closure("CB-B11", "Complete listing closure for writes to G0[0] (token 200019d8:WRITE): 9 write sites, covering restore, local key, A1/09/02, three panel cases, and PB8 force/restore.", "STM32_APP_IMAGE", "200019d8:WRITE", ["08006c3e", "080071aa", "080071b0", "0800a58e", "0800b24c", "0800b63c", "0800b6b0", "0800c358", "0800c372"], kind="xref")
-closure("CB-B12", "Complete listing closure for writes to G0[3] (token 200019db:WRITE): restore (0) and panel sub 0x23 writer.", "STM32_APP_IMAGE", "200019db:WRITE", ["08006c5e", "0800b7fe"], kind="xref")
-closure("CB-B13", "Complete listing closure for writes to G0[2] (token 200019da:WRITE): 2 restore branches (set bit0=1) and 2 USART2-ISR writes (set/clear bit1).", "STM32_APP_IMAGE", "200019da:WRITE", ["08006e90", "08006f6c", "08009c90", "08009c9a"], kind="xref")
-closure("CB-B14", "Complete listing closure for writes to G1[6] (token 200019e6:WRITE): restore, FUN_08006bc4 tail (r6=1), bulk sender force/restore, mode-apply force/restore, panel sub 0x23.", "STM32_APP_IMAGE", "200019e6:WRITE", ["08006c5c", "08006f5c", "080089f6", "08008a3e", "0800a0d0", "0800a134", "0800b804", "0800b890"], kind="xref")
-closure("CB-B15", "Complete listing closure for writes to G2[0] (token 200019e8:WRITE): restore and A1/09/06 only.", "STM32_APP_IMAGE", "200019e8:WRITE", ["08006c64", "0800a680"], kind="xref")
+closure("CB-B11", "Complete listing closure for writes to G0[0] (token 200019d8:WRITE): 9 write sites, covering restore, local key, A1/09/02 (indexed 8-byte alias 0x0800a58e at index 0), three panel cases, and PB8 force/restore; alias-aware closure is the same 9 sites.", "STM32_APP_IMAGE", "200019d8:WRITE", ["08006c3e", "080071aa", "080071b0", "0800a58e", "0800b24c", "0800b63c", "0800b6b0", "0800c358", "0800c372"], kind="xref")
+closure("CB-B12", "Complete listing closure for writes to G0[3] (token 200019db:WRITE): restore (0) and panel sub 0x23 writer. Alias-aware closure adds A1/09/02 indexed 8-byte store 0x0800a58e (index 3) = 3 sites.", "STM32_APP_IMAGE", "200019db:WRITE", ["08006c5e", "0800b7fe"], kind="xref")
+closure("CB-B13", "Complete listing closure for writes to G0[2] (token 200019da:WRITE): 2 restore branches (set bit0=1) and 2 USART2-ISR writes (set/clear bit1). Alias-aware closure adds A1/09/02 indexed 8-byte store 0x0800a58e (writes G0[0..7] incl. G0[2]) = 5 write sites; readers include A2 reply copy 0x0800858c and group-9 serializer indexed read 0x080099a0; no in-image decision consumer, byte is forwarded on USART2 group-9 p3=0 and in an A2 reply on USART1.", "STM32_APP_IMAGE", "200019da:WRITE", ["08006e90", "08006f6c", "08009c90", "08009c9a"], kind="xref")
+check_instrs([
+    ("0800a586", "movs r0,#0x0", ""),
+    ("0800a58c", "ldrb r1,[r1,#0xe]", "20000400:READ 20000401:READ"),
+    ("0800a58e", "strb.w r1,[r11,r0,lsl #0x0]", "200019d8:WRITE 200019d9:WRITE"),
+    ("0800a596", "cmp r0,#0x8", ""),
+    ("0800a598", "bcc 0x0800a588", "0800a588:CONDITIONAL_JUMP"),
+    ("08008586", "movs r0,#0x0", ""),
+    ("0800858c", "ldrb r2,[r1,r0]", "200019d8:READ 200019d9:READ"),
+    ("0800858e", "strb r2,[r3,#0xe]", "200005a0:WRITE 200005a1:WRITE"),
+    ("08008594", "cmp r0,#0x8", ""),
+    ("0800999c", "add.w r0,r10,r6, lsl #0x3", ""),
+    ("080099a0", "ldrb r7,[r0,r5]", "200019d8:DATA"),
+    ("080099c8", "cmp r5,#0x8", ""),
+], "CB-B13 alias/read")
+closure("CB-B14", "Complete listing closure for writes to G1[6] (token 200019e6:WRITE): restore, FUN_08006bc4 tail (r6=1), bulk sender force/restore, mode-apply force/restore, panel sub 0x23 (8 exact rows) PLUS A1/09/05 indexed 8-byte copy 0x0800a642 (r2=r11+r0, offset #0x8, r0=6 -> G1[6]) = 9 byte-level write sites (CB-E10).", "STM32_APP_IMAGE", "200019e6:WRITE", ["08006c5c", "08006f5c", "080089f6", "08008a3e", "0800a0d0", "0800a134", "0800b804", "0800b890"], kind="xref")
+check_instrs([
+    ("0800a636", "movs r0,#0x0", ""),
+    ("0800a63c", "add.w r2,r11,r0", ""),
+    ("0800a642", "strb r1,[r2,#0x8]", "200019e0:WRITE 200019e1:WRITE"),
+    ("0800a648", "cmp r0,#0x8", ""),
+    ("0800a64a", "bcc 0x0800a638", "0800a638:CONDITIONAL_JUMP"),
+], "CB-B14 alias")
+closure("CB-B15", "Complete listing closure for writes to G2[0] (token 200019e8:WRITE): restore and A1/09/06 only; alias-aware (A1/09/06 0x0800a680 indexed 8-byte copy) remains exactly those 2 write sites per byte.", "STM32_APP_IMAGE", "200019e8:WRITE", ["08006c64", "0800a680"], kind="xref")
 instr(
     "CB-B16",
     "FUN_08006a28/FUN_08006aa4/FUN_08006b08 are software-I2C bit-bang primitives over GPIOB: they write BSRR at 0x40010c10 (literal 0x08006a64 = 0x40010c10) and read IDR at 0x40010c08 (base-8) to clock PB6/PB7; they are called from the EEPROM layer (e.g. 0x080069ea inside FUN_080069a0, 0x080067e8 inside FUN_080067e0), not from a source-input poll.",
@@ -803,7 +824,7 @@ instr(
 decomp("CB-E02", "Decompiled panel case 2 confirms '*DAT_0800b598 = bVar16; *DAT_0800b5ac = bVar16; FUN_08006b48(0x390, DAT_0800b598, 8); FUN_0800a0c0(*pbVar8);': one unvalidated byte assignment to G0[0] and shadow 0x20000002.", "STM32_APP_IMAGE (FUN_0800aaa4 case 2)", [("0800aaa4.c", "*DAT_0800b5ac = bVar16;", 1)], supports=["CB-E01"])
 instr(
     "CB-E03",
-    "Panel case 0x09 decrements with floor 1: if received byte >1 write byte-1 to G0[0], else leave G0[0] unchanged; copies G0[0] to 0x20000002, persists 0x390 (8B), applies, replies.",
+    "Panel case 0x09 decrements current G0[0] with floor 1: if current G0[0] >1 write current G0[0]-1 to G0[0], else leave G0[0] unchanged; the received byte b3 is echoed only; copies G0[0] to 0x20000002, persists 0x390 (8B), applies, replies.",
     "STM32_APP_IMAGE (FUN_0800aaa4 panel case 0x09)",
     [
         ("0800b636", "cmp r2,#0x1", ""),
@@ -824,10 +845,10 @@ instr(
     ],
     ptr="0x0800b8a8 -> 0x20000002; 0x0800b8ac -> 0x200019d8",
 )
-decomp("CB-E04", "Decompiled panel case 9 confirms 'if (1 < bVar17) *DAT_0800b598 = bVar17 - 1;' i.e. the decrement floor is 1 relative to the received byte.", "STM32_APP_IMAGE (FUN_0800aaa4 case 9)", [("0800aaa4.c", "*DAT_0800b598 = bVar17 - 1;", 1)], supports=["CB-E03"])
+decomp("CB-E04", "Decompiled panel case 9 confirms 'if (1 < bVar17) *DAT_0800b598 = bVar17 - 1;' where bVar17 is the current G0[0] (loaded at 0x0800b1be from 0x200019d8), not the received byte; floor is 1 on current G0[0] and the received byte at frame+3 is echoed only.", "STM32_APP_IMAGE (FUN_0800aaa4 case 9)", [("0800aaa4.c", "*DAT_0800b598 = bVar17 - 1;", 1)], supports=["CB-E03"])
 instr(
     "CB-E05",
-    "Panel case 0x0A increments with ceiling 3: if received byte <3 write byte+1 to G0[0], else leave unchanged; copies to 0x20000002, persists 0x390 (8B), applies, replies.",
+    "Panel case 0x0A increments current G0[0] with ceiling 3: if current G0[0] <3 write current G0[0]+1 to G0[0], else leave unchanged; received byte b3 is echoed only; copies to 0x20000002, persists 0x390 (8B), applies, replies.",
     "STM32_APP_IMAGE (FUN_0800aaa4 panel case 0x0A)",
     [
         ("0800b6aa", "cmp r2,#0x3", ""),
@@ -848,7 +869,7 @@ instr(
     ],
     ptr="0x0800b8a8 -> 0x20000002; 0x0800b8ac -> 0x200019d8",
 )
-decomp("CB-E06", "Decompiled panel case 10 confirms 'if (bVar17 < 3) *DAT_0800b598 = bVar17 + 1;' i.e. the increment ceiling is 3 relative to the received byte.", "STM32_APP_IMAGE (FUN_0800aaa4 case 10)", [("0800aaa4.c", "*DAT_0800b598 = bVar17 + 1;", 1)], supports=["CB-E05"])
+decomp("CB-E06", "Decompiled panel case 10 confirms 'if (bVar17 < 3) *DAT_0800b598 = bVar17 + 1;' where bVar17 is the current G0[0] (loaded at 0x0800b1be from 0x200019d8), not the received byte; ceiling is 3 on current G0[0] and the received byte at frame+3 is echoed only.", "STM32_APP_IMAGE (FUN_0800aaa4 case 10)", [("0800aaa4.c", "*DAT_0800b598 = bVar17 + 1;", 1)], supports=["CB-E05"])
 instr(
     "CB-E07",
     "Panel case 0x23 writes handler byte r0 to G0[3], saves current G1[6], overwrites G1[6] with r6, sends 9/0/1, persists G0 8 B @0x390, sends 9/0/0, sets resend triplet from (r11, r6, r7), replies 0x55.",
@@ -1277,15 +1298,15 @@ instr(
         ("0800a7a0", "bl 0x080087fc", "080087fc:UNCONDITIONAL_CALL"),
     ],
 )
-blob("CB-G10", "RAM-initialised module string field @0x20000188: 'BLE=SPP=' + 5 NUL, then 0x20000195 = '\\r\\n+SPPDATA=\\r\\n+GATTDATA=Custom\\0'. These strings are initialised in RAM (not in flash code references); no AT command literal in the image equals them.", "STM32_APP_IMAGE + RAM_INIT", [
+blob("CB-G10", "AUXILIARY_OBSERVATION (non-rubric, outside §1 pin set; NOT VERIFIED_STATIC): RAM-initialised module string field @0x20000188: 'BLE=SPP=' + 5 NUL, then 0x20000195 = '\\r\\n+SPPDATA=\\r\\n+GATTDATA=Custom\\0'. Observable only in auxiliary app_init_ram.bin; no AT command literal in the image equals them.", "stm32_auxiliary_ram_init (non-rubric)", [
     (0x20000188, b"BLE=SPP=" + b"\x00" * 5, False, "ram"),
     (0x20000195, b"\r\n+SPPDATA=\r\n+GATTDATA=Custom\x00", False, "ram"),
-])
-blob("CB-G11", "RAM-initialised device/preset name block @0x2000023e: 'RD8888' + 8 NUL; @0x2000024c 16-byte field '   Car Audio    '; @0x20000261 16-byte field ' DSP Processer  '.", "STM32_APP_IMAGE + RAM_INIT", [
+], label="AUXILIARY_OBSERVATION")
+blob("CB-G11", "AUXILIARY_OBSERVATION (non-rubric, outside §1 pin set; NOT VERIFIED_STATIC): RAM-initialised device/preset name block @0x2000023e: 'RD8888' + 8 NUL; @0x2000024c 16-byte field '   Car Audio    '; @0x20000261 16-byte field ' DSP Processer  '.", "stm32_auxiliary_ram_init (non-rubric)", [
     (0x2000023E, b"RD8888" + b"\x00" * 8, False, "ram"),
     (0x2000024C, b"   Car Audio    ", False, "ram"),
     (0x20000261, b" DSP Processer  ", False, "ram"),
-])
+], label="AUXILIARY_OBSERVATION")
 instr(
     "CB-G12",
     "USART3 output path: FUN_08005750 sends via FUN_08009a90 (USART3) in 0x30-byte chunks with 0x6e (110) delay constants; FUN_0800982c dispatches tag 6 replies to 0x08005750 and tags 3/4/5 to 0x080057f0 (wrapper around the tag-3/4 frame builder FUN_080058c4 reading 0x20000188/0x2000018c).",
@@ -1582,7 +1603,7 @@ instr(
 
 # ================================================================ U: explicit UNKNOWN records
 unknown("CB-U01", "The mapping of G0[0] byte values to physical input sources (e.g. whether 0x02 means Bluetooth, 0x04 RCA/off) is UNKNOWN. Only the stored values are verified; the source-label API in Core SDK stays 'UNKNOWN' until controlled hardware validation.", "STM32_APP_IMAGE (G0[0])", "code paths reading/writing G0[0] (CB-B03, CB-B11, CB-C01..C05, CB-E01..E09)", "No string, table, or code path resolves G0[0] values to source names in the image; bench correlation is not a mechanism.")
-unknown("CB-U02", "The meaning of the two bits in G0[2] (bit0 set after restore, bit1 set/cleared from (status & 0x30) in the USART2 ISR) is UNKNOWN beyond those write mechanics.", "STM32_APP_IMAGE (G0[2])", "writers CB-B13 plus USART2 ISR CB-E15", "No consumer of G0[2] bits is named or resolved in the image; semantic labeling would require DSP/module evidence.")
+unknown("CB-U02", "The meaning of the two bits in G0[2] (bit0 set after restore, bit1 set/cleared from (status & 0x30) in the USART2 ISR) is UNKNOWN beyond those write/forward mechanics: the exact-byte closure is 6 rows, alias-aware writers total 5 incl. A1/09/02 0x0800a58e, and the byte is forwarded on USART2 group-9 (0x080099a0, p3=0) and in an A2 reply on USART1 (0x0800858c); no in-image decision consumer uses bit1.", "STM32_APP_IMAGE (G0[2])", "writers CB-B13 (alias-aware) plus USART2 ISR CB-E15; readers CB-B13/CB-E16; no decision branch consumes bit1", "No in-image decision consumer of G0[2] bits is named or resolved; the byte is forwarded only. Semantic labeling would require DSP/module evidence.")
 unknown("CB-U03", "Semantics of G1[2], G1[3], G1[4], G1[5], G1[6] (beyond the verified serializer gate) and of the 8 G2 bytes are UNKNOWN.", "STM32_APP_IMAGE (G1/G2)", "verified writers CB-B05, CB-B07, CB-E10, CB-E11", "Only reset defaults, write paths and the G1[6] serializer gate are evidenced; no field-name table exists in the image.")
 unknown("CB-U04", "The identity of the external Bluetooth/audio module (ATS2825 or other) is UNKNOWN from this image: no 'ATS2825' or 'Bluetooth' literal exists in flash_64k.bin or app_init_ram.bin (CB-G16, CB-G17).", "STM32_APP_IMAGE + RAM_INIT", "byte-level string search over both pinned artifacts", "Absence from the MCU image does not exclude an external device; module identity requires inspecting the external device.")
 unknown("CB-U05", "Whether the AT-command driver on USART1 (FUN_080087fc, strings AT+FASSID/AT+ENTM/AT+RELD/AT+FTCPTO=300/AT+FMAXSK=1) talks to a Bluetooth module, and any module feature/status query, is UNKNOWN: the module endpoint is not identified in the image.", "STM32_APP_IMAGE (USART1 AT path)", "AT strings and 3 call sites CB-G01..G09", "AT commands on an unlabelled UART do not establish the peer device type or capabilities.")
@@ -1594,8 +1615,8 @@ unknown("CB-U10", "Which runtime flag (if any) represents 'Bluetooth playback ac
 
 # ================================================================ I: INFERRED records
 inferred("CB-I01", "The PB8 hardware line is an override input that forces the stored mode to 2 and, after PB8 goes low for >500 main-loop passes, restores the pre-override mode (saved in 0x20000003) and re-applies it. It is the only verified hardware-driven G0[0] override path and it does not persist to EEPROM.", "STM32_APP_IMAGE (main loop)", ["CB-H01", "CB-H02", "CB-H03", "CB-H04", "CB-H05", "CB-D03"], "PB8 is an external switch/GPIO level whose 'high' means an external override request; mode 2 is the corresponding forced mode.", "Scope/logic analyzer shows PB8 never driven by an external source at runtime, or driving PB8 high with a different resulting mode/route on USART2.", "medium")
-inferred("CB-I02", "The panel/local-key writers of G0[0] (toggle 1<->3; panel case 0x02 arbitrary byte; 0x09/0x0A clamp within 1..3) are a candidate manual source-selection menu surface operated from the front panel, distinct from the PB8 hardware override and the A1/09/02 host command.", "STM32_APP_IMAGE (panel + local key + A1/09/02)", ["CB-C01", "CB-C05", "CB-C08", "CB-E01", "CB-E03", "CB-E05", "CB-E08", "CB-E09"], "Panel sub-commands 0x02/0x09/0x0A are user-facing input-source/mode selection entries and the local key event toggles between two user modes.", "Any panel sub-command path shows no user-triggerable input (menu text/UI code absent from MCU) or a capture shows no observable route change when G0[0] changes.", "medium")
-inferred("CB-I03", "Incoming protocol frames from an external module on USART3 (collector tag 6) do not directly actuate G0, PB9 or USART2 in this image: the only verified consumer of the channel-6 flag 0x20000166 sets a latch and calls the empty stub FUN_08005bf0, then clears counters. Any act on such frames must occur elsewhere (other tags, USART2 peer logic, or the external devices themselves).", "STM32_APP_IMAGE (USART3 RX path + main loop)", ["CB-H06", "CB-H07", "CB-H08", "CB-H09", "CB-H10", "CB-G14", "CB-G15"], "The collector tag-6 path is the only receiver mapping for USART3 frames and the main-loop consumer is the only reader of its completion flag in app code; bootloader references are outside app execution.", "A runtime capture or additional static path shows a USART3 RX frame changing G0/G1/G2, PB9 or USART2 payload within the app image.", "medium")
+inferred("CB-I02", "The panel/local-key writers of G0[0] (toggle 1<->3; panel case 0x02 writes b3 straight to G0[0]; 0x09/0x0A adjust the current G0[0] within 1..3) are a candidate manual source-selection menu surface operated from the front panel, distinct from the PB8 hardware override and the A1/09/02 host command.", "STM32_APP_IMAGE (panel + local key + A1/09/02)", ["CB-C01", "CB-C05", "CB-C08", "CB-E01", "CB-E03", "CB-E05", "CB-E08", "CB-E09"], "Panel sub-commands 0x02/0x09/0x0A are user-facing input-source/mode selection entries and the local key event toggles between two user modes.", "Any panel sub-command path shows no user-triggerable input or no source-selection label mapping exists in the image, or a capture shows no observable route change when G0[0] changes.", "medium")
+inferred("CB-I03", "Superseded correction (report §3 A1; CA-19 adopted): incoming protocol frames from an external module on USART3 (collector tag 6) are NOT blocked from actuating G0/PB9/USART2. Both collector frame forms are channel-independent: a tag-6 55/DD A1/02 frame reaches 0x0800b24c (G0[0]) -> EEPROM 0x390 -> FUN_0800a0c0, and a tag-6 77/EE A1/09/02 frame reaches 0x0800a58e (G0[0..7]) -> EEPROM 0x390 -> FUN_0800a0c0. The channel-6 lock consumer at 0x0800c268 calls empty FUN_08005bf0 directly at 0x0800c298; FUN_08006f8c is the separate latch-clear / 4000-pass path (empty stubs only).", "STM32_APP_IMAGE (USART3 RX path + command handlers)", ["CB-C02", "CB-B11", "CB-D09", "CB-H06", "CB-H07", "CB-H08", "CB-H09", "CB-H10", "CB-G14", "CB-G15"], "Collector tag 6 feeds the same 7-byte and 77/EE frame handlers as tags 0/2, and neither handler tests the channel tag 0x20000170; the external module firmware/wiring is not in the pinned set.", "Logic capture on PB11/USART3 during BT playback/pause shows no 55 55 55 DD A1 02 (or 77/EE A1) frame despite G0[0]/PB9 changing; or a handler proves to gate on 0x20000170.", "medium")
 inferred("CB-I04", "The AT-command-driven peer on USART1 (AT+FASSID=, AT+FASSID, AT+ENTM, AT+RELD, AT+FTCPTO=300, AT+FMAXSK=1) is a plausible Bluetooth-class external module reached through a name-query (A1/09/41 passes 'DSP Audio'; A1/09/42/A2/09/42 pass buffers), but its exact device class is not verified.", "STM32_APP_IMAGE (USART1 AT path)", ["CB-G01", "CB-G02", "CB-G06", "CB-G07", "CB-G08", "CB-G09"], "The AT string set is characteristic of a wireless/Bluetooth module and the flow waits for '+ok=' replies.", "The USART1 peer is identified as a non-Bluetooth device (e.g. DSP-only AT parser), or AT commands are never accepted by the peer in a controlled capture.", "low")
 inferred("CB-I05", "G0/G1/G2 are persisted as one contiguous 8+8+8-byte block at EEPROM offsets 0x390-0x3a7 with validity markers 0xBA/0xBB/0xBC at EEPROM 1..3; the restore routine regenerates defaults for all three when the markers are absent and always reads the 24-byte block back after writing it.", "STM32_APP_IMAGE (EEPROM layout)", ["CB-B02", "CB-B08", "CB-B09", "CB-B10", "CB-B13", "CB-B14"], "EEPROM 0x390..0x3a7 is the single storage record for the three 8-byte settings groups; the marker bytes at 1..3 gate default generation for the whole record set.", "A fresh EEPROM dump shows 0x390..0x3a7 holding values not matching the restore/readback contract (e.g. a 15-byte record as in the disputed capture), or marker bytes 0xBA/0xBB/0xBC present while defaults are regenerated anyway.", "medium")
 
@@ -1629,8 +1650,15 @@ for r in RECORDS:
     elif lab == "UNKNOWN":
         if not r.get("search_scope") or not r.get("unknown_note"):
             errors.append(f"{rid}: UNKNOWN missing search_scope/unknown_note")
+    elif lab == "AUXILIARY_OBSERVATION":
+        if not str(r.get("scope", "")).startswith("stm32_auxiliary_ram_init"):
+            errors.append(f"{rid}: AUXILIARY_OBSERVATION scope must start with stm32_auxiliary_ram_init")
+        if not r.get("listing_ref"):
+            errors.append(f"{rid}: AUXILIARY_OBSERVATION missing listing_ref")
+        if not r.get("grep_command"):
+            errors.append(f"{rid}: AUXILIARY_OBSERVATION missing grep_command")
 
-counts = {k: sum(1 for r in RECORDS if r["label"] == k) for k in ("VERIFIED_STATIC", "INFERRED", "UNKNOWN")}
+counts = {k: sum(1 for r in RECORDS if r["label"] == k) for k in ("VERIFIED_STATIC", "INFERRED", "UNKNOWN", "AUXILIARY_OBSERVATION")}
 
 # ---------------------------------------------------------------- outputs
 def emit_jsonl() -> None:
@@ -1686,7 +1714,8 @@ def main() -> int:
     print(
         f"OK: {len(RECORDS)} Catalogue B records verified against pinned static evidence "
         f"(VERIFIED_STATIC={counts['VERIFIED_STATIC']}, INFERRED={counts['INFERRED']}, "
-        f"UNKNOWN={counts['UNKNOWN']}); {checked} raw checks"
+        f"UNKNOWN={counts['UNKNOWN']}, AUXILIARY_OBSERVATION={counts['AUXILIARY_OBSERVATION']}); "
+        f"{checked} raw checks"
     )
     return 0
 

@@ -8,16 +8,19 @@ performed, and no blind command fuzzing was done.**
   final, commit `6c4da12`), including its locus exclusion criteria and the
   two-axis separation (output routing vs input-source selection/arbitration).
 - Machine-readable output: `python-zac009/docs/bt-autoswitch-catalogue-b.jsonl`
-  (119 records: 101 `VERIFIED_STATIC`, 5 `INFERRED`, 13 `UNKNOWN`).
-- Re-verifier: `python-zac009/tools/verify_bt_catalogue_b.py` (704 raw checks,
+  (119 records: 99 `VERIFIED_STATIC`, 5 `INFERRED`, 13 `UNKNOWN`,
+  2 `AUXILIARY_OBSERVATION`).
+- Re-verifier: `python-zac009/tools/verify_bt_catalogue_b.py` (723 raw checks,
   exit 0 on success; see below).
 - Scope split: this catalogue is **Catalogue B** (runtime state and output
   side). Peer-facing protocol / ISR / timer mechanics on the "input" side are
   Catalogue A's scope; this file cites only what it re-derives itself.
 
-Evidence classes used below are exactly the rubric's three:
-`VERIFIED_STATIC`, `INFERRED`, `UNKNOWN`. Bench observations are
-`BENCH_REPORTED` (input phenomenon only, never used here as mechanism proof).
+Evidence classes used below are the rubric's three (`VERIFIED_STATIC`,
+`INFERRED`, `UNKNOWN`) plus the non-rubric `AUXILIARY_OBSERVATION` label for
+records derived only from `app_init_ram.bin` (outside the rubric §1 pin table;
+not `VERIFIED_STATIC`). Bench observations are `BENCH_REPORTED` (input
+phenomenon only, never used here as mechanism proof).
 Each record id is written as `[CB-…]` and every one appears verbatim in the
 JSONL; the synthesis report can cite record ids directly.
 
@@ -35,9 +38,9 @@ python3 python-zac009/tools/verify_bt_rubric_anchors.py
 ```
 
 Expected output: `OK: 119 Catalogue B records verified against pinned static
-evidence (VERIFIED_STATIC=101, INFERRED=5, UNKNOWN=13); … raw checks`, then the
-rubric anchor check's `OK: 62 anchor checks verified against pinned static
-evidence`.
+evidence (VERIFIED_STATIC=99, INFERRED=5, UNKNOWN=13, AUXILIARY_OBSERVATION=2);
+… raw checks`, then the rubric anchor check's `OK: 62 anchor checks verified
+against pinned static evidence`.
 
 ## 1. Pinned inputs
 
@@ -47,7 +50,7 @@ evidence`.
 | [CB-P02] | `verified-run/evidence/listing.tsv` (15,705 data rows) | SHA-256 `1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819` |
 | [CB-P03] | `verified-run/evidence/ghidra_functions.csv` | SHA-256 `3745a371947b1cc2b48bef0a1857261e60a16172df11ba3902f7b1a425c23297` |
 | [CB-P04] | `verified-run/evidence/decompiled/*.c` (341 files) | manifest SHA-256 `2b7c9395514b985e01d9f550d3324cb68cac7220f2afa76b8affe7a7d0845118` |
-| [CB-P05] | `verified-run/evidence/app_init_ram.bin` (RAM init snapshot) | SHA-256 pinned by this catalogue (`1c133769…`); not in the rubric pin table, needed only for the RAM string/byte records |
+| [CB-P05] | `verified-run/evidence/app_init_ram.bin` (RAM init snapshot; auxiliary, non-rubric) | SHA-256 pinned by this catalogue (`1c133769…`); not in the rubric pin table; used only for the two `AUXILIARY_OBSERVATION` RAM string/byte records [CB-G10] [CB-G11] |
 
 Any non-authoritative duplicate listing under `report/evidence*/` is ignored
 per rubric §pinned inputs.
@@ -79,11 +82,13 @@ Verified write/readback contract of `FUN_08006bc4` (factory restore):
 Complete listing closures for the key writer tokens:
 
 - writers of G0[0] (`200019d8:WRITE`, 9 sites) [CB-B11];
-- writers of G0[3] (2 sites) [CB-B12];
-- writers of G0[2] (4 sites: two restore branches + two USART2-ISR writes)
-  [CB-B13];
-- writers of G1[6] (8 sites) [CB-B14];
-- writers of G2[0] (2 sites: restore + A1/09/06) [CB-B15].
+- writers of G0[3] (2 token sites + indexed A1/09/02 `0x0800a58e`, 3 byte-level) [CB-B12];
+- writers of G0[2] (4 token sites: two restore branches + two USART2-ISR writes;
+  alias-aware closure **5** sites adds A1/09/02 indexed 8-byte store
+  `0x0800a58e` writing G0[0..7]) [CB-B13];
+- writers of G1[6] (8 token sites; alias-aware closure **9** sites adds
+  A1/09/05 indexed 8-byte copy `0x0800a642` into G1[0..7], index 6) [CB-B14];
+- writers of G2[0] (2 sites: restore + A1/09/06, alias-aware unchanged) [CB-B15].
 
 ### 2.1 I²C path correction (important pitfall)
 
@@ -145,21 +150,22 @@ the serializer [CB-E16]. Do not read G1[6] as a source name.
 
 | Case | Verified behaviour | Records |
 |---|---|---|
-| Panel 0x02 | Writes received byte `bVar16` verbatim into G0[0] **and** shadow `0x20000002` (no clamp), persists `0x390` 8 B, calls `FUN_0800a0c0`, replies `0x55` | [CB-E01] [CB-E02] |
-| Panel 0x09 | `if byte > 1: G0[0] = byte - 1` (decrement floor 1), copy to `0x20000002`, persist, apply, reply | [CB-E03] [CB-E04] |
-| Panel 0x0A | `if byte < 3: G0[0] = byte + 1` (increment ceiling 3), copy to `0x20000002`, persist, apply, reply | [CB-E05] [CB-E06] |
+| Panel 0x02 | Writes received byte `bVar16` / `b3` verbatim into G0[0] **and** shadow `0x20000002` (no clamp, no bound), persists `0x390` 8 B, calls `FUN_0800a0c0`, replies; `b2` is echoed only and never stored | [CB-E01] [CB-E02] |
+| Panel 0x09 | `if current G0[0] > 1: G0[0] = current G0[0] - 1` (floor 1 on current G0[0], loaded from `0x200019d8`), copy to `0x20000002`, persist, apply, reply; received byte echoed only | [CB-E03] [CB-E04] |
+| Panel 0x0A | `if current G0[0] < 3: G0[0] = current G0[0] + 1` (ceiling 3 on current G0[0], loaded from `0x200019d8`), copy to `0x20000002`, persist, apply, reply; received byte echoed only | [CB-E05] [CB-E06] |
 | Panel 0x23 | Writes byte to G0[3], saves G1[6], forces G1[6]=r6, sends `9/0/1`, persists G0 @`0x390`, sends `9/0/0`, sets resend triplet (r11,r6,r7), replies `0x55` | [CB-E07] |
 | Local key | If G0[0]==1 → write 3, else write 1 (decompiled: `\x03` / `\x01` toggle), persist `0x390`, apply, save into `0x20000003` | [CB-E08] [CB-E09] |
 
-Notice the panel 0x09/0x0A bounds are relative to the **received byte** (the
-host/panel supplies the candidate value), not a fixed clamp on G0[0]; panel 0x02
-and A1/09/02 have no bound at all.
+**Correction (review t_95c9da2b B1/minor 7; report §3):** panel 0x09/0x0A bounds
+are applied to the **current `G0[0]`** value loaded from `0x200019d8`
+(`0x0800b1be`), not to the received byte; the received byte (`frame+3`) is
+echoed only. Panel 0x02 and A1/09/02 have no bound at all.
 
 ### 5.2 A1/09/05 (G1) and A1/09/06 (G2)
 
 | Command | Verified behaviour | Records |
 |---|---|---|
-| A1/09/05 | Copies 8 payload bytes into G1[0..7] verbatim (loop only bound `#8`), sends USART2 `9/r1`, persists 8 B at EEPROM `0x398`, sets triplet `(9, r5, r9)` | [CB-E10] [CB-E13] [CB-E14] |
+| A1/09/05 | Copies 8 payload bytes into G1[0..7] verbatim (loop only bound `#8`; indexed store `0x0800a642` = alias writer of G1[6]), sends USART2 `9/r1`, persists 8 B at EEPROM `0x398`, sets triplet `(9, r5, r9)` | [CB-E10] [CB-E13] [CB-E14] |
 | A1/09/06 | Copies 8 payload bytes into G2[0..7], delay 5, sends `9/0/2`, persists 8 B at EEPROM `0x3a0`; **no** triplet write in this block | [CB-E11] [CB-E12] |
 
 No clamp/scale/validation exists on either payload; the G1 dB law measured on
@@ -171,7 +177,11 @@ absence of validation, not the law).
 - `FUN_08009c30` tests `(r0 & 0x30)` and sets bit1 (`orr r1,r1,#2` →
   `strb r1,[r0,#2]`) or clears bit1 (`bic` → `strb`) of G0[2] at `0x200019da`
   [CB-E15]. So G0[2] is a flags byte, not a fixed `0x03`: bit0 is set by
-  restore [CB-B01]; bit1 tracks that ISR condition.
+  restore [CB-B01]; bit1 tracks that ISR condition. Alias-aware writers add
+  A1/09/02 `0x0800a58e` (5 byte-level sites); readers include the A2 reply copy
+  `0x0800858c` and group-9 serializer indexed read `0x080099a0`; no in-image
+  decision consumer of bit1 exists, and the byte is forwarded on USART2 group-9
+  (`p3=0`) and in an A2 reply on USART1 [CB-B13].
 - Serializer group-9 rules for G0/G1: G1 record byte 0 is forced 0 when
   G1[6]==0 (index r5==0 only); when sending G0 (`p3==0`), G0[0] is copied to
   shadow `0x200001d7` [CB-E16].
@@ -258,12 +268,13 @@ What *is* verified on the MCU side:
   `0x0800a75a` (A1/09/41), `0x0800a7a0` (A1/09/42) [CB-G08]; A1/09/41 loads
   `r1=0x08008015` (`"DSP Audio"`), r2=1; A2/09/42 passes `r0=0`, `r1` a zero
   literal, r2=0 [CB-G09].
-- **RAM-initialised module strings**: `BLE=SPP=` + 5 NUL at `0x20000188`,
+- **RAM-initialised module strings** (`AUXILIARY_OBSERVATION`, non-rubric,
+  outside §1 pin set): `BLE=SPP=` + 5 NUL at `0x20000188`,
   `\r\n+SPPDATA=\r\n+GATTDATA=Custom\0` at `0x20000195` [CB-G10]; device/preset
   names `RD8888` (`0x2000023e`), `   Car Audio    ` (`0x2000024c`),
   ` DSP Processer  ` (`0x20000261`) [CB-G11]. These records assert the
-  **RAM-initial** bytes only; the labels on these strings are observations,
-  not verified function names.
+  **RAM-initial** bytes only (not `VERIFIED_STATIC`); the labels on these
+  strings are observations, not verified function names.
 - **USART3 output path**: `FUN_08005750` chunks output via USART3 TX
   (`FUN_08009a90`) in `0x30`-byte slices with `0x6e` (110) delay constants
   [CB-G12]; `FUN_080058c4` builds a 0x1c-byte frame from `BLE=`/`SPP=` name
@@ -340,8 +351,15 @@ base, `r9 = 0x200019d8` G0 base):
 - The channel-6 flag is written exactly twice in the listing: collector
   `0x08007e5c` (set) and main loop `0x0800c244` (timeout clear) [CB-H09]
   [CB-H10].
-- Consequence (INFERRED, [CB-I03]): incoming frames on USART3 do not directly
-  drive G0/PB9/USART2 in the app image.
+- Consequence (**CORRECTED — [CB-I03] superseded**, report §3 A1 / CA-19):
+  incoming frames on USART3 (collector tag 6) are **not** blocked from
+  actuating G0/PB9/USART2. Both collector frame forms are channel-independent:
+  a tag-6 `55/DD A1 02` frame reaches `0x0800b24c` (G0[0]) → EEPROM `0x390` →
+  `FUN_0800a0c0`, and a tag-6 `77/EE A1 09 02` frame reaches `0x0800a58e`
+  (G0[0..7]) → EEPROM `0x390` → `FUN_0800a0c0`. The channel-6 lock consumer
+  (`0x0800c268`) calls empty `FUN_08005bf0` directly at `0x0800c298`;
+  `FUN_08006f8c` is the separate latch-clear / 4000-pass path (empty stubs
+  only) [CB-H06] [CB-H07].
 
 ### 8.3 Timers
 
@@ -363,7 +381,7 @@ base, `r9 = 0x200019d8` G0 base):
 | ID | Unknown | Why it stays UNKNOWN |
 |---|---|---|
 | [CB-U01] | G0[0] byte values ↔ physical input sources (is `0x02` Bluetooth? is `0x04` RCA/off?) | no table/string resolves it; bench correlation is not mapping evidence. Note `0x02` is also the PB8-forced value [CB-H03] and an arbitrary host/panel value, so correlation with BT connection is not unique. |
-| [CB-U02] | Meaning of G0[2] bit0/bit1 beyond write mechanics | no consumer named/resolved |
+| [CB-U02] | Meaning of G0[2] bit0/bit1 beyond write/forward mechanics | no in-image decision consumer named/resolved; byte forwarded on USART2 group-9 and in an A2 reply |
 | [CB-U03] | Meaning of G1[2..6] (beyond gate) and G2 bytes | only defaults/write paths known |
 | [CB-U04] | External module identity (ATS2825?) | no literal in image; external device not inspected |
 | [CB-U05] | Whether USART1 AT peer is the BT module and what capabilities it has | AT strings exist; peer identity/feature query absent |
@@ -379,12 +397,18 @@ base, `r9 = 0x200019d8` G0 base):
   pre-override mode after >500 low loops, non-persistent. Supports:
   [CB-H01] [CB-H02] [CB-H03] [CB-H04] [CB-H05] [CB-D03]. Confidence: medium.
 - [CB-I02] **Panel/local-key/A1 G0[0] writers are a manual source-selection
-  menu surface candidate** (toggle 1↔3; arbitrary byte; ±1 relative bounds).
-  Supports: [CB-C01] [CB-C05] [CB-C08] [CB-E01] [CB-E03] [CB-E05] [CB-E08]
-  [CB-E09]. Confidence: medium.
-- [CB-I03] **USART3 tag-6 frames do not actuate G0/PB9/USART2 in this image**;
-  the only verified consumer calls an empty stub. Supports: [CB-H06] [CB-H07]
-  [CB-H08] [CB-H09] [CB-H10] [CB-G14] [CB-G15]. Confidence: medium.
+  menu surface candidate** (toggle 1↔3; panel 0x02 writes b3 straight to G0[0];
+  0x09/0x0A adjust the current G0[0] within 1..3). Supports: [CB-C01] [CB-C05]
+  [CB-C08] [CB-E01] [CB-E03] [CB-E05] [CB-E08] [CB-E09]. Confidence: medium.
+- [CB-I03] (**SUPERSEDED correction**, report §3 A1 / CA-19) Incoming frames on
+  USART3 (collector tag 6) are **not** blocked from actuating G0/PB9/USART2:
+  both collector frame forms are channel-independent, so a tag-6 `55/DD A1 02`
+  reaches `0x0800b24c` (G0[0]) → EEPROM `0x390` → `FUN_0800a0c0`, and a tag-6
+  `77/EE A1 09 02` reaches `0x0800a58e` (G0[0..7]) → EEPROM `0x390` →
+  `FUN_0800a0c0`. The channel-6 lock consumer calls empty `FUN_08005bf0`
+  directly; `FUN_08006f8c` is the latch-clear / 4000-pass path (empty stubs).
+  Supports: [CB-C02] [CB-B11] [CB-D09] [CB-H06] [CB-H07] [CB-H08] [CB-H09]
+  [CB-H10] [CB-G14] [CB-G15]. Confidence: medium.
 - [CB-I04] **USART1 AT peer is a plausible Bluetooth-class module** (config AT
   set, `+ok=` replies, name query "DSP Audio") but not verified as BT.
   Supports: [CB-G01] [CB-G02] [CB-G06] [CB-G07] [CB-G08] [CB-G09].
@@ -405,10 +429,10 @@ synthesis + independent review; Catalogue B does not settle it. What B adds:
    of mode storage/announcement and PB9.
 2. **STM32 has no verified BT stack, no verified playback state, and no
    verified 15–30 s wall-clock timer in this image** ([CB-G16] [CB-U04]
-   [CB-U06] [CB-U10]). The USART3 RX (tag 6) path from the external module side
-   is a dead-end stub in the app ([CB-H06] [CB-H07]), which weakens the
-   hypothesis that an external module's playback notification enters through
-   that collector path to trigger a source switch.
+   [CB-U06] [CB-U10]). The USART3 RX (tag 6) path is **not** a dead-end: the
+   channel-6 lock consumer only calls empty `FUN_08005bf0` directly, while the
+   collector is channel-independent so tag-6 frames reach the same A1 command
+   handlers as tags 0/2 ([CB-I03] superseded; report §3 A1 / CA-19).
 3. **The STM32 receives its external command traffic on three distinct links**:
    USB A1/A2 frames (A1/09/02, A1/09/05, A1/09/06, A1/09/41/42), panel UART1
    commands (FUN_0800aaa4 cases), and the USART2 peer protocol (`5A 5A 5A EE`
@@ -442,13 +466,17 @@ synthesis + independent review; Catalogue B does not settle it. What B adds:
 - G0/G1/G2 are 8+8+8 bytes at `0x390..0x3a7`; the 50-byte blob at `0x355` is
   not G2 [CB-B08].
 - G0[2] is a flags byte updated at runtime (bit0 restore, bit1 USART2 ISR
-  `status & 0x30`), not a fixed `0x03` [CB-B01] [CB-E15].
+  `status & 0x30`), not a fixed `0x03`; alias-aware writers incl. A1/09/02
+  `0x0800a58e`, and the byte is forwarded on USART2 group-9 / A2 reply, with no
+  in-image decision consumer [CB-B01] [CB-B13] [CB-E15].
 - G1[6] is a serialization gate (forces G1 byte0=0 on the peer link), not the
-  source selector [CB-D02] [CB-E16] [CB-B14].
+  source selector; alias-aware writers include A1/09/05 `0x0800a642`
+  [CB-D02] [CB-E16] [CB-B14].
 - `mode_apply`'s only verified mode-dependent hardware effect is PB9 = set only
   for mode 2 [CB-D03].
 - No clamp on A1/09/02 (or A1/09/05 / A1/09/06) writes; panel 0x09/0x0A bounds
-  are relative to the received byte [CB-C08] [CB-E03] [CB-E05].
+  apply to the **current G0[0]** (floor 1 / ceiling 3), not the received byte
+  [CB-C08] [CB-E03] [CB-E05].
 - "absent from flash" (no `ATS2825`/`Bluetooth`/`priority` strings) is not
   exclusion evidence for an external device [CB-G16] [CB-G17] [CB-G18]
   [CB-U04].

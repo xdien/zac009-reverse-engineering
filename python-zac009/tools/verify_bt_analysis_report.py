@@ -130,6 +130,75 @@ INSTR_ANCHORS = [
     # boot-only 3500-count handshake
     ("08008e88", None, ""),
     ("08008ea4", None, "2000002c:READ"),
+    # B1: indexed base+offset aliases for G0[2]/G0[1]/G1[6]
+    ("0800999c", "add.w r0,r10,r6, lsl #0x3", ""),
+    ("080099a0", "ldrb r7,[r0,r5]", "200019d8:DATA"),
+    ("080099c0", "bl 0x08009a4c", "08009a4c:UNCONDITIONAL_CALL"),
+    ("080099a6", "ldrb.w r0,[r10,#0xe]", "200019e6:READ"),
+    ("08008586", "movs r0,#0x0", ""),
+    ("0800858c", "ldrb r2,[r1,r0]", "200019d8:READ 200019d9:READ"),
+    ("0800858e", "strb r2,[r3,#0xe]", "200005a0:WRITE 200005a1:WRITE"),
+    ("0800a580", "ldrb.w r0,[r11,#0x1]", "200019d9:READ"),
+    ("0800a60c", "ldrb.w r1,[r11,#0x1]", "200019d9:READ"),
+    ("08006c44", "strb.w r8,[r5,#0x1]", "200019d9:WRITE"),
+    ("0800a642", "strb r1,[r2,#0x8]", "200019e0:WRITE 200019e1:WRITE"),
+    ("0800a680", "strb r1,[r2,#0x10]", "200019e8:WRITE 200019e9:WRITE"),
+    ("0800a0c8", "ldrb r4,[r5,#0xe]", "200019e6:READ"),
+    ("0800b2b8", "strh r0,[r5,#0x8]", "200019e0:WRITE"),
+    ("0800b4ea", "strh r1,[r5,#0x8]", "200019e0:WRITE"),
+    ("0800b574", "strh r1,[r5,#0x8]", "200019e0:WRITE"),
+    # B2: A1/02 operand b3 -> G0[0], b2 reply-only; A2/03 reply tail
+    ("0800b1c0", "ldrb r0,[r0,#0x3]", "200007d5:READ"),
+    ("0800b230", "eor r5,r0,#0xf9", ""),
+    ("0800b294", "ldrb r0,[r4,#0x2]", "200007d4:READ"),
+    ("0800afb4", "ldrb r0,[r6,#0x2]", "200007d4:READ"),
+    ("0800afc0", "ldrb r6,[r4,#0x8]", "200019e0:READ"),
+    ("0800afd6", "movs r0,#0x0", ""),
+    ("0800afdc", "movs r0,#0x0", ""),
+    ("0800afe2", "movs r0,#0x42", ""),
+    ("0800afec", "movs r0,#0x0", ""),
+    ("0800affc", "movs r0,#0xa5", ""),
+    # B4: 0xE100 baud argument -> BRR computation
+    ("08009b40", "mov.w r5,#0xe100", ""),
+    ("08009b44", "str r5,[sp,#0x4]", "Stack[-0x2c]:WRITE"),
+    ("08009de0", "ldr r0,[0x08009e58]", "08009e58:READ"),
+    ("08009dfa", "ldr r1,[r5,#0x0]", ""),
+    ("08009e50", "strh r0,[r4,#0x8]", ""),
+    # B5: EEPROM 0x390 writers, PB9 drive, lock consumer, stubs
+    ("08006c86", "mov.w r0,#0x390", ""),
+    ("08006c8a", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("080071b6", "mov.w r0,#0x390", ""),
+    ("080071ba", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("0800a59e", "mov.w r0,#0x390", ""),
+    ("0800a5fe", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("0800b256", "mov.w r0,#0x390", ""),
+    ("0800b25a", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("0800b648", "mov.w r0,#0x390", ""),
+    ("0800b64c", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("0800b6bc", "mov.w r0,#0x390", ""),
+    ("0800b6c0", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("0800b81a", "mov.w r0,#0x390", ""),
+    ("0800b81e", "bl 0x08006b48", "08006b48:UNCONDITIONAL_CALL"),
+    ("0800a0e2", "ldr r0,[0x0800a160]", "0800a160:READ 40010c00:PARAM"),
+    ("0800a0e4", "mov.w r1,#0x200", ""),
+    ("0800a0ec", "tbb [pc,r6]", ""),
+    ("0800a0f6", "bl 0x080066a4", "080066a4:UNCONDITIONAL_CALL"),
+    ("0800a0fc", "bl 0x080066a4", "080066a4:UNCONDITIONAL_CALL"),
+    ("0800a102", "bl 0x080066a8", "080066a8:UNCONDITIONAL_CALL"),
+    ("0800a108", "bl 0x080066a4", "080066a4:UNCONDITIONAL_CALL"),
+    ("0800a10e", "bl 0x080066a4", "080066a4:UNCONDITIONAL_CALL"),
+    ("0800a114", "bl 0x080066a4", "080066a4:UNCONDITIONAL_CALL"),
+    ("0800a11a", "bl 0x080066a4", "080066a4:UNCONDITIONAL_CALL"),
+    ("0800c268", "ldrb r0,[r0,#0x0]", "20000166:READ"),
+    ("0800c298", "bl 0x08005bf0", "08005bf0:UNCONDITIONAL_CALL"),
+    ("08006f92", "bl 0x0800734c", "0800734c:UNCONDITIONAL_CALL"),
+    ("08006f9c", "bl 0x0800734c", "0800734c:UNCONDITIONAL_CALL"),
+    ("08006ff2", "bl 0x08005bf0", "08005bf0:UNCONDITIONAL_CALL"),
+    ("08009618", "ldrb r0,[r0,#0xa]", "200019e2:READ"),
+    ("0800b7fe", "strb r0,[r5,#0x3]", "200019db:WRITE"),
+    ("0800b804", "strb r6,[r5,#0xe]", "200019e6:WRITE"),
+    ("0800b890", "strb r0,[r5,#0xe]", "200019e6:WRITE"),
+    ("0800b2b8", "strh r0,[r5,#0x8]", "200019e0:WRITE"),
 ]
 
 # (flash pointer word VA, expected little-endian u32)
@@ -148,9 +217,19 @@ LITERALS = [
     (0x08009828, 0x20000592),  # reply frame buffer
     (0x0800AB50, 0x2000015E),  # collector state (55/DD handler)
     (0x0800AB54, 0x200007D2),  # 7-byte frame buffer
+    (0x08009E58, 0x40013800),  # USART1 base (baud/BRR branch)
 ]
 
 # Complete listing closures: (token substring, expected row count, expected addr set)
+READER_SET = {
+    "08006406", "080071a4", "080071be", "080071c6", "0800725a",
+    "080081a6", "080081b6", "0800858c", "080085e0", "08008f2a",
+    "080099b4", "0800a2d0", "0800a2ee", "0800a324", "0800a35c",
+    "0800a57a", "0800a602", "0800a61c", "0800af58", "0800af5e",
+    "0800b1be", "0800b25e", "0800b640", "0800b650", "0800b692",
+    "0800b6b4", "0800b6c4", "0800b706", "0800c208", "0800c34c",
+    "0800c368",
+}
 CLOSURES = [
     ("200019d8:WRITE", 9, {
         "08006c3e", "080071aa", "080071b0", "0800a58e", "0800b24c",
@@ -162,8 +241,56 @@ CLOSURES = [
     ("08007d78:UNCONDITIONAL_CALL", 3, {"080061b6", "08009c24", "08009cf8"}),
     ("200019da", 6, {"08009c8a", "08009c90", "08009c94", "08009c9a",
                      "08006e90", "08006f6c"}),
+    ("200019da:WRITE", 4, {"08006e90", "08006f6c", "08009c90", "08009c9a"}),
     ("2000016f:WRITE", 2, {"08007dc0", "0800aab0"}),
+    ("200019d9:WRITE", 2, {"08006c44", "0800a58e"}),
+    ("200019db:WRITE", 2, {"08006c5e", "0800b7fe"}),
+    ("200019e6:WRITE", 8, {"08006c5c", "08006f5c", "080089f6", "08008a3e",
+                           "0800a0d0", "0800a134", "0800b804", "0800b890"}),
+    ("200019e0:WRITE", 5, {"08006c4a", "0800a642", "0800b2b8", "0800b4ea",
+                           "0800b574"}),
+    ("200019d8:READ", 31, READER_SET),
+    ("080098ec:UNCONDITIONAL_CALL", 31, {
+        "080081ba", "080084c4", "08008a00", "08008a10", "08008a24", "08008a46",
+        "08008e9a", "0800a0d8", "0800a12a", "0800a13c", "0800a2f4", "0800a32c",
+        "0800a430", "0800a46c", "0800a4b0", "0800a62a", "0800a652", "0800a696",
+        "0800a98a", "0800a9d4", "0800ab92", "0800ac90", "0800b2c0", "0800b350",
+        "0800b360", "0800b4f2", "0800b57c", "0800b80c", "0800b828", "0800b89e",
+        "0800c2ea"}),
+    ("080087fc:UNCONDITIONAL_CALL", 3, {"0800864e", "0800a75a", "0800a7a0"}),
+    ("08006f8c:UNCONDITIONAL_CALL", 3, {"08008f4e", "0800c278", "0800c31a"}),
 ]
+
+# Alias-aware byte-level writers (token hits plus base+offset / halfword aliases).
+# Each entry: byte address, expected complete writer set.
+BYTE_WRITERS = {
+    0x200019d8: {"08006c3e", "080071aa", "080071b0", "0800a58e", "0800b24c",
+                 "0800b63c", "0800b6b0", "0800c358", "0800c372"},
+    0x200019d9: {"08006c44", "0800a58e"},
+    0x200019da: {"08006e90", "08006f6c", "08009c90", "08009c9a", "0800a58e"},
+    0x200019db: {"08006c5e", "0800b7fe", "0800a58e"},
+    0x200019dc: {"0800a58e"},
+    0x200019dd: {"0800a58e"},
+    0x200019de: {"0800a58e"},
+    0x200019df: {"0800a58e"},
+    0x200019e0: {"08006c4a", "0800b2b8", "0800b4ea", "0800b574", "0800a642"},
+    0x200019e1: {"08006c4a", "0800b2b8", "0800b4ea", "0800b574", "0800a642"},
+    0x200019e2: {"08006c4e", "0800a642"},
+    0x200019e3: {"08006c50", "0800a642"},
+    0x200019e4: {"08006c54", "0800a642"},
+    0x200019e5: {"08006c5a", "0800a642"},
+    0x200019e6: {"08006c5c", "08006f5c", "080089f6", "08008a3e", "0800a0d0",
+                 "0800a134", "0800a642", "0800b804", "0800b890"},
+    0x200019e7: {"0800a642"},
+    0x200019e8: {"08006c64", "0800a680"},
+    0x200019e9: {"08006c68", "0800a680"},
+    0x200019ea: {"08006c6c", "0800a680"},
+    0x200019eb: {"08006c70", "0800a680"},
+    0x200019ec: {"08006c74", "0800a680"},
+    0x200019ed: {"08006c78", "0800a680"},
+    0x200019ee: {"08006c7a", "0800a680"},
+    0x200019ef: {"08006c7e", "0800a680"},
+}
 
 # Decompiled line anchors: (file, 1-based line, required substring)
 DECOMP_ANCHORS = [
@@ -185,6 +312,17 @@ CANDIDATES = [
     "55 55 55 DD A2 03 00 00 00 A1 A5",
 ]
 
+# Candidate-frame effect assertions (same row in report must state the effect).
+CANDIDATE_EFFECTS = {
+    "55 55 55 DD A1 02 00 02 00 A1 A5": ["G0[0] = 0x02", "0x0800b24c", "EEPROM `0x390`", "mode_apply(2)"],
+    "55 55 55 DD A1 02 00 04 00 A7 A5": ["G0[0] = 0x04", "mode_apply(4)"],
+    "55 55 55 DD A1 02 01 00 00 A2 A5": ["G0[0] = 0x00", "b3", "b2", "echoed only", "G0[1]` untouched", "mode_apply(0)"],
+    "55 55 55 DD A1 09 00 00 00 A8 A5": ["0x0800b63c", "mode_apply"],
+    "55 55 55 DD A1 0A 00 00 00 AB A5": ["0x0800b6b0", "mode_apply"],
+    "55 55 55 DD A2 02 00 00 00 A0 A5": ["0x0800af58", "reads `G0[0]`"],
+    "55 55 55 DD A2 03 00 00 00 A1 A5": ["0x0800afc0", "reads `G1[0]`", "00 00 42 00"],
+}
+
 # Contract strings the synthesis report must contain (rubric §7 / §10).
 REQUIRED_STRINGS = [
     "VERIFIED_STATIC", "INFERRED", "UNKNOWN", "BENCH_REPORTED",
@@ -196,15 +334,53 @@ REQUIRED_STRINGS = [
     "## 7. Proposed SAFE hardware verification procedure (UNEXECUTED)",
     "## 8. Open questions",
     "**STM32**", "**ATS2825 / external Bluetooth module**", "**DSP subsystem**",
-    "NOT EXCLUDED", "A2 (exclusion) **fails**",
-    "E1 — carrier absent", "E2 — no playback-state input",
-    "E3 — no hidden dispatch", "E4 — no downstream decode",
+    "NOT EXCLUDED", "A2 (digital-control-path exclusion)", "RULED IN (`INFERRED`, medium",
+    "E1 — Mechanism definition (rubric §7.2)",
+    "E2 — Surface enumeration (rubric §7.2)",
+    "E3 — Closure / contrary proof (rubric §7.2)",
+    "E4 — Residual statement (rubric §7.2)",
+    "S1 Output-surface closure (rubric §7.3)",
+    "S2 Input-surface closure (rubric §7.3)",
+    "S3 No playback→source edge (rubric §7.3)",
+    "S4 Citations (rubric §7.3)",
+    "S5 Wording (rubric §7.3)",
+    "RULED IN", "no autonomous",
+    "BT-playback→source-change path exists in the MLPH-EV1.03 STM32 image",
     "PB9", "PB8", "PB14", "PB15", "PB10", "PB11",
     "PA10", "PA9", "PA3", "PA2",
     "55 55 55 DD A1 02 00 02 00 A1 A5",
     "15–30 s",
     "No hardware", "UNEXECUTED",
     "CB-I03", "CA-19",
+    "57600", "BRR `0x04E2`", "BRR `0x0271`",
+    "AUXILIARY_OBSERVATION",
+    "No in-image decision/branch consumer",
+    "0x080099a0", "0x0800858c", "0x0800a642", "0x0800a58e",
+    "00 00 42 00",
+    "Set `G0[0] = 0x00` (b3 = 0x00; b2 = 0x01 echoed only, `G0[1]` untouched)",
+    "Set `G0[0] = 0x02`", "Set `G0[0] = 0x04`",
+    "0x0800a102", "0x080099a6", "0x0800c298",
+]
+
+# Regression strings that must NOT appear in the corrected report.
+NEGATIVE_STRINGS = [
+    "Set `G0[1] = 0x00`",
+    "no reader anywhere",
+    "no path to any output",
+    "from divisor `0xE100`",
+    "E1–E4 (rubric §7.3)",
+    "E1 — carrier absent",
+    "E2 — no playback-state input",
+    "E3 — no hidden dispatch",
+    "E4 — no downstream decode",
+    "only candidate that can both see playback state",
+    "the MCU has no UI/menu strings",
+    "A4 (ruling-out items): the image names no peer",
+    "no reader other than the USART2 ISR",
+    "G0[1]`: written by A1/09/02 and panel case 0x02",
+    "no consumer in the image",
+    "has no BT stack",
+    "E1–E4 exclusion (rubric §7.3)",
 ]
 
 HEX_FRAME = re.compile(r"(?<![\dA-Fa-f])((?:[0-9A-F]{2} ){10}[0-9A-F]{2})(?![\dA-Fa-f])")
@@ -287,6 +463,59 @@ def main() -> int:
                 f"closure {token!r}: {len(hits)} rows {sorted(got)}, "
                 f"expected {count} rows {sorted(addrs)}")
 
+    # 3b. alias-aware byte-level write closures (indexed / halfword aliases)
+    for byte_addr, expected in BYTE_WRITERS.items():
+        checked += 1
+        for addr in sorted(expected):
+            row = by_addr.get(addr)
+            if row is None:
+                errors.append(f"byte writer G0 block+{byte_addr-0x200019d8:#x} missing row 0x{addr}")
+            elif not row["instr"].startswith("str"):
+                errors.append(f"byte writer 0x{addr} instr {row['instr']!r} is not a store")
+    # every flash word pointing into the 24-byte G0/G1/G2 block
+    ptr_expected = {"08006420", "08006f74", "08007204", "08007334", "08008448",
+                    "080087ac", "08008a5c", "08008fd0", "08009650", "080099f8",
+                    "08009cd4", "0800a15c", "0800a5bc", "0800aa1c", "0800b188",
+                    "0800b598", "0800b8ac", "0800c3fc"}
+    ptr_got = set()
+    for off in range(0, len(flash) - 3, 4):
+        v = struct.unpack_from("<I", flash, off)[0]
+        if 0x200019d8 <= v <= 0x200019ef:
+            ptr_got.add(f"{FLASH_BASE + off:08x}")
+    checked += 1
+    if ptr_got != ptr_expected:
+        errors.append(f"G0 block pointer literals = {sorted(ptr_got)}, expected {sorted(ptr_expected)}")
+
+    # 3c. EEPROM 0x390 write closure: calls to FUN_08006b48 whose nearest r0 def is #0x390
+    def r0_def_before(i):
+        for q in reversed(rows[max(0, i - 500):i]):
+            if q["func"] != rows[i]["func"]:
+                break
+            if re.match(r"^(?:mov|movs|movw|ldr|ldrb|ldrh|add|adds|sub|subs|eor|eors|and|ands|orr|orrs|bic|bics|lsl|lsls|lsr|lsrs|uxth|uxtb|mvn|mvns|adr)[.\w]*\s+r0(?:\s*,|$)",
+                        q["instr"]):
+                return q["instr"]
+        return ""
+    eeprom_writers = set()
+    for i, r in enumerate(rows):
+        if r["instr"] == "bl 0x08006b48" and r0_def_before(i) in ("mov.w r0,#0x390", "movs r0,#0x390"):
+            eeprom_writers.add(r["addr"])
+    checked += 1
+    expected_eeprom = {"08006c8a", "080071ba", "0800a5fe", "0800b25a", "0800b64c",
+                       "0800b6c0", "0800b81e"}
+    if eeprom_writers != expected_eeprom:
+        errors.append(f"EEPROM 0x390 writers = {sorted(eeprom_writers)}, expected {sorted(expected_eeprom)}")
+
+    # 3d. PB9 set/reset closure: only #0x200 immediate and 7 tbb call sites in FUN_0800a0c0
+    mask_rows = [r["addr"] for r in rows if r["instr"] == "mov.w r1,#0x200"]
+    checked += 1
+    if mask_rows != ["0800a0e4"]:
+        errors.append(f"immediate #0x200 mask rows = {mask_rows}, expected ['0800a0e4']")
+    pb9_set = [r["addr"] for r in rows if r["instr"] == "bl 0x080066a8" and "0800a0c0" <= r["addr"] <= "0800a120"]
+    pb9_reset = [r["addr"] for r in rows if r["instr"] == "bl 0x080066a4" and "0800a0c0" <= r["addr"] <= "0800a120"]
+    checked += 1
+    if pb9_set != ["0800a102"] or pb9_reset != ["0800a0f6", "0800a0fc", "0800a108", "0800a10e", "0800a114", "0800a11a"]:
+        errors.append(f"PB9 set/reset sites = {pb9_set}/{pb9_reset}")
+
     # 4. flash pointer literals
     for va, expected in LITERALS:
         checked += 1
@@ -317,6 +546,25 @@ def main() -> int:
         elif b[9] != (b[4] ^ b[5] ^ b[6] ^ b[7] ^ b[8]):
             errors.append(f"candidate frame XOR invalid: {frame}")
 
+    # 6b. candidate effects: the report row for each frame must state its effect
+    report_lines = report.splitlines()
+    for frame, tokens in CANDIDATE_EFFECTS.items():
+        checked += 1
+        lines = [ln for ln in report_lines if frame in ln]
+        if not any(all(tok in ln for tok in tokens) for ln in lines):
+            errors.append(f"candidate frame {frame}: no report row states all effects {tokens}")
+
+    # 6c. A1/02: b3 -> G0[0] only; b2 (0x200007d4) is reply-only
+    slice_rows = [r for r in rows if "0800b1c0" <= r["addr"] <= "0800b250"]
+    g0_writes = [r["addr"] for r in slice_rows
+                 if r["instr"].startswith("str") and "200019d" in r["refs"]]
+    checked += 1
+    if g0_writes != ["0800b24c"]:
+        errors.append(f"A1/02 G0 writes in 0800b1c0..0800b250 = {g0_writes}, expected ['0800b24c']")
+    checked += 1
+    if "200007d4:READ" not in by_addr["0800b294"]["refs"]:
+        errors.append("0x0800b294 is not the b2 reply echo load")
+
     # 7. every literal 11-byte 55/DD frame in the report must be XOR-valid
     for m in HEX_FRAME.finditer(report):
         frame = m.group(1)
@@ -332,6 +580,12 @@ def main() -> int:
         if s not in report:
             errors.append(f"report missing required string: {s!r}")
 
+    # 8b. regression strings must be absent
+    for s in NEGATIVE_STRINGS:
+        checked += 1
+        if s in report:
+            errors.append(f"report contains forbidden regression string: {s!r}")
+
     # 9. no locus may be declared EXCLUDED without a criterion reference
     checked += 1
     for locus in ("**STM32**", "**ATS2825 / external Bluetooth module**", "**DSP subsystem**"):
@@ -346,8 +600,8 @@ def main() -> int:
 
     print(f"OK: {checked} synthesis-report checks verified against pinned static evidence")
     print(f"  report               bytes={len(report.encode())} sha256={sha256_bytes(report.encode())}")
-    print(f"  candidates           {len(CANDIDATES)} literal 55/DD frames XOR-valid")
-    print(f"  closures             {len(CLOSURES)} complete listing closures re-derived")
+    print(f"  candidates           {len(CANDIDATES)} literal 55/DD frames XOR-valid + effects checked")
+    print(f"  closures             {len(CLOSURES)} complete listing closures re-derived; {len(BYTE_WRITERS)} alias-aware byte stores; {len(LITERALS)} pointer literals")
     print(f"  anchors              {len(INSTR_ANCHORS)} instructions, {len(LITERALS)} literals, {len(DECOMP_ANCHORS)} decompiled lines")
     return 0
 
