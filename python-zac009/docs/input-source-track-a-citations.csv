@@ -1,0 +1,481 @@
+cite_id,claim_id,kind,source,locator,enclosing_function,expected,refs_or_note,label
+P-01,PROV,sha,verified-run/evidence/listing.tsv,sha256,,1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819,listing.tsv pin,VERIFIED_STATIC
+P-02,PROV,sha,verified-run/input/flash_64k.bin,sha256,,97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386,flash_64k.bin pin,VERIFIED_STATIC
+P-03,PROV,sha,verified-run/evidence/ghidra_functions.csv,sha256,,3745a371947b1cc2b48bef0a1857261e60a16172df11ba3902f7b1a425c23297,ghidra_functions.csv pin,VERIFIED_STATIC
+C-001,START,instr,verified-run/evidence/listing.tsv,line 5332; addr 080050f6,080050f4,bx r0,0800c1ec:COMPUTED_CALL,VERIFIED_STATIC
+C-002,START,instr,verified-run/evidence/listing.tsv,line 15492; addr 0800c1fe,0800c1ec,bl 0x08008cc4,08008cc4:UNCONDITIONAL_CALL,VERIFIED_STATIC
+C-003,START,instr,verified-run/evidence/listing.tsv,line 10823; addr 08008e78,08008cc4,bl 0x08006bc4,08006bc4:UNCONDITIONAL_CALL,VERIFIED_STATIC
+C-004,START,instr,verified-run/evidence/listing.tsv,line 15501; addr 0800c21c,0800c1ec,bl 0x080097a4,080097a4:UNCONDITIONAL_CALL 200001ba:PARAM 20000035:PARAM,VERIFIED_STATIC
+C-005,START,instr,verified-run/evidence/listing.tsv,line 15502; addr 0800c220,0800c1ec,bl 0x0800aaa4,0800aaa4:UNCONDITIONAL_CALL,VERIFIED_STATIC
+C-006,START,instr,verified-run/evidence/listing.tsv,line 15543; addr 0800c27c,0800c1ec,bl 0x08007090,08007090:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-01,RESTORE,instr,verified-run/evidence/listing.tsv,line 7680; addr 08006bd2,08006bc4,bl 0x08006a10,08006a10:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-02,RESTORE,instr,verified-run/evidence/listing.tsv,line 7688; addr 08006bee,08006bc4,"cmp r0,#0xba",,VERIFIED_STATIC
+R-03,RESTORE,instr,verified-run/evidence/listing.tsv,line 7689; addr 08006bf0,08006bc4,beq 0x08006cf0,08006cf0:CONDITIONAL_JUMP,VERIFIED_STATIC
+R-04,RESTORE,instr,verified-run/evidence/listing.tsv,line 7693; addr 08006bf8,08006bc4,bl 0x08006a10,08006a10:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-05,RESTORE,instr,verified-run/evidence/listing.tsv,line 7695; addr 08006c00,08006bc4,"cmp r0,#0xbb",,VERIFIED_STATIC
+R-06,RESTORE,instr,verified-run/evidence/listing.tsv,line 7700; addr 08006c0a,08006bc4,bl 0x08006a10,08006a10:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-07,RESTORE,instr,verified-run/evidence/listing.tsv,line 7702; addr 08006c12,08006bc4,"cmp r0,#0xbc",,VERIFIED_STATIC
+R-08,RESTORE,instr,verified-run/evidence/listing.tsv,line 7718; addr 08006c3c,08006bc4,"movs r0,#0x4",,VERIFIED_STATIC
+R-09,RESTORE,instr,verified-run/evidence/listing.tsv,line 7719; addr 08006c3e,08006bc4,"strb r0,[r5,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+R-10,RESTORE,instr,verified-run/evidence/listing.tsv,line 7721; addr 08006c44,08006bc4,"strb.w r8,[r5,#0x1]",200019d9:WRITE,VERIFIED_STATIC
+R-11,RESTORE,instr,verified-run/evidence/listing.tsv,line 7722; addr 08006c48,08006bc4,"movs r0,#0x3c",,VERIFIED_STATIC
+R-12,RESTORE,instr,verified-run/evidence/listing.tsv,line 7723; addr 08006c4a,08006bc4,"strh r0,[r5,#0x8]",200019e0:WRITE,VERIFIED_STATIC
+R-13,RESTORE,instr,verified-run/evidence/listing.tsv,line 7724; addr 08006c4c,08006bc4,"movs r4,#0x19",,VERIFIED_STATIC
+R-14,RESTORE,instr,verified-run/evidence/listing.tsv,line 7725; addr 08006c4e,08006bc4,"strb r4,[r5,#0xa]",200019e2:WRITE,VERIFIED_STATIC
+R-15,RESTORE,instr,verified-run/evidence/listing.tsv,line 7726; addr 08006c50,08006bc4,"strb.w r8,[r5,#0xb]",200019e3:WRITE,VERIFIED_STATIC
+R-16,RESTORE,instr,verified-run/evidence/listing.tsv,line 7727; addr 08006c54,08006bc4,"strb.w r8,[r5,#0xc]",200019e4:WRITE,VERIFIED_STATIC
+R-17,RESTORE,instr,verified-run/evidence/listing.tsv,line 7728; addr 08006c58,08006bc4,"movs r0,#0x32",,VERIFIED_STATIC
+R-18,RESTORE,instr,verified-run/evidence/listing.tsv,line 7729; addr 08006c5a,08006bc4,"strb r0,[r5,#0xd]",200019e5:WRITE,VERIFIED_STATIC
+R-19,RESTORE,instr,verified-run/evidence/listing.tsv,line 7730; addr 08006c5c,08006bc4,"strb r6,[r5,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+R-20,RESTORE,instr,verified-run/evidence/listing.tsv,line 7731; addr 08006c5e,08006bc4,"strb.w r8,[r5,#0x3]",200019db:WRITE,VERIFIED_STATIC
+R-21,RESTORE,instr,verified-run/evidence/listing.tsv,line 7732; addr 08006c62,08006bc4,"movs r0,#0x6",,VERIFIED_STATIC
+R-22,RESTORE,instr,verified-run/evidence/listing.tsv,line 7733; addr 08006c64,08006bc4,"strb r0,[r5,#0x10]",200019e8:WRITE,VERIFIED_STATIC
+R-23,RESTORE,instr,verified-run/evidence/listing.tsv,line 7743; addr 08006c78,08006bc4,"strb r0,[r5,#0x15]",200019ed:WRITE,VERIFIED_STATIC
+R-24,RESTORE,instr,verified-run/evidence/listing.tsv,line 7745; addr 08006c7e,08006bc4,"strb.w r8,[r5,#0x17]",200019ef:WRITE,VERIFIED_STATIC
+R-25,RESTORE,instr,verified-run/evidence/listing.tsv,line 7746; addr 08006c82,08006bc4,"movs r2,#0x18",,VERIFIED_STATIC
+R-26,RESTORE,instr,verified-run/evidence/listing.tsv,line 7747; addr 08006c84,08006bc4,"ldr r1,[0x08006f74]",08006f74:READ 200019d8:PARAM,VERIFIED_STATIC
+R-27,RESTORE,instr,verified-run/evidence/listing.tsv,line 7748; addr 08006c86,08006bc4,"mov.w r0,#0x390",,VERIFIED_STATIC
+R-28,RESTORE,instr,verified-run/evidence/listing.tsv,line 7749; addr 08006c8a,08006bc4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-29,RESTORE,instr,verified-run/evidence/listing.tsv,line 7868; addr 08006dcc,08006bc4,"ldr r1,[0x08006f78]",08006f78:READ,VERIFIED_STATIC
+R-30,RESTORE,instr,verified-run/evidence/listing.tsv,line 7870; addr 08006dd0,08006bc4,"adds r1,#0x40",0800c55c:PARAM,VERIFIED_STATIC
+R-31,RESTORE,instr,verified-run/evidence/listing.tsv,line 7871; addr 08006dd2,08006bc4,"movw r0,#0x355",,VERIFIED_STATIC
+R-32,RESTORE,instr,verified-run/evidence/listing.tsv,line 7872; addr 08006dd6,08006bc4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-33,RESTORE,instr,verified-run/evidence/listing.tsv,line 7873; addr 08006dda,08006bc4,"movs r0,#0xba",,VERIFIED_STATIC
+R-34,RESTORE,instr,verified-run/evidence/listing.tsv,line 7878; addr 08006de4,08006bc4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-35,RESTORE,instr,verified-run/evidence/listing.tsv,line 7885; addr 08006df6,08006bc4,"movs r0,#0xbc",,VERIFIED_STATIC
+R-36,RESTORE,instr,verified-run/evidence/listing.tsv,line 7890; addr 08006e00,08006bc4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-37,RESTORE,instr,verified-run/evidence/listing.tsv,line 7893; addr 08006e0a,08006bc4,"ldr r1,[0x08006f74]",08006f74:READ,VERIFIED_STATIC
+R-38,RESTORE,instr,verified-run/evidence/listing.tsv,line 7894; addr 08006e0c,08006bc4,"movs r2,#0x32",,VERIFIED_STATIC
+R-39,RESTORE,instr,verified-run/evidence/listing.tsv,line 7895; addr 08006e0e,08006bc4,"subs r1,#0x32",200019a6:PARAM,VERIFIED_STATIC
+R-40,RESTORE,instr,verified-run/evidence/listing.tsv,line 7896; addr 08006e10,08006bc4,"movw r0,#0x355",,VERIFIED_STATIC
+R-41,RESTORE,instr,verified-run/evidence/listing.tsv,line 7897; addr 08006e14,08006bc4,bl 0x08006a10,08006a10:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-42,RESTORE,instr,verified-run/evidence/listing.tsv,line 7930; addr 08006e76,08006bc4,"movs r2,#0x18",,VERIFIED_STATIC
+R-43,RESTORE,instr,verified-run/evidence/listing.tsv,line 7931; addr 08006e78,08006bc4,"ldr r1,[0x08006f74]",08006f74:READ 200019d8:PARAM,VERIFIED_STATIC
+R-44,RESTORE,instr,verified-run/evidence/listing.tsv,line 7932; addr 08006e7a,08006bc4,"mov.w r0,#0x390",,VERIFIED_STATIC
+R-45,RESTORE,instr,verified-run/evidence/listing.tsv,line 7933; addr 08006e7e,08006bc4,bl 0x08006a10,08006a10:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-46,RESTORE,instr,verified-run/evidence/listing.tsv,line 7935; addr 08006e86,08006bc4,"ldr r0,[0x08006f7c]",08006f7c:READ 40010800:PARAM,VERIFIED_STATIC
+R-47,RESTORE,instr,verified-run/evidence/listing.tsv,line 7936; addr 08006e88,08006bc4,bl 0x08006696,08006696:UNCONDITIONAL_CALL,VERIFIED_STATIC
+R-48,RESTORE,instr,verified-run/evidence/listing.tsv,line 7938; addr 08006e8e,08006bc4,beq 0x08006f6c,08006f6c:CONDITIONAL_JUMP,VERIFIED_STATIC
+R-49,RESTORE,instr,verified-run/evidence/listing.tsv,line 7939; addr 08006e90,08006bc4,"strb r6,[r5,#0x2]",200019da:WRITE,VERIFIED_STATIC
+R-50,RESTORE,instr,verified-run/evidence/listing.tsv,line 8026; addr 08006f6c,08006bc4,"strb r6,[r5,#0x2]",200019da:WRITE,VERIFIED_STATIC
+R-51,RESTORE,instr,verified-run/evidence/listing.tsv,line 8019; addr 08006f5c,08006bc4,"strb r6,[r5,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+D-R01,RESTORE,decomp,verified-run/evidence/decompiled/08006bc4.c,line 53,,"FUN_08006b48(0x390,DAT_08006f74,0x18);",factory/restore EEPROM 0x390 24 B write,VERIFIED_STATIC
+D-R02,RESTORE,decomp,verified-run/evidence/decompiled/08006bc4.c,line 92,,"FUN_08006b48(0x355,DAT_08006f78 + 0x40,0x32);",factory 50-byte blob template write,VERIFIED_STATIC
+D-R03,RESTORE,decomp,verified-run/evidence/decompiled/08006bc4.c,line 101,,"FUN_08006a10(0x355,DAT_08006f74 + -0x32,0x32);",restore 50-byte blob read,VERIFIED_STATIC
+D-R04,RESTORE,decomp,verified-run/evidence/decompiled/08006bc4.c,line 117,,"FUN_08006a10(0x390,DAT_08006f74,0x18);",restore 24-byte G0/G1/G2 read,VERIFIED_STATIC
+D-R05,RESTORE,decomp,verified-run/evidence/decompiled/08006bc4.c,line 120,,puVar2[2] = 1;,G0[2] bit0 = 1 (PA15 branch),VERIFIED_STATIC
+D-R06,RESTORE,decomp,verified-run/evidence/decompiled/08006bc4.c,line 146,,puVar2[0xe] = 1;,G1[6] = 1 after restore,VERIFIED_STATIC
+U-01,USB-DISP,instr,verified-run/evidence/listing.tsv,line 11651; addr 080097aa,080097a4,"ldrb r1,[r0,#0x4]",20000162:READ,VERIFIED_STATIC
+U-02,USB-DISP,instr,verified-run/evidence/listing.tsv,line 11686; addr 08009800,080097a4,"ldrb r4,[r5,#0x4]",200003f6:READ,VERIFIED_STATIC
+U-03,USB-DISP,instr,verified-run/evidence/listing.tsv,line 11688; addr 08009804,080097a4,beq 0x08009816,08009816:CONDITIONAL_JUMP,VERIFIED_STATIC
+U-04,USB-DISP,instr,verified-run/evidence/listing.tsv,line 11690; addr 08009808,080097a4,bne 0x08009812,08009812:CONDITIONAL_JUMP,VERIFIED_STATIC
+U-05,USB-DISP,instr,verified-run/evidence/listing.tsv,line 11693; addr 0800980e,080097a4,bl 0x0800802c,0800802c:UNCONDITIONAL_CALL,VERIFIED_STATIC
+U-06,USB-DISP,instr,verified-run/evidence/listing.tsv,line 11697; addr 0800981c,080097a4,bl 0x0800a1a0,0800a1a0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1-01,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12557; addr 0800a1ae,0800a1a0,"cmp r0,#0x6",,VERIFIED_STATIC
+A1-02,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12572; addr 0800a1da,0800a1a0,"cmp.w r12,#0x9",,VERIFIED_STATIC
+A1-03,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12573; addr 0800a1de,0800a1a0,bne 0x0800a252,0800a252:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1-04,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12591; addr 0800a204,0800a1a0,"cmp r6,#0x2",,VERIFIED_STATIC
+A1-05,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12592; addr 0800a206,0800a1a0,bne 0x0800a2de,0800a2de:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1-06,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12593; addr 0800a208,0800a1a0,b 0x0800a57a,0800a57a:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A1-07,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12869; addr 0800a4b8,0800a1a0,"cmp r6,#0x5",,VERIFIED_STATIC
+A1-08,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12870; addr 0800a4ba,0800a1a0,beq 0x0800a5a4,0800a5a4:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1-09,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12871; addr 0800a4bc,0800a1a0,"cmp r6,#0x6",,VERIFIED_STATIC
+A1-10,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12872; addr 0800a4be,0800a1a0,beq 0x0800a5a6,0800a5a6:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1-11,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12973; addr 0800a5a4,0800a1a0,b 0x0800a636,0800a636:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A1-12,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12974; addr 0800a5a6,0800a1a0,b 0x0800a674,0800a674:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A1-13,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12917; addr 0800a51a,0800a1a0,"cmp r6,#0x40",,VERIFIED_STATIC
+A1-14,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12918; addr 0800a51c,0800a1a0,beq 0x0800a5fc,0800a5fc:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1-15,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12983; addr 0800a5fc,0800a1a0,b 0x0800a95e,0800a95e:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A1-16,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12908; addr 0800a506,0800a1a0,"cmp r6,#0x36",,VERIFIED_STATIC
+A1-17,A1-DISP,instr,verified-run/evidence/listing.tsv,line 12910; addr 0800a50a,0800a1a0,b 0x0800a936,0800a936:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A1-18,A1-DISP,instr,verified-run/evidence/listing.tsv,line 13305; addr 0800a936,0800a1a0,"ldr r0,[0x0800aa84]",0800aa84:READ,VERIFIED_STATIC
+A1-19,A1-DISP,instr,verified-run/evidence/listing.tsv,line 13307; addr 0800a93a,0800a1a0,"str.w r9,[r0,#0x0]",20000018:WRITE,VERIFIED_STATIC
+A1-20,A1-DISP,instr,verified-run/evidence/listing.tsv,line 13317; addr 0800a95a,0800a1a0,bl 0x08007a58,08007a58:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G0-01,A1-0902,instr,verified-run/evidence/listing.tsv,line 12957; addr 0800a57a,0800a1a0,"ldrb.w r0,[r11,#0x0]",200019d8:READ,VERIFIED_STATIC
+A1G0-02,A1-0902,instr,verified-run/evidence/listing.tsv,line 12958; addr 0800a57e,0800a1a0,"strb r0,[r7,#0xb]",20000169:WRITE,VERIFIED_STATIC
+A1G0-03,A1-0902,instr,verified-run/evidence/listing.tsv,line 12959; addr 0800a580,0800a1a0,"ldrb.w r0,[r11,#0x1]",200019d9:READ,VERIFIED_STATIC
+A1G0-04,A1-0902,instr,verified-run/evidence/listing.tsv,line 12960; addr 0800a584,0800a1a0,"strb r0,[r7,#0xc]",2000016a:WRITE,VERIFIED_STATIC
+A1G0-05,A1-0902,instr,verified-run/evidence/listing.tsv,line 12964; addr 0800a58e,0800a1a0,"strb.w r1,[r11,r0,lsl #0x0]",200019d8:WRITE 200019d9:WRITE,VERIFIED_STATIC
+A1G0-06,A1-0902,instr,verified-run/evidence/listing.tsv,line 12967; addr 0800a596,0800a1a0,"cmp r0,#0x8",,VERIFIED_STATIC
+A1G0-07,A1-0902,instr,verified-run/evidence/listing.tsv,line 12969; addr 0800a59a,0800a1a0,"movs r2,#0x8",,VERIFIED_STATIC
+A1G0-08,A1-0902,instr,verified-run/evidence/listing.tsv,line 12970; addr 0800a59c,0800a1a0,"ldr r1,[0x0800a5bc]",0800a5bc:READ 200019d8:PARAM,VERIFIED_STATIC
+A1G0-09,A1-0902,instr,verified-run/evidence/listing.tsv,line 12971; addr 0800a59e,0800a1a0,"mov.w r0,#0x390",,VERIFIED_STATIC
+A1G0-10,A1-0902,instr,verified-run/evidence/listing.tsv,line 12972; addr 0800a5a2,0800a1a0,b 0x0800a5fe,0800a5fe:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A1G0-11,A1-0902,instr,verified-run/evidence/listing.tsv,line 12984; addr 0800a5fe,0800a1a0,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G0-12,A1-0902,instr,verified-run/evidence/listing.tsv,line 12985; addr 0800a602,0800a1a0,"ldrb.w r0,[r11,#0x0]",200019d8:READ,VERIFIED_STATIC
+A1G0-13,A1-0902,instr,verified-run/evidence/listing.tsv,line 12988; addr 0800a60a,0800a1a0,bne 0x0800a616,0800a616:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1G0-14,A1-0902,instr,verified-run/evidence/listing.tsv,line 12992; addr 0800a614,0800a1a0,beq 0x0800a624,0800a624:CONDITIONAL_JUMP,VERIFIED_STATIC
+A1G0-15,A1-0902,instr,verified-run/evidence/listing.tsv,line 12993; addr 0800a616,0800a1a0,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G0-16,A1-0902,instr,verified-run/evidence/listing.tsv,line 12996; addr 0800a620,0800a1a0,"strb r0,[r1,#0x0]",20000003:WRITE,VERIFIED_STATIC
+A1G0-17,A1-0902,instr,verified-run/evidence/listing.tsv,line 13001; addr 0800a62a,0800a1a0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G0-18,A1-0902,instr,verified-run/evidence/listing.tsv,line 12989; addr 0800a60c,0800a1a0,"ldrb.w r1,[r11,#0x1]",200019d9:READ,VERIFIED_STATIC
+A1G1-01,A1-0905,instr,verified-run/evidence/listing.tsv,line 13009; addr 0800a642,0800a1a0,"strb r1,[r2,#0x8]",200019e0:WRITE 200019e1:WRITE,VERIFIED_STATIC
+A1G1-02,A1-0905,instr,verified-run/evidence/listing.tsv,line 13012; addr 0800a648,0800a1a0,"cmp r0,#0x8",,VERIFIED_STATIC
+A1G1-03,A1-0905,instr,verified-run/evidence/listing.tsv,line 13017; addr 0800a652,0800a1a0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G1-04,A1-0905,instr,verified-run/evidence/listing.tsv,line 13019; addr 0800a658,0800a1a0,"ldr r1,[0x0800aa1c]",0800aa1c:READ 200019e0:PARAM,VERIFIED_STATIC
+A1G1-05,A1-0905,instr,verified-run/evidence/listing.tsv,line 13020; addr 0800a65a,0800a1a0,"mov.w r0,#0x398",,VERIFIED_STATIC
+A1G1-06,A1-0905,instr,verified-run/evidence/listing.tsv,line 13021; addr 0800a65e,0800a1a0,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G1-07,A1-0905,instr,verified-run/evidence/listing.tsv,line 13024; addr 0800a666,0800a1a0,"strb r0,[r1,#0x0]",200001e4:WRITE,VERIFIED_STATIC
+A1G1-08,A1-0905,instr,verified-run/evidence/listing.tsv,line 13028; addr 0800a66e,0800a1a0,"strb.w r9,[r0,#0x0]",200001e6:WRITE,VERIFIED_STATIC
+A1G2-01,A1-0906,instr,verified-run/evidence/listing.tsv,line 13034; addr 0800a680,0800a1a0,"strb r1,[r2,#0x10]",200019e8:WRITE 200019e9:WRITE,VERIFIED_STATIC
+A1G2-02,A1-0906,instr,verified-run/evidence/listing.tsv,line 13040; addr 0800a68c,0800a1a0,bl 0x0800614e,0800614e:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G2-03,A1-0906,instr,verified-run/evidence/listing.tsv,line 13044; addr 0800a696,0800a1a0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A1G2-04,A1-0906,instr,verified-run/evidence/listing.tsv,line 13045; addr 0800a69a,0800a1a0,"ldr r1,[0x0800aa1c]",0800aa1c:READ,VERIFIED_STATIC
+A1G2-05,A1-0906,instr,verified-run/evidence/listing.tsv,line 13047; addr 0800a69e,0800a1a0,"adds r1,#0x8",200019e8:PARAM,VERIFIED_STATIC
+A1G2-06,A1-0906,instr,verified-run/evidence/listing.tsv,line 13048; addr 0800a6a0,0800a1a0,"mov.w r0,#0x3a0",,VERIFIED_STATIC
+A1G2-07,A1-0906,instr,verified-run/evidence/listing.tsv,line 13049; addr 0800a6a4,0800a1a0,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+D-A1-01,A1-DISP,decomp,verified-run/evidence/decompiled/0800a1a0.c,line 343,,else if (param_3 == 2) {,G0 write branch,VERIFIED_STATIC
+D-A1-02,A1-DISP,decomp,verified-run/evidence/decompiled/0800a1a0.c,line 363,,if (param_3 == 5) {,G1 write branch,VERIFIED_STATIC
+D-A1-03,A1-DISP,decomp,verified-run/evidence/decompiled/0800a1a0.c,line 376,,if (param_3 == 6) {,G2 write branch,VERIFIED_STATIC
+D-A1-04,A1-DISP,decomp,verified-run/evidence/decompiled/0800a1a0.c,line 477,,if (param_3 == 0x40) {,50-byte blob write branch,VERIFIED_STATIC
+D-A1-05,A1-DISP,decomp,verified-run/evidence/decompiled/0800a1a0.c,line 506,,"FUN_08006b48(0x355,DAT_0800aa8c,0x32);",blob EEPROM flush 0x355,VERIFIED_STATIC
+B1-01,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13318; addr 0800a95e,0800a1a0,"movs r0,#0x0",,VERIFIED_STATIC
+B1-02,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13320; addr 0800a962,0800a1a0,"add.w r2,r8,r0",,VERIFIED_STATIC
+B1-03,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13321; addr 0800a966,0800a1a0,"ldrb r2,[r2,#0xe]",20000400:READ 20000401:READ,VERIFIED_STATIC
+B1-04,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13322; addr 0800a968,0800a1a0,"strb r2,[r1,r0]",200019a6:WRITE 200019a7:WRITE,VERIFIED_STATIC
+B1-05,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13325; addr 0800a96e,0800a1a0,"cmp r0,#0x32",,VERIFIED_STATIC
+B1-06,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13326; addr 0800a970,0800a1a0,bcc 0x0800a962,0800a962:CONDITIONAL_JUMP,VERIFIED_STATIC
+B1-07,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13327; addr 0800a972,0800a1a0,"movs r4,#0x0",,VERIFIED_STATIC
+B1-08,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13328; addr 0800a974,0800a1a0,"ldr.w r11,[0x0800aa90]",0800aa90:READ,VERIFIED_STATIC
+B1-09,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13329; addr 0800a978,0800a1a0,"ldr r7,[0x0800aa94]",0800aa94:READ,VERIFIED_STATIC
+B1-10,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13330; addr 0800a97a,0800a1a0,"mov.w r8,#0x4",,VERIFIED_STATIC
+B1-11,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13331; addr 0800a97e,0800a1a0,"ldr r0,[sp,#0x6c]",Stack[0x4]:READ,VERIFIED_STATIC
+B1-12,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13332; addr 0800a980,0800a1a0,"cmp r0,#0x1",,VERIFIED_STATIC
+B1-13,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13333; addr 0800a982,0800a1a0,beq 0x0800a9c8,0800a9c8:CONDITIONAL_JUMP,VERIFIED_STATIC
+B1-14,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13337; addr 0800a98a,0800a1a0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+B1-15,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13338; addr 0800a98e,0800a1a0,"strb.w r9,[r11,#0x0]",200001d9:WRITE,VERIFIED_STATIC
+B1-16,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13339; addr 0800a992,0800a1a0,"strh r5,[r7,#0x0]",200001f6:WRITE,VERIFIED_STATIC
+B1-17,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13341; addr 0800a996,0800a1a0,"strb.w r8,[r0,#0x0]",200001e4:WRITE,VERIFIED_STATIC
+B1-18,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13343; addr 0800a99c,0800a1a0,"strb r4,[r0,#0x0]",200001e5:WRITE,VERIFIED_STATIC
+B1-19,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13346; addr 0800a9a2,0800a1a0,"strb r0,[r1,#0x0]",200001e6:WRITE,VERIFIED_STATIC
+B1-20,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13349; addr 0800a9a8,0800a1a0,"cmp r4,#0x6",,VERIFIED_STATIC
+B1-21,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13351; addr 0800a9ac,0800a1a0,"movs r2,#0x32",,VERIFIED_STATIC
+B1-22,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13352; addr 0800a9ae,0800a1a0,"ldr r1,[0x0800aa8c]",0800aa8c:READ 200019a6:PARAM,VERIFIED_STATIC
+B1-23,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13353; addr 0800a9b0,0800a1a0,"movw r0,#0x355",,VERIFIED_STATIC
+B1-24,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13354; addr 0800a9b4,0800a1a0,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+B1-25,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13355; addr 0800a9b8,0800a1a0,"movs r0,#0x51",,VERIFIED_STATIC
+B1-26,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13356; addr 0800a9ba,0800a1a0,"strb.w r0,[r10,#0x4]",20000596:WRITE,VERIFIED_STATIC
+B1-27,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13358; addr 0800a9c2,0800a1a0,bl 0x0800982c,0800982c:UNCONDITIONAL_CALL,VERIFIED_STATIC
+B1-28,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13360; addr 0800a9c8,0800a1a0,"ldr r6,[0x0800aa98]",0800aa98:READ,VERIFIED_STATIC
+B1-29,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13361; addr 0800a9ca,0800a1a0,"strb.w r9,[r6,#0x0]",200001c1:WRITE,VERIFIED_STATIC
+B1-30,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13365; addr 0800a9d4,0800a1a0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+B1-31,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13368; addr 0800a9de,0800a1a0,"strb r5,[r6,#0x0]",200001c1:WRITE,VERIFIED_STATIC
+B1-32,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13369; addr 0800a9e0,0800a1a0,b 0x0800a98e,0800a98e:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A2-01,A2-DISP,instr,verified-run/evidence/listing.tsv,line 9581; addr 08008056,0800802c,"cmp r1,#0x9",,VERIFIED_STATIC
+A2-02,A2-DISP,instr,verified-run/evidence/listing.tsv,line 9582; addr 08008058,0800802c,bne 0x08008150,08008150:CONDITIONAL_JUMP,VERIFIED_STATIC
+A2-03,A2-DISP,instr,verified-run/evidence/listing.tsv,line 9589; addr 08008068,0800802c,"tbb [pc,r4]",08008266:COMPUTED_JUMP 08008264:COMPUTED_JUMP 08008262:COMPUTED_JUMP 08008260:COMPUTED_JUMP 0800825e:COMPUTED_JUMP 0800825c:COMPUTED_JUMP 0800825a:COMPUTED_JUMP 08008156:COMPUTED_JUMP 08008258:COMPUTED_JUMP 08008256:COMPUTED_JUMP 08008254:COMPUTED_JUMP 08008252:COMPUTED_JUMP 08008250:COMPUTED_JUMP 0800806c:DATA,VERIFIED_STATIC
+A2-04,A2-DISP,instr,verified-run/evidence/listing.tsv,line 9779; addr 0800825a,0800802c,b 0x080085b4,080085b4:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A2-05,A2-DISP,instr,verified-run/evidence/listing.tsv,line 9780; addr 0800825c,0800802c,b 0x0800859c,0800859c:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A2-06,A2-DISP,instr,verified-run/evidence/listing.tsv,line 9783; addr 08008262,0800802c,b 0x08008586,08008586:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A2-07,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10030; addr 08008508,0800802c,"cmp r4,#0x27",,VERIFIED_STATIC
+A2-08,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10032; addr 0800850c,0800802c,bgt 0x08008520,08008520:CONDITIONAL_JUMP,VERIFIED_STATIC
+A2-09,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10037; addr 08008520,0800802c,"ldr r6,[0x080087a4]",080087a4:READ,VERIFIED_STATIC
+A2-10,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10043; addr 0800852c,0800802c,"cmp r4,#0x40",,VERIFIED_STATIC
+A2-11,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10044; addr 0800852e,0800802c,bne 0x0800853a,0800853a:CONDITIONAL_JUMP,VERIFIED_STATIC
+A2-12,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10045; addr 08008530,0800802c,b 0x08008774,08008774:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+A2-13,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10051; addr 0800853e,0800802c,"strb.w r11,[r5,#0x4]",20000596:WRITE,VERIFIED_STATIC
+A2-14,A2-DISP,instr,verified-run/evidence/listing.tsv,line 10053; addr 08008546,0800802c,b.w 0x0800982c,0800982c:UNCONDITIONAL_CALL,VERIFIED_STATIC
+A2G0-01,A2-0902,instr,verified-run/evidence/listing.tsv,line 10080; addr 08008586,0800802c,"movs r0,#0x0",,VERIFIED_STATIC
+A2G0-02,A2-0902,instr,verified-run/evidence/listing.tsv,line 10081; addr 08008588,0800802c,"ldr r1,[0x080087ac]",080087ac:READ,VERIFIED_STATIC
+A2G0-03,A2-0902,instr,verified-run/evidence/listing.tsv,line 10083; addr 0800858c,0800802c,"ldrb r2,[r1,r0]",200019d8:READ 200019d9:READ,VERIFIED_STATIC
+A2G0-04,A2-0902,instr,verified-run/evidence/listing.tsv,line 10087; addr 08008594,0800802c,"cmp r0,#0x8",,VERIFIED_STATIC
+A2G0-05,A2-0902,instr,verified-run/evidence/listing.tsv,line 10089; addr 08008598,0800802c,"strh r0,[r5,#0xc]",2000059e:WRITE,VERIFIED_STATIC
+A2G1-01,A2-0905,instr,verified-run/evidence/listing.tsv,line 10091; addr 0800859c,0800802c,"movs r0,#0x0",,VERIFIED_STATIC
+A2G1-02,A2-0905,instr,verified-run/evidence/listing.tsv,line 10092; addr 0800859e,0800802c,"ldr r1,[0x080087ac]",080087ac:READ,VERIFIED_STATIC
+A2G1-03,A2-0905,instr,verified-run/evidence/listing.tsv,line 10095; addr 080085a4,0800802c,"ldrb r2,[r2,#0x8]",200019e0:READ 200019e1:READ,VERIFIED_STATIC
+A2G1-04,A2-0905,instr,verified-run/evidence/listing.tsv,line 10101; addr 080085b0,0800802c,"strh r0,[r5,#0xc]",2000059e:WRITE,VERIFIED_STATIC
+A2G2-01,A2-0906,instr,verified-run/evidence/listing.tsv,line 10103; addr 080085b4,0800802c,"movs r0,#0x0",,VERIFIED_STATIC
+A2G2-02,A2-0906,instr,verified-run/evidence/listing.tsv,line 10104; addr 080085b6,0800802c,"ldr r1,[0x080087ac]",080087ac:READ,VERIFIED_STATIC
+A2G2-03,A2-0906,instr,verified-run/evidence/listing.tsv,line 10107; addr 080085bc,0800802c,"ldrb r2,[r2,#0x10]",200019e8:READ 200019e9:READ,VERIFIED_STATIC
+A2G2-04,A2-0906,instr,verified-run/evidence/listing.tsv,line 10113; addr 080085c8,0800802c,"strh r0,[r5,#0xc]",2000059e:WRITE,VERIFIED_STATIC
+A2G3-01,A2-0903,instr,verified-run/evidence/listing.tsv,line 10125; addr 080085e0,0800802c,"ldrb r0,[r0,#0x0]",200019d8:READ,VERIFIED_STATIC
+A2G3-02,A2-0903,instr,verified-run/evidence/listing.tsv,line 10126; addr 080085e2,0800802c,"strb r0,[r5,#0x1c]",200005ae:WRITE,VERIFIED_STATIC
+B2-01,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10304; addr 08008774,0800802c,"movs r0,#0x0",,VERIFIED_STATIC
+B2-02,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10305; addr 08008776,0800802c,"ldr r1,[0x080087f8]",080087f8:READ,VERIFIED_STATIC
+B2-03,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10307; addr 0800877a,0800802c,"ldrb r2,[r1,r0]",200019a6:READ 200019a7:READ,VERIFIED_STATIC
+B2-04,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10311; addr 08008782,0800802c,"cmp r0,#0x32",,VERIFIED_STATIC
+B2-05,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10312; addr 08008784,0800802c,bcc 0x08008778,08008778:CONDITIONAL_JUMP,VERIFIED_STATIC
+B2-06,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10313; addr 08008786,0800802c,"strh r0,[r5,#0xc]",2000059e:WRITE,VERIFIED_STATIC
+B2-07,BLOB-A2,instr,verified-run/evidence/listing.tsv,line 10314; addr 08008788,0800802c,b 0x0800853e,0800853e:UNCONDITIONAL_JUMP,VERIFIED_STATIC
+D-A2-01,A2-DISP,decomp,verified-run/evidence/decompiled/0800802c.c,line 284,,if (param_2 != 9) {,group-9 gate,VERIFIED_STATIC
+D-A2-02,A2-DISP,decomp,verified-run/evidence/decompiled/0800802c.c,line 487,,if (param_3 == 0x40) {,A2 09/40 read branch,VERIFIED_STATIC
+D-A2-03,A2-DISP,decomp,verified-run/evidence/decompiled/0800802c.c,line 493,,} while (uVar11 < 0x32);,50-byte reply copy,VERIFIED_STATIC
+S-01,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11790; addr 080098fc,080098ec,"cmp r4,#0x1",,VERIFIED_STATIC
+S-02,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11791; addr 080098fe,080098ec,beq 0x080099ec,080099ec:CONDITIONAL_JUMP,VERIFIED_STATIC
+S-03,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11798; addr 0800990c,080098ec,"strb r0,[r1,#0x0]",200001d9:WRITE,VERIFIED_STATIC
+S-04,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11831; addr 0800996c,080098ec,"ldr.w r10,[0x080099f8]",080099f8:READ,VERIFIED_STATIC
+S-05,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11840; addr 08009980,080098ec,"cmp r4,#0x9",,VERIFIED_STATIC
+S-06,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11841; addr 08009982,080098ec,beq 0x0800999c,0800999c:CONDITIONAL_JUMP,VERIFIED_STATIC
+S-07,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11850; addr 0800999c,080098ec,"add.w r0,r10,r6, lsl #0x3",,VERIFIED_STATIC
+S-08,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11851; addr 080099a0,080098ec,"ldrb r7,[r0,r5]",200019d8:DATA,VERIFIED_STATIC
+S-09,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11852; addr 080099a2,080098ec,"cmp r6,#0x1",,VERIFIED_STATIC
+S-10,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11854; addr 080099a6,080098ec,"ldrb.w r0,[r10,#0xe]",200019e6:READ,VERIFIED_STATIC
+S-11,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11856; addr 080099ac,080098ec,"cbnz r5,0x080099b0",080099b0:CONDITIONAL_JUMP,VERIFIED_STATIC
+S-12,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11857; addr 080099ae,080098ec,"movs r7,#0x0",,VERIFIED_STATIC
+S-13,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11858; addr 080099b0,080098ec,"cbnz r6,0x080099ba",080099ba:CONDITIONAL_JUMP,VERIFIED_STATIC
+S-14,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11860; addr 080099b4,080098ec,"ldrb.w r0,[r10,#0x0]",200019d8:READ,VERIFIED_STATIC
+S-15,SERIALIZER,instr,verified-run/evidence/listing.tsv,line 11861; addr 080099b8,080098ec,"strb r0,[r1,#0x0]",200001d7:WRITE,VERIFIED_STATIC
+D-S-01,SERIALIZER,decomp,verified-run/evidence/decompiled/080098ec.c,line 34,,else if (((param_1 != 1) && (param_1 != 2)) && ((param_1 != 3 && (param_1 == 9)))) {,group 9 serve branch,VERIFIED_STATIC
+D-S-02,SERIALIZER,decomp,verified-run/evidence/decompiled/080098ec.c,line 36,,if (((param_3 == 1) && (puVar2[0xe] == '\0')) && (uVar3 == 0)) {,G1[6] gate forces byte0=0,VERIFIED_STATIC
+V-01,USART1-VEC,lit,verified-run/input/flash_64k.bin,offset 0x5000; addr 08005000,,u32 = 0x20001e10,initial MSP (vector word 0),VERIFIED_STATIC
+V-02,USART1-VEC,lit,verified-run/input/flash_64k.bin,offset 0x5004; addr 08005004,,u32 = 0x08005101,reset vector (word 1),VERIFIED_STATIC
+V-03,USART1-VEC,lit,verified-run/input/flash_64k.bin,offset 0x50d4; addr 080050d4,,u32 = 0x08009c05,vector index 53 = IRQ37 USART1 -> 0x08009c04,VERIFIED_STATIC
+V-04,USART1-VEC,lit,verified-run/input/flash_64k.bin,offset 0x50d8; addr 080050d8,,u32 = 0x08009c31,vector index 54 = IRQ38 USART2 -> 0x08009c30,VERIFIED_STATIC
+V-05,USART1-VEC,lit,verified-run/input/flash_64k.bin,offset 0x50dc; addr 080050dc,,u32 = 0x08009cd9,vector index 55 = IRQ39 USART3 -> 0x08009cd8,VERIFIED_STATIC
+I-01,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12047; addr 08009c04,08009c04,"push {r4,lr}",,VERIFIED_STATIC
+I-02,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12048; addr 08009c06,08009c04,"ldr r4,[0x08009c2c]",08009c2c:READ,VERIFIED_STATIC
+I-03,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12051; addr 08009c0e,08009c04,bl 0x08009d2a,08009d2a:UNCONDITIONAL_CALL,VERIFIED_STATIC
+I-04,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12052; addr 08009c12,08009c04,"cmp r0,#0x0",,VERIFIED_STATIC
+I-05,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12053; addr 08009c14,08009c04,beq 0x08009c28,08009c28:CONDITIONAL_JUMP,VERIFIED_STATIC
+I-06,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12055; addr 08009c18,08009c04,bl 0x08009e5c,08009e5c:UNCONDITIONAL_CALL,VERIFIED_STATIC
+I-07,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12056; addr 08009c1c,08009c04,"uxtb r0,r0",,VERIFIED_STATIC
+I-08,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12058; addr 08009c22,08009c04,"movs r1,#0x2",,VERIFIED_STATIC
+I-09,USART1-IRQ,instr,verified-run/evidence/listing.tsv,line 12059; addr 08009c24,08009c04,b.w 0x08007d78,08007d78:UNCONDITIONAL_CALL,VERIFIED_STATIC
+D-I-01,USART1-IRQ,decomp,verified-run/evidence/decompiled/08009c04.c,line 10,,"iVar3 = FUN_08009d2a(DAT_08009c2c,0x525);",status check on USART1,VERIFIED_STATIC
+D-I-02,USART1-IRQ,decomp,verified-run/evidence/decompiled/08009c04.c,line 13,,"FUN_08007d78(uVar2,2);",byte handed to collector with tag 2,VERIFIED_STATIC
+D-I-03,USART1-IRQ,decomp,verified-run/evidence/decompiled/08009e5c.c,line 5,,return *(ushort *)(param_1 + 4) & 0x1ff;,"USART DR read, 9 bits",VERIFIED_STATIC
+D-I-04,USART1-IRQ,decomp,verified-run/evidence/decompiled/08009d2a.c,line 2,,"undefined4 FUN_08009d2a(ushort *param_1,uint param_2)",peripheral status-bit probe,VERIFIED_STATIC
+U2-01,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12061; addr 08009c30,08009c30,"push {r4,r5,r6,lr}",,VERIFIED_STATIC
+U2-02,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12065; addr 08009c3a,08009c30,bl 0x08009d2a,08009d2a:UNCONDITIONAL_CALL,VERIFIED_STATIC
+U2-03,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12069; addr 08009c44,08009c30,bl 0x08009e5c,08009e5c:UNCONDITIONAL_CALL,VERIFIED_STATIC
+U2-04,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12081; addr 08009c5e,08009c30,"strb r2,[r3,#0x8]",200007ea:DATA,VERIFIED_STATIC
+U2-05,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12085; addr 08009c66,08009c30,"cmp r0,#0x11",,VERIFIED_STATIC
+U2-06,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12087; addr 08009c6a,08009c30,"ldrb.w r0,[r1,#0x16]!",200007f8:READ,VERIFIED_STATIC
+U2-07,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12093; addr 08009c78,08009c30,"ldrb r1,[r4,#0x6]",200001c2:READ,VERIFIED_STATIC
+U2-08,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12096; addr 08009c7e,08009c30,"strb r0,[r4,#0x6]",200001c2:WRITE,VERIFIED_STATIC
+U2-09,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12098; addr 08009c82,08009c30,"tst r0,#0x30",,VERIFIED_STATIC
+U2-10,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12101; addr 08009c8a,08009c30,"ldrb r1,[r0,#0x2]",200019da:READ,VERIFIED_STATIC
+U2-11,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12102; addr 08009c8c,08009c30,"orr r1,r1,#0x2",,VERIFIED_STATIC
+U2-12,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12103; addr 08009c90,08009c30,"strb r1,[r0,#0x2]",200019da:WRITE,VERIFIED_STATIC
+U2-13,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12105; addr 08009c94,08009c30,"ldrb r1,[r0,#0x2]",200019da:READ,VERIFIED_STATIC
+U2-14,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12106; addr 08009c96,08009c30,"bic r1,r1,#0x2",,VERIFIED_STATIC
+U2-15,USART2-IRQ,instr,verified-run/evidence/listing.tsv,line 12107; addr 08009c9a,08009c30,"strb r1,[r0,#0x2]",200019da:WRITE,VERIFIED_STATIC
+D-U2-01,USART2-IRQ,decomp,verified-run/evidence/decompiled/08009c30.c,line 35,,if ((bVar1 & 0x30) == 0) {,peer status bits 0x30,VERIFIED_STATIC
+D-U2-02,USART2-IRQ,decomp,verified-run/evidence/decompiled/08009c30.c,line 36,,*(byte *)(DAT_08009cd4 + 2) = *(byte *)(DAT_08009cd4 + 2) & 0xfd;,G0[2] bit1 clear,VERIFIED_STATIC
+D-U2-03,USART2-IRQ,decomp,verified-run/evidence/decompiled/08009c30.c,line 39,,*(byte *)(DAT_08009cd4 + 2) = *(byte *)(DAT_08009cd4 + 2) | 2;,G0[2] bit1 set,VERIFIED_STATIC
+K-01,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9317; addr 08007d78,08007d78,"push {r4,r5,r6,r7,lr}",,VERIFIED_STATIC
+K-02,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9322; addr 08007d82,08007d78,"ldrb r3,[r2,#0x12]",20000170:READ,VERIFIED_STATIC
+K-03,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9323; addr 08007d84,08007d78,"cmp r3,r1",,VERIFIED_STATIC
+K-04,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9338; addr 08007da8,08007d78,"ldr r4,[0x08007e6c]",08007e6c:READ,VERIFIED_STATIC
+K-05,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9340; addr 08007dac,08007d78,"strb r0,[r4,r1]",200007d2:DATA,VERIFIED_STATIC
+K-06,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9344; addr 08007db4,08007d78,"cmp r1,#0x7",,VERIFIED_STATIC
+K-07,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9348; addr 08007dbc,08007d78,"cmp r0,#0xa5",,VERIFIED_STATIC
+K-08,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9350; addr 08007dc0,08007d78,"strb r6,[r2,#0x11]",2000016f:WRITE,VERIFIED_STATIC
+K-09,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9355; addr 08007dca,08007d78,"cmp r0,#0x77",,VERIFIED_STATIC
+K-10,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9359; addr 08007dd2,08007d78,"cmp r0,#0x55",,VERIFIED_STATIC
+K-11,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9362; addr 08007dd8,08007d78,"cmp r0,#0xee",,VERIFIED_STATIC
+K-12,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9373; addr 08007dee,08007d78,"cmp r1,#0x3",,VERIFIED_STATIC
+K-13,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9375; addr 08007df2,08007d78,"cmp r0,#0xdd",,VERIFIED_STATIC
+K-14,COLLECTOR,instr,verified-run/evidence/listing.tsv,line 9381; addr 08007dfe,08007d78,"cmp r4,#0x3",,VERIFIED_STATIC
+D-K-01,COLLECTOR,decomp,verified-run/evidence/decompiled/08007d78.c,line 20,,if (param_1 == 0x77) {,77 77 77 EE payload branch,VERIFIED_STATIC
+D-K-02,COLLECTOR,decomp,verified-run/evidence/decompiled/08007d78.c,line 24,,else if (param_1 == 0x55) {,55 55 55 DD header branch,VERIFIED_STATIC
+D-K-03,COLLECTOR,decomp,verified-run/evidence/decompiled/08007d78.c,line 62,,if (param_1 != 0xa5) {,frame must end 0xA5,VERIFIED_STATIC
+PP-01,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13392; addr 0800aaa4,0800aaa4,"push {r4,lr}",,VERIFIED_STATIC
+PP-02,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13393; addr 0800aaa6,0800aaa4,"ldr r0,[0x0800ab50]",0800ab50:READ 2000015e:DATA,VERIFIED_STATIC
+PP-03,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13394; addr 0800aaa8,0800aaa4,"ldrb r1,[r0,#0x11]",2000016f:READ,VERIFIED_STATIC
+PP-04,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13395; addr 0800aaaa,0800aaa4,"cmp r1,#0x1",,VERIFIED_STATIC
+PP-05,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13396; addr 0800aaac,0800aaa4,bne 0x0800ab4c,0800ab4c:CONDITIONAL_JUMP,VERIFIED_STATIC
+PP-06,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13412; addr 0800aacc,0800aaa4,"cmp r4,#0xa1",,VERIFIED_STATIC
+PP-07,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13414; addr 0800aad0,0800aaa4,"cmp r4,#0xa2",,VERIFIED_STATIC
+PP-08,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13679; addr 0800ae0a,0800aaa4,"tbb [pc,r0]",0800ae38:COMPUTED_JUMP 0800ae6c:COMPUTED_JUMP 0800af1c:COMPUTED_JUMP 0800af84:COMPUTED_JUMP 0800b002:COMPUTED_JUMP 0800b008:COMPUTED_JUMP 0800b006:COMPUTED_JUMP 0800b004:COMPUTED_JUMP 0800ae0e:DATA,VERIFIED_STATIC
+PP-09,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 14001; addr 0800b1cc,0800aaa4,"tbb [pc,r12]",0800b2c8:COMPUTED_JUMP 0800b1f4:COMPUTED_JUMP 0800b24c:COMPUTED_JUMP 0800b2b8:COMPUTED_JUMP 0800b334:COMPUTED_JUMP 0800b3cc:COMPUTED_JUMP 0800b3ca:COMPUTED_JUMP 0800b3c8:COMPUTED_JUMP 0800b3c6:COMPUTED_JUMP 0800b3c4:COMPUTED_JUMP 0800b3c2:COMPUTED_JUMP 0800b3c0:COMPUTED_JUMP 0800b3be:COMPUTED_JUMP 0800b3bc:COMPUTED_JUMP 0800b3ba:COMPUTED_JUMP 0800b3b8:COMPUTED_JUMP 0800b3b6:COMPUTED_JUMP 0800b3b4:COMPUTED_JUMP 0800b3b2:COMPUTED_JUMP 0800b3b0:COMPUTED_JUMP 0800b3ae:COMPUTED_JUMP 0800b3ac:COMPUTED_JUMP 0800b3aa:COMPUTED_JUMP 0800b3a8:COMPUTED_JUMP 0800b3a6:COMPUTED_JUMP 0800b3a4:COMPUTED_JUMP 0800b3a2:COMPUTED_JUMP 0800b3a0:COMPUTED_JUMP 0800b39e:COMPUTED_JUMP 0800b39c:COMPUTED_JUMP 0800b39a:COMPUTED_JUMP 0800b398:COMPUTED_JUMP 0800b396:COMPUTED_JUMP 0800b394:COMPUTED_JUMP 0800b392:COMPUTED_JUMP 0800b390:COMPUTED_JUMP 0800b1d0:DATA,VERIFIED_STATIC
+PP-10,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13985; addr 0800b19e,0800aaa4,"ldrb.w r12,[r4,#0x1]",200007d3:READ,VERIFIED_STATIC
+PP-11,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13997; addr 0800b1c0,0800aaa4,"ldrb r0,[r0,#0x3]",200007d5:READ,VERIFIED_STATIC
+PP-12,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 13999; addr 0800b1c6,0800aaa4,"cmp.w r12,#0x24",,VERIFIED_STATIC
+PP-13,PANEL-PARSE,instr,verified-run/evidence/listing.tsv,line 14000; addr 0800b1ca,0800aaa4,bcs 0x0800b2c8,0800b2c8:CONDITIONAL_JUMP,VERIFIED_STATIC
+PM2-01,PANEL-A1-02,instr,verified-run/evidence/listing.tsv,line 14031; addr 0800b24c,0800aaa4,"strb r0,[r5,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+PM2-02,PANEL-A1-02,instr,verified-run/evidence/listing.tsv,line 14033; addr 0800b250,0800aaa4,"strb r0,[r1,#0x0]",20000002:WRITE,VERIFIED_STATIC
+PM2-03,PANEL-A1-02,instr,verified-run/evidence/listing.tsv,line 14037; addr 0800b25a,0800aaa4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM2-04,PANEL-A1-02,instr,verified-run/evidence/listing.tsv,line 14039; addr 0800b260,0800aaa4,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM3-01,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14068; addr 0800b2b8,0800aaa4,"strh r0,[r5,#0x8]",200019e0:WRITE,VERIFIED_STATIC
+PM3-02,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14072; addr 0800b2c0,0800aaa4,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM3-03,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14076; addr 0800b2ca,0800aaa4,"mov.w r0,#0x398",,VERIFIED_STATIC
+PM3-04,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14078; addr 0800b2d0,0800aaa4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM7-01,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14270; addr 0800b4e4,0800aaa4,"cmp r1,#0x42",,VERIFIED_STATIC
+PM7-02,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14271; addr 0800b4e6,0800aaa4,bcs 0x0800b4ec,0800b4ec:CONDITIONAL_JUMP,VERIFIED_STATIC
+PM7-03,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14272; addr 0800b4e8,0800aaa4,"adds r1,r1,#0x1",,VERIFIED_STATIC
+PM7-04,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14273; addr 0800b4ea,0800aaa4,"strh r1,[r5,#0x8]",200019e0:WRITE,VERIFIED_STATIC
+PM7-05,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14277; addr 0800b4f2,0800aaa4,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM7-06,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14279; addr 0800b4f8,0800aaa4,"mov.w r0,#0x398",,VERIFIED_STATIC
+PM7-07,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14281; addr 0800b4fe,0800aaa4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM8-01,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14318; addr 0800b570,0800aaa4,"cbz r1,0x0800b576",0800b576:CONDITIONAL_JUMP,VERIFIED_STATIC
+PM8-02,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14319; addr 0800b572,0800aaa4,"subs r1,r1,#0x1",,VERIFIED_STATIC
+PM8-03,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14320; addr 0800b574,0800aaa4,"strh r1,[r5,#0x8]",200019e0:WRITE,VERIFIED_STATIC
+PM8-04,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14324; addr 0800b57c,0800aaa4,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM9-01,PANEL-A1-09,instr,verified-run/evidence/listing.tsv,line 14366; addr 0800b636,0800aaa4,"cmp r2,#0x1",,VERIFIED_STATIC
+PM9-02,PANEL-A1-09,instr,verified-run/evidence/listing.tsv,line 14367; addr 0800b638,0800aaa4,bls 0x0800b63e,0800b63e:CONDITIONAL_JUMP,VERIFIED_STATIC
+PM9-03,PANEL-A1-09,instr,verified-run/evidence/listing.tsv,line 14368; addr 0800b63a,0800aaa4,"subs r2,r2,#0x1",,VERIFIED_STATIC
+PM9-04,PANEL-A1-09,instr,verified-run/evidence/listing.tsv,line 14369; addr 0800b63c,0800aaa4,"strb r2,[r5,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+PM9-05,PANEL-A1-09,instr,verified-run/evidence/listing.tsv,line 14376; addr 0800b64c,0800aaa4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM9-06,PANEL-A1-09,instr,verified-run/evidence/listing.tsv,line 14378; addr 0800b652,0800aaa4,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PMA-01,PANEL-A1-0A,instr,verified-run/evidence/listing.tsv,line 14407; addr 0800b6aa,0800aaa4,"cmp r2,#0x3",,VERIFIED_STATIC
+PMA-02,PANEL-A1-0A,instr,verified-run/evidence/listing.tsv,line 14408; addr 0800b6ac,0800aaa4,bcs 0x0800b6b2,0800b6b2:CONDITIONAL_JUMP,VERIFIED_STATIC
+PMA-03,PANEL-A1-0A,instr,verified-run/evidence/listing.tsv,line 14409; addr 0800b6ae,0800aaa4,"adds r2,r2,#0x1",,VERIFIED_STATIC
+PMA-04,PANEL-A1-0A,instr,verified-run/evidence/listing.tsv,line 14410; addr 0800b6b0,0800aaa4,"strb r2,[r5,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+PMA-05,PANEL-A1-0A,instr,verified-run/evidence/listing.tsv,line 14417; addr 0800b6c0,0800aaa4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PMA-06,PANEL-A1-0A,instr,verified-run/evidence/listing.tsv,line 14419; addr 0800b6c6,0800aaa4,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM23-01,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14512; addr 0800b7fe,0800aaa4,"strb r0,[r5,#0x3]",200019db:WRITE,VERIFIED_STATIC
+PM23-02,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14513; addr 0800b800,0800aaa4,"ldrb r0,[r5,#0xe]",200019e6:READ,VERIFIED_STATIC
+PM23-03,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14515; addr 0800b804,0800aaa4,"strb r6,[r5,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+PM23-04,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14519; addr 0800b80c,0800aaa4,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM23-05,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14525; addr 0800b81e,0800aaa4,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM23-06,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14529; addr 0800b828,0800aaa4,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM23-07,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14563; addr 0800b890,0800aaa4,"strb r0,[r5,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+PM23-08,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14569; addr 0800b89e,0800aaa4,b.w 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PM23R-01,PANEL-A2-23,instr,verified-run/evidence/listing.tsv,line 13942; addr 0800b10e,0800aaa4,"ldrb r4,[r4,#0x3]",200019db:READ,VERIFIED_STATIC
+MA-01,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12481; addr 0800a0c8,0800a0c0,"ldrb r4,[r5,#0xe]",200019e6:READ,VERIFIED_STATIC
+MA-02,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12485; addr 0800a0d0,0800a0c0,"strb r7,[r5,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+MA-03,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12489; addr 0800a0d8,0800a0c0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+MA-04,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12494; addr 0800a0e8,0800a0c0,"cmp r6,#0x6",,VERIFIED_STATIC
+MA-05,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12496; addr 0800a0ec,0800a0c0,"tbb [pc,r6]",0800a0f6:COMPUTED_JUMP 0800a0fc:COMPUTED_JUMP 0800a102:COMPUTED_JUMP 0800a108:COMPUTED_JUMP 0800a10e:COMPUTED_JUMP 0800a114:COMPUTED_JUMP 0800a11a:COMPUTED_JUMP 0800a0f0:DATA,VERIFIED_STATIC
+MA-06,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12501; addr 0800a102,0800a0c0,bl 0x080066a8,080066a8:UNCONDITIONAL_CALL,VERIFIED_STATIC
+MA-07,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12497; addr 0800a0f6,0800a0c0,bl 0x080066a4,080066a4:UNCONDITIONAL_CALL,VERIFIED_STATIC
+MA-08,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12509; addr 0800a11a,0800a0c0,bl 0x080066a4,080066a4:UNCONDITIONAL_CALL,VERIFIED_STATIC
+MA-09,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12515; addr 0800a12a,0800a0c0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+MA-10,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12518; addr 0800a134,0800a0c0,"strb r4,[r5,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+MA-11,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12522; addr 0800a13c,0800a0c0,bl 0x080098ec,080098ec:UNCONDITIONAL_CALL,VERIFIED_STATIC
+MA-12,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12527; addr 0800a14a,0800a0c0,"strb r0,[r1,#0x0]",200001e4:WRITE,VERIFIED_STATIC
+MA-13,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12529; addr 0800a14e,0800a0c0,"strb r7,[r0,#0x0]",200001e5:WRITE,VERIFIED_STATIC
+MA-14,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12532; addr 0800a154,0800a0c0,"strb r0,[r1,#0x0]",200001e6:WRITE,VERIFIED_STATIC
+D-MA-01,MODE-APPLY,decomp,verified-run/evidence/decompiled/080066a8.c,line 5,,*(undefined4 *)(param_1 + 0x10) = param_2;,GPIO BSRR write,VERIFIED_STATIC
+D-MA-02,MODE-APPLY,decomp,verified-run/evidence/decompiled/080066a4.c,line 5,,*(undefined4 *)(param_1 + 0x14) = param_2;,GPIO BRR write,VERIFIED_STATIC
+D-MA-03,MODE-APPLY,decomp,verified-run/evidence/decompiled/08006696.c,line 5,,return (*(uint *)(param_1 + 8) & param_2) != 0;,GPIO IDR bit test,VERIFIED_STATIC
+PB8-01,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15616; addr 0800c324,0800c1ec,"mov.w r1,#0x100",,VERIFIED_STATIC
+PB8-02,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15617; addr 0800c328,0800c1ec,"ldr r0,[0x0800c450]",0800c450:READ 40010c00:PARAM,VERIFIED_STATIC
+PB8-03,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15618; addr 0800c32a,0800c1ec,bl 0x08006696,08006696:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PB8-04,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15634; addr 0800c34c,0800c1ec,"ldrb.w r0,[r9,#0x0]",200019d8:READ,VERIFIED_STATIC
+PB8-05,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15638; addr 0800c356,0800c1ec,"movs r0,#0x2",,VERIFIED_STATIC
+PB8-06,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15639; addr 0800c358,0800c1ec,"strb.w r0,[r9,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+PB8-07,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15640; addr 0800c35c,0800c1ec,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+PB8-08,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15645; addr 0800c368,0800c1ec,"ldrb.w r1,[r9,#0x0]",200019d8:READ,VERIFIED_STATIC
+PB8-09,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15649; addr 0800c372,0800c1ec,"strb.w r0,[r9,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+PB8-10,MAINLOOP-PB8,instr,verified-run/evidence/listing.tsv,line 15650; addr 0800c376,0800c1ec,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+LK-00,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8105; addr 08007098,08007090,"movs r2,#0x1",,VERIFIED_STATIC
+LK-01,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8229; addr 080071a4,08007090,"ldrb r0,[r6,#0x0]",200019d8:READ,VERIFIED_STATIC
+LK-02,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8232; addr 080071aa,08007090,"strb r2,[r6,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+LK-03,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8234; addr 080071ae,08007090,"movs r0,#0x3",,VERIFIED_STATIC
+LK-04,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8235; addr 080071b0,08007090,"strb r0,[r6,#0x0]",200019d8:WRITE,VERIFIED_STATIC
+LK-05,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8238; addr 080071b6,08007090,"mov.w r0,#0x390",,VERIFIED_STATIC
+LK-06,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8239; addr 080071ba,08007090,bl 0x08006b48,08006b48:UNCONDITIONAL_CALL,VERIFIED_STATIC
+LK-07,LOCAL-KEY,instr,verified-run/evidence/listing.tsv,line 8241; addr 080071c0,08007090,bl 0x0800a0c0,0800a0c0:UNCONDITIONAL_CALL,VERIFIED_STATIC
+BK-01,BULK,instr,verified-run/evidence/listing.tsv,line 10469; addr 080089f0,080089e0,"ldrb r6,[r7,#0xe]",200019e6:READ,VERIFIED_STATIC
+BK-02,BULK,instr,verified-run/evidence/listing.tsv,line 10471; addr 080089f6,080089e0,"strb.w r9,[r7,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+BK-03,BULK,instr,verified-run/evidence/listing.tsv,line 10500; addr 08008a3e,080089e0,"strb r6,[r7,#0xe]",200019e6:WRITE,VERIFIED_STATIC
+L-001,LITS,lit,verified-run/input/flash_64k.bin,offset 0x6f74; addr 08006f74,,u32 = 0x200019d8,base pointer used by restore/factory,VERIFIED_STATIC
+L-002,LITS,lit,verified-run/input/flash_64k.bin,offset 0x6f70; addr 08006f70,,u32 = 0x2000024c,scratch buffer pointer,VERIFIED_STATIC
+L-003,LITS,lit,verified-run/input/flash_64k.bin,offset 0x6f78; addr 08006f78,,u32 = 0x0800c51c,flash template base (+0x40 = 0x0800c55c),VERIFIED_STATIC
+L-004,LITS,lit,verified-run/input/flash_64k.bin,offset 0x6f7c; addr 08006f7c,,u32 = 0x40010800,GPIOA,VERIFIED_STATIC
+L-005,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa5bc; addr 0800a5bc,,u32 = 0x200019d8,G0 base pointer,VERIFIED_STATIC
+L-006,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa5c0; addr 0800a5c0,,u32 = 0x2000015e,USB cmd context block,VERIFIED_STATIC
+L-007,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa1c; addr 0800aa1c,,u32 = 0x200019e0,G1 base pointer,VERIFIED_STATIC
+L-008,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa20; addr 0800aa20,,u32 = 0x200001e4,dirty group byte,VERIFIED_STATIC
+L-009,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa24; addr 0800aa24,,u32 = 0x200001e5,dirty block byte,VERIFIED_STATIC
+L-010,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa28; addr 0800aa28,,u32 = 0x200001e6,dirty record byte,VERIFIED_STATIC
+L-011,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa18; addr 0800aa18,,u32 = 0x20000003,saved mode shadow,VERIFIED_STATIC
+L-012,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa8c; addr 0800aa8c,,u32 = 0x200019a6,50-byte blob base pointer,VERIFIED_STATIC
+L-013,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa90; addr 0800aa90,,u32 = 0x200001d9,aux flag byte,VERIFIED_STATIC
+L-014,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa94; addr 0800aa94,,u32 = 0x200001f6,aux u16,VERIFIED_STATIC
+L-015,LITS,lit,verified-run/input/flash_64k.bin,offset 0xaa98; addr 0800aa98,,u32 = 0x200001c1,USART2 peer gate byte,VERIFIED_STATIC
+L-016,LITS,lit,verified-run/input/flash_64k.bin,offset 0x87a4; addr 080087a4,,u32 = 0x2000015e,USB cmd context block,VERIFIED_STATIC
+L-017,LITS,lit,verified-run/input/flash_64k.bin,offset 0x87a8; addr 080087a8,,u32 = 0x20001936,preset-name buffer,VERIFIED_STATIC
+L-018,LITS,lit,verified-run/input/flash_64k.bin,offset 0x87ac; addr 080087ac,,u32 = 0x200019d8,G0 base pointer (A2 reads),VERIFIED_STATIC
+L-019,LITS,lit,verified-run/input/flash_64k.bin,offset 0x87f8; addr 080087f8,,u32 = 0x200019a6,50-byte blob base pointer (A2 read),VERIFIED_STATIC
+L-020,LITS,lit,verified-run/input/flash_64k.bin,offset 0x87a0; addr 080087a0,,u32 = 0x200001c1,USART2 peer gate byte,VERIFIED_STATIC
+L-021,LITS,lit,verified-run/input/flash_64k.bin,offset 0x99f0; addr 080099f0,,u32 = 0x200001d9,aux flag byte (serializer clears),VERIFIED_STATIC
+L-022,LITS,lit,verified-run/input/flash_64k.bin,offset 0x99f4; addr 080099f4,,u32 = 0x200001bc,USART2 RX/context block,VERIFIED_STATIC
+L-023,LITS,lit,verified-run/input/flash_64k.bin,offset 0x99f8; addr 080099f8,,u32 = 0x200019d8,G0 base pointer (serializer group 9),VERIFIED_STATIC
+L-024,LITS,lit,verified-run/input/flash_64k.bin,offset 0x99fc; addr 080099fc,,u32 = 0x20000da6,Bank04 live block base,VERIFIED_STATIC
+L-025,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9a00; addr 08009a00,,u32 = 0x200001d7,G0[0] shadow byte,VERIFIED_STATIC
+L-026,LITS,lit,verified-run/input/flash_64k.bin,offset 0x98e4; addr 080098e4,,u32 = 0x20000592,USB reply frame buffer,VERIFIED_STATIC
+L-027,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9c2c; addr 08009c2c,,u32 = 0x40013800,USART1 base,VERIFIED_STATIC
+L-028,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9cc8; addr 08009cc8,,u32 = 0x40004400,USART2 base,VERIFIED_STATIC
+L-029,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9d00; addr 08009d00,,u32 = 0x40004800,USART3 base,VERIFIED_STATIC
+L-030,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9ccc; addr 08009ccc,,u32 = 0x200001bc,USART2 RX/context block,VERIFIED_STATIC
+L-031,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9cd0; addr 08009cd0,,u32 = 0x200007e2,USART2 peer frame buffer,VERIFIED_STATIC
+L-032,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9cd4; addr 08009cd4,,u32 = 0x200019d8,G0 base pointer (USART2 IRQ),VERIFIED_STATIC
+L-033,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa15c; addr 0800a15c,,u32 = 0x200019d8,G0 base pointer (mode apply),VERIFIED_STATIC
+L-034,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa160; addr 0800a160,,u32 = 0x40010c00,GPIOB,VERIFIED_STATIC
+L-035,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa164; addr 0800a164,,u32 = 0x200001e4,dirty group byte,VERIFIED_STATIC
+L-036,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa168; addr 0800a168,,u32 = 0x200001e5,dirty block byte,VERIFIED_STATIC
+L-037,LITS,lit,verified-run/input/flash_64k.bin,offset 0xa16c; addr 0800a16c,,u32 = 0x200001e6,dirty record byte,VERIFIED_STATIC
+L-038,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb594; addr 0800b594,,u32 = 0x200007d2,panel request frame buffer,VERIFIED_STATIC
+L-039,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb598; addr 0800b598,,u32 = 0x200019d8,G0 base pointer (panel parser),VERIFIED_STATIC
+L-040,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb59c; addr 0800b59c,,u32 = 0x200001e4,dirty group byte,VERIFIED_STATIC
+L-041,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb5a0; addr 0800b5a0,,u32 = 0x200001e5,dirty block byte,VERIFIED_STATIC
+L-042,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb5a4; addr 0800b5a4,,u32 = 0x200001e6,dirty record byte,VERIFIED_STATIC
+L-043,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb5a8; addr 0800b5a8,,u32 = 0x2000022f,shadow byte read by panel parser,VERIFIED_STATIC
+L-044,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb5ac; addr 0800b5ac,,u32 = 0x20000002,live mode shadow,VERIFIED_STATIC
+L-045,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb8a8; addr 0800b8a8,,u32 = 0x20000002,live mode shadow,VERIFIED_STATIC
+L-046,LITS,lit,verified-run/input/flash_64k.bin,offset 0xb8ac; addr 0800b8ac,,u32 = 0x200019d8,G0 base pointer (panel subs 9/0A/23),VERIFIED_STATIC
+L-047,LITS,lit,verified-run/input/flash_64k.bin,offset 0xab50; addr 0800ab50,,u32 = 0x2000015e,panel parser context block,VERIFIED_STATIC
+L-048,LITS,lit,verified-run/input/flash_64k.bin,offset 0xc3fc; addr 0800c3fc,,u32 = 0x200019d8,G0 base pointer (main loop),VERIFIED_STATIC
+L-049,LITS,lit,verified-run/input/flash_64k.bin,offset 0xc400; addr 0800c400,,u32 = 0x20000000,main loop context block,VERIFIED_STATIC
+L-050,LITS,lit,verified-run/input/flash_64k.bin,offset 0xc450; addr 0800c450,,u32 = 0x40010c00,GPIOB,VERIFIED_STATIC
+L-051,LITS,lit,verified-run/input/flash_64k.bin,offset 0xc454; addr 0800c454,,u32 = 0x40011000,GPIOC,VERIFIED_STATIC
+L-052,LITS,lit,verified-run/input/flash_64k.bin,offset 0x7200; addr 08007200,,u32 = 0x200001c6,local-key state u16,VERIFIED_STATIC
+L-053,LITS,lit,verified-run/input/flash_64k.bin,offset 0x7204; addr 08007204,,u32 = 0x200019d8,G0 base pointer (local key),VERIFIED_STATIC
+L-054,LITS,lit,verified-run/input/flash_64k.bin,offset 0x7208; addr 08007208,,u32 = 0x20000003,saved mode shadow,VERIFIED_STATIC
+L-055,LITS,lit,verified-run/input/flash_64k.bin,offset 0x7e68; addr 08007e68,,u32 = 0x2000015e,collector context block,VERIFIED_STATIC
+L-056,LITS,lit,verified-run/input/flash_64k.bin,offset 0x7e6c; addr 08007e6c,,u32 = 0x200007d2,collected request frame buffer,VERIFIED_STATIC
+L-057,LITS,lit,verified-run/input/flash_64k.bin,offset 0x7e70; addr 08007e70,,u32 = 0x200003f2,received payload buffer,VERIFIED_STATIC
+L-058,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9824; addr 08009824,,u32 = 0x2000015e,USB cmd context block,VERIFIED_STATIC
+L-059,LITS,lit,verified-run/input/flash_64k.bin,offset 0x9828; addr 08009828,,u32 = 0x20000592,USB reply frame buffer,VERIFIED_STATIC
+L-060,LITS,lit,verified-run/input/flash_64k.bin,offset 0x8fe4; addr 08008fe4,,u32 = 0x200001e6,dirty record byte (startup),VERIFIED_STATIC
+L-061,LITS,lit,verified-run/input/flash_64k.bin,offset 0xad40; addr 0800ad40,,u32 = 0x200001d9,aux flag byte (A2 panel),VERIFIED_STATIC
+SG-01,A1-0902,instr,verified-run/evidence/listing.tsv,line 12998; addr 0800a624,0800a1a0,"movs r2,#0x0",,VERIFIED_STATIC
+SG-02,A1-0902,instr,verified-run/evidence/listing.tsv,line 12999; addr 0800a626,0800a1a0,"mov r1,r2",,VERIFIED_STATIC
+SG-03,A1-0902,instr,verified-run/evidence/listing.tsv,line 13000; addr 0800a628,0800a1a0,"movs r0,#0x9",,VERIFIED_STATIC
+SG-04,A1-0905,instr,verified-run/evidence/listing.tsv,line 13014; addr 0800a64c,0800a1a0,"movs r2,#0x1",,VERIFIED_STATIC
+SG-05,A1-0905,instr,verified-run/evidence/listing.tsv,line 13015; addr 0800a64e,0800a1a0,"movs r1,#0x0",,VERIFIED_STATIC
+SG-06,A1-0905,instr,verified-run/evidence/listing.tsv,line 13016; addr 0800a650,0800a1a0,"movs r0,#0x9",,VERIFIED_STATIC
+SG-07,A1-0906,instr,verified-run/evidence/listing.tsv,line 13041; addr 0800a690,0800a1a0,"movs r2,#0x2",,VERIFIED_STATIC
+SG-08,A1-0906,instr,verified-run/evidence/listing.tsv,line 13042; addr 0800a692,0800a1a0,"movs r1,#0x0",,VERIFIED_STATIC
+SG-09,A1-0906,instr,verified-run/evidence/listing.tsv,line 13043; addr 0800a694,0800a1a0,"movs r0,#0x9",,VERIFIED_STATIC
+SG-10,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13334; addr 0800a984,0800a1a0,"uxtb r1,r4",,VERIFIED_STATIC
+SG-11,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13335; addr 0800a986,0800a1a0,"movs r2,#0x1f",,VERIFIED_STATIC
+SG-12,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13336; addr 0800a988,0800a1a0,"movs r0,#0x4",,VERIFIED_STATIC
+SG-13,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13362; addr 0800a9ce,0800a1a0,"uxtb r1,r4",,VERIFIED_STATIC
+SG-14,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13363; addr 0800a9d0,0800a1a0,"movs r2,#0x1f",,VERIFIED_STATIC
+SG-15,BLOB-A1,instr,verified-run/evidence/listing.tsv,line 13364; addr 0800a9d2,0800a1a0,"movs r0,#0x4",,VERIFIED_STATIC
+SG-16,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12486; addr 0800a0d2,0800a0c0,"movs r2,#0x1",,VERIFIED_STATIC
+SG-17,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12487; addr 0800a0d4,0800a0c0,"movs r1,#0x0",,VERIFIED_STATIC
+SG-18,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12488; addr 0800a0d6,0800a0c0,"movs r0,#0x9",,VERIFIED_STATIC
+SG-19,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12512; addr 0800a124,0800a0c0,"movs r2,#0x0",,VERIFIED_STATIC
+SG-20,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12513; addr 0800a126,0800a0c0,"mov r1,r2",,VERIFIED_STATIC
+SG-21,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12514; addr 0800a128,0800a0c0,"movs r0,#0x9",,VERIFIED_STATIC
+SG-22,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12519; addr 0800a136,0800a0c0,"movs r2,#0x1",,VERIFIED_STATIC
+SG-23,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12520; addr 0800a138,0800a0c0,"movs r1,#0x0",,VERIFIED_STATIC
+SG-24,MODE-APPLY,instr,verified-run/evidence/listing.tsv,line 12521; addr 0800a13a,0800a0c0,"movs r0,#0x9",,VERIFIED_STATIC
+SG-25,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14069; addr 0800b2ba,0800aaa4,"movs r2,#0x1",,VERIFIED_STATIC
+SG-26,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14070; addr 0800b2bc,0800aaa4,"movs r1,#0x0",,VERIFIED_STATIC
+SG-27,PANEL-A1-03,instr,verified-run/evidence/listing.tsv,line 14071; addr 0800b2be,0800aaa4,"movs r0,#0x9",,VERIFIED_STATIC
+SG-28,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14274; addr 0800b4ec,0800aaa4,"movs r2,#0x1",,VERIFIED_STATIC
+SG-29,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14275; addr 0800b4ee,0800aaa4,"movs r1,#0x0",,VERIFIED_STATIC
+SG-30,PANEL-A1-07,instr,verified-run/evidence/listing.tsv,line 14276; addr 0800b4f0,0800aaa4,"movs r0,#0x9",,VERIFIED_STATIC
+SG-31,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14321; addr 0800b576,0800aaa4,"movs r2,#0x1",,VERIFIED_STATIC
+SG-32,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14322; addr 0800b578,0800aaa4,"movs r1,#0x0",,VERIFIED_STATIC
+SG-33,PANEL-A1-08,instr,verified-run/evidence/listing.tsv,line 14323; addr 0800b57a,0800aaa4,"movs r0,#0x9",,VERIFIED_STATIC
+SG-34,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14516; addr 0800b806,0800aaa4,"movs r2,#0x1",,VERIFIED_STATIC
+SG-35,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14517; addr 0800b808,0800aaa4,"movs r1,#0x0",,VERIFIED_STATIC
+SG-36,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14518; addr 0800b80a,0800aaa4,"movs r0,#0x9",,VERIFIED_STATIC
+SG-37,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14526; addr 0800b822,0800aaa4,"movs r2,#0x0",,VERIFIED_STATIC
+SG-38,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14527; addr 0800b824,0800aaa4,"mov r1,r2",,VERIFIED_STATIC
+SG-39,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14528; addr 0800b826,0800aaa4,"movs r0,#0x9",,VERIFIED_STATIC
+SG-40,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14565; addr 0800b894,0800aaa4,"movs r2,#0x1",,VERIFIED_STATIC
+SG-41,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14567; addr 0800b89a,0800aaa4,"movs r1,#0x0",,VERIFIED_STATIC
+SG-42,PANEL-A1-23,instr,verified-run/evidence/listing.tsv,line 14568; addr 0800b89c,0800aaa4,"movs r0,#0x9",,VERIFIED_STATIC
+D-S-03,SERIALIZER,decomp,verified-run/evidence/decompiled/080098ec.c,line 17,,FUN_08009a4c(0xee);,frame prefix 5A 5A 5A EE,VERIFIED_STATIC
+D-S-04,SERIALIZER,decomp,verified-run/evidence/decompiled/080098ec.c,line 18,,FUN_08009a4c(0x51);,frame byte 0x51,VERIFIED_STATIC
+D-S-05,SERIALIZER,decomp,verified-run/evidence/decompiled/080098ec.c,line 26,,FUN_08009a4c(8);,8 payload bytes,VERIFIED_STATIC
+D-I-05,USART1-IRQ,decomp,verified-run/evidence/decompiled/08009c04.c,line 2,,void app_vector_53(void),Ghidra name for 0x08009c04,VERIFIED_STATIC
+IRQ-01,IRQ-TRIO,instr,verified-run/evidence/listing.tsv,line 12130; addr 08009cd8,08009cd8,"push {r4,lr}",,VERIFIED_STATIC
+IRQ-02,IRQ-TRIO,instr,verified-run/evidence/listing.tsv,line 12134; addr 08009ce2,08009cd8,bl 0x08009d2a,08009d2a:UNCONDITIONAL_CALL,VERIFIED_STATIC
+IRQ-03,IRQ-TRIO,instr,verified-run/evidence/listing.tsv,line 12141; addr 08009cf6,08009cd8,"movs r1,#0x6",,VERIFIED_STATIC
+IRQ-04,IRQ-TRIO,instr,verified-run/evidence/listing.tsv,line 12142; addr 08009cf8,08009cd8,b.w 0x08007d78,08007d78:UNCONDITIONAL_CALL,VERIFIED_STATIC
+X-01,BLOB-XREF,xref,verified-run/evidence/listing.tsv,all rows; refs contains 200019a6,,"08006e0e,0800877a,0800a968,0800a9ae",every listing row referencing 0x200019a6,VERIFIED_STATIC
+X-02,G2-XREF,xref,verified-run/evidence/listing.tsv,all rows; refs contains 200019e8,,"08006c64,080085bc,0800a680,0800a69e",every listing row referencing 0x200019e8,VERIFIED_STATIC
+X-03,G0FLAGS-XREF,xref,verified-run/evidence/listing.tsv,all rows; refs contains 200019da,,"08006e90,08006f6c,08009c8a,08009c90,08009c94,08009c9a",every listing row referencing 0x200019da (G0[2]),VERIFIED_STATIC
+X-04,G0B3-XREF,xref,verified-run/evidence/listing.tsv,all rows; refs contains 200019db,,"08006c5e,0800b10e,0800b7fe",every listing row referencing 0x200019db (G0[3]),VERIFIED_STATIC
+X-05,G0B1-XREF,xref,verified-run/evidence/listing.tsv,all rows; refs contains 200019d9,,"08006c44,0800858c,0800a580,0800a58e,0800a60c",every listing row referencing 0x200019d9 (G0[1]),VERIFIED_STATIC
+X-06,G1GATE-XREF,xref,verified-run/evidence/listing.tsv,all rows; refs contains 200019e6,,"08006c5c,08006f5c,080089f0,080089f6,08008a3e,080099a6,0800a0c8,0800a0d0,0800a134,0800b800,0800b804,0800b890",every listing row referencing 0x200019e6 (G1[6]),VERIFIED_STATIC
+M-01,FLASH-RUN,bytes,verified-run/input/flash_64k.bin,offset 0xc55c; addr 0800c55c; len 50,,0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,factory 50-byte blob template (all zero),VERIFIED_STATIC
