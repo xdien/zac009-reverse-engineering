@@ -202,15 +202,23 @@ Observed bytes (all pinned by `L-ZAC-01..L-ZAC-12`):
 
 ### 2.2 USART2, host A1/A2 and EEPROM path — raw pass-through
 
-- Host A1 handler `0x0800A1A0`: group 4 is written to the Bank04 RAM bank; record
-  gate allows `record <= 0x23` (so r34/r35 accepted, `L-ZAC-21..23`).
+- Host A1 handler `0x0800A1A0`: group 4 is written raw to the Bank04 RAM bank
+  after gating block `<= 0x0A` (`0..10`; block 10 is outside the 10-block
+  Bank04 `0..9` geometry) and record `<= 0x24` (`0..0x24`) (`L-ZAC-23`,
+  `L-ZAC-26`). Record `0x24` is stored and EEPROM-persisted but its serializer
+  send is skipped (`L-ZAC-27`); r34/r35 (`0x22`/`0x23`) are accepted and
+  serialized. Future write tooling must restrict writes to blocks `0..9` and
+  intended records and must not fuzz out-of-range indices.
 - USART2 serializer `0x080098EC` and byte writer `0x08009A4C`:
   - group 3 path stores zero to `0x200001D9` and sends **no bank payload**
     (`L-ZAC-12`, `ZAC-SER-G3-NOOP`); groups 1/2 do the same;
   - group 4 path computes `0x20000DA6 + block*0x128 + record*8` (`L-ZAC-15..17`),
     reads 8 raw bytes and emits them with header/XOR parity/terminator via the
-    USART2 byte-out at `0x08009E64` (`L-ZAC-19..20`). Frame bytes start with
-    `55 55 55 DD` (from the existing Track C evidence);
+    USART2 byte-out at `0x08009E64` (`L-ZAC-19..20`). The DSP-bound USART2
+    frame is `5A 5A 5A EE 51 01 03 <group> <block> <record> <flag> 08 <8 payload
+    bytes> <block> <record> <xor> AA` (`L-ZAC-28..L-ZAC-35`; same serializer
+    family as Track A §4.4), **not** the host/USART1 request framing
+    `55 55 55 DD ... A5`;
   - group 9 path reads Bank03 `0x200019D8 + record*8` (the branch at
     `0x0800999C`); serial semantics for group 9 remain Track C's scope.
   Therefore the only path carrying Bank04 r34/r35 bytes to the DSP is group 4
@@ -286,7 +294,7 @@ Every row carries units, scaling, falsifier, evidence IDs and alternatives.
 | 11 | `ZAC-B4-R35-TRAILING` | UNKNOWN | low | bytes6..7 mode/H9 flags |
 | 12 | `ZAC-B4-PER-BLOCK-STORAGE` | VERIFIED_STATIC | high | 10 independent blocks |
 | 13 | `ZAC-B4-H9H10-INDEPENDENCE` | VERIFIED_STATIC | high | storage/MCU per-block, no H9/H10 special case |
-| 14 | `ZAC-B4-A1-G4-WRITE` | VERIFIED_STATIC | high | A1 group4 accepts records ≤0x23 raw |
+| 14 | `ZAC-B4-A1-G4-WRITE` | VERIFIED_STATIC | high | A1 group4 raw: block gate `0..10`, record gate `0..0x24`; record `0x24` persisted but skip-send; r34/r35 accepted |
 | 15 | `ZAC-B4-SER-G4-RAW` | VERIFIED_STATIC | high | USART2 group4 sends 8 raw bytes |
 | 16 | `ZAC-B3-R34-R35-DEAD` | VERIFIED_STATIC | medium | Bank03 r34/r35 exist but group3 sends no payload |
 | 17 | `ZAC-NO-MCU-CONSUMER` | VERIFIED_STATIC | medium | 0 fixed-address refs to r34/r35 bytes |

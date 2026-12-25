@@ -81,6 +81,8 @@ def estimate_threshold(rows: list[dict], divergence_db: float = 0.5) -> dict:
     for row in rows:
         gap = row['output_disabled_dbfs'] - row['output_enabled_dbfs']
         row['gain_reduction_db'] = round(gap, 3)
+    for row in rows:
+        gap = row['output_disabled_dbfs'] - row['output_enabled_dbfs']
         if gap >= divergence_db:
             first = row
             break

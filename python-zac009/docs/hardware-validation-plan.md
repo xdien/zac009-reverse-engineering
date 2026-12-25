@@ -4,9 +4,10 @@
 preparation artifact only. No device was connected, no A1 command was sent,
 no EEPROM or preset was modified, and no firmware was flashed.
 
-Target firmware: `MLPH-EV1.03`. Base repository commit: `1f5ba11` (Track A),
-`3400ff5` (Track B). Candidate fields below are `HYPOTHESIS` until physical
-measurement confirms them; do not treat host display labels/units as DSP facts.
+Target firmware: `MLPH-EV1.03`. Base repository commit: `4cfeb4b`; reviewed
+Track A/B/C commits are `1f5ba11`, `3400ff5`, `4b59636`. Candidate fields below
+are `HYPOTHESIS` until physical measurement confirms them; do not treat host
+display labels/units as DSP facts.
 
 ## 1. Safety and setup preconditions
 
@@ -108,8 +109,10 @@ processing. Do not execute or invent predicted degrees before that evidence.
 
 ## 5. L1 — Limiter threshold
 
-**Candidates:** Track B DCP680 left limiter maps to ZAC Bank04 `r35` (record
-`0x23`) candidate fields `ZAC-B4-R35-W0-LEVEL`, `-W1-ATTACK`, `-W2-VALUE500`;
+**Schema-corresponding candidate:** Track B DCP680 left limiter label/unit
+maps (as a candidate correspondence only, not a validated ZAC semantic) to
+ZAC Bank04 `r35` (record `0x23`) candidate fields `ZAC-B4-R35-W0-LEVEL`,
+`-W1-ATTACK`, `-W2-VALUE500`;
 DCP680 compressor column maps to `r34` (record `0x22`) candidate fields
 `ZAC-B4-R34-W0-THRESHOLD`, `-W1-ATTACK`, `-W2-VALUE500`,
 `ZAC-B4-R34-B6-RATIO`. All ZAC units/scaling and enable/disable semantics are

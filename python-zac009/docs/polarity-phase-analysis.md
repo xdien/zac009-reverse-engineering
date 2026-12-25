@@ -280,9 +280,12 @@ of `listing.tsv` for the 10 Bank04 blocks (`base 0x20000DA6`, stride `0x128`):
   payload starts at frame byte 14 (`frame+0xe`); A1 copies payload byte 1 ->
   record byte 1 -> Bank04 block `+0xF9`. For group 4 record `0x1F`, that is
   the `r31[1]` candidate address `0x20000DA6 + b*0x128 + 0xF9`.
-- **Caveat:** the A1/A2 handlers also accept out-of-range block/record values
-  in other paths (noted in prior static catalogues); this track did not send
-  any frame and does not exercise them.
+- **Caveat:** the A1 group-4 path accepts block values `0..10` (10 is outside
+  the 10-block Bank04 geometry) and records `0..0x24`; record `0x24` is
+  stored/EEPROM-persisted but skip-send, and the inspected A2 group-4
+  selector `0x77` path has no explicit block/record bound. This track did not
+  send any frame; future validation tooling must restrict writes to blocks
+  `0..9` and the intended records and must never fuzz out-of-range indices.
 
 ### 4.4 USART2 serializer `FUN_080098ec`
 

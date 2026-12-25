@@ -51,7 +51,7 @@ class LimiterVerifierTests(unittest.TestCase):
 
     def test_full_check_passes(self):
         msg = self.v.check_all()
-        self.assertTrue(msg.startswith("OK: 162 limiter citation checks + 36 candidate rows"))
+        self.assertTrue(msg.startswith("OK: 172 limiter citation checks + 36 candidate rows"))
 
     def test_pins_count(self):
         self.assertEqual(len(vl.PINS), 10)
