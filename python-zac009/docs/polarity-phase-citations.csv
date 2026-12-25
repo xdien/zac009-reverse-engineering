@@ -1,0 +1,224 @@
+cite_id,claim_id,kind,source,locator,enclosing_function,expected,refs_or_note,label
+PP-PIN-01,PIN-DCP680,sha,/home/xdien/zac-chs-re-ghidra/DCP680.exe,sha256,,b5aead0e6ddb2e84e63ea9a4abeeaa9a2862ca1dd1bb285b364b3313efa92f29,artifact pin,VERIFIED_STATIC
+PP-PIN-02,PIN-DISASM,sha,/home/xdien/zac-chs-re-ghidra/out/full_disasm.txt,sha256; lines,,80da44cbe110b1d0a0d7fe37c2e9fdc5ffda23e9727e1d421bc2946c3235ac2b lines=1333073,artifact pin,VERIFIED_STATIC
+PP-PIN-03,PIN-LISTING,sha,verified-run/evidence/listing.tsv,sha256,,1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819,artifact pin,VERIFIED_STATIC
+PP-PIN-04,PIN-FLASH,sha,verified-run/input/flash_64k.bin,sha256,,97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386,artifact pin,VERIFIED_STATIC
+PP-PIN-05,PIN-GHIDRA,sha,verified-run/evidence/ghidra_functions.csv,sha256,,3745a371947b1cc2b48bef0a1857261e60a16172df11ba3902f7b1a425c23297,artifact pin,VERIFIED_STATIC
+PP-PIN-06,PIN-EXPORT04,sha,python-zac009/export-01/bank-04.bin,sha256,,f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72,artifact pin,VERIFIED_STATIC
+PP-PIN-07,PIN-EXPORT03,sha,python-zac009/export-01/bank-03.bin,sha256,,52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517,artifact pin,VERIFIED_STATIC
+PP-PIN-08,PIN-MODE4,sha,preset-mode4/bank-04.bin,sha256,,7f615bd046db2df4b8924eb261c8304f2520ea84a137afb828f38d9df1571a0e,artifact pin,VERIFIED_STATIC
+PP-PIN-09,PIN-DCPBNK,sha,dcp_bank296.txt,sha256,,f75e461e01cbe7052b95f7d1aadd1835729140c7f779f1dfd4c204d2e67cc7e2,artifact pin,VERIFIED_STATIC
+PP-PIN-10,PIN-DCPWR,sha,dcp_296fields_writers.txt,sha256,,c9a3cc7cc3c8fdec6a91687359b83ec098a5fc33956bd6d29b8646e869514207,artifact pin,VERIFIED_STATIC
+PP-PIN-11,PIN-DEC-SER,sha,verified-run/evidence/decompiled/080098ec.c,sha256,,3584d07ac088a0d30158c722c271a087667e79ba1e69f4c786ec36069254bc5d,artifact pin,VERIFIED_STATIC
+PP-PIN-12,PIN-DEC-A1,sha,verified-run/evidence/decompiled/0800a1a0.c,sha256,,20dc340fead410a484db78c8887d8b9f63482ab709fc5cf57e3601877dfcea6a,artifact pin,VERIFIED_STATIC
+PP-PIN-13,PIN-DEC-A2,sha,verified-run/evidence/decompiled/0800802c.c,sha256,,7b15fc63f85cab150d66db962461df7d0bf21583088d7638adeba1922f42e2b0,artifact pin,VERIFIED_STATIC
+PP-PIN-14,PIN-DEC-U1,sha,verified-run/evidence/decompiled/0800aaa4.c,sha256,,bc7aa1075c09ca5ed0a782900e21b38e5801df410f745d64271be538579d79d5,artifact pin,VERIFIED_STATIC
+PP-DCP-STR-POLP,DCP-POL-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007c66c8; len 5,DCP680_HOST_APP,506f6c2b00,ASCII Pol+ NUL,VERIFIED_STATIC
+PP-DCP-STR-POLM,DCP-POL-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007c66d0; len 5,DCP680_HOST_APP,506f6c2d00,ASCII Pol- NUL,VERIFIED_STATIC
+PP-DCP-STR-ZHENG,DCP-POL-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007c66d8; len 5,DCP680_HOST_APP,d5fdcfe000,GBK 正相 NUL,VERIFIED_STATIC
+PP-DCP-STR-FAN,DCP-POL-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007c66e0; len 5,DCP680_HOST_APP,b7b4cfe000,GBK 反相 NUL,VERIFIED_STATIC
+PP-DCP-STR-ON,DCP-ENABLE-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007c66e8; len 3,DCP680_HOST_APP,4f6e00,ASCII On NUL,VERIFIED_STATIC
+PP-DCP-STR-OFF,DCP-ENABLE-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007bc81c; len 4,DCP680_HOST_APP,4f464600,ASCII OFF NUL,VERIFIED_STATIC
+PP-DCP-STR-POLHDR,DCP-REPORT-STR,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x007bfe98; len 4,DCP680_HOST_APP,504f4c00,report header POL,VERIFIED_STATIC
+PP-DCP-ABS-PHASE-A,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Phase|phase|PHASE; enc=ascii,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-PHASE-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Phase|phase|PHASE; enc=utf-16le,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-POLAR-A,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Polarity|polarity|POLARITY; enc=ascii,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-POLAR-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Polarity|polarity|POLARITY; enc=utf-16le,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-REV-A,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Reverse|reverse; enc=ascii,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-REV-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Reverse|reverse; enc=utf-16le,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-DEG-A,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=degree|Degree|Deg; enc=ascii,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-DEG-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=degree|Degree|Deg; enc=utf-16le,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-DEGSYM-A,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=0°|180°|360°; enc=utf-8,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-DEGSYM-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=0°|180°|360°; enc=utf-16le,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-ZH-G,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=相位|极性|倒相|相位角|相位调整|反相器; enc=gbk,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-ZH-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=相位|极性|倒相|相位角|相位调整|反相器; enc=utf-16le,DCP680_HOST_APP,0,no match in raw PE bytes,VERIFIED_STATIC
+PP-DCP-ABS-INVERT,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Invert; enc=ascii,DCP680_HOST_APP,2,only GDI name fragments InvertRect/InvertRgn (see PP-DCP-GDI-*),VERIFIED_STATIC
+PP-DCP-ABS-INVERT-U,DCP-ABSENCE,pe_absent,/home/xdien/zac-chs-re-ghidra/DCP680.exe,terms=Invert; enc=utf-16le,DCP680_HOST_APP,0,no UTF-16LE match,VERIFIED_STATIC
+PP-DCP-GDI-01,DCP-GDI,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0083257a; len 11,DCP680_HOST_APP,496e766572745265637400,GDI import name InvertRect NUL,VERIFIED_STATIC
+PP-DCP-GDI-02,DCP-GDI,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x00832f4e; len 10,DCP680_HOST_APP,496e7665727452676e00,GDI import name InvertRgn NUL,VERIFIED_STATIC
+PP-DCP-INIT-01,DCP-INIT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004af44c,DCP680_HOST_APP,"c681601e000000 :: mov BYTE PTR [ecx+0x1e60],0x0",constructor default object+0x1e60 = 0 (Pol+),VERIFIED_STATIC
+PP-DCP-INIT-02,DCP-INIT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004af5d4,DCP680_HOST_APP,"c6826a1e000001 :: mov BYTE PTR [edx+0x1e6a],0x1",constructor default object+0x1e6a = 1 (EQ on),VERIFIED_STATIC
+PP-DCP-INIT-03,DCP-INIT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004af46e,DCP680_HOST_APP,"c6816b1e000000 :: mov BYTE PTR [ecx+0x1e6b],0x0",constructor default object+0x1e6b = 0 (EQ preset),VERIFIED_STATIC
+PP-DCP-EQ-01,DCP-EQ,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004afb13,DCP680_HOST_APP,"88886a1e0000 :: mov BYTE PTR [eax+0x1e6a],cl",setter FUN_004afaf0 writes object+0x1e6a,VERIFIED_STATIC
+PP-DCP-EQ-02,DCP-EQ,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004afb2b,DCP680_HOST_APP,"837df81f :: cmp DWORD PTR [ebp-0x8],0x1f",setter loops 0x1f EQ bands,VERIFIED_STATIC
+PP-DCP-EQ-03,DCP-EQ,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004afb4b,DCP680_HOST_APP,"8a916a1e0000 :: mov dl,BYTE PTR [ecx+0x1e6a]",band propagation reloads object+0x1e6a,VERIFIED_STATIC
+PP-DCP-EQ-04,DCP-EQ,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004afbd2,DCP680_HOST_APP,"8a886a1e0000 :: mov cl,BYTE PTR [eax+0x1e6a]",getter FUN_004afbb0 reads object+0x1e6a,VERIFIED_STATIC
+PP-DCP-PRESET-01,DCP-EQ,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b1800,DCP680_HOST_APP,"8a806b1e0000 :: mov al,BYTE PTR [eax+0x1e6b]",getter FUN_004b17e0 reads object+0x1e6b,VERIFIED_STATIC
+PP-DCP-GET-01,DCP-GET,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b17c2,DCP680_HOST_APP,"8a88601e0000 :: mov cl,BYTE PTR [eax+0x1e60]",getter FUN_004b17a0 reads object+0x1e60,VERIFIED_STATIC
+PP-DCP-SET-01,DCP-SET,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004afaa3,DCP680_HOST_APP,"8888601e0000 :: mov BYTE PTR [eax+0x1e60],cl",setter FUN_004afa80 writes object+0x1e60,VERIFIED_STATIC
+PP-DCP-FMT-01,DCP-FMT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b4676,DCP680_HOST_APP,"8a88601e0000 :: mov cl,BYTE PTR [eax+0x1e60]",formatter FUN_004b4620 reads +0x1e60 on Chinese branch,VERIFIED_STATIC
+PP-DCP-FMT-02,DCP-FMT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b46a3,DCP680_HOST_APP,"8a82601e0000 :: mov al,BYTE PTR [edx+0x1e60]",formatter reads +0x1e60 on English branch,VERIFIED_STATIC
+PP-DCP-FMT-03,DCP-FMT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b46ad,DCP680_HOST_APP,68d0667c00 :: push 0x7c66d0,selects Pol- string,VERIFIED_STATIC
+PP-DCP-FMT-04,DCP-FMT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b46bc,DCP680_HOST_APP,68c8667c00 :: push 0x7c66c8,selects Pol+ string,VERIFIED_STATIC
+PP-DCP-FMT-05,DCP-FMT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b4680,DCP680_HOST_APP,68e0667c00 :: push 0x7c66e0,selects GBK 反相 string,VERIFIED_STATIC
+PP-DCP-FMT-06,DCP-FMT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b468f,DCP680_HOST_APP,68d8667c00 :: push 0x7c66d8,selects GBK 正相 string,VERIFIED_STATIC
+PP-DCP-EN-01,DCP-ENABLE,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b479d,DCP680_HOST_APP,"8a88611e0000 :: mov cl,BYTE PTR [eax+0x1e61]",enable formatter FUN_004b4750 reads +0x1e61,VERIFIED_STATIC
+PP-DCP-EN-02,DCP-ENABLE,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b47a7,DCP680_HOST_APP,68e8667c00 :: push 0x7c66e8,enable=1 -> On string,VERIFIED_STATIC
+PP-DCP-EN-03,DCP-ENABLE,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b47b6,DCP680_HOST_APP,681cc87b00 :: push 0x7bc81c,enable=0 -> OFF string,VERIFIED_STATIC
+PP-DCP-UI-01,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4e50,DCP680_HOST_APP,"05fe0b0000 :: add eax,0xbfe",handler FUN_004c4e30 control id = ch + 0xbfe,VERIFIED_STATIC
+PP-DCP-UI-02,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4e70,DCP680_HOST_APP,e84bd4f3ff :: call 0x4022c0,calls check-state getter thunk 0x4022c0 -> 0x411330,VERIFIED_STATIC
+PP-DCP-UI-03,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4e83,DCP680_HOST_APP,"83ba1cba000000 :: cmp DWORD PTR [edx+0xba1c],0x0",compares getter result with 0,VERIFIED_STATIC
+PP-DCP-UI-04,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4e8a,DCP680_HOST_APP,0f94c0 :: sete al,sete al -> toggled boolean,VERIFIED_STATIC
+PP-DCP-UI-05,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4ec4,DCP680_HOST_APP,e8feeff3ff :: call 0x403ec7,calls polarity setter thunk 0x403ec7 -> 0x4afa80,VERIFIED_STATIC
+PP-DCP-UI-06,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4edc,DCP680_HOST_APP,e852d9f3ff :: call 0x402833,calls UI set-state helper thunk 0x402833 -> 0x411260,VERIFIED_STATIC
+PP-DCP-UI-07,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x00405367,DCP680_HOST_APP,e9c4fa0b00 :: jmp 0x4c4e30,thunk jmp 0x4c4e30,VERIFIED_STATIC
+PP-DCP-UI-08,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4fbd,DCP680_HOST_APP,6a00 :: push 0x0,wrapper ch0 pushes channel 0,VERIFIED_STATIC
+PP-DCP-UI-09,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004c4fc2,DCP680_HOST_APP,e8a003f4ff :: call 0x405367,wrapper ch0 calls 0x405367,VERIFIED_STATIC
+PP-DCP-UI-10,DCP-UI,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004014bf,DCP680_HOST_APP,e9dc3a0c00 :: jmp 0x4c4fa0,message-map thunk jmp 0x4c4fa0,VERIFIED_STATIC
+PP-DCP-MSGMAP-01,DCP-UI,pe_msgmap,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x7c6d40,DCP680_HOST_APP,entries=106;ids=3070..3077;msg=0x111;code=0;sig=0xc;channels=0..7;wrappers_ok=True;handler=0x4c4e30,dialog 522 command map; entries 3070..3077 -> wrappers -> FUN_004c4e30,VERIFIED_STATIC
+PP-DCP-DIALOG-01,DCP-UI,pe_dialog,/home/xdien/zac-chs-re-ghidra/DCP680.exe,id=522; ids=3070..3077; cls=ORD:128; style=0x50010000; y=297,DCP680_HOST_APP,"dialog=522;ids=3070..3077;count=8;cls=ORD:128;style=0x50010000;y=297;xs=321,384,447,510,572,635,697,760;other_dialogs=0","RT_DIALOG 522 polarity buttons, one per channel",VERIFIED_STATIC
+PP-DCP-WR-01,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3931,DCP680_HOST_APP,"8a88601e0000 :: mov cl,BYTE PTR [eax+0x1e60]",bank writer FUN_004b38e0 reads object+0x1e60,VERIFIED_STATIC
+PP-DCP-WR-02,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3937,DCP680_HOST_APP,"888ae1da8100 :: mov BYTE PTR [edx+0x81dae1],cl",stores raw byte at 0x81dae1 = block+0xF9 (r31[1]),VERIFIED_STATIC
+PP-DCP-WR-03,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b39ef,DCP680_HOST_APP,6a1f :: push 0x1f,pushes sub-id 0x1f,VERIFIED_STATIC
+PP-DCP-WR-04,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b39fd,DCP680_HOST_APP,6a04 :: push 0x4,pushes record/group 4,VERIFIED_STATIC
+PP-DCP-WR-05,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b39ff,DCP680_HOST_APP,e86c10f5ff :: call 0x404a70,calls thunk 0x404a70 -> FUN_0043fc80,VERIFIED_STATIC
+PP-DCP-WR-06,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3917,DCP680_HOST_APP,"8881e0da8100 :: mov BYTE PTR [ecx+0x81dae0],al",stores enable +0x1e61 -> 0x81dae0,VERIFIED_STATIC
+PP-DCP-WR-07,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3979,DCP680_HOST_APP,"8881e6da8100 :: mov BYTE PTR [ecx+0x81dae6],al",stores EQ on +0x1e6a -> 0x81dae6,VERIFIED_STATIC
+PP-DCP-WR-08,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3999,DCP680_HOST_APP,"888ae7da8100 :: mov BYTE PTR [edx+0x81dae7],cl",stores EQ preset +0x1e6b -> 0x81dae7,VERIFIED_STATIC
+PP-DCP-WR-09,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3951,DCP680_HOST_APP,"668b91681e0000 :: mov dx,WORD PTR [ecx+0x1e68]",loads time u16 +0x1e68,VERIFIED_STATIC
+PP-DCP-WR-10,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b3958,DCP680_HOST_APP,"668990e4da8100 :: mov WORD PTR [eax+0x81dae4],dx",stores time u16 at 0x81dae4,VERIFIED_STATIC
+PP-DCP-WR-11,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b39db,DCP680_HOST_APP,"668b88621e0000 :: mov cx,WORD PTR [eax+0x1e62]",loads gain u16 +0x1e62,VERIFIED_STATIC
+PP-DCP-WR-12,DCP-WRITER,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x004b39e2,DCP680_HOST_APP,"66898ae2da8100 :: mov WORD PTR [edx+0x81dae2],cx",stores gain u16 at 0x81dae2,VERIFIED_STATIC
+PP-DCP-PKT-01,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fd2a,DCP680_HOST_APP,"c60504ce8100a1 :: mov BYTE PTR ds:0x81ce04,0xa1",sets frame[4] = A1,VERIFIED_STATIC
+PP-DCP-PKT-02,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fd36,DCP680_HOST_APP,"a205ce8100 :: mov ds:0x81ce05,al",copies static byte 0x8047ac to frame[5],VERIFIED_STATIC
+PP-DCP-PKT-19,DCP-PKT,pebytes,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x008047ac; len 1,DCP680_HOST_APP,01,static byte copied into frame[5],VERIFIED_STATIC
+PP-DCP-PKT-03,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fd45,DCP680_HOST_APP,"880d07ce8100 :: mov BYTE PTR ds:0x81ce07,cl",sets frame[7] = group (4),VERIFIED_STATIC
+PP-DCP-PKT-04,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fd4e,DCP680_HOST_APP,"881508ce8100 :: mov BYTE PTR ds:0x81ce08,dl",sets frame[8] = channel,VERIFIED_STATIC
+PP-DCP-PKT-05,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fd5e,DCP680_HOST_APP,"a209ce8100 :: mov ds:0x81ce09,al",sets frame[9] = record/sub-id (0x1f),VERIFIED_STATIC
+PP-DCP-PKT-06,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fe8c,DCP680_HOST_APP,"8a8cc2e8d98100 :: mov cl,BYTE PTR [edx+eax*8+0x81d9e8]",group4 payload loop reads 296-bank [ch*0x128 + sub*8 + i],VERIFIED_STATIC
+PP-DCP-PKT-07,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fea1,DCP680_HOST_APP,"88820ece8100 :: mov BYTE PTR [edx+0x81ce0e],al",stores payload byte at 0x81ce0e+i,VERIFIED_STATIC
+PP-DCP-PKT-08,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043f489,DCP680_HOST_APP,"c60500ce810068 :: mov BYTE PTR ds:0x81ce00,0x68",prefix byte0 = 0x68,VERIFIED_STATIC
+PP-DCP-PKT-09,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043f490,DCP680_HOST_APP,"c60501ce810068 :: mov BYTE PTR ds:0x81ce01,0x68",prefix byte1 = 0x68,VERIFIED_STATIC
+PP-DCP-PKT-10,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043f497,DCP680_HOST_APP,"c60502ce810068 :: mov BYTE PTR ds:0x81ce02,0x68",prefix byte2 = 0x68,VERIFIED_STATIC
+PP-DCP-PKT-11,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043f49e,DCP680_HOST_APP,"c60503ce8100ee :: mov BYTE PTR ds:0x81ce03,0xee",prefix byte3 = 0xEE,VERIFIED_STATIC
+PP-DCP-PKT-12,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fbb2,DCP680_HOST_APP,"0fbf0d0cce8100 :: movsx ecx,WORD PTR ds:0x81ce0c",finalizer reads signed length word at 0x81ce0c,VERIFIED_STATIC
+PP-DCP-PKT-20,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fb87,DCP680_HOST_APP,"837dfc0e :: cmp DWORD PTR [ebp-0x4],0xe",finalizer header copy loop bound 0xe (14 header bytes),VERIFIED_STATIC
+PP-DCP-PKT-21,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fbcd,DCP680_HOST_APP,"884a0e :: mov BYTE PTR [edx+0xe],cl",finalizer copies payload to frame+0xe (byte 14),VERIFIED_STATIC
+PP-DCP-PKT-13,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fc0a,DCP680_HOST_APP,"33c1 :: xor eax,ecx",XOR accumulator over frame[4..size-3],VERIFIED_STATIC
+PP-DCP-PKT-14,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fc0c,DCP680_HOST_APP,"a2f9cd8100 :: mov ds:0x81cdf9,al",stores accumulator to 0x81cdf9,VERIFIED_STATIC
+PP-DCP-PKT-15,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fc1e,DCP680_HOST_APP,"8842fe :: mov BYTE PTR [edx-0x2],al",writes checksum at frame[size-2],VERIFIED_STATIC
+PP-DCP-PKT-16,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043fc27,DCP680_HOST_APP,"c641ffaa :: mov BYTE PTR [ecx-0x1],0xaa",writes 0xAA at frame[size-1],VERIFIED_STATIC
+PP-DCP-PKT-17,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043ff01,DCP680_HOST_APP,"8b15805a8200 :: mov edx,DWORD PTR ds:0x825a80",pushes frame size 0x18,VERIFIED_STATIC
+PP-DCP-PKT-18,DCP-PKT,pe,/home/xdien/zac-chs-re-ghidra/DCP680.exe,va 0x0043ff08,DCP680_HOST_APP,e88939fcff :: call 0x403896,calls finalizer thunk 0x403896 -> 0x43fb30,VERIFIED_STATIC
+PP-DCP-DEC-01,DCP-PKT,decomp,dcp_bank296.txt,line 378,,DAT_0081ce04 = 0xa1;,decompiled FUN_0043fc80 A1 header,VERIFIED_STATIC
+PP-DCP-DEC-02,DCP-PKT,decomp,dcp_bank296.txt,line 385,,DAT_0081ce0c = 8;,decompiled FUN_0043fc80 payload length 8,VERIFIED_STATIC
+PP-DCP-DEC-03,DCP-PKT,decomp,dcp_bank296.txt,line 409,,DAT_0081cdf8 = (&DAT_0081d9e8)[param_3 * 8 + local_14 + param_2 * 0x128];,decompiled group4 296-bank payload loop,VERIFIED_STATIC
+PP-DCP-DEC-04,DCP-WRITER,decomp,dcp_296fields_writers.txt,line 17,,(&DAT_0081dae1)[(uint)*(byte *)(param_1 + 0x1eb0) * 0x128] = *(undefined1 *)(param_1 + 0x1e60);,r31[1] source object+0x1e60 -> 0x81dae1,VERIFIED_STATIC
+PP-DCP-DEC-05,DCP-WRITER,decomp,dcp_296fields_writers.txt,line 32,,"thunk_FUN_0043fc80(4,*(undefined1 *)(local_8 + 0x1eb0),0x1f);","writer requests FUN_0043fc80(4, ch, 0x1f)",VERIFIED_STATIC
+PP-ZAC-LIT-01,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0x8438; addr 0x08008438,,0x20000806,Bank03 live base literal -> 0x20000806,VERIFIED_STATIC
+PP-ZAC-LIT-02,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0x843c; addr 0x0800843c,,0x0800d23e,Bank03 template block0 literal -> 0x0800D23E,VERIFIED_STATIC
+PP-ZAC-LIT-03,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0x8440; addr 0x08008440,,0x0800d11e,Bank03 template block1..4 literal -> 0x0800D11E,VERIFIED_STATIC
+PP-ZAC-LIT-04,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0x8450; addr 0x08008450,,0x20000da6,Bank04 live base literal -> 0x20000DA6,VERIFIED_STATIC
+PP-ZAC-LIT-05,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0x99fc; addr 0x080099fc,,0x20000da6,serializer Bank04 base literal -> 0x20000DA6,VERIFIED_STATIC
+PP-ZAC-LIT-06,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0xa5f4; addr 0x0800a5f4,,0x20000da6,A1 handler Bank04 base literal -> 0x20000DA6,VERIFIED_STATIC
+PP-ZAC-LIT-07,ZAC-LIT,lit,verified-run/input/flash_64k.bin,offset 0xa5c8; addr 0x0800a5c8,,0x20000806,A1 handler Bank03 base literal -> 0x20000806,VERIFIED_STATIC
+PP-ZAC-B4TPL-R31,ZAC-B4TPL,bytes,verified-run/input/flash_64k.bin,offset 0xc686; len 8,,0100580200000006,Bank04 template block0 r31 at 0x0800C686,VERIFIED_STATIC
+PP-ZAC-B4TPL-R33,ZAC-B4TPL,bytes,verified-run/input/flash_64k.bin,offset 0xc696; len 8,,6400000000000000,Bank04 template block0 r33 routing lanes,VERIFIED_STATIC
+PP-ZAC-B4TPL-OFF0,ZAC-B4TPL,survey,verified-run/input/flash_64k.bin,start=0xc58e; stride=0x128; blocks=10; record=31; off=0; len=1,,0x01:10,r31[0] over 10 Bank04 template blocks,VERIFIED_STATIC
+PP-ZAC-B4TPL-OFF1,ZAC-B4TPL,survey,verified-run/input/flash_64k.bin,start=0xc58e; stride=0x128; blocks=10; record=31; off=1; len=1,,0x00:10,r31[1] over 10 Bank04 template blocks,VERIFIED_STATIC
+PP-ZAC-B4TPL-OFF6,ZAC-B4TPL,survey,verified-run/input/flash_64k.bin,start=0xc58e; stride=0x128; blocks=10; record=31; off=6; len=1,,0x00:10,r31[6] over 10 Bank04 template blocks,VERIFIED_STATIC
+PP-ZAC-B4TPL-OFF7,ZAC-B4TPL,survey,verified-run/input/flash_64k.bin,start=0xc58e; stride=0x128; blocks=10; record=31; off=7; len=1,,0x06:10,r31[7] over 10 Bank04 template blocks,VERIFIED_STATIC
+PP-ZAC-B3TPL-R31-B0,ZAC-B3TPL,bytes,verified-run/input/flash_64k.bin,offset 0xd336; len 8,,000001010000c201,Bank03 template block0 r31 at 0x0800D336,VERIFIED_STATIC
+PP-ZAC-B3TPL-R31-B1,ZAC-B3TPL,bytes,verified-run/input/flash_64k.bin,offset 0xd216; len 8,,0000010100005802,Bank03 template block1..4 r31 at 0x0800D216,VERIFIED_STATIC
+PP-ZAC-B3TPL-R34-B0,ZAC-B3TPL,bytes,verified-run/input/flash_64k.bin,offset 0xd34e; len 8,,20033800f4010000,"Bank03 template block0 r34 [800,56,500,0]",VERIFIED_STATIC
+PP-ZAC-B3TPL-R34-B1,ZAC-B3TPL,bytes,verified-run/input/flash_64k.bin,offset 0xd22e; len 8,,20033800f4010000,"Bank03 template block1..4 r34 [800,56,500,0]",VERIFIED_STATIC
+PP-ZAC-EXP-R31-O0,ZAC-EXPORT,survey,python-zac009/export-01/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=0; len=1,,"0x00:5,0x01:5",mode02 r31[0] survey,VERIFIED_STATIC
+PP-ZAC-EXP-R31-O1,ZAC-EXPORT,survey,python-zac009/export-01/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=1; len=1,,0x00:10,mode02 r31[1] survey,VERIFIED_STATIC
+PP-ZAC-EXP-R31-O6,ZAC-EXPORT,survey,python-zac009/export-01/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=6; len=1,,"0x00:9,0x01:1",mode02 r31[6] survey,VERIFIED_STATIC
+PP-ZAC-EXP-R31-O7,ZAC-EXPORT,survey,python-zac009/export-01/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=7; len=1,,0x06:10,mode02 r31[7] survey,VERIFIED_STATIC
+PP-ZAC-M4-R31-O0,ZAC-EXPORT,survey,preset-mode4/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=0; len=1,,0x01:10,mode04 r31[0] survey,VERIFIED_STATIC
+PP-ZAC-M4-R31-O1,ZAC-EXPORT,survey,preset-mode4/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=1; len=1,,0x00:10,mode04 r31[1] survey,VERIFIED_STATIC
+PP-ZAC-M4-R31-O6,ZAC-EXPORT,survey,preset-mode4/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=6; len=1,,0x00:10,mode04 r31[6] survey,VERIFIED_STATIC
+PP-ZAC-M4-R31-O7,ZAC-EXPORT,survey,preset-mode4/bank-04.bin,start=0x0; stride=0x128; blocks=10; record=31; off=7; len=1,,0x06:10,mode04 r31[7] survey,VERIFIED_STATIC
+PP-ZAC-EXP-R33-B0,ZAC-EXPORT,bytes,python-zac009/export-01/bank-04.bin,offset 0x108; len 8,,0000000064646464,mode02 block0 r33 = 00 00 00 00 64 64 64 64,VERIFIED_STATIC
+PP-ZAC-M4-R33-B0,ZAC-EXPORT,bytes,preset-mode4/bank-04.bin,offset 0x108; len 8,,6400000000000000,mode04 block0 r33 = 64 00 00 00 00 00 00 00,VERIFIED_STATIC
+PP-ZAC-B3EXP-ZERO,ZAC-EXPORT,allzero,python-zac009/export-01/bank-03.bin,len 1440,,true,mode02 Bank03 export all zero,VERIFIED_STATIC
+PP-ZAC-REF-01,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xfa,,8,Bank04 r31[2:4] level field refs (8),VERIFIED_STATIC
+PP-ZAC-REF-02,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xf8,,0,Bank04 r31 byte+0xf8 refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-03,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xf9,,0,Bank04 r31 byte+0xf9 refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-04,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xfb,,0,Bank04 r31 byte+0xfb refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-05,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xfc,,0,Bank04 r31 byte+0xfc refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-06,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xfd,,0,Bank04 r31 byte+0xfd refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-07,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xfe,,0,Bank04 r31 byte+0xfe refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-08,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000da6; stride=0x128; blocks=0..9; bytes=0xff,,0,Bank04 r31 byte+0xff refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-09,ZAC-REFSCAN,refscan,verified-run/evidence/listing.tsv,base=0x20000806; stride=0x120; blocks=0..4; bytes=0xf8..0xff,,0,Bank03 r31 bytes 0xF8..0xFF refs expected 0,VERIFIED_STATIC
+PP-ZAC-REF-10,ZAC-REFTOK,reftok,verified-run/evidence/listing.tsv,token=20000806:PARAM,,2,Bank03 base literal token count,VERIFIED_STATIC
+PP-ZAC-REF-11,ZAC-REFTOK,reftok,verified-run/evidence/listing.tsv,token=20000da6:PARAM,,5,Bank04 base literal token count,VERIFIED_STATIC
+PP-ZAC-IMM-FC,ZAC-INSTR,instr,verified-run/evidence/listing.tsv,line 13637; addr 0800ad8a,0800aaa4,"eor r6,r0,#0xfc","UART1 XOR checksum immediate #0xfc, not a field offset",VERIFIED_STATIC
+PP-ZAC-IMM-F9,ZAC-INSTR,instr,verified-run/evidence/listing.tsv,line 13798; addr 0800af54,0800aaa4,"eor r5,r0,#0xf9",UART1 XOR checksum immediate #0xf9,VERIFIED_STATIC
+PP-ZAC-IMM-FE,ZAC-INSTR,instr,verified-run/evidence/listing.tsv,line 14261; addr 0800b4c8,0800aaa4,"eor r4,r0,#0xfe",UART1 XOR checksum immediate #0xfe,VERIFIED_STATIC
+PP-ZAC-SER-01,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11790; addr 080098fc,080098ec,"cmp r4,#0x1",group==1,VERIFIED_STATIC
+PP-ZAC-SER-02,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11791; addr 080098fe,080098ec,beq 0x080099ec,branch to return 0x080099ec,VERIFIED_STATIC
+PP-ZAC-SER-03,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11792; addr 08009900,080098ec,"cmp r4,#0x2",group==2,VERIFIED_STATIC
+PP-ZAC-SER-04,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11793; addr 08009902,080098ec,beq 0x080099ec,branch to return 0x080099ec,VERIFIED_STATIC
+PP-ZAC-SER-05,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11794; addr 08009904,080098ec,"cmp r4,#0x3",group==3,VERIFIED_STATIC
+PP-ZAC-SER-06,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11795; addr 08009906,080098ec,beq 0x080099ec,branch to return 0x080099ec,VERIFIED_STATIC
+PP-ZAC-SER-07,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11879; addr 080099ec,080098ec,"pop.w {r4,r5,r6,r7,r8,r9,r10,pc}",serializer early return,VERIFIED_STATIC
+PP-ZAC-SER-08,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11843; addr 08009986,080098ec,"add.w r0,r8,r8, lsl #0x2",block*37 precompute,VERIFIED_STATIC
+PP-ZAC-SER-09,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11844; addr 0800998a,080098ec,"ldr r1,[0x080099fc]",load Bank04 base 0x20000DA6,VERIFIED_STATIC
+PP-ZAC-SER-10,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11846; addr 08009990,080098ec,"add.w r0,r1,r0, lsl #0x3",base + block*0x128,VERIFIED_STATIC
+PP-ZAC-SER-11,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11847; addr 08009994,080098ec,"add.w r0,r0,r6, lsl #0x3",add record*8,VERIFIED_STATIC
+PP-ZAC-SER-12,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11848; addr 08009998,080098ec,"ldrb r7,[r0,r5]",read record byte raw,VERIFIED_STATIC
+PP-ZAC-SER-13,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11864; addr 080099c0,080098ec,bl 0x08009a4c,send byte via USART2 helper,VERIFIED_STATIC
+PP-ZAC-SER-14,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11867; addr 080099c8,080098ec,"cmp r5,#0x8",loop bound 8,VERIFIED_STATIC
+PP-ZAC-SER-15,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11868; addr 080099ca,080098ec,bcc 0x08009970,loop back,VERIFIED_STATIC
+PP-ZAC-SER-16,ZAC-SER,instr,verified-run/evidence/listing.tsv,line 11862; addr 080099ba,080098ec,"eor.w r9,r9,r7",XOR checksum byte,VERIFIED_STATIC
+PP-ZAC-A1-01,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12790; addr 0800a3f6,0800a1a0,"ldr r1,[0x0800a5f4]",load Bank04 base literal used by A1 group4,VERIFIED_STATIC
+PP-ZAC-A1-02,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12791; addr 0800a3f8,0800a1a0,"add.w r1,r1,r11, lsl #0x3",add block*0x128 precompute,VERIFIED_STATIC
+PP-ZAC-A1-03,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12792; addr 0800a3fc,0800a1a0,"add.w r1,r1,r7, lsl #0x3",add record*8,VERIFIED_STATIC
+PP-ZAC-A1-04,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12794; addr 0800a402,0800a1a0,"add.w r2,r8,r0",payload source pointer,VERIFIED_STATIC
+PP-ZAC-A1-05,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12795; addr 0800a406,0800a1a0,"ldrb r2,[r2,#0xe]",load payload byte at frame+0xe,VERIFIED_STATIC
+PP-ZAC-A1-06,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12796; addr 0800a408,0800a1a0,"strb r2,[r1,r0]",store raw payload byte to Bank04 record,VERIFIED_STATIC
+PP-ZAC-A1-07,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12799; addr 0800a40e,0800a1a0,"cmp r0,r4",copy loop bound,VERIFIED_STATIC
+PP-ZAC-A1-08,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12800; addr 0800a410,0800a1a0,bcc 0x0800a402,loop while i<len,VERIFIED_STATIC
+PP-ZAC-A1-09,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12801; addr 0800a412,0800a1a0,"cmp r7,#0x24",record == 0x24 skip,VERIFIED_STATIC
+PP-ZAC-A1-10,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12802; addr 0800a414,0800a1a0,beq 0x0800a3a2,branch skip send for trailer record,VERIFIED_STATIC
+PP-ZAC-A1-11,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12803; addr 0800a416,0800a1a0,"mov.w r8,#0x20",dirty mask base 0x20,VERIFIED_STATIC
+PP-ZAC-A1-12,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12804; addr 0800a41a,0800a1a0,"lsl.w r8,r8,r6",dirty mask 0x20 << block,VERIFIED_STATIC
+PP-ZAC-A1-13,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12812; addr 0800a42e,0800a1a0,"movs r0,#0x4",group argument 4,VERIFIED_STATIC
+PP-ZAC-A1-14,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12813; addr 0800a430,0800a1a0,bl 0x080098ec,call serializer FUN_080098ec,VERIFIED_STATIC
+PP-ZAC-A1-15,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12837; addr 0800a46a,0800a1a0,"movs r0,#0x4",single-record path group 4,VERIFIED_STATIC
+PP-ZAC-A1-16,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12838; addr 0800a46c,0800a1a0,bl 0x080098ec,single-record serializer call,VERIFIED_STATIC
+PP-ZAC-A1-17,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12744; addr 0800a382,0800a1a0,"mov.w r1,#0x1120",slot EEPROM stride 0x1120,VERIFIED_STATIC
+PP-ZAC-A1-18,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12745; addr 0800a386,0800a1a0,"muls r0,r1",slot *0x1120,VERIFIED_STATIC
+PP-ZAC-A1-19,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12746; addr 0800a388,0800a1a0,"add.w r0,r0,r11, lsl #0x3",add block*0x128,VERIFIED_STATIC
+PP-ZAC-A1-20,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12747; addr 0800a38c,0800a1a0,"add.w r0,r0,#0x9a0",add Bank04 slot EEPROM base 0x9a0,VERIFIED_STATIC
+PP-ZAC-A1-21,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12749; addr 0800a392,0800a1a0,"mov.w r2,#0x128",EEPROM write length 0x128,VERIFIED_STATIC
+PP-ZAC-A1-22,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12751; addr 0800a398,0800a1a0,bl 0x08006b48,EEPROM write call FUN_08006b48,VERIFIED_STATIC
+PP-ZAC-A1-23,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12594; addr 0800a20a,0800a1a0,"cmp r6,#0x5",Bank03 block bound <=5,VERIFIED_STATIC
+PP-ZAC-A1-24,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12596; addr 0800a20e,0800a1a0,"cmp r7,#0x23",Bank03 record bound <=0x23,VERIFIED_STATIC
+PP-ZAC-A1-25,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12598; addr 0800a212,0800a1a0,"add.w r12,r6,r6, lsl #0x3",block*9 precompute,VERIFIED_STATIC
+PP-ZAC-A1-26,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12604; addr 0800a222,0800a1a0,"mov.w r1,#0x1120",Bank03 slot EEPROM stride 0x1120,VERIFIED_STATIC
+PP-ZAC-A1-27,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12607; addr 0800a22a,0800a1a0,"mov.w r2,#0x120",Bank03 EEPROM write length 0x120,VERIFIED_STATIC
+PP-ZAC-A1-28,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12609; addr 0800a232,0800a1a0,"add.w r0,r0,#0x400",Bank03 slot EEPROM base +0x400,VERIFIED_STATIC
+PP-ZAC-A1-29,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12612; addr 0800a23a,0800a1a0,bl 0x08006b48,Bank03 EEPROM write call,VERIFIED_STATIC
+PP-ZAC-A1-30,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12687; addr 0800a2f2,0800a1a0,"movs r0,#0x3",group argument 3,VERIFIED_STATIC
+PP-ZAC-A1-31,ZAC-A1,instr,verified-run/evidence/listing.tsv,line 12688; addr 0800a2f4,0800a1a0,bl 0x080098ec,Bank03 serializer call (early return),VERIFIED_STATIC
+PP-ZAC-A2-01,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9735; addr 080081f0,0800802c,"ldr r1,[0x08008450]",A2 group4 loads Bank04 base 0x20000DA6,VERIFIED_STATIC
+PP-ZAC-A2-02,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9736; addr 080081f2,0800802c,"mov.w r10,#0x128",reply length 0x128,VERIFIED_STATIC
+PP-ZAC-A2-03,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9739; addr 080081fc,0800802c,"cmp r3,#0x77",selector compare 0x77,VERIFIED_STATIC
+PP-ZAC-A2-04,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9747; addr 0800820e,0800802c,"mov.w r0,#0x1120",slot EEPROM stride 0x1120,VERIFIED_STATIC
+PP-ZAC-A2-05,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9751; addr 0800821a,0800802c,"add.w r0,r0,#0x9a0",Bank04 EEPROM base 0x9a0,VERIFIED_STATIC
+PP-ZAC-A2-06,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9755; addr 08008224,0800802c,bl 0x08006a10,EEPROM read call,VERIFIED_STATIC
+PP-ZAC-A2-07,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9760; addr 08008230,0800802c,"ldrb r1,[r7,r0]",read raw Bank04 byte in block copy loop,VERIFIED_STATIC
+PP-ZAC-A2-08,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9761; addr 08008232,0800802c,"strb r1,[r2,#0xe]",store raw byte into reply buffer +0xe,VERIFIED_STATIC
+PP-ZAC-A2-09,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9765; addr 0800823a,0800802c,bcc 0x0800822e,block copy loop bound 0x128,VERIFIED_STATIC
+PP-ZAC-A2-10,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9766; addr 0800823c,0800802c,"strh.w r10,[r5,#0xc]",reply payload length 0x128,VERIFIED_STATIC
+PP-ZAC-A2-11,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9591; addr 08008086,0800802c,"ldr r1,[0x08008438]",A2 group3 loads Bank03 base 0x20000806,VERIFIED_STATIC
+PP-ZAC-A2-12,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9616; addr 080080c6,0800802c,"ldrb r1,[r7,r0]",read raw Bank03 byte,VERIFIED_STATIC
+PP-ZAC-A2-13,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9617; addr 080080c8,0800802c,"strb r1,[r2,#0xe]",store raw byte into reply buffer +0xe,VERIFIED_STATIC
+PP-ZAC-A2-14,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9662; addr 08008138,0800802c,"ldr r1,[0x08008438]",reload Bank03 base for template fill,VERIFIED_STATIC
+PP-ZAC-A2-15,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9677; addr 0800815a,0800802c,"strb r2,[r1,r0]",store template byte into Bank03 live RAM,VERIFIED_STATIC
+PP-ZAC-A2-16,ZAC-A2,instr,verified-run/evidence/listing.tsv,line 9719; addr 080081ba,0800802c,bl 0x080098ec,A2 group3 serializer call (early return),VERIFIED_STATIC
+PP-ZAC-U1-01,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13469; addr 0800ab7a,0800aaa4,"ldrh.w r3,[r2,#0xfa]",UART1 reads r31+2 level block0,VERIFIED_STATIC
+PP-ZAC-U1-02,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13471; addr 0800ab80,0800aaa4,"cmp.w r3,#0x258",clamp compare 0x258 (600),VERIFIED_STATIC
+PP-ZAC-U1-03,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13474; addr 0800ab88,0800aaa4,"strh.w r3,[r2,#0xfa]",writes incremented level,VERIFIED_STATIC
+PP-ZAC-U1-04,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13540; addr 0800ac2e,0800aaa4,"strh.w r3,[r2,#0xfa]",writes decremented/raw level,VERIFIED_STATIC
+PP-ZAC-U1-05,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13555; addr 0800ac86,0800aaa4,"strh.w r0,[r1,#0xfa]",writes direct-set level,VERIFIED_STATIC
+PP-ZAC-U1-06,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13649; addr 0800adac,0800aaa4,"ldrh.w r0,[r0,#0xfa]",reads level for panel display,VERIFIED_STATIC
+PP-ZAC-U1-07,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 13882; addr 0800b04a,0800aaa4,"ldrh.w r0,[r0,#0x59a]",reads block4 level at +0x59a,VERIFIED_STATIC
+PP-ZAC-U1-08,ZAC-UART1,instr,verified-run/evidence/listing.tsv,line 14114; addr 0800b342,0800aaa4,"strh.w r0,[r1,#0x59a]",writes block4 level at +0x59a,VERIFIED_STATIC
+PP-ZAC-GH-01,ZAC-GHIDRA,ghidra,verified-run/evidence/ghidra_functions.csv,entry 080098ec; field body_bytes,,274,function inventory,VERIFIED_STATIC
+PP-ZAC-GH-02,ZAC-GHIDRA,ghidra,verified-run/evidence/ghidra_functions.csv,entry 0800a1a0; field body_bytes,,2106,function inventory,VERIFIED_STATIC
+PP-ZAC-GH-03,ZAC-GHIDRA,ghidra,verified-run/evidence/ghidra_functions.csv,entry 0800802c; field body_bytes,,1758,function inventory,VERIFIED_STATIC
+PP-ZAC-GH-04,ZAC-GHIDRA,ghidra,verified-run/evidence/ghidra_functions.csv,entry 0800aaa4; field body_bytes,,3354,function inventory,VERIFIED_STATIC
