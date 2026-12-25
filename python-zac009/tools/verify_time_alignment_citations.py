@@ -1274,10 +1274,43 @@ def check_synthesis_doc(synth_rows: list[dict[str, str]]) -> list[str]:
                   "PXE-DSP", "AV1.08", "PENDING/BLOCKED", "NOT EXECUTED"):
         if token not in text:
             errors.append(f"report lacks required token {token!r}")
-    if not re.search(r"(?im)^#+.*ERRATA", text):
+    # Contract §6.2: the report must contain a PENDING ITEMS *section*, not
+    # merely the words in prose, and the section must be non-empty.
+    pending_headers = list(re.finditer(r"(?im)^(#{1,6})\s+PENDING ITEMS\b.*$", text))
+    if not pending_headers:
+        errors.append("report lacks a PENDING ITEMS section heading")
+    else:
+        nonempty = False
+        for m in pending_headers:
+            nxt = re.search(r"(?m)^#{1,6}\s+", text[m.end():])
+            body = text[m.end(): m.end() + nxt.start()] if nxt else text[m.end():]
+            if any(ln.strip() for ln in body.splitlines()):
+                nonempty = True
+                break
+        if not nonempty:
+            errors.append("report PENDING ITEMS section is empty")
+    # Contract §6.2: an ERRATA *header* marked append-only (on the header line
+    # or inside the ERRATA section itself), not a stray prose mention.
+    errata_headers = list(re.finditer(r"(?im)^(#{1,6})\s*.*\bERRATA\b.*$", text))
+    if not errata_headers:
         errors.append("report lacks an ERRATA header")
-    if "append-only" not in text.lower():
-        errors.append("report ERRATA section must be marked append-only")
+    else:
+        append_marked = False
+        for m in errata_headers:
+            if "append-only" in m.group(0).lower():
+                append_marked = True
+                break
+            level = len(m.group(1))
+            section_end = len(text)
+            for nxt in re.finditer(r"(?m)^(#{1,6})\s+", text[m.end():]):
+                if len(nxt.group(1)) <= level:
+                    section_end = m.end() + nxt.start()
+                    break
+            if "append-only" in text[m.end():section_end].lower():
+                append_marked = True
+                break
+        if not append_marked:
+            errors.append("report ERRATA section must be marked append-only")
     low_text = text.lower()
     static_statement = (
         "no hardware" in low_text

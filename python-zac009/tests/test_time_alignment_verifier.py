@@ -691,6 +691,39 @@ Confidence: UNKNOWN
         out = self.doc_fail(doc.replace("ERRATA", "NOTES"))
         self.assertIn("ERRATA", out)
 
+    def test_check_doc_pending_items_requires_heading(self):
+        self.emit()
+        doc = self.valid_doc()
+        # Keep the words "PENDING ITEMS" in prose so the token check passes;
+        # only the section heading is removed (contract §6.2 gap).
+        text = doc.replace("## PENDING ITEMS", "## OPEN QUESTIONS")
+        text = text.replace("Strictly static", "PENDING ITEMS remain open. Strictly static")
+        out = self.doc_fail(text)
+        self.assertIn("lacks a PENDING ITEMS section heading", out)
+        self.assertNotIn("lacks required token 'PENDING ITEMS'", out)
+        # Heading present but section empty -> still fail.
+        empty = doc.replace(
+            "## PENDING ITEMS\n- Hardware validation not executed.",
+            "## PENDING ITEMS\n\n## ERRATA (append-only)",
+        )
+        self.assertIn("PENDING ITEMS section is empty", self.doc_fail(empty))
+
+    def test_check_doc_errata_append_only_tied_to_header_or_section(self):
+        self.emit()
+        doc = self.valid_doc()
+        # Keep "append-only" in prose so the old substring check would pass;
+        # only the ERRATA header loses the append-only marking.
+        text = doc.replace("## ERRATA (append-only)", "## ERRATA (notes)")
+        text = text.replace("Strictly static", "Errata are append-only. Strictly static")
+        out = self.doc_fail(text)
+        self.assertIn("ERRATA section must be marked append-only", out)
+        # append-only inside the ERRATA section body is accepted.
+        good = doc.replace("## ERRATA (append-only)", "## ERRATA")
+        good = good.replace("- None yet.", "- None yet. This section is append-only.")
+        self.write_doc(good)
+        rc, out, _ = self.run_main(["--check-doc"])
+        self.assertEqual(rc, 0, out)
+
 
 class VerifierRepoIntegration(unittest.TestCase):
     @classmethod
