@@ -2,7 +2,7 @@
 
 ## Trạng thái hiện tại
 
-**RESTORED_VERIFIED** — NEG6 đã được ghi 1 lần, sau đó đã restore r17 về baseline. Chưa có kết quả đo Vpp/rms nào; operator quên đo baseline trước khi chuyển trạng thái. Trạng thái bench hiện tại = baseline ban đầu.
+**NEG6_ACTIVE_RERUN** — NEG6 đã ghi lần 2 sau khi restore baseline (theo yêu cầu operator); readback khớp SHA. Chưa có số đo Vpp/rms baseline hoặc sau NEG6 được cung cấp cho agent; đang chờ operator đo.
 
 ## Backup trước ghi
 
@@ -49,3 +49,16 @@
   - `post-eq-restore-b00-20261226T135218Z` (SHA `df8fc0fd...`)
 - `persisted_verified: false`; chưa kiểm tra EEPROM/power-cycle.
 - Ghi chú công cụ: lần gọi restore đầu tiên bị `REFUSED_BASELINE_MISMATCH` trước khi gửi write do script chưa chấp nhận trạng thái NEG6 là predecessor hợp lệ cho restore; đã sửa điều kiện predecessor, validate lại dry-run, rồi mới gửi đúng 1 restore write.
+
+## NEG6 lần 2 (sau restore)
+
+- Thời điểm post-write backup (UTC): `2026-12-26T13:58:25Z`.
+- Operator yêu cầu chuyển lại NEG6 sau khi restore để đo baseline; exact phrase dùng: `CONFIRM EQ WRITE block=2 record=0x11 gain=540`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`, selector/record `17`, echo `0000`.
+- r17 `07 03 51 02 70 00 00 00` → `07 03 1C 02 70 00 00 00`; diff duy nhất `0x8A: 0x51 → 0x1C`.
+- Readback block SHA-256: `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e`.
+- H1 block0 trước/sau: `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa` (không đổi); r31 H3 vẫn `01 00 58 02 00 00 00 06`.
+- Post-write backup: `post-eq-neg6-rerun-b02-20261226T135825Z`.
+- `writes_sent=1`, `readback_verified=true`, `persisted_verified=false`.
+- Chưa restore lại; chưa có số đo sau NEG6.
