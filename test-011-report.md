@@ -2,9 +2,10 @@
 
 ## Current state
 
-**W3_A2_ACTIVE** — state A2 (r17 gain raw 540, r31[6]=0) is active after the
-single approved W3 write. No W4 write has been sent. Bench is not at baseline
-until W4 is executed.
+**S4_BASELINE_RESTORED** — W1, W2, W3 and W4 have all executed and verified.
+Bench is back at exact baseline (r17 `07 03 51 02 70 00 00 00`, r31
+`01 00 58 02 00 00 00 06`, block SHA `b5bd743a...a9165f`). No further writes
+planned; operator measurements at M0–M4 pending archive.
 
 ## W1 — S0 → A1 (executed 2026-12-26)
 
@@ -79,12 +80,35 @@ until W4 is executed.
   `8fa97471…ff997e`; r31 record SHA
   `40d5c03facb64bd38cb33454a0dd55bf97d7e1981d53c946a8c4bd0b0ef001b0`).
 
-## Next planned steps (not executed)
+## W4 — A2 → S4 baseline restore (executed 2026-12-26)
 
-- Measure **M3** in state A2: H1 and H3 Vpp at **775 Hz and 2000 Hz**; compare
-  M3 vs M1 for A/B/A repeatability.
-- W4 is prepared only: restore r17 gain=593 (baseline state S4); exact phrase
-  `CONFIRM TEST-011 W4 block=2 record=0x11 gain=593 r31[6]=0`; expected block
-  SHA `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
-- Then measure M4 baseline check at 775/2000 Hz.
-- No automatic retries, power cycling, or unrelated writes.
+- Operator instruction: `chuyển S4 — Restore`.
+- Exact phrase supplied to tool:
+  `CONFIRM TEST-011 W4 block=2 record=0x11 gain=593 r31[6]=0`.
+- Tool: `test-011-eq-bypass.py w4 --backup runs/eq-prep-b02-20261226T133322Z --execute`.
+- Dry-run matched A2 predecessor and expected `0x8A: 1C→51`; then one write.
+- Target: Bank04 block 2, record `0x11` (r17), absolute offset `0x8A`.
+- Payload: `07 03 51 02 70 00 00 00`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  selector/record `17`, echo `0000`; `ack_ok=true`.
+- r17: `07 03 1C 02 70 00 00 00` → `07 03 51 02 70 00 00 00` (baseline).
+- r31: `01 00 58 02 00 00 00 06` (baseline, unchanged).
+- Full-block diff: only `0x8A: 0x1C→0x51`; block returned byte-identical to
+  verified baseline.
+- Readback block SHA-256: `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
+- H1 block0 unchanged:
+  `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`.
+- `writes_sent=1`, `readback_verified=true`, `persisted_verified=false`.
+- Post-W4 backup: `post-t011-w4-b02-20261226T145057Z` (block SHA
+  `b5bd743a…a9165f`; r31 record SHA
+  `40d5c03facb64bd38cb33454a0dd55bf97d7e1981d53c946a8c4bd0b0ef001b0`).
+
+## Next steps
+
+- No further hardware writes; bench at baseline S4.
+- Pending operator measurements at 775 Hz and 2000 Hz for M0 (baseline), M1
+  (A1), M2 (B), M3 (A2), M4 (baseline restore) to archive and classify the
+  r31[6] A/B/A experiment.
+- `persisted_verified=false`; no power cycle or EEPROM persistence test.
+- No automatic retries or unrelated writes.
