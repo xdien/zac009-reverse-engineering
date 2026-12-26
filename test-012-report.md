@@ -5,9 +5,10 @@ group 4, address 1, slot 0. Firmware `MLPH-EV1.03`.
 
 ## Current state
 
-**W3_A2_ACTIVE** — state A2 is active after the single approved W3 write:
-r17 gain raw 540, frequency 775 Hz, bandwidth raw 112. No W4 write has been
-sent. Bench is not at baseline until W4 is executed. `persisted_verified=false`.
+**S4_BASELINE_RESTORED** — W1–W4 executed and verified; bench returned to
+exact baseline (r17 `07 03 51 02 70 00 00 00`, block SHA
+`b5bd743a…a9165f`). No further writes planned. Operator measurements M0–M4
+pending archive before closing TEST-012.
 
 ## W1 — S0 → A1 reference (executed 2026-12-26T15:09Z)
 
@@ -79,12 +80,36 @@ sent. Bench is not at baseline until W4 is executed. `persisted_verified=false`.
 - Post-W3 backup: `post-t012-w3-b02-20261226T151924Z` (block SHA
   `8fa97471…ff997e`).
 
-## Next planned steps (not executed)
+## W4 — A2 → S4 baseline restore (executed 2026-12-26T15:22Z)
 
-- Measure **M3/A2** H1 and H3 Vpp at 500, 775, 1250 Hz (optional 300, 2000 Hz).
-- W4 prepared only: restore baseline r17 gain 593/bw112 via field+2
-  `0x8A: 0x1C→0x51`. Expected S4 SHA
-  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
-  Phrase: `CONFIRM TEST-012 W4 block=2 record=0x11 gain=593 bandwidth=112`.
-- Then measure M4/S4 baseline check.
-- No automatic retries, batch writes, power cycling, or unrelated mutations.
+- Operator instruction: `S4 — Restore`.
+- Confirmation phrase:
+  `CONFIRM TEST-012 W4 block=2 record=0x11 gain=593 bandwidth=112`.
+- Tool: `test-012-eq-bandwidth.py w4 --backup runs/test012-prep-b02-20261226T145421Z --execute`.
+- Dry-run verified predecessor A2 SHA `8fa97471…ff997e`, target S4 baseline
+  SHA `b5bd743a…a9165f`, diff only `0x8A: 0x1C→0x51`.
+- TX frame:
+  `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  selector/record `17`, echo `0000`; `ack_ok=true`.
+- Readback r17: `07 03 51 02 70 00 00 00` (baseline gain593, freq775, bw112);
+  r31 unchanged `01 00 58 02 00 00 00 06`.
+- Readback full-block SHA-256:
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`,
+  byte-identical to verified baseline.
+- H1 block0 before/after unchanged:
+  `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`.
+- `writes_sent=1`, `write_attempted=true`, `readback_verified=true`,
+  `persisted_verified=false`.
+- Post-W4 backup: `post-t012-w4-b02-20261226T152248Z` (block SHA
+  `b5bd743a…a9165f`).
+
+## Closure status and pending
+
+- Bench is at exact S4 baseline. All four ACKs/readback SHAs/H1 integrity
+  checks passed; no further hardware writes planned.
+- Pending: operator measurements at 500, 775, 1250 Hz (optional 300, 2000 Hz)
+  for states S0, A1, B, A2, S4 to determine which bandwidth model the
+  direction/pattern supports. Do not claim direct-Q or octave encoding before
+  those measurements are archived.
+- `persisted_verified=false`; no power cycle or EEPROM persistence test.
