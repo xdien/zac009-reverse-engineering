@@ -1,0 +1,200 @@
+{
+  "test": "TEST-011",
+  "status": "PREPARED_ONLY_STOPPED_BEFORE_HARDWARE_WRITE",
+  "target": {
+    "group": 4,
+    "block": 2,
+    "h1_block": 0,
+    "size_bytes": 296
+  },
+  "bench": {
+    "ch1": "H1 RCA reference",
+    "ch2": "H3 RCA target",
+    "source": "Optical Left only",
+    "time_alignment": 0,
+    "polarity": "Normal",
+    "speaker_power_outputs": "disconnected"
+  },
+  "preconditions": {
+    "firmware": "MLPH-EV1.03",
+    "h1_block0_sha256": "df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa",
+    "h3_block2_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f"
+  },
+  "states": [
+    {
+      "id": "S0",
+      "label": "baseline",
+      "r17_hex": "0703510270000000",
+      "r31_hex": "0100580200000006",
+      "block_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f"
+    },
+    {
+      "id": "S1",
+      "label": "A1 NEG6 r31[6]=0",
+      "r17_hex": "07031c0270000000",
+      "r31_hex": "0100580200000006",
+      "block_sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e"
+    },
+    {
+      "id": "S2",
+      "label": "B NEG6 r31[6]=1",
+      "r17_hex": "07031c0270000000",
+      "r31_hex": "0100580200000106",
+      "block_sha256": "d7ee05aa6f48c11cea89b9820b1af497e6c90d41b3397e834ca96b9fb3fe6280"
+    },
+    {
+      "id": "S3",
+      "label": "A2 NEG6 r31[6]=0",
+      "r17_hex": "07031c0270000000",
+      "r31_hex": "0100580200000006",
+      "block_sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e"
+    },
+    {
+      "id": "S4",
+      "label": "baseline restored",
+      "r17_hex": "0703510270000000",
+      "r31_hex": "0100580200000006",
+      "block_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f"
+    }
+  ],
+  "writes": [
+    {
+      "id": "W1",
+      "from": "S0",
+      "to": "S1",
+      "record": "0x11",
+      "record_index": 17,
+      "record_offset": 136,
+      "payload_hex": "07031c0270000000",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 11 00 00 00 00 47 AA",
+      "diff": [
+        {
+          "offset": "0x8A",
+          "old": "51",
+          "new": "1C"
+        }
+      ],
+      "expected_block_sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e",
+      "confirmation_phrase": "CONFIRM TEST-011 W1 block=2 record=0x11 gain=540 r31[6]=0"
+    },
+    {
+      "id": "W2",
+      "from": "S1",
+      "to": "S2",
+      "record": "0x1F",
+      "record_index": 31,
+      "record_offset": 248,
+      "payload_hex": "0100580200000106",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 1F 00 00 08 00 01 00 58 02 00 00 01 06 ED AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 1F 00 00 00 00 49 AA",
+      "diff": [
+        {
+          "offset": "0xFE",
+          "old": "00",
+          "new": "01"
+        }
+      ],
+      "expected_block_sha256": "d7ee05aa6f48c11cea89b9820b1af497e6c90d41b3397e834ca96b9fb3fe6280",
+      "confirmation_phrase": "CONFIRM TEST-011 W2 block=2 record=0x1F r31[6]=1 r17_gain=540"
+    },
+    {
+      "id": "W3",
+      "from": "S2",
+      "to": "S3",
+      "record": "0x1F",
+      "record_index": 31,
+      "record_offset": 248,
+      "payload_hex": "0100580200000006",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 1F 00 00 08 00 01 00 58 02 00 00 00 06 EC AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 1F 00 00 00 00 49 AA",
+      "diff": [
+        {
+          "offset": "0xFE",
+          "old": "01",
+          "new": "00"
+        }
+      ],
+      "expected_block_sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e",
+      "confirmation_phrase": "CONFIRM TEST-011 W3 block=2 record=0x1F r31[6]=0 r17_gain=540"
+    },
+    {
+      "id": "W4",
+      "from": "S3",
+      "to": "S4",
+      "record": "0x11",
+      "record_index": 17,
+      "record_offset": 136,
+      "payload_hex": "0703510270000000",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 11 00 00 00 00 47 AA",
+      "diff": [
+        {
+          "offset": "0x8A",
+          "old": "1C",
+          "new": "51"
+        }
+      ],
+      "expected_block_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f",
+      "confirmation_phrase": "CONFIRM TEST-011 W4 block=2 record=0x11 gain=593 r31[6]=0"
+    }
+  ],
+  "measurement_plan": [
+    {
+      "state": "S0",
+      "frequencies_hz": [
+        775,
+        2000
+      ],
+      "signals": [
+        "H1 Vpp",
+        "H3 Vpp"
+      ]
+    },
+    {
+      "state": "S1",
+      "frequencies_hz": [
+        775,
+        2000
+      ],
+      "signals": [
+        "H1 Vpp",
+        "H3 Vpp"
+      ]
+    },
+    {
+      "state": "S2",
+      "frequencies_hz": [
+        775,
+        2000
+      ],
+      "signals": [
+        "H1 Vpp",
+        "H3 Vpp"
+      ]
+    },
+    {
+      "state": "S3",
+      "frequencies_hz": [
+        775,
+        2000
+      ],
+      "signals": [
+        "H1 Vpp",
+        "H3 Vpp"
+      ]
+    },
+    {
+      "state": "S4",
+      "frequencies_hz": [
+        775,
+        2000
+      ],
+      "signals": [
+        "H1 Vpp",
+        "H3 Vpp"
+      ]
+    }
+  ],
+  "persisted_verified": false
+}

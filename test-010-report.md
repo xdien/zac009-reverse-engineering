@@ -1,8 +1,8 @@
-# TEST-010 — Parametric EQ / EQ Bypass runtime report (in progress)
+# TEST-010 — Parametric EQ / EQ Bypass runtime report
 
 ## Trạng thái hiện tại
 
-**RESTORED_VERIFIED** — sau NEG6 lần 2, operator đã gửi exact phrase restore; r17 đã trở lại baseline và readback SHA khớp `b5bd743a...`. Bench hiện tại = trạng thái baseline ban đầu.
+**RESTORED_VERIFIED** — operator đã hoàn tất sweep NEG6 + baseline restore; kết quả đo đã archive và classification cập nhật trong `test-010-runtime-evidence.md`. Bench hiện tại = baseline ban đầu (SHA `b5bd743a...`). Từ đây trở xuống là log thao tác, không phải kết luận đo.
 
 ## Backup trước ghi
 
@@ -74,4 +74,12 @@
 - H1 block0 trước/sau: `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa` (không đổi); r31 H3 vẫn `01 00 58 02 00 00 00 06`.
 - Post-restore backup: `post-eq-restore2-b02-20261226T140759Z`.
 - `writes_sent=1`, `readback_verified=true`, `persisted_verified=false`.
-- Chưa có số đo Vpp/rms nào được gửi cho agent; chưa kết luận gain encoding/PEQ.
+
+## Operator measurement sweep (sau restore lần 2)
+
+- Operator cung cấp bảng Vpp 11 tần số 500–1250 Hz cho NEG6 và restored, mỗi trạng thái có H1 reference + H3 target.
+- Normalized center change tại 775 Hz: **−5.1068 dB** (predicted −5.3 dB theo gain raw 593→540 và 0.1 dB/raw).
+- Toàn bộ raw table và normalized response: `test-010-measurements.csv`; chi tiết/evidence classification: `test-010-runtime-evidence.md`.
+- Quan sát cũ 775 Hz NEG6 H3 = 230 mVpp khác lần đo sau 180 mVpp được giữ riêng như unpaired observation; không dùng để normalize.
+- Q fit Q≈1.55 / RMS0.77 dB chỉ là curve-fit HYPOTHESIS; Q encoding ZAC vẫn UNKNOWN. Static DCP680 Q analysis: `q-encoding-static-analysis.md`.
+- Chưa có TEST-011 hardware write; plan riêng ở `test-011-prep-report.md`.

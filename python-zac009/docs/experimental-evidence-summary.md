@@ -170,10 +170,14 @@ evidence.
   `0x98:C4→40`, `0x99:09→06`, `0x9A:FE→58`, `0x9B:01→02`, `0x9C:37→70`,
   `0x9D:01→00` — proving the frequency word at `+0..1`, gain word at `+2..3`
   and a **u16** Q/bandwidth word at `+4..5` (high byte moved at E4).
-- Limit: no bench-measured response curve/dB result for the EQ stages is in the
-  committed reports; the gain codec `raw = round(600 + dB*10)` and bandwidth
-  codec `raw = round(oct*100)` are `INFERRED` (strong-but-not-exact), not
-  `VERIFIED_RUNTIME`. Bytes `+6..7` are `UNKNOWN` and preserved.
+- Limit at TEST-007 time: no bench-measured response curve/dB result for the EQ
+  stages was in the committed reports. Later TEST-010 adds an 11-point H3 r17
+  amplitude sweep (see below). The data-based codec guesses
+  `raw = round(600 + dB*10)` (gain; strongly supported but not fully
+  calibrated) and `raw = round(oct*100)` (bandwidth) remain `HYPOTHESIS` for
+  ZAC; DCP680 static analysis instead maps field `+4` as
+  `Oct = raw*0.01 + 0.05` (raw 112 → 1.17 Oct), which cannot be assumed for
+  ZAC. Bytes `+6..7` are `UNKNOWN` and preserved.
 
 ### TEST-008A — r31+0 output enable/mute (`test-008a-report.md`)
 
@@ -215,6 +219,30 @@ evidence.
   whether every output follows are `UNKNOWN`. Core SDK v0.1 exposes Master
   Volume read-only.
 
+### TEST-010 — Parametric EQ single-band r17 runtime (`test-010-runtime-evidence.md`)
+
+- Baseline H3 block2 SHA `b5bd743a…a9165f`; H1 block0 SHA `df8fc0fd…9afa`.
+  NEG6 writes r17 `07 03 51 02 70 00 00 00` → `07 03 1C 02 70 00 00 00`
+  (`gain raw 593→540`), diff only `0x8A:51→1C`, ACK type 81, block SHA
+  `8fa97471…ff997e`. Restores returned exactly to baseline SHA; H1 unchanged
+  throughout; r31 remained `0100580200000006` (`r31[6]=0`).
+- Operator sweep: 11 frequencies 500–1250 Hz (mVpp H1/H3 before/after).
+  Normalized `ΔdB = 20 log10((NEG6_H3/H1)/(Restored_H3/H1))`; deepest sample
+  at 775 Hz = **−5.1068 dB**; encoded gain delta prediction −5.3 dB.
+  All raw/normalized values in `test-010-measurements.csv`.
+- Classifications: `VERIFIED_RUNTIME` for frequency-selective H3 attenuation
+  on r17 with r31[6]=0 (limited to this bench/record/sweep), and for byte/SHA/
+  H1/ACK audit. `HYPOTHESIS` (strong support) for gain `0.1 dB/raw` with
+  `600≈0 dB`, 775 Hz center consistency, and fixed-center fit Q≈1.55/RMS
+  0.77 dB. `UNKNOWN`: Q raw encoding, exact calibration, flags +6/+7, other
+  bands/channels, 230 vs 180 mVpp replay discrepancy, and persistence
+  (`persisted_verified=false`). No +6 dB/headroom test was performed.
+- DCP680 static Q investigation: raw field+4 `112` maps via `raw*0.01+0.05`
+  to 1.17 Oct (not Q=1.12); standard conversion ≈Q1.20 does not match fit
+  Q≈1.55. DCP680 static only; ZAC Q encoding remains `UNKNOWN`.
+- TEST-011 (r31[6] A/B/A bypass candidate) is **prepared only** in
+  `test-011-prep-report.md`; no TEST-011 hardware write sent.
+
 ---
 
 ## 3. Cross-test observations
@@ -237,8 +265,10 @@ evidence.
   — see `docs/input-source-backlog.md`.
 - r32 filter type/slope enum labels and dB/oct for filter codes; LPF slope mode
   outside the record.
-- PEQ gain/bandwidth absolute scaling and response curves (E-stage sweeps were
-  not recorded with bench measurements in the committed reports).
+- PEQ absolute gain/Q/bandwidth calibration, Q raw semantics and response
+  curves across bands/channels. TEST-010 supplies one 11-point H3 r17 sweep
+  and supports the 0.1 dB/raw gain scale but does not fully calibrate it; Q
+  remains `UNKNOWN`; other bands and +6 dB/headroom behavior are unmeasured.
 - Master Volume full range (raw 0..47, > 66) and effect on all outputs.
 - Output enable/gain/r33 behavior on outputs other than H8; clipping behavior.
 - r34/r35/r36 semantics (peer candidates only); Bank03 field layout.
