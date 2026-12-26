@@ -240,8 +240,15 @@ evidence.
 - DCP680 static Q investigation: raw field+4 `112` maps via `raw*0.01+0.05`
   to 1.17 Oct (not Q=1.12); standard conversion ≈Q1.20 does not match fit
   Q≈1.55. DCP680 static only; ZAC Q encoding remains `UNKNOWN`.
-- TEST-011 (r31[6] A/B/A bypass candidate) is **prepared only** in
-  `test-011-prep-report.md`; no TEST-011 hardware write sent.
+- TEST-011 closed (`test-011-report.md`, `test-011-measurements.csv`): at fixed
+  r17 gain=540/bw=112, changing `r31[6]` `0→1→0` gave identical operator mVpp
+  readings at 775 Hz (H1 336/H3 190 across A1/B/A2) and 2000 Hz (H1 356/H3
+  328); normalized Δ vs S0 was −5.4848 dB@775 and −0.7115 dB@2000 for all
+  three. `VERIFIED_RUNTIME`: no observable amplitude effect at tested points;
+  `HYPOTHESIS not supported`: r31[6] EQ bypass/enable; `UNKNOWN`: r31[6]
+  semantics elsewhere. Final restore S4 normalized residual −0.6358 dB@775
+  (H3 336 same as S0; H1 340 vs 316) preserved; 0.0000 dB@2000. All ACKs, full-
+  block SHAs/diffs and H1 integrity verified; `persisted_verified=false`.
 
 ---
 

@@ -59,9 +59,9 @@ This is not proof of a contradiction because:
 
 ## Classifications
 
-- `VERIFIED_STATIC` (DCP680 only): field `+4` is read as a u16 and mapped by
-  `raw*0.01 + 0.05` into an `Oct`-displayed field; raw 112 → 1.17 oct; the
-  record getter writes back the corresponding integer.
+- `VERIFIED_STATIC` (DCP680 only): field `+4` is read as a sign-extended 16-bit
+  word and mapped by `raw*0.01 + 0.05` into an `Oct`-displayed field; raw 112 →
+  1.17 oct; the record getter writes back the corresponding integer.
 - `HYPOTHESIS`: TEST-010 effective Q ≈ 1.55 is a curve-fit estimate of a
   standard peaking response; sweep resolution and fixed-gain assumption limit
   it. It is not a Q calibration.
@@ -72,10 +72,25 @@ This is not proof of a contradiction because:
   static formula includes the `+0.05` offset (raw 112 → 1.17 oct). The ZAC
   codec remains `UNKNOWN` pending dedicated experiments.
 
-## Suggested next static/empirical checks (no execution now)
+## Raw range and candidates (TEST-012 prep)
 
-- For any future Q stage, keep r17 baseline frequency/gain fixed and vary only
-  field `+4` one step at a time with A/B/A restore, measuring at least
-  center, ±1/2-octave and ±1-octave points; only then fit width against raw.
-- Do not select Q candidates from DCP680's `raw=112/224/311` values as if they
-  were ZAC standard-Q values without runtime width confirmation.
+- DCP680 record deserializer `FUN_004bb5d0` at VA `0x4bb615` uses
+  `movsx ecx, WORD PTR [eax+0x4]` before calling `FUN_0047a1d0` via thunk
+  `0x403f17` at `0x4bb61d`. The field is therefore interpreted as a **signed
+  16-bit** value; setter `0x47a1d0` does `fild DWORD` then
+  `*0.01 + 0.05` with no visible clamp in the setter itself.
+- Under DCP680 semantics, nonnegative raw values are `0..32767`, mapping to
+  `0.05..327.72 Oct`; raw values above `0x7FFF` become negative signed values.
+  The on-wire field is two raw bytes (u16 LE on disk/wire); ZAC MCU static
+  inspection shows the 8-byte EQ record is passed through without MCU range
+  validation, so transport can carry any 16-bit pattern, but the peer DSP's
+  accepted range is `UNKNOWN`.
+- Candidate checks: `raw=56` → `0.61 Oct`, `raw=224` → `2.29 Oct`; both are in
+  the DCP680 positive signed-16 range. `raw=112` (current/runtime-accepted
+  reference) → `1.17 Oct`.
+- Classification: `VERIFIED_STATIC` for the signed-16 parse and DCP conversion;
+  `UNKNOWN` for ZAC DSP's actual valid range and whether it clamps/ignores
+  out-of-range values. TEST-012 selects `raw=224` (2× reference raw, inside the
+  statically verified positive range); `raw=56` remains an alternate not
+  prepared for write. Runtime acceptance of 224 must be judged by the first
+  single-write ACK/readback and measurement; no sweep/retries.

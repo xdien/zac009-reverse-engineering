@@ -2,10 +2,9 @@
 
 ## Current state
 
-**S4_BASELINE_RESTORED** — W1, W2, W3 and W4 have all executed and verified.
-Bench is back at exact baseline (r17 `07 03 51 02 70 00 00 00`, r31
-`01 00 58 02 00 00 00 06`, block SHA `b5bd743a...a9165f`). No further writes
-planned; operator measurements at M0–M4 pending archive.
+**CLOSED — S4 BASELINE RESTORED** — W1–W4 executed and verified; operator
+measurements received and archived. r31[6] showed no observable amplitude
+effect at 775/2000 Hz under the tested conditions; semantics remain `UNKNOWN`.
 
 ## W1 — S0 → A1 (executed 2026-12-26)
 
@@ -104,11 +103,47 @@ planned; operator measurements at M0–M4 pending archive.
   `b5bd743a…a9165f`; r31 record SHA
   `40d5c03facb64bd38cb33454a0dd55bf97d7e1981d53c946a8c4bd0b0ef001b0`).
 
-## Next steps
+## Closure audit (2026-12-26)
 
-- No further hardware writes; bench at baseline S4.
-- Pending operator measurements at 775 Hz and 2000 Hz for M0 (baseline), M1
-  (A1), M2 (B), M3 (A2), M4 (baseline restore) to archive and classify the
-  r31[6] A/B/A experiment.
-- `persisted_verified=false`; no power cycle or EEPROM persistence test.
-- No automatic retries or unrelated writes.
+Full-block backups and recorded ACK/readback evidence were re-checked before
+closing:
+
+| Transition | Record | ACK | Full-block SHA-256 | Full-block diff vs S0 | H1 block0 |
+|---|---|---|---|---|---|
+| S0 baseline | — | — | `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` | none | `df8fc0fd…9afa` |
+| W1 S0→A1 | `0x11` | type 81/group 4/block 2/record 17/echo 0000 | `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e` | `0x8A 51→1C` | unchanged |
+| W2 A1→B | `0x1F` | type 81/group 4/block 2/record 31/echo 0000 | `d7ee05aa6f48c11cea89b9820b1af497e6c90d41b3397e834ca96b9fb3fe6280` | `0x8A 51→1C`, `0xFE 00→01` | unchanged |
+| W3 B→A2 | `0x1F` | type 81/group 4/block 2/record 31/echo 0000 | `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e` | `0x8A 51→1C` | unchanged |
+| W4 A2→S4 | `0x11` | type 81/group 4/block 2/record 17/echo 0000 | `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` | none (exact restore) | unchanged |
+
+All predecessor/target SHAs matched the prepared plan; each write sent once;
+W3 diff vs W2 was only `0xFE 01→00`; W4 diff vs W3 only `0x8A 1C→51`. Post-W1
+through post-W4 backups are archived locally. `persisted_verified=false`.
+
+## Operator measurements (mVpp, archived in `test-011-measurements.csv`)
+
+| State | H1@775 | H3@775 | H1@2000 | H3@2000 | Normalized ΔdB@775 vs S0 | Normalized ΔdB@2000 vs S0 |
+|---|---:|---:|---:|---:|---:|---:|
+| S0 baseline | 316 | 336 | 356 | 356 | 0.0000 | 0.0000 |
+| A1 (`gain=540,bw=112,r31[6]=0`) | 336 | 190 | 356 | 328 | −5.4848 | −0.7115 |
+| B (`r31[6]=1`, all else same) | 336 | 190 | 356 | 328 | −5.4848 | −0.7115 |
+| A2 (`r31[6]=0`, all else same) | 336 | 190 | 356 | 328 | −5.4848 | −0.7115 |
+| S4 baseline restore | 340 | 336 | 356 | 356 | −0.6358 | 0.0000 |
+
+Normalization: `20*log10((H3/H1)_state / (H3/H1)_S0)` at each frequency.
+
+Findings and classification:
+
+- `VERIFIED_RUNTIME`: B vs A1 and A2 vs A1 raw readings are identical at both
+  frequencies (775 and 2000 Hz) — changing `r31[6]` `0→1→0` produced no
+  observable amplitude change at the measured frequencies and conditions.
+- `HYPOTHESIS not supported`: `r31[6]` acting as an EQ bypass/enable is not
+  supported under the tested conditions. This does not prove `r31[6]` has no
+  effect at other bands/channels/settings.
+- `UNKNOWN`: `r31[6]` semantics remain unverified.
+- Small normalized residual after final restore preserved: S4 H3@775 returned
+  to 336 mVpp (same as S0), while H1@775 was 340 vs 316 mVpp, yielding
+  **−0.6358 dB** normalized vs S0. S4 at 2000 Hz residual is 0.0000 dB. Cause
+  unresolved; retained without reconciliation.
+- Kết luận TEST-011: **đóng**; không có write nào khác được thực hiện.
+  (`persisted_verified=false`; no power cycle or EEPROM persistence test.)
