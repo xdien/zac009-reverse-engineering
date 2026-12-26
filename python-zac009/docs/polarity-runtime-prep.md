@@ -1,8 +1,9 @@
 # ZAC-009 MLPH-EV1.03 — Polarity runtime preparation (H3)
 
-Status: **STOP BEFORE HARDWARE WRITE — awaits fresh operator approval**.
-No A1 write frame has been sent. The only hardware access in this preparation
-was read-only version/block backup and dry-run planning (`writes_sent = 0`).
+Status: **WRITE EXECUTED AFTER OPERATOR APPROVAL; MEASUREMENT PENDING**.
+Section 7 records the single approved write and verified readback. The audio
+polarity behavior remains `HYPOTHESIS` until oscilloscope measurement; restore
+is prepared but not executed.
 
 ## 1. Evidence classification
 
@@ -184,11 +185,40 @@ burst check, record observations separately from predictions and keep any
 promotion scoped to H3 and the tested raw value. Independent repeatability
 remains a separate evidence question.
 
-## 6. Current stop state
+## 6. State at preparation time (before the approved write)
 
-- Current live H3 block SHA: `b5bd743a...a9165f` (original, raw Time Alignment 0).
-- Current r31: `0100580200000006`; byte `0xF9=00`, `0xFE=00`, `0xFF=06`.
-- No A1 frame sent. No EEPROM/flash write. No automatic candidate scanning.
+- H3 block SHA was `b5bd743a...a9165f` (original, Time Alignment raw 0).
+- r31 was `0100580200000006`; byte `0xF9=00`, `0xFE=00`, `0xFF=06`.
+- No A1 frame had been sent at that stage. No EEPROM/flash write.
 - Tool staged on bench at
   `/home/xdien/workspaces/dsp-zac009/phase2-readonly/polarity_phase1.py`;
-  offline tests: 7 OK. Live dry-run: `writes_sent=0`.
+  offline tests: 7 OK. Live dry-run had `writes_sent=0`.
+
+## 7. Executed write — operator approved the exact phrase
+
+The operator sent the exact phrase
+`CONFIRM POLARITY WRITE block=2 record=0x1F r31[1]=1`. Exactly one A1 frame
+was then sent; no retry, no automatic scan, no flash/EEPROM operation.
+
+- Result: `status=verified`, `writes_sent=1`, `write_attempted=true`,
+  `written=true`, `readback_verified=true`.
+- ACK type `81` (0x51), address 1, group 4, opcode 2, block 2, slot 0,
+  record/selector 31 (0x1F), echo `0000`.
+- Written frame:
+  `77 77 77 ee a1 01 00 04 02 1f 00 00 08 00 01 01 58 02 00 00 00 06 ed aa`
+- Readback r31: `0101580200000006`; r31 SHA:
+  `2329a92ef875a6e5635676ffcbf16c6e6ece7976c7b95ea35414afa73dce12fa`.
+- Readback full block SHA:
+  `3b0499a7edfdb96de9a9848b1a55d7eb181e53be363e3f3a20230ef8516d3a2a`.
+- Independent read-only post-write backup
+  `runs/post-polarity-r31-1-b02-20261226T125656Z` (created
+  `2026-12-26T12:56:56.403Z`) confirms exactly one byte diff versus baseline:
+  offset `249` (`0xF9`) `00 -> 01`; `0xFE` stays `00`, `0xFF` stays `06`.
+- H1 reference block 0 post-write backup
+  `runs/post-polarity-r31-1-b00-20261226T125701Z` is byte-identical to the
+  pre-write H1 backup (SHA `df8fc0fd...9afa`).
+- `persisted_verified=false`; EEPROM persistence is not claimed.
+
+Current hardware state: **H3 r31[1]=1 active in verified readback; Time
+Alignment raw 0; awaiting oscilloscope measurement. Restore not executed.**
+No further write is prepared or authorized without operator approval.
