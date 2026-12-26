@@ -126,6 +126,16 @@ EQ_GAIN_RAW_MAX = 1200            # metadata sanity range for the 0.1 dB gain wo
 EQ_BANDWIDTH_RAW_MIN = 1          # 0.01 octave
 EQ_BANDWIDTH_RAW_MAX = 1000       # 10.0 octaves
 
+# Phase 2 runtime observations (RUNTIME_SUPPORTED_HYPOTHESIS, not VERIFIED_RUNTIME):
+# r31[4:6] u16 LE behaves as a sample-based delay.  48000 Hz is the provisional
+# fit; the internal DSP sample rate and maximum supported delay are NOT verified.
+TIME_ALIGNMENT_SAMPLE_RATE_HZ = 48000
+TIME_ALIGNMENT_SECONDS_PER_UNIT = 1.0 / TIME_ALIGNMENT_SAMPLE_RATE_HZ
+TIME_ALIGNMENT_UNIT_US = 1_000_000.0 / TIME_ALIGNMENT_SAMPLE_RATE_HZ
+TIME_ALIGNMENT_RAW_MIN = 0
+TIME_ALIGNMENT_RAW_MAX = 0xFFFF
+TIME_ALIGNMENT_CLASSIFICATION = 'RUNTIME_SUPPORTED_HYPOTHESIS'
+
 PERSISTENCE_NOTE = (
     'slot=0 writes may be flushed to EEPROM asynchronously by the firmware; '
     'the write is NOT RAM-only, and a RAM readback does not prove persistence. '
@@ -159,9 +169,15 @@ FIELD_EVIDENCE = {
         'r31+1: DCP680 peer POL label only; ZAC firmware has no consumer/proof; '
         'preserved byte-for-byte by RMW'),
     'output.time_alignment': (
-        UNKNOWN,
-        'r31+4..5: DCP680 peer time formatter only; ZAC semantics unverified; '
-        'preserved byte-for-byte by RMW'),
+        INFERRED,
+        'RUNTIME_SUPPORTED_HYPOTHESIS (not VERIFIED_RUNTIME): r31+4..5 u16 LE, '
+        'provisional delay_seconds = raw / 48000 (20.833 us/unit, raw 5/10/20); '
+        'operator-reported horizontal displacement at raw 5/10/20 is consistent with '
+        'sample/unit and showed no material gain change or distortion; sine-burst '
+        'cycle de-aliasing, multi-frequency checks, repeatability, power-cycle/EEPROM '
+        'persistence and a final verified restore remain pending; internal DSP sample '
+        'rate and maximum supported delay are NOT independently verified; raw 0..65535 '
+        'is the u16 transport range, not a verified delay limit; other bytes RMW-preserved'),
     'output.eq_on': (
         UNKNOWN,
         'r31+6: DCP680 peer EQ on/off label; ZAC semantics unverified; '
@@ -392,6 +408,52 @@ def bandwidth_oct_to_raw(bandwidth_oct):
     return raw
 
 
+def _time_raw(raw):
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        raise ValidationError(f'time alignment raw must be an int (u16), got {raw!r}')
+    if not TIME_ALIGNMENT_RAW_MIN <= raw <= TIME_ALIGNMENT_RAW_MAX:
+        raise ValidationError(
+            f'time alignment raw {raw} outside u16 transport range '
+            f'{TIME_ALIGNMENT_RAW_MIN}..{TIME_ALIGNMENT_RAW_MAX}; maximum supported '
+            'delay is not independently verified')
+    return raw
+
+
+def time_raw_to_seconds(raw):
+    """Provisional delay seconds for r31[4:6] raw: ``raw / 48000``.
+
+    RUNTIME_SUPPORTED_HYPOTHESIS, not VERIFIED_RUNTIME: the internal DSP sample
+    rate is assumed to be 48 kHz and is not independently verified.
+    """
+    return _time_raw(raw) / TIME_ALIGNMENT_SAMPLE_RATE_HZ
+
+
+def time_raw_to_ms(raw):
+    """Provisional delay milliseconds for r31[4:6] raw (20.833 us per unit)."""
+    return time_raw_to_seconds(raw) * 1000.0
+
+
+def time_seconds_to_raw(delay_seconds):
+    """Nearest u16 raw for a non-negative delay under the provisional 48 kHz fit."""
+    _require_number(delay_seconds, 'delay_seconds')
+    if delay_seconds < 0:
+        raise ValidationError(f'delay_seconds must be >= 0, got {delay_seconds!r}')
+    max_seconds = TIME_ALIGNMENT_RAW_MAX / TIME_ALIGNMENT_SAMPLE_RATE_HZ
+    if delay_seconds > max_seconds:
+        raise ValidationError(
+            f'delay_seconds {delay_seconds!r} exceeds provisional u16 transport ceiling '
+            f'{max_seconds}; maximum supported delay is not independently verified')
+    return _time_raw(int(round(delay_seconds * TIME_ALIGNMENT_SAMPLE_RATE_HZ)))
+
+
+def time_ms_to_raw(delay_ms):
+    """Nearest u16 raw for a non-negative delay in milliseconds (provisional fit)."""
+    _require_number(delay_ms, 'delay_ms')
+    if delay_ms < 0:
+        raise ValidationError(f'delay_ms must be >= 0, got {delay_ms!r}')
+    return time_seconds_to_raw(delay_ms / 1000.0)
+
+
 def _eq_band_index(band):
     if isinstance(band, bool) or not isinstance(band, int) or not 0 <= band < EQ_BANDS:
         raise ValidationError(f'EQ band {band!r} outside 0..30')
@@ -428,6 +490,29 @@ def _decode_gain(r31):
         'in_verified_window': in_window,
         **_ev('output.gain'),
         'note': 'raw > 600, raw < 480 and other outputs are UNKNOWN',
+    }
+
+
+def _decode_time_alignment(r31):
+    raw = _u16(r31, 4)
+    delay_ms = time_raw_to_ms(raw)
+    return {
+        'raw': raw,
+        'delay_seconds': time_raw_to_seconds(raw),
+        'delay_ms': delay_ms,
+        'delay_us': delay_ms * 1000.0,
+        'display': f'{delay_ms:.4f} ms',
+        'units_per_second': TIME_ALIGNMENT_SAMPLE_RATE_HZ,
+        'unit_us': TIME_ALIGNMENT_UNIT_US,
+        'provisional_sample_rate_hz': TIME_ALIGNMENT_SAMPLE_RATE_HZ,
+        'sample_rate_verified': False,
+        'max_supported_verified': False,
+        'classification': TIME_ALIGNMENT_CLASSIFICATION,
+        'encoding_provisional': 'delay_seconds = raw / 48000',
+        **_ev('output.time_alignment'),
+        'note': ('provisional sample-based delay; internal DSP sample rate and maximum '
+                 'supported delay are NOT independently verified; burst/multi-frequency '
+                 'de-aliasing, repeatability and restore evidence still pending'),
     }
 
 
@@ -627,6 +712,7 @@ class Channel:
             'block_sha256': sha256(block),
             'enabled': _decode_enabled(r31),
             'gain': _decode_gain(r31),
+            'time_alignment': _decode_time_alignment(r31),
             'crossover': _decode_crossover(r32),
             'routing': _decode_routing(r33),
             'record_hex': {
@@ -643,6 +729,11 @@ class Channel:
     def get_gain(self):
         block = self._read_block()
         return _decode_gain(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
+
+    def get_time_alignment(self):
+        """Read and decode r31[4:6] (provisional raw/48000 sample delay; read-only)."""
+        block = self._read_block()
+        return _decode_time_alignment(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
 
     def get_crossover(self):
         block = self._read_block()
@@ -747,6 +838,50 @@ class Channel:
             evidence=VERIFIED_RUNTIME, basis=FIELD_EVIDENCE['output.gain'][1])
         result['gain_db'] = raw_to_gain_db(raw)
         result['gain_raw'] = raw
+        return result
+
+    def set_time_alignment(self, *, raw=None, delay_ms=None, delay_seconds=None,
+                           dry_run=True, confirm=False):
+        """Patch r31[4:6] time-alignment raw (provisional ``delay = raw / 48000 s``).
+
+        Provide exactly one of ``raw`` (u16 0..65535), ``delay_ms`` or
+        ``delay_seconds``.  Unit conversion uses the provisional 48 kHz fit;
+        the DSP sample rate and maximum supported delay are NOT independently
+        verified.  Dry-run by default; only the two r31[4:6] bytes change.
+        """
+        choices = sum(value is not None for value in (raw, delay_ms, delay_seconds))
+        if choices != 1:
+            raise ValidationError(
+                'set_time_alignment needs exactly one of raw, delay_ms or delay_seconds')
+        if raw is not None:
+            raw_value = _time_raw(raw)
+        elif delay_ms is not None:
+            raw_value = time_ms_to_raw(delay_ms)
+        else:
+            raw_value = time_seconds_to_raw(delay_seconds)
+        block = self._read_block()
+        old_record = block[R31_OFFSET:R31_OFFSET + RECORD_SIZE]
+        old_raw = _u16(old_record, 4)
+        new_record = patch_r31(old_record, 'time', raw_value)
+        delay_ms_value = time_raw_to_ms(raw_value)
+        note = (
+            f'r31[4:6] time alignment raw {old_raw} -> {raw_value} '
+            f'({delay_ms_value:.4f} ms provisional raw/48000; '
+            f'{TIME_ALIGNMENT_CLASSIFICATION}; sample rate/max delay NOT independently verified)')
+        result = self._plan_and_write(
+            R31_RECORD, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
+            note=note, evidence=INFERRED,
+            basis=FIELD_EVIDENCE['output.time_alignment'][1])
+        result.update({
+            'time_raw': raw_value,
+            'delay_seconds': time_raw_to_seconds(raw_value),
+            'delay_ms': delay_ms_value,
+            'delay_us': delay_ms_value * 1000.0,
+            'classification': TIME_ALIGNMENT_CLASSIFICATION,
+            'provisional': True,
+            'sample_rate_verified': False,
+            'max_supported_verified': False,
+        })
         return result
 
     def set_crossover(self, *, hpf_hz=None, lpf_hz=None, dry_run=True, confirm=False):
@@ -1054,5 +1189,9 @@ __all__ = [
     'ZAC009', 'Channel', 'SourceAccess', 'evidence_of',
     'normalize_channel', 'normalize_lanes',
     'gain_db_to_raw', 'raw_to_gain_db', 'eq_gain_db_to_raw', 'bandwidth_oct_to_raw',
+    'TIME_ALIGNMENT_SAMPLE_RATE_HZ', 'TIME_ALIGNMENT_SECONDS_PER_UNIT',
+    'TIME_ALIGNMENT_UNIT_US', 'TIME_ALIGNMENT_RAW_MIN', 'TIME_ALIGNMENT_RAW_MAX',
+    'TIME_ALIGNMENT_CLASSIFICATION', 'time_raw_to_seconds', 'time_raw_to_ms',
+    'time_seconds_to_raw', 'time_ms_to_raw',
     'ExperimentalGateError', 'SafetyViolation', 'TransportError', 'ValidationError',
 ]

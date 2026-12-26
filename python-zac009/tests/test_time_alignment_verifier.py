@@ -781,7 +781,8 @@ class VerifierRepoIntegration(unittest.TestCase):
             [f"CAND-{i:02d}" for i in range(1, 9)],
         )
         self.assertEqual([r["rank"] for r in rows], [str(i) for i in range(1, 9)])
-        vocab = {"VERIFIED_STATIC", "HYPOTHESIS", "UNKNOWN"}
+        vocab = {"VERIFIED_STATIC", "VERIFIED_RUNTIME", "RUNTIME_SUPPORTED_HYPOTHESIS",
+                 "HYPOTHESIS", "UNKNOWN"}
         for row in rows:
             with self.subTest(candidate=row["candidate_id"]):
                 for col in fields:

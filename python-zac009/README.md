@@ -9,13 +9,16 @@ and extends the `python3 -m zac009` CLI. Nothing is rewritten; legacy modules an
 their tests keep their behavior.
 
 - **Offline tests:** `cd python-zac009 && python3 -m unittest discover tests`
-  → 146 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
+  → 273 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
 - **Protocol reference:** `docs/protocol-reference.md` (updated frame, command,
   record, global and codec reference).
 - **Experimental evidence summary (TEST-001..TEST-008A + Master Volume):**
   `docs/experimental-evidence-summary.md`.
 - **Verified / INFERRED / UNKNOWN field matrix:**
   `docs/field-evidence-matrix.md` (source of truth: `zac009.core.FIELD_EVIDENCE`).
+- **Time Alignment Phase 2 runtime evidence (RUNTIME_SUPPORTED_HYPOTHESIS):**
+  `docs/time-alignment-runtime-evidence.md` (logs/observations:
+  `docs/time-alignment-runtime-logs.csv`, `docs/time-alignment-runtime-observations.csv`).
 - **Input Source read-only backlog + pending hardware validation:**
   `docs/input-source-backlog.md`.
 - **Runnable offline examples:** `examples/01_read_status.py`,
@@ -41,6 +44,8 @@ with ZAC009.mock() as dsp:            # in-memory MockDsp; never opens USB/HID
     # dry-run by default: returns the planned byte diff, sends no write frame
     ch.set_gain(-6.0)
     ch.set_enabled(False)
+    ch.set_time_alignment(raw=10)     # dry-run; provisional raw/48000 delay
+    print(ch.get_time_alignment())    # readback + RUNTIME_SUPPORTED_HYPOTHESIS caveats
     ch.set_crossover(hpf_hz=60, lpf_hz=16000)
     ch.set_routing([0, 2])
     ch.set_eq(19, gain_db=-3.0)
@@ -97,7 +102,13 @@ only `ZAC009.mock()`.
   only; lane semantics `INFERRED` from listening.
 - PEQ `r00..r30`: freq/gain/bandwidth offsets confirmed by TEST-007; gain and
   bandwidth scaling `INFERRED`; unknown `+6..7` preserved by RMW.
-- `UNKNOWN` and preserved by RMW: polarity, time alignment, EQ on/off, EQ preset
+- Time Alignment `r31+4..5`: provisional `delay_seconds = raw / 48000` (20.833 µs/unit)
+  is `INFERRED` / `RUNTIME_SUPPORTED_HYPOTHESIS` from raw 5/10/20 operator reports;
+  sine-burst, multi-frequency, repeatability, persistence and final restore pending;
+  internal DSP sample rate and maximum supported delay are **not** independently
+  verified. `set_time_alignment(...)` accepts raw u16 0..65535 or delay_ms/delay_seconds
+  under the provisional fit, is dry-run by default and RMW-preserves other bytes.
+- `UNKNOWN` and preserved by RMW: polarity, EQ on/off, EQ preset
   index, r32 type/slope codes (`r32+3` is `INFERRED` from TEST-003 user
   follow-up), r34/r35/r36, G0 unknown bytes, G1 unknown bytes, G2, Bank03.
 

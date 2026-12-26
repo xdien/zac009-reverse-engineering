@@ -9,10 +9,13 @@ from pathlib import Path
 
 from zac009 import APP_VERSION, ZAC009
 from zac009.core import (CORE_VERSION, EVIDENCE_LEVELS, FIELD_EVIDENCE, INFERRED,
+                         TIME_ALIGNMENT_CLASSIFICATION, TIME_ALIGNMENT_RAW_MAX,
+                         TIME_ALIGNMENT_SAMPLE_RATE_HZ, TIME_ALIGNMENT_UNIT_US,
                          UNKNOWN, VERIFIED_RUNTIME, VERIFIED_STATIC, Channel,
                          bandwidth_oct_to_raw, eq_gain_db_to_raw, evidence_of,
                          gain_db_to_raw, normalize_channel, normalize_lanes,
-                         raw_to_gain_db)
+                         raw_to_gain_db, time_ms_to_raw, time_raw_to_ms,
+                         time_raw_to_seconds, time_seconds_to_raw)
 from zac009_sdk import ExperimentalGateError, MockDsp, MockTransport, SafetyLayer
 from zac009_sdk import SafetyViolation, ValidationError
 from zac009_sdk.safety import validate_write_target, verify_backup_integrity
@@ -350,6 +353,99 @@ class ReadSurfaceTests(unittest.TestCase):
         self.assertEqual(r10['crossover']['hpf_freq']['raw'], 60)
 
 
+class TimeAlignmentCoreTests(unittest.TestCase):
+    def test_provisional_units_range_and_roundtrip(self):
+        self.assertEqual(TIME_ALIGNMENT_SAMPLE_RATE_HZ, 48000)
+        self.assertEqual(TIME_ALIGNMENT_CLASSIFICATION, 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertAlmostEqual(TIME_ALIGNMENT_UNIT_US, 20.833333333333336)
+        expected_ms = (5, 0.10416666666666667), (10, 0.20833333333333334), \
+                      (20, 0.4166666666666667)
+        for raw, ms in expected_ms:
+            with self.subTest(raw=raw):
+                self.assertAlmostEqual(time_raw_to_ms(raw), ms)
+                self.assertAlmostEqual(time_raw_to_seconds(raw), ms / 1000.0)
+                self.assertEqual(time_ms_to_raw(ms), raw)
+                self.assertEqual(time_seconds_to_raw(ms / 1000.0), raw)
+        self.assertEqual(time_ms_to_raw(0.0), 0)
+        self.assertEqual(time_ms_to_raw(1365.3125), TIME_ALIGNMENT_RAW_MAX)
+        self.assertEqual(time_raw_to_ms(TIME_ALIGNMENT_RAW_MAX), 1365.3125)
+        self.assertAlmostEqual(time_ms_to_raw(0.5), 24)
+        self.assertAlmostEqual(time_ms_to_raw(2.0), 96)
+
+    def test_invalid_units_and_raw_are_rejected(self):
+        for value in (-1, 65536, True, False, 1.5, '10', None):
+            with self.subTest(value=value):
+                with self.assertRaises(ValidationError):
+                    time_raw_to_ms(value)
+        for value in (-0.1, float('nan'), float('inf'), 1365.3126, True, '1'):
+            with self.subTest(value=value):
+                with self.assertRaises(ValidationError):
+                    time_ms_to_raw(value)
+        for value in (-1.0, float('nan'), float('inf'), 1.3653126, True, '1'):
+            with self.subTest(value=value):
+                with self.assertRaises(ValidationError):
+                    time_seconds_to_raw(value)
+
+    def test_readonly_get_and_channel_read_decode_raw_0_and_crafted_raw(self):
+        baseline = ZAC009.mock(bank04=BANK_MODE4)
+        h1 = baseline.channel(1).get_time_alignment()
+        self.assertEqual((h1['raw'], h1['delay_ms'], h1['display']), (0, 0.0, '0.0000 ms'))
+        self.assertEqual(h1['evidence'], INFERRED)
+        self.assertIs(h1['sample_rate_verified'], False)
+        self.assertIs(h1['max_supported_verified'], False)
+        self.assertEqual(h1['classification'], 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertIn('raw / 48000', h1['encoding_provisional'])
+        self.assertIn('RUNTIME_SUPPORTED_HYPOTHESIS', h1['basis'])
+
+        crafted = ZAC009.mock(bank04=CRAFTED_BANK)
+        h8 = crafted.channel(8).get_time_alignment()
+        self.assertEqual(h8['raw'], 0x1234)
+        self.assertAlmostEqual(h8['delay_ms'], 4660 / 48.0)
+        self.assertAlmostEqual(h8['delay_us'], 97083.33333333333)
+        self.assertAlmostEqual(h8['delay_seconds'], 4660 / 48000.0)
+        self.assertEqual(h8['display'], '97.0833 ms')
+        self.assertEqual(crafted.channel(8).read()['time_alignment']['raw'], 0x1234)
+        self.assertEqual(crafted.channel(8).read()['record_hex']['r31'], '0101580234120106')
+
+    def test_set_time_alignment_dry_run_patches_only_two_bytes(self):
+        dsp = ZAC009.mock(bank04=CRAFTED_BANK)
+        ch = dsp.channel(8)
+        plan = ch.set_time_alignment(raw=10)
+        self.assertIs(plan['dry_run'], True)
+        self.assertIs(plan['written'], False)
+        self.assertEqual(plan['status'], 'dry_run')
+        self.assertEqual(plan['old_record_hex'], '0101580234120106')
+        self.assertEqual(plan['new_record_hex'], '010158020a000106')
+        self.assertEqual(plan['diff'], [
+            {'offset': 0xFC, 'record': 31, 'record_offset': 4, 'old': '34', 'new': '0a'},
+            {'offset': 0xFD, 'record': 31, 'record_offset': 5, 'old': '12', 'new': '00'},
+        ])
+        self.assertEqual(plan['changed_bytes'], 2)
+        self.assertEqual(plan['time_raw'], 10)
+        self.assertAlmostEqual(plan['delay_ms'], 10 / 48.0)
+        self.assertEqual(plan['classification'], 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertIs(plan['sample_rate_verified'], False)
+        self.assertEqual(ch.get_time_alignment()['raw'], 0x1234)
+
+        plan2 = ch.set_time_alignment(delay_ms=0.5)
+        self.assertEqual(plan2['new_record_hex'], '0101580218000106')
+        self.assertEqual(plan2['time_raw'], 24)
+        plan3 = ch.set_time_alignment(delay_seconds=20 / 48000.0)
+        self.assertEqual(plan3['new_record_hex'], '0101580214000106')
+        self.assertEqual(plan3['time_raw'], 20)
+
+    def test_set_time_alignment_requires_one_value(self):
+        ch = ZAC009.mock(bank04=CRAFTED_BANK).channel(8)
+        for kwargs in ({}, {'raw': 10, 'delay_ms': 10 / 48.0}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(ValidationError):
+                    ch.set_time_alignment(**kwargs)
+        with self.assertRaises(ValidationError):
+            ch.set_time_alignment(raw=65536)
+        with self.assertRaises(ValidationError):
+            ch.set_time_alignment(delay_ms=-0.1)
+
+
 class EvidenceTests(unittest.TestCase):
     def test_evidence_vocabulary_and_field_matrix(self):
         self.assertEqual(EVIDENCE_LEVELS,
@@ -369,6 +465,7 @@ class EvidenceTests(unittest.TestCase):
                                 ('crossover.lpf_freq', VERIFIED_RUNTIME),
                                 ('routing.lanes', VERIFIED_RUNTIME),
                                 ('crossover.hpf_filter_code', INFERRED),
+                                ('output.time_alignment', INFERRED),
                                 ('source.g0_flags', VERIFIED_STATIC),
                                 ('globals.g1_gate', VERIFIED_STATIC),
                                 ('output.polarity', UNKNOWN),
@@ -399,6 +496,7 @@ class DryRunTests(unittest.TestCase):
         plans = [
             self.ch.set_enabled(False),
             self.ch.set_gain(-6.0),
+            self.ch.set_time_alignment(raw=10),
             self.ch.set_crossover(hpf_hz=1000),
             self.ch.set_crossover(lpf_hz=100),
             self.ch.set_routing([0, 2]),
@@ -567,6 +665,32 @@ class RmwWriteTests(unittest.TestCase):
         blk = self.block7()
         self.assertEqual(blk[256:264], bytes.fromhex('3c000205803e0107'))  # r32 untouched
         self.assert_unknown_bytes_intact(blk)
+        self.assertEqual(bytes(self.device.bank04)[:BLOCK7], CRAFTED_BANK[:BLOCK7])
+        self.assertEqual(bytes(self.device.bank04)[BLOCK7 + 296:], CRAFTED_BANK[BLOCK7 + 296:])
+
+    def test_set_time_alignment_real_write_preserves_other_bytes(self):
+        before = self.block7()
+        res = self.ch.set_time_alignment(raw=10, dry_run=False, confirm=True)
+        after = self.block7()
+        self.assertIs(res['written'], True)
+        self.assertEqual(res['status'], 'verified')
+        self.assertEqual(res['readback_record_hex'], '010158020a000106')
+        self.assertEqual(res['time_raw'], 10)
+        self.assertAlmostEqual(res['delay_ms'], 10 / 48.0)
+        self.assertEqual(res['classification'], 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertIs(res['sample_rate_verified'], False)
+        self.assertIs(res['persisted_verified'], False)
+        self.assertEqual(res['diff'], [
+            {'offset': 0xFC, 'record': 31, 'record_offset': 4, 'old': '34', 'new': '0a'},
+            {'offset': 0xFD, 'record': 31, 'record_offset': 5, 'old': '12', 'new': '00'},
+        ])
+        self.assertEqual([i for i in range(296) if before[i] != after[i]], [252, 253])
+        self.assertEqual(after[0x110:0x118], FIXED_R34)
+        self.assertEqual(after[0x118:0x120], FIXED_R35)
+        self.assertEqual(after[0x120:0x128], FIXED_R36)
+        self.assertEqual(after[19 * 8 + 6:19 * 8 + 8], FIXED_PAD19)
+        self.assertEqual(len(self.spy.write_calls), 1)
+        self.assertEqual(self.spy.write_calls[0][:3], (4, 7, 31))
         self.assertEqual(bytes(self.device.bank04)[:BLOCK7], CRAFTED_BANK[:BLOCK7])
         self.assertEqual(bytes(self.device.bank04)[BLOCK7 + 296:], CRAFTED_BANK[BLOCK7 + 296:])
 
