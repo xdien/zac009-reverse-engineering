@@ -2,7 +2,7 @@
 
 ## Trạng thái hiện tại
 
-**NEG6_ACTIVE_RERUN** — NEG6 đã ghi lần 2 sau khi restore baseline (theo yêu cầu operator); readback khớp SHA. Chưa có số đo Vpp/rms baseline hoặc sau NEG6 được cung cấp cho agent; đang chờ operator đo.
+**RESTORED_VERIFIED** — sau NEG6 lần 2, operator đã gửi exact phrase restore; r17 đã trở lại baseline và readback SHA khớp `b5bd743a...`. Bench hiện tại = trạng thái baseline ban đầu.
 
 ## Backup trước ghi
 
@@ -62,3 +62,16 @@
 - Post-write backup: `post-eq-neg6-rerun-b02-20261226T135825Z`.
 - `writes_sent=1`, `readback_verified=true`, `persisted_verified=false`.
 - Chưa restore lại; chưa có số đo sau NEG6.
+
+## Restore lần 2 (sau NEG6 rerun)
+
+- Thời điểm post-restore backup (UTC): `2026-12-26T14:07:59Z`.
+- Exact phrase đã nhập: `CONFIRM EQ RESTORE block=2 record=0x11 r17=0703510270000000`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`, selector/record `17`, echo `0000`.
+- r17 `07 03 1C 02 70 00 00 00` → `07 03 51 02 70 00 00 00`; diff duy nhất `0x8A: 0x1C → 0x51`.
+- Readback block SHA-256: `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
+- H1 block0 trước/sau: `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa` (không đổi); r31 H3 vẫn `01 00 58 02 00 00 00 06`.
+- Post-restore backup: `post-eq-restore2-b02-20261226T140759Z`.
+- `writes_sent=1`, `readback_verified=true`, `persisted_verified=false`.
+- Chưa có số đo Vpp/rms nào được gửi cho agent; chưa kết luận gain encoding/PEQ.
