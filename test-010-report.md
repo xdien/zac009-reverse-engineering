@@ -2,7 +2,7 @@
 
 ## Trạng thái hiện tại
 
-**READY_FOR_NEG6_MEASUREMENT** — đã ghi NEG6 duy nhất 1 lần; chưa restore; chờ đo baseline đã có và đo sau khi ghi.
+**RESTORED_VERIFIED** — NEG6 đã được ghi 1 lần, sau đó đã restore r17 về baseline. Chưa có kết quả đo Vpp/rms nào; operator quên đo baseline trước khi chuyển trạng thái. Trạng thái bench hiện tại = baseline ban đầu.
 
 ## Backup trước ghi
 
@@ -33,9 +33,19 @@
 - Nếu `0.1 dB/LSB`: `raw 593 → 540` = **−5.3 dB tại 775 Hz** so baseline; gần `0 dB` tại 300/2000 Hz.
 - Chưa có kết quả đo người dùng; chưa kết luận gain encoding hay band hoạt động.
 
-## Restore chưa gửi
+## Restore đã thực hiện
 
-- Chưa chạy `restore`; payload restore khi được duyệt: `07 03 51 02 70 00 00 00`.
-- Restore frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA`.
-- Restore phrase: `CONFIRM EQ RESTORE block=2 record=0x11 r17=0703510270000000`.
-- Chỉ chạy sau khi user yêu cầu; sau restore SHA phải trở về `b5bd743a...`.
+- Thời điểm restore (UTC): `2026-12-26T13:52:17Z` (backup post-restore).
+- Lý do: operator quên đo baseline Vpp trước khi chuyển trạng thái; yêu cầu quay về trạng thái trước đó.
+- Phrase đã nhập chính xác: `CONFIRM EQ RESTORE block=2 record=0x11 r17=0703510270000000`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`, selector/record `17`, echo `0000`.
+- r17: `07 03 1C 02 70 00 00 00` → `07 03 51 02 70 00 00 00`; diff duy nhất `0x8A: 0x1C → 0x51`.
+- Readback block SHA-256: `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` (khớp baseline).
+- H1 block0 trước/sau restore: `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa` (không đổi).
+- r31 H3 vẫn `01 00 58 02 00 00 00 06`; `writes_sent=1`, `readback_verified=true`.
+- Post-restore read-only backups:
+  - `post-eq-restore-b02-20261226T135217Z` (SHA `b5bd743a...`)
+  - `post-eq-restore-b00-20261226T135218Z` (SHA `df8fc0fd...`)
+- `persisted_verified: false`; chưa kiểm tra EEPROM/power-cycle.
+- Ghi chú công cụ: lần gọi restore đầu tiên bị `REFUSED_BASELINE_MISMATCH` trước khi gửi write do script chưa chấp nhận trạng thái NEG6 là predecessor hợp lệ cho restore; đã sửa điều kiện predecessor, validate lại dry-run, rồi mới gửi đúng 1 restore write.
