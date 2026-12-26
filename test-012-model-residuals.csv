@@ -1,0 +1,7 @@
+model,frequency_hz,observed_delta_db,predicted_delta_db,residual_db,model_rms_residual_db
+direct_q,500,-1.8659,1.741,-3.6069,2.907
+direct_q,775,0.0,0.0,0.0,2.907
+direct_q,1250,-1.8748,1.6383,-3.5131,2.907
+octave_bandwidth,500,-1.8659,-1.938,0.0721,0.0882
+octave_bandwidth,775,0.0,0.0,0.0,0.0882
+octave_bandwidth,1250,-1.8748,-2.0094,0.1346,0.0882

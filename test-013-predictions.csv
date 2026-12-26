@@ -1,0 +1,13 @@
+state_model,center_hz,measurement_hz,predicted_abs_db
+A_ref_freq775,775,500,-2.76
+A_ref_freq775,775,775,-6.0
+A_ref_freq775,775,1250,-2.49
+A_ref_freq775,775,2000,-0.787
+B_freq1250,1250,500,-0.853
+B_freq1250,1250,775,-2.49
+B_freq1250,1250,1250,-6.0
+B_freq1250,1250,2000,-2.528
+B_minus_A,1250 vs775,500,1.907
+B_minus_A,1250 vs775,775,3.51
+B_minus_A,1250 vs775,1250,-3.51
+B_minus_A,1250 vs775,2000,-1.741

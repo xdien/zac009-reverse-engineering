@@ -1,0 +1,192 @@
+{
+  "test": "TEST-013",
+  "status": "PREPARED_ONLY_STOPPED_BEFORE_HARDWARE_WRITE",
+  "objective": "validate frequency raw775->1250 shifts PEQ center; hold gain540/bw112 constant during A/B/A; restore baseline",
+  "target": {
+    "group": 4,
+    "block": 2,
+    "h1_block": 0,
+    "record": "0x11",
+    "size_bytes": 296
+  },
+  "backups": {
+    "h3": "test013-prep-b02-20261226T152700Z",
+    "h1": "test013-prep-b00-20261226T152709Z",
+    "h1_sha256": "df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa"
+  },
+  "bench": {
+    "ch1": "H1 RCA reference",
+    "ch2": "H3 RCA target",
+    "source": "Optical Left only",
+    "time_alignment": 0,
+    "polarity": "Normal",
+    "speaker_power_outputs": "disconnected"
+  },
+  "static_range": {
+    "field": "r17 field+0 u16 LE frequency Hz at block offset 0x88..0x89",
+    "valid_hz_range_static": [
+      20,
+      20000
+    ],
+    "raw775_le": "0703",
+    "raw1250_le": "e204",
+    "baseline_r18_freq1250_record_hex": "e204580200000000",
+    "classification": "VERIFIED_STATIC layout/range; ZAC runtime r17 response UNKNOWN before test"
+  },
+  "states": [
+    {
+      "id": "S0",
+      "label": "baseline freq775 gain593 bw112",
+      "r17_hex": "0703510270000000",
+      "sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f"
+    },
+    {
+      "id": "A1",
+      "label": "A ref freq775 gain540 bw112",
+      "r17_hex": "07031c0270000000",
+      "sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e"
+    },
+    {
+      "id": "B",
+      "label": "B freq1250 gain540 bw112",
+      "r17_hex": "e2041c0270000000",
+      "sha256": "071ba05ba7e1c9eec24b9fc7199bd45b464952aba6f2d3f286fdc852fe40b2c9"
+    },
+    {
+      "id": "A2",
+      "label": "A repeat freq775 gain540 bw112",
+      "r17_hex": "07031c0270000000",
+      "sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e"
+    },
+    {
+      "id": "S4",
+      "label": "baseline restore freq775 gain593 bw112",
+      "r17_hex": "0703510270000000",
+      "sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f"
+    }
+  ],
+  "writes": [
+    {
+      "id": "W1",
+      "from": "S0",
+      "to": "A1",
+      "record": "0x11",
+      "payload_hex": "07031c0270000000",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 11 00 00 00 00 47 AA",
+      "diff": [
+        {
+          "offset": "0x8A",
+          "old": "51",
+          "new": "1C"
+        }
+      ],
+      "expected_block_sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e",
+      "confirmation_phrase": "CONFIRM TEST-013 W1 block=2 record=0x11 gain=540 frequency=775 bandwidth=112"
+    },
+    {
+      "id": "W2",
+      "from": "A1",
+      "to": "B",
+      "record": "0x11",
+      "payload_hex": "e2041c0270000000",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 E2 04 1C 02 70 00 00 00 37 AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 11 00 00 00 00 47 AA",
+      "diff": [
+        {
+          "offset": "0x88",
+          "old": "07",
+          "new": "E2"
+        },
+        {
+          "offset": "0x89",
+          "old": "03",
+          "new": "04"
+        }
+      ],
+      "expected_block_sha256": "071ba05ba7e1c9eec24b9fc7199bd45b464952aba6f2d3f286fdc852fe40b2c9",
+      "confirmation_phrase": "CONFIRM TEST-013 W2 block=2 record=0x11 frequency=1250"
+    },
+    {
+      "id": "W3",
+      "from": "B",
+      "to": "A2",
+      "record": "0x11",
+      "payload_hex": "07031c0270000000",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 11 00 00 00 00 47 AA",
+      "diff": [
+        {
+          "offset": "0x88",
+          "old": "E2",
+          "new": "07"
+        },
+        {
+          "offset": "0x89",
+          "old": "04",
+          "new": "03"
+        }
+      ],
+      "expected_block_sha256": "8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e",
+      "confirmation_phrase": "CONFIRM TEST-013 W3 block=2 record=0x11 frequency=775"
+    },
+    {
+      "id": "W4",
+      "from": "A2",
+      "to": "S4",
+      "record": "0x11",
+      "payload_hex": "0703510270000000",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA",
+      "expected_ack_frame_hex": "77 77 77 EE 51 01 00 04 02 11 00 00 00 00 47 AA",
+      "diff": [
+        {
+          "offset": "0x8A",
+          "old": "1C",
+          "new": "51"
+        }
+      ],
+      "expected_block_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f",
+      "confirmation_phrase": "CONFIRM TEST-013 W4 block=2 record=0x11 gain=593 frequency=775 bandwidth=112"
+    }
+  ],
+  "predicted_response_nominal_db": {
+    "A_freq775": {
+      "500": -2.76,
+      "775": -6.0,
+      "1250": -2.49,
+      "2000": -0.787
+    },
+    "B_freq1250": {
+      "500": -0.853,
+      "775": -2.49,
+      "1250": -6.0,
+      "2000": -2.528
+    },
+    "B_minus_A": {
+      "500": 1.907,
+      "775": 3.51,
+      "1250": -3.51,
+      "2000": -1.741
+    },
+    "assumptions": "standard peaking, Q~1.20 for raw112 octave model, gain -6dB, fs48000 inferred"
+  },
+  "measurement": {
+    "frequencies_hz": [
+      500,
+      775,
+      1250,
+      2000
+    ],
+    "states": [
+      "S0",
+      "A1",
+      "B",
+      "A2",
+      "S4"
+    ],
+    "record": "H1 and H3 Vpp; normalize H3/H1",
+    "baseline_gate": "Before W1, S0 must be flat/no-EQ like prior S4; if S0 resembles prior anomalous NEG6-like S0, stop before all writes and resolve chronology"
+  },
+  "persisted_verified": false,
+  "hardware_write_sent": false
+}

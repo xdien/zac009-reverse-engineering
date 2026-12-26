@@ -249,6 +249,18 @@ evidence.
   semantics elsewhere. Final restore S4 normalized residual −0.6358 dB@775
   (H3 336 same as S0; H1 340 vs 316) preserved; 0.0000 dB@2000. All ACKs, full-
   block SHAs/diffs and H1 integrity verified; `persisted_verified=false`.
+- TEST-012 closed (`test-012-report.md`, `test-012-runtime-evidence.md`,
+  `test-012-measurements.csv`, `test-012-model-residuals.csv`): at fixed r17
+  gain540/freq775, bandwidth raw 112→224→112 increased attenuation at 500 and
+  1250 Hz; B−A1 normalized Δ **−1.8659 dB@500, 0.0000@775,
+  −1.8748 dB@1250**; A1=A2 identical; all ACKs/SHAs/diffs/H1 verified and S4
+  block restored byte-identical. Bandwidth functionality `VERIFIED_RUNTIME`.
+  Octave-bandwidth model strongly supported (nominal RMS residual 0.0882 dB),
+  direct `Q=raw/100` contradicted (RMS 2.9070 dB, opposite direction);
+  exact encoding/valid raw range beyond 112/224 remain incompletely calibrated
+  (`UNKNOWN`). **S0 anomaly preserved**: S0 readings match A1 within 0.13 dB
+  (190/340@775) rather than flat S4 (336/340); chronology says S0 block was
+  baseline — unresolved, not relabeled/discarded. `persisted_verified=false`.
 
 ---
 
@@ -272,10 +284,13 @@ evidence.
   — see `docs/input-source-backlog.md`.
 - r32 filter type/slope enum labels and dB/oct for filter codes; LPF slope mode
   outside the record.
-- PEQ absolute gain/Q/bandwidth calibration, Q raw semantics and response
-  curves across bands/channels. TEST-010 supplies one 11-point H3 r17 sweep
-  and supports the 0.1 dB/raw gain scale but does not fully calibrate it; Q
-  remains `UNKNOWN`; other bands and +6 dB/headroom behavior are unmeasured.
+- PEQ absolute gain/Q/bandwidth calibration and response curves across
+  bands/channels. TEST-010 supplies one 11-point H3 r17 sweep and supports
+  0.1 dB/raw gain; TEST-012 supplies bandwidth raw112/224 at fixed gain/freq
+  and strongly supports octave-bandwidth over direct Q=raw/100. Absolute Q,
+  exact octave formula/scale, valid raw range beyond 112/224, other bands and
+  +6 dB/headroom behavior remain unmeasured; frequency retuning is prepared in
+  TEST-013 only.
 - Master Volume full range (raw 0..47, > 66) and effect on all outputs.
 - Output enable/gain/r33 behavior on outputs other than H8; clipping behavior.
 - r34/r35/r36 semantics (peer candidates only); Bank03 field layout.

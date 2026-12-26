@@ -5,10 +5,12 @@ group 4, address 1, slot 0. Firmware `MLPH-EV1.03`.
 
 ## Current state
 
-**S4_BASELINE_RESTORED** — W1–W4 executed and verified; bench returned to
-exact baseline (r17 `07 03 51 02 70 00 00 00`, block SHA
-`b5bd743a…a9165f`). No further writes planned. Operator measurements M0–M4
-pending archive before closing TEST-012.
+**CLOSED — S4 BASELINE RESTORED** — W1–W4 executed and verified; bench
+returned to exact baseline (r17 `07 03 51 02 70 00 00 00`, block SHA
+`b5bd743a…a9165f`). Measurements archived; octave-bandwidth model strongly
+supported, direct Q=raw/100 contradicted, exact encoding/range limitations
+recorded. See `test-012-runtime-evidence.md` for audit, residuals and the
+preserved S0 anomaly. No further writes planned.
 
 ## W1 — S0 → A1 reference (executed 2026-12-26T15:09Z)
 
@@ -104,12 +106,23 @@ pending archive before closing TEST-012.
 - Post-W4 backup: `post-t012-w4-b02-20261226T152248Z` (block SHA
   `b5bd743a…a9165f`).
 
-## Closure status and pending
+## Closure summary (2026-12-26)
 
-- Bench is at exact S4 baseline. All four ACKs/readback SHAs/H1 integrity
-  checks passed; no further hardware writes planned.
-- Pending: operator measurements at 500, 775, 1250 Hz (optional 300, 2000 Hz)
-  for states S0, A1, B, A2, S4 to determine which bandwidth model the
-  direction/pattern supports. Do not claim direct-Q or octave encoding before
-  those measurements are archived.
-- `persisted_verified=false`; no power cycle or EEPROM persistence test.
+- Bench at exact S4 baseline; all four ACKs, predecessor/target SHA, diffs
+  and H1 integrity verified; full-block restoration byte-identical to baseline.
+- Measurements archived in `test-012-measurements.csv` and
+  `test-012-runtime-evidence.md`.
+- B−A1 normalized response: **−1.8659 dB @500 Hz**, **0.0000 dB @775 Hz**,
+  **−1.8748 dB @1250 Hz**. A1=A2 identical. Increasing bandwidth raw 112→224
+  increased attenuation both sides of center → bandwidth functionality
+  `VERIFIED_RUNTIME`.
+- Model residuals over the three frequencies: octave-bandwidth model RMS
+  **0.0882 dB** (strong support, not exact calibration); direct Q=raw/100
+  RMS **2.9070 dB** and wrong direction (contradicted under tested conditions).
+- **S0 anomaly preserved, not relabeled/discarded**: S0 readings match A1
+  within 0.13 dB (e.g. 190/340 at 775 Hz), unlike flat restored S4
+  (336/340). Verified block chronology says S0 was baseline; cause unresolved
+  (`UNKNOWN`). A1/B/A2 remain independently useful. TEST-013 must re-check
+  baseline flatness before any write.
+- Exact octave encoding/absolute Q/valid DSP raw range beyond 112/224 remain
+  incomplete/`UNKNOWN`; `persisted_verified=false`; no power cycle/EEPROM test.

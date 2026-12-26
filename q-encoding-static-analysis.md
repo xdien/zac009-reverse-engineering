@@ -65,8 +65,12 @@ This is not proof of a contradiction because:
 - `HYPOTHESIS`: TEST-010 effective Q ≈ 1.55 is a curve-fit estimate of a
   standard peaking response; sweep resolution and fixed-gain assumption limit
   it. It is not a Q calibration.
-- `UNKNOWN`: ZAC-009's Q raw encoding, whether it uses octaves or Q directly,
-  and the exact filter topology/coefficients in the output DSP.
+- `UNKNOWN`: ZAC-009's exact Q/bandwidth raw encoding scale, exact filter
+  topology/coefficients in the output DSP, absolute Q calibration, and valid
+  DSP raw range outside tested values. TEST-012 runtime evidence strongly
+  supports an octave-bandwidth behavior and contradicts direct `Q=raw/100`
+  under the tested conditions, but does not prove the exact DCP680 formula is
+  used by ZAC.
 - `VERIFIED_STATIC` retraction: the earlier data-based guess
   `raw = round(oct*100)` is not what DCP680's serializer does; DCP680's verified
   static formula includes the `+0.05` offset (raw 112 → 1.17 oct). The ZAC
@@ -94,3 +98,17 @@ This is not proof of a contradiction because:
   statically verified positive range); `raw=56` remains an alternate not
   prepared for write. Runtime acceptance of 224 must be judged by the first
   single-write ACK/readback and measurement; no sweep/retries.
+
+## TEST-012 runtime result (closed 2026-12-26)
+
+At fixed r17 frequency raw 775/gain raw 540, bandwidth raw 112→224→112:
+normalized B−A1 response was `−1.8659 dB @500 Hz`, `0.0000 dB @775 Hz`,
+`−1.8748 dB @1250 Hz`; A1 and A2 repeats were identical. Against nominal
+standard peaking predictions (48 kHz assumed, gain −6 dB), the
+octave-bandwidth model had RMS residual `0.0882 dB`; direct `Q=raw/100` had RMS
+`2.9070 dB` and predicted the opposite direction. Classification:
+`VERIFIED_RUNTIME` for bandwidth effect itself; `HYPOTHESIS` strongly supported
+for octave-style encoding; direct `Q=raw/100` contradicted under tested
+conditions. Exact scale/offset, absolute Q and full valid range remain
+`UNKNOWN`. The S0 operator row anomaly is preserved separately in
+`test-012-runtime-evidence.md` and is not used to dismiss A1/B/A2 validation.
