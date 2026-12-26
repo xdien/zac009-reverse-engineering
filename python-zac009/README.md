@@ -9,7 +9,7 @@ and extends the `python3 -m zac009` CLI. Nothing is rewritten; legacy modules an
 their tests keep their behavior.
 
 - **Offline tests:** `cd python-zac009 && python3 -m unittest discover tests`
-  → 273 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
+  → 280 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
 - **Protocol reference:** `docs/protocol-reference.md` (updated frame, command,
   record, global and codec reference).
 - **Experimental evidence summary (TEST-001..TEST-008A + Master Volume):**
@@ -20,6 +20,9 @@ their tests keep their behavior.
   H3; encoding `INFERRED`):** `docs/time-alignment-runtime-evidence.md`
   (logs/observations: `docs/time-alignment-runtime-logs.csv`,
   `docs/time-alignment-runtime-observations.csv`).
+- **Polarity runtime preparation (H3, single-byte experiment; HYPOTHESIS, not
+  executed):** `docs/polarity-runtime-prep.md`; static analysis remains in
+  `docs/polarity-phase-analysis.md` and `docs/polarity-phase-candidates.csv`.
 - **Input Source read-only backlog + pending hardware validation:**
   `docs/input-source-backlog.md`.
 - **Runnable offline examples:** `examples/01_read_status.py`,
