@@ -1,5 +1,14 @@
 # ZAC-009 (MLPH-EV1.03) — Track A: Polarity and Phase
 
+> **Runtime addendum (2026-12-26):** the static hypothesis for `r31[1]`
+> (`block+0xF9`, record `0x1F` byte 1) was subsequently validated by an H3
+> A/B/A write/readback/restore run and operator waveform observations. Field
+> classification is now **`VERIFIED_RUNTIME` on H3 for raw `0x00` (Normal) /
+> `0x01` (Reverse)**; other values, other outputs, continuous phase/degrees
+> and EEPROM persistence remain `UNKNOWN`. Evidence:
+> `polarity-runtime-evidence.md`. The static-only narrative below is retained
+> as the original derivation.
+
 - **Task:** `t_d4ff53a0` (Track A only, tenant `agora-zac009-polarity-limiter`).
 - **Scope:** STRICT STATIC/OFFLINE preparation. No hardware connection, no A1/A2
   command execution, no EEPROM write, no firmware flash, no GPIO/UART/injection,
@@ -24,18 +33,19 @@
 |---|---|---|---|
 | Does DCP680 have binary polarity? | **Yes.** r31[1] (`0x81dae1`), object `this+0x1e60`: `0` = Pol+/正相, `1` = Pol-/反相; GUI dialog 522 buttons 3070..3077 -> handler `FUN_004c4e30` -> setter `FUN_004afa80` -> writer `FUN_004b38e0` -> frame sub-id `0x1F` payload byte 1. | `VERIFIED_STATIC` for the host path | [PP-DCP-STR-POLP] [PP-DCP-STR-POLM] [PP-DCP-STR-ZHENG] [PP-DCP-STR-FAN] [PP-DCP-INIT-01] [PP-DCP-GET-01] [PP-DCP-SET-01] [PP-DCP-FMT-01] [PP-DCP-FMT-02] [PP-DCP-FMT-03] [PP-DCP-FMT-04] [PP-DCP-FMT-05] [PP-DCP-FMT-06] [PP-DCP-DIALOG-01] [PP-DCP-MSGMAP-01] [PP-DCP-UI-01] [PP-DCP-UI-05] [PP-DCP-WR-01] [PP-DCP-WR-02] [PP-DCP-WR-03] [PP-DCP-WR-05] [PP-DCP-PKT-06] |
 | Does DCP680 have continuous phase (degrees)? | **No host evidence.** Raw PE searches return 0 hits for `Phase`/`相位`/`degree`/`0°`/`180°`/`360°`; the only `Invert` hits are GDI import names (`InvertRect`/`InvertRgn`); only binary `Pol+`/`Pol-` exist. | `VERIFIED_STATIC` for absence of host strings/controls; DSP `UNKNOWN` | [PP-DCP-ABS-PHASE-A] [PP-DCP-ABS-PHASE-U] [PP-DCP-ABS-DEG-A] [PP-DCP-ABS-DEG-U] [PP-DCP-ABS-DEGSYM-A] [PP-DCP-ABS-DEGSYM-U] [PP-DCP-ABS-ZH-G] [PP-DCP-ABS-ZH-U] [PP-DCP-GDI-01] [PP-DCP-GDI-02] |
-| Does ZAC-009 expose a host-accessible polarity field? | **Candidate only (HYPOTHESIS):** Bank04 r31[1] (`block+0xF9`, record `0x1F` byte 1) is stored/read raw and sent to USART2 as part of the 8-byte record. ZAC MCU never interprets it. | `HYPOTHESIS` (rank 1 in candidate CSV; medium) | [PP-ZAC-LIT-04] [PP-ZAC-LIT-05] [PP-ZAC-LIT-06] [PP-ZAC-B4TPL-OFF1] [PP-ZAC-EXP-R31-O1] [PP-ZAC-M4-R31-O1] [PP-ZAC-REF-03] [PP-ZAC-A1-06] [PP-ZAC-A2-07] [PP-ZAC-SER-12] |
+| Does ZAC-009 expose a host-accessible polarity field? | **`VERIFIED_RUNTIME` on H3 for raw `0x00`/`0x01` (A/B/A 2026-12-26):** Bank04 r31[1] (`block+0xF9`, record `0x1F` byte 1): `0x00` = Normal, `0x01` = Reverse (waveform inversion); other values/outputs `UNKNOWN`. ZAC MCU serializes the raw byte; operator observed waveform inversion and simultaneous opposite-polarity 1 kHz sine burst with no observable additional delay; restore readback-verified. | `VERIFIED_RUNTIME` (H3 only; dynamic addendum to static candidate) | [PP-ZAC-LIT-04] [PP-ZAC-LIT-05] [PP-ZAC-LIT-06] [PP-ZAC-B4TPL-OFF1] [PP-ZAC-EXP-R31-O1] [PP-ZAC-M4-R31-O1] [PP-ZAC-REF-03] [PP-ZAC-A1-06] [PP-ZAC-A2-07] [PP-ZAC-SER-12] |
 | Does ZAC-009 support continuous phase? | **No static evidence in host protocol or ZAC firmware.** No phase/degree strings, no scaling/formatter, no MCU field consumer; DSP-side semantics remain `UNKNOWN` because peer firmware is absent. | `UNKNOWN` (rank 2/11 candidate rows) | [PP-DCP-ABS-PHASE-A] [PP-DCP-ABS-DEG-A] [PP-DCP-WR-09] [PP-DCP-WR-10] [PP-ZAC-REF-05] [PP-ZAC-B4TPL-OFF1] |
 | What are Bank04 r31 bytes 6 and 7? | Pass-through flags only: DCP680 maps byte 6 to object `+0x1e6a` (31-band EQ propagation, default 1) and byte 7 to `+0x1e6b` (getter `FUN_004b17e0`, default 0); ZAC has zero fixed-offset consumers for both; observed ZAC data: byte 6 = `00` in 29/30 blocks (1 only mode02 H1), byte 7 = `06` in all 30 + template blocks. | `VERIFIED_STATIC` for DCP680 mapping and ZAC zero consumers; ZAC semantics `UNKNOWN` | [PP-DCP-WR-07] [PP-DCP-WR-08] [PP-DCP-INIT-02] [PP-DCP-INIT-03] [PP-DCP-EQ-01] [PP-DCP-EQ-02] [PP-DCP-EQ-03] [PP-DCP-EQ-04] [PP-DCP-PRESET-01] [PP-ZAC-REF-07] [PP-ZAC-REF-08] [PP-ZAC-B4TPL-OFF6] [PP-ZAC-B4TPL-OFF7] [PP-ZAC-EXP-R31-O6] [PP-ZAC-M4-R31-O6] |
 | Does Bank03 carry polarity/phase? | **No static DSP carrier.** Bank03 r31[6:8] are bytes `c2 01` = u16 450 (block 0) or `58 02` = u16 600 (blocks 1..4) in templates; Bank03 is copied raw only, and serializer group 3 returns before TX. | `VERIFIED_STATIC` (no USART2 output); semantic identity `UNKNOWN` | [PP-ZAC-B3TPL-R31-B0] [PP-ZAC-B3TPL-R31-B1] [PP-ZAC-A1-30] [PP-ZAC-A1-31] [PP-ZAC-A2-16] [PP-ZAC-SER-05] [PP-ZAC-SER-06] [PP-ZAC-SER-07] |
 | Is PXE-DSP APP AV1.08 analyzed? | **No — PENDING/BLOCKED:** the binary is absent on this host; no PXE analysis is fabricated. | `BLOCKED` | see §6 |
 
 **Verdict for Track A:** DCP680 supports **binary polarity only** (no continuous
-phase). ZAC-009's host protocol has the same-shaped raw record byte `r31[1]`
-that is the only plausible binary-polarity candidate, but it is **HYPOTHESIS**
-with no runtime/DSP confirmation and no observed `1` value in available data.
-Continuous phase is **not supported by any static host/ZAC evidence**; if it
-exists it would be inside the unseen DSP peer and remains `UNKNOWN`.
+phase). ZAC-009's host protocol carries the same raw record byte `r31[1]`;
+subsequent runtime A/B/A validation on H3 confirmed binary polarity inversion
+for raw `0x00` (Normal) / `0x01` (Reverse), **`VERIFIED_RUNTIME` on H3 only**.
+Other outputs/values remain `UNKNOWN`. Continuous phase is **not supported by
+any static host/ZAC evidence**; if it exists it would be inside the unseen DSP
+peer and remains `UNKNOWN`.
 
 ## 2. Artifact pins and method
 
@@ -371,8 +381,10 @@ rows (`rank`, `candidate_id`, `mechanism`, `location`, `host_command`, `record`,
 `offset`, `bitmask`, `valid_values`, `units`, `scaling`, `status`, `confidence`,
 `falsifier`, `evidence`, `alternative_interpretations`).
 
-1. **PP-CAND-01 — Bank04 r31[1] (`+0xF9`) binary polarity — `HYPOTHESIS` (rank 1,
-   medium).** Only candidate with a complete DCP680 static polarity chain
+1. **PP-CAND-01 — Bank04 r31[1] (`+0xF9`) binary polarity — static
+   `HYPOTHESIS` (rank 1, medium); later runtime `VERIFIED_RUNTIME` on H3 for
+   raw 0x00/0x01 (see top addendum and `polarity-runtime-evidence.md`).** Only
+   candidate with a complete DCP680 static polarity chain
    (GUI -> setter -> writer -> frame byte 15 -> sub-id `0x1F`) and a matching
    ZAC raw path (A1 group4 record `0x1F` byte 1 -> Bank04 `+0xF9` -> USART2
    serializer group4 8-byte raw record; A2 selector `0x77` reads it back).

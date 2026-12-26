@@ -9,7 +9,7 @@ and extends the `python3 -m zac009` CLI. Nothing is rewritten; legacy modules an
 their tests keep their behavior.
 
 - **Offline tests:** `cd python-zac009 && python3 -m unittest discover tests`
-  → 280 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
+  → 285 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
 - **Protocol reference:** `docs/protocol-reference.md` (updated frame, command,
   record, global and codec reference).
 - **Experimental evidence summary (TEST-001..TEST-008A + Master Volume):**
@@ -20,9 +20,11 @@ their tests keep their behavior.
   H3; encoding `INFERRED`):** `docs/time-alignment-runtime-evidence.md`
   (logs/observations: `docs/time-alignment-runtime-logs.csv`,
   `docs/time-alignment-runtime-observations.csv`).
-- **Polarity runtime preparation (H3, single-byte experiment; HYPOTHESIS, not
-  executed):** `docs/polarity-runtime-prep.md`; static analysis remains in
-  `docs/polarity-phase-analysis.md` and `docs/polarity-phase-candidates.csv`.
+- **Polarity runtime evidence (H3, `output.polarity` `VERIFIED_RUNTIME` for raw
+  0/1 Normal/Reverse; other values/outputs `UNKNOWN`):**
+  `docs/polarity-runtime-evidence.md` (prep/transaction log:
+  `docs/polarity-runtime-prep.md`; static analysis:
+  `docs/polarity-phase-analysis.md`, `docs/polarity-phase-candidates.csv`).
 - **Input Source read-only backlog + pending hardware validation:**
   `docs/input-source-backlog.md`.
 - **Runnable offline examples:** `examples/01_read_status.py`,
@@ -48,6 +50,8 @@ with ZAC009.mock() as dsp:            # in-memory MockDsp; never opens USB/HID
     # dry-run by default: returns the planned byte diff, sends no write frame
     ch.set_gain(-6.0)
     ch.set_enabled(False)
+    ch.set_polarity(True)             # dry-run r31+1: 0=Normal, 1=Reverse (H3 verified)
+    print(ch.get_polarity())          # H3 A/B/A VERIFIED_RUNTIME for 0/1 only
     ch.set_time_alignment(raw=10)     # dry-run; H3-tested safe value (0/5/10/20 default)
     print(ch.get_time_alignment())    # functional VERIFIED_RUNTIME; encoding INFERRED
     ch.set_crossover(hpf_hz=60, lpf_hz=16000)
@@ -94,6 +98,12 @@ only `ZAC009.mock()`.
 ### Verified windows in v0.1 (do not widen in docs or tests)
 
 - Output enable `r31+0`: `0x00`/`0x01`, TEST-008A, H8 only.
+- Output polarity `r31+1`: `0x00` Normal / `0x01` Reverse on H3 only
+  (A/B/A 2026-12-26: write/readback verified, operator observed waveform
+  inversion and 1 kHz sine burst opposite polarity with no observable extra
+  delay, restore verified); other values, other outputs, continuous
+  phase/degrees and EEPROM persistence `UNKNOWN`; `set_polarity` accepts bool
+  only; no quantitative phase/amplitude claim.
 - Output gain `r31+2..3`: raw `480..600` (−12.0..0.0 dB), TEST-006, H8 only;
   out-of-window values raise `ValidationError`.
 - Master Volume `G1[0..1]`: read-only; TEST-009, H8 only, raw 48..66 measured
@@ -113,7 +123,7 @@ only `ZAC009.mock()`.
   independent burst repeatability pending. Default `set_time_alignment(...)` accepts only
   the verified safe values `0/5/10/20` (H3-tested), not the u16 transport range
   `0..65535`; `allow_unverified=True` is an explicit override.
-- `UNKNOWN` and preserved by RMW: polarity, EQ on/off, EQ preset
+- `UNKNOWN` and preserved by RMW: EQ on/off, EQ preset
   index, r32 type/slope codes (`r32+3` is `INFERRED` from TEST-003 user
   follow-up), r34/r35/r36, G0 unknown bytes, G1 unknown bytes, G2, Bank03.
 

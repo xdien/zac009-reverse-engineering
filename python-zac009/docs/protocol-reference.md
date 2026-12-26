@@ -169,7 +169,7 @@ fields.
 | Records | Offset | Meaning (Core SDK v0.1 evidence) |
 |---|---|---|
 | `r00..r30` | `0x000..0x0F7` | 31-band parametric EQ (scenario records, 8 bytes each); `+0..1` freq raw Hz (`INFERRED`), `+2..3` gain uint16 LE (`INFERRED`), `+4..5` bandwidth/Q word (`INFERRED`), `+6..7` preserve (`UNKNOWN`) |
-| `r31` | `0x0F8` | per-output control: `+0` enable/mute `0x00`/`0x01` (`VERIFIED_RUNTIME`, TEST-008A); `+1` polarity (`UNKNOWN`); `+2..3` gain uint16 LE (`VERIFIED_RUNTIME`, TEST-006, raw 480..600 only); `+4..5` time alignment (`UNKNOWN`); `+6` EQ on/off (`UNKNOWN`); `+7` EQ preset index candidate (`UNKNOWN`) |
+| `r31` | `0x0F8` | per-output control: `+0` enable/mute `0x00`/`0x01` (`VERIFIED_RUNTIME`, TEST-008A); `+1` polarity `0x00` Normal / `0x01` Reverse (`VERIFIED_RUNTIME` H3 only, A/B/A 2026-12-26, other values `UNKNOWN`); `+2..3` gain uint16 LE (`VERIFIED_RUNTIME`, TEST-006, raw 480..600 only); `+4..5` time alignment (`VERIFIED_RUNTIME` on H3 for raw 0/5/10/20; encoding `INFERRED`); `+6` EQ on/off (`UNKNOWN`); `+7` EQ preset index candidate (`UNKNOWN`) |
 | `r32` | `0x100` | 6-byte crossover twice: `+0..1` HPF Hz (`VERIFIED_RUNTIME`, TEST-002), `+2` HPF type code (`UNKNOWN`), `+3` HPF filter code (`INFERRED`, TEST-003 user follow-up), `+4..5` LPF Hz (`VERIFIED_RUNTIME`, TEST-001), `+6` LPF type code (`UNKNOWN`), `+7` LPF filter code (`UNKNOWN`). No dB/oct slope claim is made for codes 1 or 3; preserve all code bytes by RMW |
 | `r33` | `0x108` | 8-lane routing matrix, lane `0..7`; only `0x00` (off) and `0x64` (on) are accepted by the conservative API (`VERIFIED_RUNTIME`, TEST-004/TEST-005; lane semantics `INFERRED`) |
 | `r34` | `0x110` | opaque at the MCU; peer candidate names only (`UNKNOWN`, preserve) |
@@ -213,6 +213,7 @@ G1/globals read-only (`ZAC009.read_globals()`, `ZAC009.master_volume()`,
 | Field | Codec | Verified condition |
 |---|---|---|
 | Output enable `r31+0` | `0x00` disabled/muted, `0x01` enabled | TEST-008A H8 only; other values `UNKNOWN` |
+| Output polarity `r31+1` | `0x00` Normal, `0x01` Reverse (waveform inversion); whole byte, no bit mask | H3 only, A/B/A 2026-12-26: write 0→1 ACK/readback verified, operator observed waveform inversion and 1 kHz sine burst H1/H3 simultaneously with opposite polarity, no additional delay observable at current scope resolution; restore 0 verified; other values/outputs, continuous phase/degree, EEPROM persistence `UNKNOWN`; no quantitative phase/amplitude measurement claimed |
 | Output gain `r31+2..3` | u16 LE, `raw = round(600 + gain_db * 10)`, `gain_db = (raw - 600) / 10` | TEST-006 H8, raw 480..600 (−12.0..0.0 dB), deviation < 0.1 dB; raw > 600, raw < 480 and other outputs `UNKNOWN`/rejected |
 | Master Volume `G1[0..1]` | u16 LE, approximation `gain_db = raw - 66` | TEST-009 H8, raw 66/60/54/48 measured; absolute deviation up to 0.32 dB at raw 48; per-step slope deviation ≤ 0.06 dB/step; whole range, raw < 48, raw > 66, all-output effect `UNKNOWN` |
 | Crossover `r32+0..1` / `+4..5` | HPF/LPF frequency uint16 LE Hz, 1..20000 | TEST-002 (HPF 60/1000 Hz), TEST-001 (LPF 16000/100 Hz), H8 only; filter-code bytes `+2/+3/+6/+7` preserved by RMW; no dB/oct claim |
@@ -241,8 +242,8 @@ Indexing convention (single normalization point `normalize_channel`):
   `480..600`, HPF/LPF `1..20000` integer Hz, routing lanes `0..7` unique, EQ
   band `0..30`; out-of-window values raise `ValidationError` before any I/O.
 - Read-modify-write: every setter reads the current 8-byte record, patches only
-  the target field bytes and copies every other byte (polarity, time alignment,
-  EQ on/preset, filter codes, EQ pad `+6..7`, r34..r36).
+  the target field bytes and copies every other byte (time alignment and polarity
+  preserve each other, EQ on/preset, filter codes, EQ pad `+6..7`, r34..r36).
 - Dry-run by default at both Python (`dry_run=True`) and CLI (no `--apply`):
   the planned byte diff is returned and no write frame is sent.
 - Real write requires `dry_run=False` **and** `confirm=True` in Python, plus
@@ -265,9 +266,11 @@ Indexing convention (single normalization point `normalize_channel`):
 - `r32` is `[u16 HPF Hz][u8 type][u8 slope][u16 LPF Hz][u8 type][u8 slope]` — not
   4 × u16; the frequency words are bench-verified on H8, code bytes remain
   `INFERRED`/`UNKNOWN`.
-- `r31+1` is polarity, `r31+6` is EQ on/off, `r31+7` is an EQ preset index
-  candidate (peer labels); `r31+0` is the runtime-verified enable/mute byte and
-  `r31+2..3` the runtime-verified gain word.
+- `r31+1` is binary polarity verified `VERIFIED_RUNTIME` on H3: `0x00` Normal
+  / `0x01` Reverse (waveform inversion; other values `UNKNOWN`); `r31+6` is EQ
+  on/off and `r31+7` is an EQ preset index candidate (peer labels); `r31+0` is
+  the runtime-verified enable/mute byte, `r31+2..3` the runtime-verified gain
+  word, and `r31+4..5` runtime-verified Time Alignment on H3 for tested values.
 - G1 master volume is writable over USB via `A1/09/05` in dedicated bench tests
   (TEST-009) but is **read-only in Core SDK v0.1**; G0 mode/source writes and
   source switching are intentionally not exposed.

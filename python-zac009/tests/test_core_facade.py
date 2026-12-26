@@ -9,6 +9,8 @@ from pathlib import Path
 
 from zac009 import APP_VERSION, ZAC009
 from zac009.core import (CORE_VERSION, EVIDENCE_LEVELS, FIELD_EVIDENCE, INFERRED,
+                         POLARITY_CLASSIFICATION, POLARITY_VERIFIED_CHANNEL,
+                         POLARITY_VERIFIED_RAW_VALUES,
                          TIME_ALIGNMENT_CLASSIFICATION,
                          TIME_ALIGNMENT_ENCODING_CLASSIFICATION,
                          TIME_ALIGNMENT_RAW_MAX, TIME_ALIGNMENT_SAMPLE_RATE_HZ,
@@ -32,7 +34,7 @@ def crafted_bank():
     """Bank04 with non-zero UNKNOWN bytes in block 7 (H8) to prove RMW safety."""
     bank = bytearray(BANK_MODE4)
     b = BLOCK7
-    bank[b + 248 + 1] = 0x01                               # r31 polarity (UNKNOWN)
+    bank[b + 248 + 1] = 0x01                               # r31 polarity (1=Reverse, VERIFIED_RUNTIME H3)
     bank[b + 248 + 4:b + 248 + 6] = bytes([0x34, 0x12])    # r31 time alignment (UNKNOWN)
     bank[b + 248 + 6] = 0x01                               # r31 eq_on
     bank[b + 248 + 7] = 0x06                               # r31 eq_preset
@@ -266,6 +268,13 @@ class ReadSurfaceTests(unittest.TestCase):
         self.assertEqual(snap['enabled']['raw'], 1)
         self.assertIs(snap['enabled']['enabled'], True)
         self.assertEqual(snap['enabled']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(snap['polarity']['raw'], 1)
+        self.assertIs(snap['polarity']['inverted'], True)
+        self.assertEqual(snap['polarity']['label'], 'Reverse')
+        self.assertEqual(snap['polarity']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(snap['polarity']['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(snap['polarity']['verified_scope'],
+                         {'channel': 'H3', 'tested_raw_values': [0, 1]})
         self.assertEqual(snap['gain']['raw'], 600)
         self.assertEqual(snap['gain']['gain_db'], 0.0)
         self.assertEqual(snap['gain']['gain_db_formula'], '(raw - 600) / 10')
@@ -304,6 +313,9 @@ class ReadSurfaceTests(unittest.TestCase):
         en = ch.get_enabled()
         self.assertEqual((en['raw'], en['enabled'], en['evidence']),
                          (1, True, VERIFIED_RUNTIME))
+        pol = ch.get_polarity()
+        self.assertEqual((pol['raw'], pol['inverted'], pol['label'], pol['evidence']),
+                         (1, True, 'Reverse', VERIFIED_RUNTIME))
         gain = ch.get_gain()
         self.assertEqual((gain['raw'], gain['gain_db']), (600, 0.0))
         cr = ch.get_crossover()
@@ -478,6 +490,79 @@ class TimeAlignmentCoreTests(unittest.TestCase):
         self.assertIs(plan['dry_run'], True)
 
 
+class PolarityCoreTests(unittest.TestCase):
+    def test_encoding_scope_and_decode(self):
+        self.assertEqual(POLARITY_CLASSIFICATION, 'VERIFIED_RUNTIME')
+        self.assertEqual(POLARITY_VERIFIED_CHANNEL, 'H3')
+        self.assertEqual(POLARITY_VERIFIED_RAW_VALUES, (0, 1))
+        h3 = ZAC009.mock(bank04=BANK_MODE4).channel(3)
+        p = h3.get_polarity()
+        self.assertEqual((p['raw'], p['inverted'], p['label']), (0, False, 'Normal'))
+        self.assertEqual(p['encoding'], '0 = Normal, 1 = Reverse')
+        self.assertEqual(p['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(p['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(p['verified_scope'], {'channel': 'H3', 'tested_raw_values': [0, 1]})
+        self.assertIs(p['other_values_verified'], False)
+        self.assertIs(p['other_outputs_verified'], False)
+        self.assertIs(p['persistence_verified'], False)
+        self.assertIn('no quantitative phase or amplitude measurement claimed', p['note'])
+        self.assertEqual(h3.read()['polarity'], p)
+
+        crafted = ZAC009.mock(bank04=CRAFTED_BANK).channel(8).get_polarity()
+        self.assertEqual((crafted['raw'], crafted['inverted'], crafted['label']),
+                         (1, True, 'Reverse'))
+
+        basis = FIELD_EVIDENCE['output.polarity'][1]
+        for token in ('H3 A/B/A', '0=Normal, 1=Reverse verified on H3 only',
+                      'other values, other outputs', 'UNKNOWN',
+                      'no quantitative phase/amplitude measurement claimed'):
+            self.assertIn(token, basis)
+        self.assertNotIn('all output channels', basis)
+
+    def test_other_values_remain_unknown(self):
+        bank = bytearray(BANK_MODE4)
+        bank[2 * 296 + 0xF9] = 0x02
+        p = ZAC009.mock(bank04=bytes(bank)).channel(3).get_polarity()
+        self.assertEqual((p['raw'], p['inverted'], p['label']), (2, None, 'UNKNOWN'))
+        self.assertEqual(p['encoding'], '0 = Normal, 1 = Reverse')
+        self.assertIs(p['other_values_verified'], False)
+        self.assertIn('other values', p['note'])
+
+    def test_dry_run_defaults_and_exact_single_byte_diff(self):
+        dsp = ZAC009.mock(bank04=BANK_MODE4)
+        h3 = dsp.channel(3)
+        plan = h3.set_polarity(True)
+        self.assertIs(plan['dry_run'], True)
+        self.assertIs(plan['written'], False)
+        self.assertEqual(plan['status'], 'dry_run')
+        self.assertEqual(plan['old_record_hex'], '0100580200000006')
+        self.assertEqual(plan['new_record_hex'], '0101580200000006')
+        self.assertEqual(plan['diff'], [{
+            'offset': 0xF9, 'record': 31, 'record_offset': 1, 'old': '00', 'new': '01'}])
+        self.assertEqual(plan['changed_bytes'], 1)
+        self.assertEqual((plan['polarity_raw'], plan['inverted'], plan['polarity_label']),
+                         (1, True, 'Reverse'))
+        self.assertEqual(plan['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(plan['verified_scope'], {'channel': 'H3', 'tested_raw_values': [0, 1]})
+        self.assertIs(plan['other_values_verified'], False)
+        self.assertIs(plan['other_outputs_verified'], False)
+        self.assertIs(plan['persistence_verified'], False)
+        self.assertIs(plan['persisted_verified'], False)
+        self.assertEqual(h3.get_polarity()['raw'], 0)
+        self.assertEqual(h3.read()['record_hex']['r31'], '0100580200000006')
+
+        reverse = ZAC009.mock(bank04=CRAFTED_BANK).channel(8).set_polarity(False)
+        self.assertEqual(reverse['diff'], [{
+            'offset': 0xF9, 'record': 31, 'record_offset': 1, 'old': '01', 'new': '00'}])
+        self.assertEqual(reverse['polarity_label'], 'Normal')
+
+    def test_set_polarity_requires_bool(self):
+        h3 = ZAC009.mock(bank04=BANK_MODE4).channel(3)
+        for bad in (1, 0, 'true', None, [], 1.0):
+            with self.subTest(value=bad), self.assertRaises(ValidationError):
+                h3.set_polarity(bad)
+
+
 class EvidenceTests(unittest.TestCase):
     def test_evidence_vocabulary_and_field_matrix(self):
         self.assertEqual(EVIDENCE_LEVELS,
@@ -503,7 +588,7 @@ class EvidenceTests(unittest.TestCase):
                                 ('output.time_alignment.persistence', UNKNOWN),
                                 ('source.g0_flags', VERIFIED_STATIC),
                                 ('globals.g1_gate', VERIFIED_STATIC),
-                                ('output.polarity', UNKNOWN),
+                                ('output.polarity', VERIFIED_RUNTIME),
                                 ('source.g0_0', UNKNOWN),
                                 ('globals.g2', UNKNOWN)):
             with self.subTest(field=field):
@@ -530,6 +615,7 @@ class DryRunTests(unittest.TestCase):
     def test_all_setters_default_to_dry_run_without_touching_write_record(self):
         plans = [
             self.ch.set_enabled(False),
+            self.ch.set_polarity(False),
             self.ch.set_gain(-6.0),
             self.ch.set_time_alignment(raw=10),
             self.ch.set_crossover(hpf_hz=1000),
@@ -618,12 +704,18 @@ class WriteGateTests(unittest.TestCase):
             self.ch.set_gain(-6.0, dry_run=False, confirm=False)
         with self.assertRaises(SafetyViolation):
             self.ch.set_gain(-6.0, dry_run=False)
+        with self.assertRaises(SafetyViolation):
+            self.ch.set_polarity(False, dry_run=False, confirm=False)
+        with self.assertRaises(SafetyViolation):
+            self.ch.set_polarity(False, dry_run=False)
         self.assertEqual(self.spy.write_calls, [])
         self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
 
     def test_closed_experimental_gates_raise_before_write(self):
         with self.assertRaises(ExperimentalGateError):
             self.ch.set_gain(-6.0, dry_run=False, confirm=True)
+        with self.assertRaises(ExperimentalGateError):
+            self.ch.set_polarity(False, dry_run=False, confirm=True)
         self.assertEqual(self.spy.write_calls, [])
         self.assertEqual(bytes(self.device.bank04), CRAFTED_BANK)
 
@@ -640,6 +732,9 @@ class WriteGateTests(unittest.TestCase):
         for bad in (1, 0, 'on'):
             with self.subTest(enabled=bad), self.assertRaises(ValidationError):
                 self.ch.set_enabled(bad)
+        for bad in (1, 0, 'reverse'):
+            with self.subTest(polarity=bad), self.assertRaises(ValidationError):
+                self.ch.set_polarity(bad)
         with self.assertRaises(ValidationError):
             self.ch.set_crossover()
         for kwargs in ({'hpf_hz': 0}, {'lpf_hz': 20001}, {'hpf_hz': 60.5},
@@ -702,6 +797,38 @@ class RmwWriteTests(unittest.TestCase):
         self.assert_unknown_bytes_intact(blk)
         self.assertEqual(bytes(self.device.bank04)[:BLOCK7], CRAFTED_BANK[:BLOCK7])
         self.assertEqual(bytes(self.device.bank04)[BLOCK7 + 296:], CRAFTED_BANK[BLOCK7 + 296:])
+
+    def test_set_polarity_real_write_preserves_other_bytes(self):
+        before = self.block7()
+        res = self.ch.set_polarity(False, dry_run=False, confirm=True)
+        after = self.block7()
+        self.assertIs(res['written'], True)
+        self.assertEqual(res['status'], 'verified')
+        self.assertEqual(res['readback_record_hex'], '0100580234120106')
+        self.assertEqual((res['polarity_raw'], res['inverted'], res['polarity_label']),
+                         (0, False, 'Normal'))
+        self.assertEqual(res['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(res['verified_scope'], {'channel': 'H3', 'tested_raw_values': [0, 1]})
+        self.assertEqual(res['diff'], [{
+            'offset': 0xF9, 'record': 31, 'record_offset': 1, 'old': '01', 'new': '00'}])
+        self.assertEqual([i for i in range(296) if before[i] != after[i]], [249])
+        self.assertEqual(after[0xF8:0x100], bytes.fromhex('0100580234120106'))
+        self.assertEqual(after[0x110:0x118], FIXED_R34)
+        self.assertEqual(after[0x118:0x120], FIXED_R35)
+        self.assertEqual(after[0x120:0x128], FIXED_R36)
+        self.assertEqual(after[19 * 8 + 6:19 * 8 + 8], FIXED_PAD19)
+        self.assertEqual(len(self.spy.write_calls), 1)
+        self.assertEqual(self.spy.write_calls[0][:3], (4, 7, 31))
+        self.assertEqual(self.ch.get_polarity()['raw'], 0)
+        self.assertEqual(bytes(self.device.bank04)[:BLOCK7], CRAFTED_BANK[:BLOCK7])
+        self.assertEqual(bytes(self.device.bank04)[BLOCK7 + 296:], CRAFTED_BANK[BLOCK7 + 296:])
+
+        back = self.ch.set_polarity(True, dry_run=False, confirm=True)
+        self.assertEqual(back['readback_record_hex'], '0101580234120106')
+        self.assertEqual(back['diff'], [{
+            'offset': 0xF9, 'record': 31, 'record_offset': 1, 'old': '00', 'new': '01'}])
+        self.assertEqual(self.block7()[0xF8:0x100], bytes.fromhex('0101580234120106'))
+        self.assertIs(self.ch.get_polarity()['inverted'], True)
 
     def test_set_time_alignment_real_write_preserves_other_bytes(self):
         before = self.block7()

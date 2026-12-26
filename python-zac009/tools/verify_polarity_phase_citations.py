@@ -56,7 +56,7 @@ CAND_FIELDS = [
     "record", "offset", "bitmask", "valid_values", "units", "scaling",
     "status", "confidence", "falsifier", "evidence", "alternative_interpretations",
 ]
-ALLOWED_STATUS = {"VERIFIED_STATIC", "HYPOTHESIS", "UNKNOWN"}
+ALLOWED_STATUS = {"VERIFIED_STATIC", "VERIFIED_RUNTIME", "HYPOTHESIS", "UNKNOWN"}
 
 _cache = {}
 

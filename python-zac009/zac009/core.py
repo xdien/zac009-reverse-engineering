@@ -30,11 +30,13 @@ Public API (evaluated offline with ``ZAC009.mock()``)
         ch.block                        # 7  (internal 0..9)
         ch.read()
         ch.get_enabled()
+        ch.get_polarity()
         ch.get_gain()
         ch.get_crossover()
         ch.get_routing()
         ch.get_eq(19)                   # EQ band 0..30
         ch.set_enabled(False)           # dry-run by default: no write frame
+        ch.set_polarity(True)           # dry-run: 0=Normal, 1=Reverse (H3 verified)
         ch.set_gain(-6.0)
         ch.set_crossover(hpf_hz=60, lpf_hz=16000)
         ch.set_routing([0, 2])
@@ -58,9 +60,9 @@ go through it.
 Write safety
 ------------
 Every mutating method is a read-modify-write of the freshly read 8-byte
-record: only the target field bytes change, every other byte (polarity,
-time alignment, EQ on/preset, filter codes, EQ pad +6..7, r34..r36) is
-copied from the current record.  Writes are:
+record: only the target field bytes change, every other byte (EQ on/preset,
+time alignment, filter codes, EQ pad +6..7, r34..r36) is copied from the
+current record.  Writes are:
 
   * dry-run by default (``dry_run=True`` returns the planned byte diff and
     never calls ``SafetyLayer.write_record``);
@@ -140,6 +142,16 @@ TIME_ALIGNMENT_VERIFIED_CHANNEL = 'H3'
 TIME_ALIGNMENT_CLASSIFICATION = 'VERIFIED_RUNTIME'
 TIME_ALIGNMENT_ENCODING_CLASSIFICATION = 'INFERRED'
 
+# Polarity runtime evidence (2026-12-26): r31[1] (block offset 0xF9) binary
+# polarity on H3 verified via A/B/A write/restore plus operator waveform
+# observation. Encoding 0=Normal, 1=Reverse applies only to tested H3 values;
+# other values, other outputs and continuous phase/degrees remain UNKNOWN.
+POLARITY_VERIFIED_CHANNEL = 'H3'
+POLARITY_VERIFIED_RAW_VALUES = (0x00, 0x01)
+POLARITY_CLASSIFICATION = 'VERIFIED_RUNTIME'
+POLARITY_NORMAL_RAW = 0x00
+POLARITY_REVERSE_RAW = 0x01
+
 PERSISTENCE_NOTE = (
     'slot=0 writes may be flushed to EEPROM asynchronously by the firmware; '
     'the write is NOT RAM-only, and a RAM readback does not prove persistence. '
@@ -169,9 +181,17 @@ FIELD_EVIDENCE = {
         'measured deviation < 0.1 dB, raw 600 = 0 dB reference; raw > 600, raw < 480 '
         'and other outputs UNKNOWN'),
     'output.polarity': (
-        UNKNOWN,
-        'r31+1: DCP680 peer POL label only; ZAC firmware has no consumer/proof; '
-        'preserved byte-for-byte by RMW'),
+        VERIFIED_RUNTIME,
+        'H3 A/B/A runtime validation (2026-12-26), Bank04 block 2, record 0x1F, '
+        'r31[1] at block offset 0xF9: raw 0 -> 1 write ACK 0x51/readback verified '
+        '(block SHA 3b0499a7edfdb96de9a9848b1a55d7eb181e53be363e3f3a20230ef8516d3a2a), '
+        'then restore 0 readback verified (block SHA '
+        'b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f), H1 block 0 '
+        'unchanged; operator reported waveform inversion, 1 kHz sine burst H1/H3 '
+        'simultaneous with opposite polarity, and no additional delay observable at '
+        'current oscilloscope resolution. Encoding 0=Normal, 1=Reverse verified on H3 '
+        'only; other values, other outputs and continuous phase/degree are UNKNOWN; '
+        'no quantitative phase/amplitude measurement claimed'),
     'output.time_alignment': (
         VERIFIED_RUNTIME,
         'Time Alignment functionality VERIFIED_RUNTIME on H3, Bank04 block 2, record '
@@ -502,6 +522,40 @@ def _decode_enabled(r31):
             'note': 'only 0x00/0x01 verified on H8 (TEST-008A); other values UNKNOWN'}
 
 
+def _decode_polarity(r31):
+    raw = r31[1]
+    if raw == POLARITY_NORMAL_RAW:
+        inverted = False
+        label = 'Normal'
+    elif raw == POLARITY_REVERSE_RAW:
+        inverted = True
+        label = 'Reverse'
+    else:
+        inverted = None
+        label = 'UNKNOWN'
+    return {
+        'raw': raw,
+        'inverted': inverted,
+        'label': label,
+        'encoding': '0 = Normal, 1 = Reverse',
+        'classification': POLARITY_CLASSIFICATION,
+        'functional_classification': POLARITY_CLASSIFICATION,
+        'verified_scope': {
+            'channel': POLARITY_VERIFIED_CHANNEL,
+            'tested_raw_values': list(POLARITY_VERIFIED_RAW_VALUES),
+        },
+        'other_values_verified': False,
+        'other_outputs_verified': False,
+        'persistence_verified': False,
+        **_ev('output.polarity'),
+        'note': (
+            'r31[1] (block offset 0xF9) functional polarity inversion VERIFIED_RUNTIME '
+            'on H3 for raw 0x00 (Normal) and 0x01 (Reverse) only; other values, other '
+            'outputs, continuous phase/degrees and EEPROM persistence are UNKNOWN; '
+            'no quantitative phase or amplitude measurement claimed'),
+    }
+
+
 def _decode_gain(r31):
     raw = _u16(r31, 2)
     in_window = R31_GAIN_RAW_MIN <= raw <= R31_GAIN_RAW_MAX
@@ -755,6 +809,7 @@ class Channel:
             'block_size': len(block),
             'block_sha256': sha256(block),
             'enabled': _decode_enabled(r31),
+            'polarity': _decode_polarity(r31),
             'gain': _decode_gain(r31),
             'time_alignment': _decode_time_alignment(r31),
             'crossover': _decode_crossover(r32),
@@ -769,6 +824,11 @@ class Channel:
     def get_enabled(self):
         block = self._read_block()
         return _decode_enabled(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
+
+    def get_polarity(self):
+        """Read/decode r31+1 (0xF9): 0=Normal, 1=Reverse verified on H3 only."""
+        block = self._read_block()
+        return _decode_polarity(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
 
     def get_gain(self):
         block = self._read_block()
@@ -869,6 +929,42 @@ class Channel:
             note=f'r31+0 output enable -> {int(enabled)} (TEST-008A)',
             evidence=VERIFIED_RUNTIME, basis=FIELD_EVIDENCE['output.enable'][1])
         result['enabled'] = enabled
+        return result
+
+    def set_polarity(self, inverted, *, dry_run=True, confirm=False):
+        """Set r31+1 (0xF9) polarity: False -> 0x00 Normal, True -> 0x01 Reverse.
+
+        Verified functional inversion on H3 only for raw 0/1; other values and
+        outputs are UNKNOWN. Read-modify-write preserves all unrelated bytes.
+        Dry-run by default; only the single r31[1] byte changes.
+        """
+        if not isinstance(inverted, bool):
+            raise ValidationError(
+                'set_polarity expects a bool: False -> 0x00 Normal, True -> 0x01 Reverse')
+        raw = POLARITY_REVERSE_RAW if inverted else POLARITY_NORMAL_RAW
+        label = 'Reverse' if inverted else 'Normal'
+        block = self._read_block()
+        old_record = block[R31_OFFSET:R31_OFFSET + RECORD_SIZE]
+        old_raw = old_record[1]
+        new_record = patch_r31(old_record, 'polarity', raw)
+        result = self._plan_and_write(
+            R31_RECORD, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
+            note=(f'r31+1 polarity {old_raw} -> {raw} ({label}); H3 '
+                  f'{POLARITY_CLASSIFICATION} for raw 0/1 only; all other bytes preserved'),
+            evidence=POLARITY_CLASSIFICATION, basis=FIELD_EVIDENCE['output.polarity'][1])
+        result.update({
+            'polarity_raw': raw,
+            'inverted': inverted,
+            'polarity_label': label,
+            'classification': POLARITY_CLASSIFICATION,
+            'verified_scope': {
+                'channel': POLARITY_VERIFIED_CHANNEL,
+                'tested_raw_values': list(POLARITY_VERIFIED_RAW_VALUES),
+            },
+            'other_values_verified': False,
+            'other_outputs_verified': False,
+            'persistence_verified': False,
+        })
         return result
 
     def set_gain(self, gain_db, *, dry_run=True, confirm=False):

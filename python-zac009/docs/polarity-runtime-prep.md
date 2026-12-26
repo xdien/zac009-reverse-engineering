@@ -1,9 +1,9 @@
 # ZAC-009 MLPH-EV1.03 — Polarity runtime preparation (H3)
 
-Status: **RESTORED AND VERIFIED — BASELINE ORIGINAL**. The approved single-byte
-write and its approved restore are recorded below. No oscilloscope
-measurements were supplied between the write and restore, so audio polarity
-behavior remains `HYPOTHESIS`, not verified runtime evidence.
+Status: **A/B/A VALIDATION COMPLETE — `output.polarity` `VERIFIED_RUNTIME` on
+H3 for raw 0/1; baseline restored.** Runtime evidence is consolidated in
+`polarity-runtime-evidence.md`. No quantitative phase/amplitude/delay
+measurement is claimed; other values/outputs remain `UNKNOWN`.
 
 ## 1. Evidence classification
 
@@ -11,7 +11,7 @@ behavior remains `HYPOTHESIS`, not verified runtime evidence.
 |---|---|
 | DCP680 GUI/dialog 522 controls 3070..3077 -> `FUN_004c4e30` toggle -> `FUN_004afa80` -> `FUN_004b38e0` writes record 0x1F payload byte 1 -> Bank296 +0xF9; formatter prints `Pol+`/`Pol-` (0 = Pol+, non-zero = Pol-) | `VERIFIED_STATIC` — **DCP680_HOST_APP only** |
 | ZAC-009 Bank04 block +0xF9 is stored/read raw and serialized as record 0x1F byte 1 with no MCU interpretation | `VERIFIED_STATIC` |
-| ZAC-009 treats r31[1] as binary audio polarity on H3 | `HYPOTHESIS` (PP-CAND-01, rank 1); **not promoted** |
+| ZAC-009 treats r31[1] as binary audio polarity on H3 | `VERIFIED_RUNTIME` for H3 raw 0/1 after §9 A/B/A; this preparation began as `HYPOTHESIS` (PP-CAND-01, rank 1) |
 | ZAC-009 has continuous phase/degree control | `UNKNOWN`; no DCP680 strings/control and no ZAC consumer found |
 | r31[6] (`+0xFE`) or r31[7] (`+0xFF`) is polarity | `UNKNOWN`, low-rank alternatives only; DCP680 maps them to different object fields |
 
@@ -24,7 +24,7 @@ transport path and citation IDs are in `polarity-phase-analysis.md` and
 | Byte | Block offset | Current | DCP680 object mapping | ZAC fixed-offset consumer | Assessment |
 |---|---:|---:|---|---|---|
 | r31[0] | 0xF8 | 0x01 | `+0x1e61`, On/Off enable | none | excluded from polarity |
-| **r31[1]** | **0xF9** | **0x00** | **`+0x1e60`: 0=Pol+/normal, non-zero=Pol-/inverted** | **none; raw pass-through** | **selected PP-CAND-01, HYPOTHESIS** |
+| **r31[1]** | **0xF9** | **0x00** | **`+0x1e60`: 0=Pol+/normal, non-zero=Pol-/inverted** | **none; raw pass-through** | **selected PP-CAND-01 (prep HYPOTHESIS; §9 H3 VERIFIED_RUNTIME 0/1)** |
 | r31[2:4] | 0xFA..0xFB | 58 02 | `+0x1e62`, u16 gain/level | UART1 panel level, clamp 0..600 | exclude; matches existing observed 600/0x0258 |
 | r31[4:6] | 0xFC..0xFD | 00 00 | `+0x1e68`, u16 time/delay | none | restored raw 0; separate field |
 | **r31[6]** | **0xFE** | **0x00** | **`+0x1e6a`: setter `FUN_004afaf0` propagates over 0x1F EQ bands; default 1; getter `FUN_004afbb0`** | **none; raw pass-through** | **not selected; low-rank alternative, semantics UNKNOWN on ZAC** |
@@ -246,6 +246,25 @@ Exactly one restore A1 frame was sent; no retry, no additional candidate.
 - Time Alignment remains raw 0. `persisted_verified=false`.
 
 Current hardware state: **original baseline; r31 `0100580200000006`; no
-polarity candidate active. Polarity audio behavior remains `HYPOTHESIS`
-because no measurement was recorded before restore.** No further write is
-authorized without operator approval.
+polarity candidate active.** The later operator waveform report is recorded in
+§9; no further write is authorized without operator approval.
+
+## 9. Operator waveform report and final classification
+
+The operator subsequently reported (user-reported; no numeric values
+supplied):
+
+- "r31[1] = 1 produces waveform inversion matching the predicted simulation."
+- "Sine burst: H1 and H3 appear simultaneously but with opposite polarity."
+- "No additional delay is observable at the current oscilloscope resolution."
+
+Combined with the verified A/B/A readback sequence above (baseline 0 → write 1
+→ observe inversion → restore 0), `output.polarity` is classified
+**`VERIFIED_RUNTIME` for H3, `r31[1]` raw `0` = Normal / `1` = Reverse**.
+Other raw values, other output channels, continuous phase/degrees and EEPROM
+persistence remain `UNKNOWN`. No quantitative phase/amplitude/delay figures
+are claimed. Full transaction log and scope limits:
+`polarity-runtime-evidence.md`.
+
+Current hardware state remains original baseline; no additional write was
+performed for this evidence task.

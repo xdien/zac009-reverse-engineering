@@ -6,7 +6,8 @@ condition and write policy. Evidence levels:
 
 - **VERIFIED_STATIC** — proven from the firmware image or the peer app's own code.
 - **VERIFIED_RUNTIME** — bench-verified on the reference unit (H8, block 7; Time
-  Alignment H3, block 2) **only for the listed values/conditions**.
+  Alignment H3, block 2; Polarity H3, block 2) **only for the listed
+  values/conditions**.
 - **INFERRED** — derived from experiment or data; strong, not exact.
 - **UNKNOWN** — no verified meaning; bytes are preserved and never written by
   Core SDK v0.1.
@@ -21,7 +22,7 @@ Legacy `zac009_sdk.metadata` labels (`verified-static`, `unverified-data`,
 | Field | `FIELD_EVIDENCE` key | Location | Level | Codec / known meaning | Verified condition / limit | Write policy |
 |---|---|---|---|---|---|---|
 | Output enable | `output.enable` | `r31+0` (`0xF8`) | VERIFIED_RUNTIME | `0x00` disabled/muted, `0x01` enabled; other values `UNKNOWN` | TEST-008A, H8: M1 `0x01→0x00` silent, M2 `0x00→0x01` audio restored | API `set_enabled(bool)`; rejects non-bool |
-| Output polarity | `output.polarity` | `r31+1` (`0xF9`) | UNKNOWN | DCP680 peer label `Pol+`/`Pol-` only; ZAC has no consumer/proof | — | Preserved byte-for-byte by RMW |
+| Output polarity | `output.polarity` | `r31+1` (`0xF9`) | VERIFIED_RUNTIME | `0x00` = Normal, `0x01` = Reverse (waveform inversion); other values `UNKNOWN` | H3 A/B/A (2026-12-26): write `0→1` ACK `0x51` + readback verified (block SHA `3b0499a7…6d3a2a`), operator observed waveform inversion; 1 kHz sine burst H1/H3 simultaneous with opposite polarity; no additional delay observable at scope resolution; restore `1→0` readback verified (SHA `b5bd743a…a9165f`), H1 unchanged. No quantitative phase/amplitude claim; other outputs/values, continuous phase/degrees and EEPROM persistence `UNKNOWN` (`persisted_verified=false`) | API `get_polarity()` (`raw`/`inverted`/`label`); `set_polarity(bool)` dry-run default, RMW preserves unrelated bytes, experimental + confirm gates |
 | Output gain | `output.gain` | `r31+2..3` u16 LE (`0xFA`) | VERIFIED_RUNTIME | `raw = round(600 + gain_db*10)`; `gain_db = (raw−600)/10`; raw 600 = 0 dB | TEST-006, H8, raw 480..600 (−12.0..0.0 dB), deviation < 0.1 dB; raw >600, raw <480 and other outputs `UNKNOWN` (rejected) | API `set_gain(db)` accepts only −12.0..0.0 dB |
 | Time alignment (function) | `output.time_alignment` | `r31+4..5` u16 LE (`0xFC`) | VERIFIED_RUNTIME | Per-output delay functionality on **H3** for tested raw 0/5/10/20: write/readback byte-verified; raw 20 sine burst H1 ≈2 div before H3 at 200 µs/div (~400 µs); after raw 0 restore H1/H3 simultaneous within scope resolution; A/B/A causal waveform validation reported; no significant gain change/distortion. Other outputs/values `UNKNOWN` | Independent burst repeatability, multi-frequency replication, EEPROM persistence (`persisted_verified=false`) and other channels/values pending; ACK/RAM readback do not prove persistence | API `get_time_alignment()` read-only; `set_time_alignment(...)` dry-run default, RMW preserves other bytes, experimental + confirm gates; **default writes only H3-tested safe values 0/5/10/20**; `allow_unverified=True` is an explicit override |
 | Time alignment encoding | `output.time_alignment.encoding` | `r31+4..5` u16 LE (`0xFC`) | INFERRED | Inferred numerical fit `delay_seconds = raw / 48000` (≈20.833 µs/unit at assumed 48 kHz); raw 5/10/20 shifts consistent (raw 20 burst ~400 µs observed vs 416.67 µs predicted, coarse reading) | Independent repeatability, multi-frequency and internal DSP sample rate **not** independently verified; other encodings not excluded | Conversion helpers cover u16 transport range for decoding only |
