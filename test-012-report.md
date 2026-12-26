@@ -5,8 +5,8 @@ group 4, address 1, slot 0. Firmware `MLPH-EV1.03`.
 
 ## Current state
 
-**W2_B_ACTIVE** — state B is active after the single approved W2 write:
-r17 gain raw 540, frequency 775 Hz, bandwidth raw 224. No W3/W4 write has been
+**W3_A2_ACTIVE** — state A2 is active after the single approved W3 write:
+r17 gain raw 540, frequency 775 Hz, bandwidth raw 112. No W4 write has been
 sent. Bench is not at baseline until W4 is executed. `persisted_verified=false`.
 
 ## W1 — S0 → A1 reference (executed 2026-12-26T15:09Z)
@@ -56,14 +56,35 @@ sent. Bench is not at baseline until W4 is executed. `persisted_verified=false`.
 - Post-W2 backup: `post-t012-w2-b02-20261226T151551Z` (block SHA
   `934c3f43…826c34`).
 
+## W3 — B → A2 bandwidth 112 restore (executed 2026-12-26T15:19Z)
+
+- Operator confirmation phrase:
+  `CONFIRM TEST-012 W3 block=2 record=0x11 bandwidth=112`.
+- Tool: `test-012-eq-bandwidth.py w3 --backup runs/test012-prep-b02-20261226T145421Z --execute`.
+- Dry-run verified predecessor B SHA `934c3f43…826c34`, target A2 SHA
+  `8fa97471…ff997e`, diff only `0x8C: 0xE0→0x70`.
+- TX frame:
+  `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  selector/record `17`, echo `0000`; `ack_ok=true`.
+- Readback r17: `07 03 1C 02 70 00 00 00` (gain raw 540, freq raw 775,
+  bandwidth raw 112); r31 unchanged `01 00 58 02 00 00 00 06`.
+- Readback full-block SHA-256:
+  `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e`,
+  matching A1 reference (A/B/A repeatability state).
+- H1 block0 before/after unchanged:
+  `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`.
+- `writes_sent=1`, `write_attempted=true`, `readback_verified=true`,
+  `persisted_verified=false`.
+- Post-W3 backup: `post-t012-w3-b02-20261226T151924Z` (block SHA
+  `8fa97471…ff997e`).
+
 ## Next planned steps (not executed)
 
-- Measure **M2/B** H1 and H3 Vpp at 500, 775, 1250 Hz (optional 300, 2000 Hz).
-- W3 prepared only: restore only r17 field+4 low byte `0x8C: 0xE0→0x70`
-  (bandwidth raw 224→112), gain remains 540. Expected A2 SHA
-  `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e`.
-  Phrase: `CONFIRM TEST-012 W3 block=2 record=0x11 bandwidth=112`.
-- Then measure M3/A2, execute W4 baseline restore gain 593/bw112 (phrase
-  `CONFIRM TEST-012 W4 block=2 record=0x11 gain=593 bandwidth=112`), measure
-  M4/S4.
+- Measure **M3/A2** H1 and H3 Vpp at 500, 775, 1250 Hz (optional 300, 2000 Hz).
+- W4 prepared only: restore baseline r17 gain 593/bw112 via field+2
+  `0x8A: 0x1C→0x51`. Expected S4 SHA
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
+  Phrase: `CONFIRM TEST-012 W4 block=2 record=0x11 gain=593 bandwidth=112`.
+- Then measure M4/S4 baseline check.
 - No automatic retries, batch writes, power cycling, or unrelated mutations.
