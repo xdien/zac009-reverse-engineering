@@ -1,0 +1,41 @@
+# TEST-010 — Parametric EQ / EQ Bypass runtime report (in progress)
+
+## Trạng thái hiện tại
+
+**READY_FOR_NEG6_MEASUREMENT** — đã ghi NEG6 duy nhất 1 lần; chưa restore; chờ đo baseline đã có và đo sau khi ghi.
+
+## Backup trước ghi
+
+- H3 block2: `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`
+- H1 block0: `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`
+
+## NEG6 — approved write
+
+- Timestamp UTC: `2026-12-26T13:45:16Z` (backup post-write `2026-12-26T13:45:16.390Z`).
+- Tool: `test-010-eq-write.py neg6 --backup runs/eq-prep-b02-20261226T133322Z --execute` (remote `phase2-readonly`).
+- Phrase đã nhập chính xác: `CONFIRM EQ WRITE block=2 record=0x11 gain=540`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA`.
+- ACK: type `81` (`0x51`), address `1`, slot `0`, group `4`, opcode `2`, block `2`, selector/record `17` (`0x11`), echo `0000`.
+- Writes sent: `1`; write status `verified`.
+- Readback r17: `07 03 1C 02 70 00 00 00` (`gain raw 540`).
+- Readback block SHA-256: `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e` (khớp dự kiến).
+- Block diff duy nhất: `0x8A: 0x51 → 0x1C`; tất cả 295 byte còn lại không đổi.
+- r31/H1: H1 SHA trước/sau `df8fc0...` không đổi; r31 H3 vẫn `01 00 58 02 00 00 00 06`.
+- Post-write read-only backups:
+  - `post-eq-neg6-b02-20261226T134516Z` (SHA `8fa974...`)
+  - `post-eq-neg6-b00-20261226T134517Z` (SHA `df8fc0...`)
+- `persisted_verified: false`; EEPROM/power-cycle chưa kiểm tra.
+
+## Đo dự kiến
+
+- Center band r17: `775 Hz`.
+- Ngoài band: `300 Hz`, `2000 Hz` (khuyến nghị kèm sweep để kiểm tra Q/shape).
+- Nếu `0.1 dB/LSB`: `raw 593 → 540` = **−5.3 dB tại 775 Hz** so baseline; gần `0 dB` tại 300/2000 Hz.
+- Chưa có kết quả đo người dùng; chưa kết luận gain encoding hay band hoạt động.
+
+## Restore chưa gửi
+
+- Chưa chạy `restore`; payload restore khi được duyệt: `07 03 51 02 70 00 00 00`.
+- Restore frame: `77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 51 02 70 00 00 00 98 AA`.
+- Restore phrase: `CONFIRM EQ RESTORE block=2 record=0x11 r17=0703510270000000`.
+- Chỉ chạy sau khi user yêu cầu; sau restore SHA phải trở về `b5bd743a...`.
