@@ -126,15 +126,19 @@ EQ_GAIN_RAW_MAX = 1200            # metadata sanity range for the 0.1 dB gain wo
 EQ_BANDWIDTH_RAW_MIN = 1          # 0.01 octave
 EQ_BANDWIDTH_RAW_MAX = 1000       # 10.0 octaves
 
-# Phase 2 runtime observations (RUNTIME_SUPPORTED_HYPOTHESIS, not VERIFIED_RUNTIME):
-# r31[4:6] u16 LE behaves as a sample-based delay.  48000 Hz is the provisional
-# fit; the internal DSP sample rate and maximum supported delay are NOT verified.
+# Phase 2 runtime evidence (2026-12-26): functional delay on H3 is
+# VERIFIED_RUNTIME for the tested raw values; the numerical encoding remains
+# INFERRED and the internal sample rate, maximum supported delay and EEPROM
+# persistence are NOT independently verified.
 TIME_ALIGNMENT_SAMPLE_RATE_HZ = 48000
 TIME_ALIGNMENT_SECONDS_PER_UNIT = 1.0 / TIME_ALIGNMENT_SAMPLE_RATE_HZ
 TIME_ALIGNMENT_UNIT_US = 1_000_000.0 / TIME_ALIGNMENT_SAMPLE_RATE_HZ
 TIME_ALIGNMENT_RAW_MIN = 0
-TIME_ALIGNMENT_RAW_MAX = 0xFFFF
-TIME_ALIGNMENT_CLASSIFICATION = 'RUNTIME_SUPPORTED_HYPOTHESIS'
+TIME_ALIGNMENT_RAW_MAX = 0xFFFF          # u16 transport only, NOT a safe write window
+TIME_ALIGNMENT_VERIFIED_RAW_VALUES = (0, 5, 10, 20)  # H3 bench-tested safe values
+TIME_ALIGNMENT_VERIFIED_CHANNEL = 'H3'
+TIME_ALIGNMENT_CLASSIFICATION = 'VERIFIED_RUNTIME'
+TIME_ALIGNMENT_ENCODING_CLASSIFICATION = 'INFERRED'
 
 PERSISTENCE_NOTE = (
     'slot=0 writes may be flushed to EEPROM asynchronously by the firmware; '
@@ -169,15 +173,33 @@ FIELD_EVIDENCE = {
         'r31+1: DCP680 peer POL label only; ZAC firmware has no consumer/proof; '
         'preserved byte-for-byte by RMW'),
     'output.time_alignment': (
+        VERIFIED_RUNTIME,
+        'Time Alignment functionality VERIFIED_RUNTIME on H3, Bank04 block 2, record '
+        '0x1F, r31[4:6] u16 LE, for tested raw values 0/5/10/20: writes/readbacks '
+        'byte-verified; raw 20 sine-burst H3 lagged H1 by ~2 divisions at 200 us/div '
+        '(~400 us); after restore raw 0 H1/H3 appeared simultaneous within scope '
+        'resolution; A/B/A causal waveform validation reported; no significant gain '
+        'change or distortion. Independent burst repeatability remains pending. '
+        'Numerical encoding is separate and INFERRED (raw/48000), internal DSP sample '
+        'rate NOT independently verified, maximum supported delay UNKNOWN, EEPROM '
+        'persistence NOT verified; other outputs/values UNKNOWN; other bytes preserved'),
+    'output.time_alignment.encoding': (
         INFERRED,
-        'RUNTIME_SUPPORTED_HYPOTHESIS (not VERIFIED_RUNTIME): r31+4..5 u16 LE, '
-        'provisional delay_seconds = raw / 48000 (20.833 us/unit, raw 5/10/20); '
-        'operator-reported horizontal displacement at raw 5/10/20 is consistent with '
-        'sample/unit and showed no material gain change or distortion; sine-burst '
-        'cycle de-aliasing, multi-frequency checks, repeatability, power-cycle/EEPROM '
-        'persistence and a final verified restore remain pending; internal DSP sample '
-        'rate and maximum supported delay are NOT independently verified; raw 0..65535 '
-        'is the u16 transport range, not a verified delay limit; other bytes RMW-preserved'),
+        'Provisional numerical encoding delay_seconds = raw / 48000 (20.833 us/unit); '
+        'raw 5/10/20 observed horizontal shifts are consistent with this fit (raw 20 '
+        'burst ~400 us versus predicted 416.67 us at coarse 2-division scope reading); '
+        'independent burst repeatability, multi-frequency replication and the internal '
+        'DSP sample rate are NOT independently verified; other encodings not excluded'),
+    'output.time_alignment.max_delay': (
+        UNKNOWN,
+        'Maximum supported delay/raw is not established; u16 raw 0..65535 is only the '
+        'transport range and is NOT treated as a verified safe write window; default '
+        'writes accept only H3-tested safe values 0/5/10/20 unless explicitly overridden'),
+    'output.time_alignment.persistence': (
+        UNKNOWN,
+        'EEPROM persistence is NOT verified: ACK and RAM readback do not prove it; '
+        'EEPROM flush is asynchronous and power-cycle/persistence testing is pending '
+        '(persisted_verified=false)'),
     'output.eq_on': (
         UNKNOWN,
         'r31+6: DCP680 peer EQ on/off label; ZAC semantics unverified; '
@@ -419,11 +441,17 @@ def _time_raw(raw):
     return raw
 
 
-def time_raw_to_seconds(raw):
-    """Provisional delay seconds for r31[4:6] raw: ``raw / 48000``.
+def time_raw_is_verified_safe(raw):
+    """Whether ``raw`` is in the H3 bench-tested safe write set (0/5/10/20)."""
+    return _time_raw(raw) in TIME_ALIGNMENT_VERIFIED_RAW_VALUES
 
-    RUNTIME_SUPPORTED_HYPOTHESIS, not VERIFIED_RUNTIME: the internal DSP sample
-    rate is assumed to be 48 kHz and is not independently verified.
+
+def time_raw_to_seconds(raw):
+    """Inferred delay seconds for r31[4:6] raw: ``raw / 48000``.
+
+    This conversion covers the u16 transport range only and does NOT make a
+    value a safe write; the encoding is INFERRED and the internal DSP sample
+    rate is not independently verified.
     """
     return _time_raw(raw) / TIME_ALIGNMENT_SAMPLE_RATE_HZ
 
@@ -505,14 +533,30 @@ def _decode_time_alignment(r31):
         'units_per_second': TIME_ALIGNMENT_SAMPLE_RATE_HZ,
         'unit_us': TIME_ALIGNMENT_UNIT_US,
         'provisional_sample_rate_hz': TIME_ALIGNMENT_SAMPLE_RATE_HZ,
+        'classification': TIME_ALIGNMENT_CLASSIFICATION,
+        'functional_classification': TIME_ALIGNMENT_CLASSIFICATION,
+        'encoding_classification': TIME_ALIGNMENT_ENCODING_CLASSIFICATION,
+        'verified_scope': {
+            'channel': TIME_ALIGNMENT_VERIFIED_CHANNEL,
+            'tested_raw_values': list(TIME_ALIGNMENT_VERIFIED_RAW_VALUES),
+            'independent_burst_repeatability': False,
+        },
+        'encoding_provisional': 'delay_seconds = raw / 48000',
         'sample_rate_verified': False,
         'max_supported_verified': False,
-        'classification': TIME_ALIGNMENT_CLASSIFICATION,
-        'encoding_provisional': 'delay_seconds = raw / 48000',
+        'persistence_verified': False,
+        'burst_repeatability_verified': False,
+        'encoding_evidence': {'evidence': TIME_ALIGNMENT_ENCODING_CLASSIFICATION,
+                              'basis': FIELD_EVIDENCE['output.time_alignment.encoding'][1]},
+        'max_delay_evidence': {'evidence': FIELD_EVIDENCE['output.time_alignment.max_delay'][0],
+                               'basis': FIELD_EVIDENCE['output.time_alignment.max_delay'][1]},
+        'persistence_evidence': {'evidence': FIELD_EVIDENCE['output.time_alignment.persistence'][0],
+                                 'basis': FIELD_EVIDENCE['output.time_alignment.persistence'][1]},
         **_ev('output.time_alignment'),
-        'note': ('provisional sample-based delay; internal DSP sample rate and maximum '
-                 'supported delay are NOT independently verified; burst/multi-frequency '
-                 'de-aliasing, repeatability and restore evidence still pending'),
+        'note': ('functional Time Alignment verified on H3 for tested raw 0/5/10/20; '
+                 'raw/48000 numerical encoding is INFERRED; internal DSP sample rate, '
+                 'maximum supported delay and EEPROM persistence are NOT independently '
+                 'verified; independent burst repeatability remains pending'),
     }
 
 
@@ -731,7 +775,8 @@ class Channel:
         return _decode_gain(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
 
     def get_time_alignment(self):
-        """Read and decode r31[4:6] (provisional raw/48000 sample delay; read-only)."""
+        """Read/decode r31[4:6]: functional delay VERIFIED_RUNTIME on H3;
+        numerical encoding INFERRED; limits/persistence unverified."""
         block = self._read_block()
         return _decode_time_alignment(block[R31_OFFSET:R31_OFFSET + RECORD_SIZE])
 
@@ -841,13 +886,16 @@ class Channel:
         return result
 
     def set_time_alignment(self, *, raw=None, delay_ms=None, delay_seconds=None,
-                           dry_run=True, confirm=False):
-        """Patch r31[4:6] time-alignment raw (provisional ``delay = raw / 48000 s``).
+                           dry_run=True, confirm=False, allow_unverified=False):
+        """Patch r31[4:6] time-alignment raw (inferred ``delay = raw / 48000 s``).
 
         Provide exactly one of ``raw`` (u16 0..65535), ``delay_ms`` or
-        ``delay_seconds``.  Unit conversion uses the provisional 48 kHz fit;
-        the DSP sample rate and maximum supported delay are NOT independently
-        verified.  Dry-run by default; only the two r31[4:6] bytes change.
+        ``delay_seconds``. Default writes are restricted to the H3-tested safe
+        values ``0/5/10/20``; the u16 transport range is NOT a safe write
+        window. Pass ``allow_unverified=True`` to override explicitly. The
+        functional delay is VERIFIED_RUNTIME on H3; the numerical encoding,
+        sample rate, max delay and EEPROM persistence are not verified. Dry-run
+        by default; only the two r31[4:6] bytes change.
         """
         choices = sum(value is not None for value in (raw, delay_ms, delay_seconds))
         if choices != 1:
@@ -859,6 +907,13 @@ class Channel:
             raw_value = time_ms_to_raw(delay_ms)
         else:
             raw_value = time_seconds_to_raw(delay_seconds)
+        safe_verified = raw_value in TIME_ALIGNMENT_VERIFIED_RAW_VALUES
+        if not safe_verified and not allow_unverified:
+            raise ValidationError(
+                f'time-alignment raw {raw_value} is not a verified safe write value; '
+                f'allowed H3-tested values are {TIME_ALIGNMENT_VERIFIED_RAW_VALUES}; '
+                'u16 0..65535 is transport range only, not a safe hardware range; '
+                'pass allow_unverified=True explicitly to override')
         block = self._read_block()
         old_record = block[R31_OFFSET:R31_OFFSET + RECORD_SIZE]
         old_raw = _u16(old_record, 4)
@@ -866,11 +921,13 @@ class Channel:
         delay_ms_value = time_raw_to_ms(raw_value)
         note = (
             f'r31[4:6] time alignment raw {old_raw} -> {raw_value} '
-            f'({delay_ms_value:.4f} ms provisional raw/48000; '
-            f'{TIME_ALIGNMENT_CLASSIFICATION}; sample rate/max delay NOT independently verified)')
+            f'({delay_ms_value:.4f} ms inferred raw/48000; functional '
+            f'{TIME_ALIGNMENT_CLASSIFICATION} H3 tested values; encoding '
+            f'{TIME_ALIGNMENT_ENCODING_CLASSIFICATION}; sample rate/max delay/'
+            f'persistence NOT independently verified)')
         result = self._plan_and_write(
             R31_RECORD, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
-            note=note, evidence=INFERRED,
+            note=note, evidence=FIELD_EVIDENCE['output.time_alignment'][0],
             basis=FIELD_EVIDENCE['output.time_alignment'][1])
         result.update({
             'time_raw': raw_value,
@@ -878,9 +935,12 @@ class Channel:
             'delay_ms': delay_ms_value,
             'delay_us': delay_ms_value * 1000.0,
             'classification': TIME_ALIGNMENT_CLASSIFICATION,
-            'provisional': True,
+            'encoding_classification': TIME_ALIGNMENT_ENCODING_CLASSIFICATION,
+            'safe_verified_value': safe_verified,
+            'verified_safe_raw_values': list(TIME_ALIGNMENT_VERIFIED_RAW_VALUES),
             'sample_rate_verified': False,
             'max_supported_verified': False,
+            'persistence_verified': False,
         })
         return result
 
@@ -1191,7 +1251,9 @@ __all__ = [
     'gain_db_to_raw', 'raw_to_gain_db', 'eq_gain_db_to_raw', 'bandwidth_oct_to_raw',
     'TIME_ALIGNMENT_SAMPLE_RATE_HZ', 'TIME_ALIGNMENT_SECONDS_PER_UNIT',
     'TIME_ALIGNMENT_UNIT_US', 'TIME_ALIGNMENT_RAW_MIN', 'TIME_ALIGNMENT_RAW_MAX',
-    'TIME_ALIGNMENT_CLASSIFICATION', 'time_raw_to_seconds', 'time_raw_to_ms',
+    'TIME_ALIGNMENT_VERIFIED_RAW_VALUES', 'TIME_ALIGNMENT_VERIFIED_CHANNEL',
+    'TIME_ALIGNMENT_CLASSIFICATION', 'TIME_ALIGNMENT_ENCODING_CLASSIFICATION',
+    'time_raw_is_verified_safe', 'time_raw_to_seconds', 'time_raw_to_ms',
     'time_seconds_to_raw', 'time_ms_to_raw',
     'ExperimentalGateError', 'SafetyViolation', 'TransportError', 'ValidationError',
 ]

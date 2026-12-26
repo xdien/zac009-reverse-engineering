@@ -9,13 +9,15 @@ from pathlib import Path
 
 from zac009 import APP_VERSION, ZAC009
 from zac009.core import (CORE_VERSION, EVIDENCE_LEVELS, FIELD_EVIDENCE, INFERRED,
-                         TIME_ALIGNMENT_CLASSIFICATION, TIME_ALIGNMENT_RAW_MAX,
-                         TIME_ALIGNMENT_SAMPLE_RATE_HZ, TIME_ALIGNMENT_UNIT_US,
+                         TIME_ALIGNMENT_CLASSIFICATION,
+                         TIME_ALIGNMENT_ENCODING_CLASSIFICATION,
+                         TIME_ALIGNMENT_RAW_MAX, TIME_ALIGNMENT_SAMPLE_RATE_HZ,
+                         TIME_ALIGNMENT_UNIT_US, TIME_ALIGNMENT_VERIFIED_RAW_VALUES,
                          UNKNOWN, VERIFIED_RUNTIME, VERIFIED_STATIC, Channel,
                          bandwidth_oct_to_raw, eq_gain_db_to_raw, evidence_of,
                          gain_db_to_raw, normalize_channel, normalize_lanes,
-                         raw_to_gain_db, time_ms_to_raw, time_raw_to_ms,
-                         time_raw_to_seconds, time_seconds_to_raw)
+                         raw_to_gain_db, time_ms_to_raw, time_raw_is_verified_safe,
+                         time_raw_to_ms, time_raw_to_seconds, time_seconds_to_raw)
 from zac009_sdk import ExperimentalGateError, MockDsp, MockTransport, SafetyLayer
 from zac009_sdk import SafetyViolation, ValidationError
 from zac009_sdk.safety import validate_write_target, verify_backup_integrity
@@ -356,7 +358,12 @@ class ReadSurfaceTests(unittest.TestCase):
 class TimeAlignmentCoreTests(unittest.TestCase):
     def test_provisional_units_range_and_roundtrip(self):
         self.assertEqual(TIME_ALIGNMENT_SAMPLE_RATE_HZ, 48000)
-        self.assertEqual(TIME_ALIGNMENT_CLASSIFICATION, 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertEqual(TIME_ALIGNMENT_CLASSIFICATION, 'VERIFIED_RUNTIME')
+        self.assertEqual(TIME_ALIGNMENT_ENCODING_CLASSIFICATION, 'INFERRED')
+        self.assertEqual(TIME_ALIGNMENT_VERIFIED_RAW_VALUES, (0, 5, 10, 20))
+        self.assertTrue(time_raw_is_verified_safe(20))
+        self.assertFalse(time_raw_is_verified_safe(24))
+        self.assertFalse(time_raw_is_verified_safe(TIME_ALIGNMENT_RAW_MAX))
         self.assertAlmostEqual(TIME_ALIGNMENT_UNIT_US, 20.833333333333336)
         expected_ms = (5, 0.10416666666666667), (10, 0.20833333333333334), \
                       (20, 0.4166666666666667)
@@ -390,12 +397,22 @@ class TimeAlignmentCoreTests(unittest.TestCase):
         baseline = ZAC009.mock(bank04=BANK_MODE4)
         h1 = baseline.channel(1).get_time_alignment()
         self.assertEqual((h1['raw'], h1['delay_ms'], h1['display']), (0, 0.0, '0.0000 ms'))
-        self.assertEqual(h1['evidence'], INFERRED)
+        self.assertEqual(h1['evidence'], VERIFIED_RUNTIME)
         self.assertIs(h1['sample_rate_verified'], False)
         self.assertIs(h1['max_supported_verified'], False)
-        self.assertEqual(h1['classification'], 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertIs(h1['persistence_verified'], False)
+        self.assertIs(h1['burst_repeatability_verified'], False)
+        self.assertEqual(h1['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(h1['functional_classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(h1['encoding_classification'], 'INFERRED')
+        self.assertEqual(h1['verified_scope']['channel'], 'H3')
+        self.assertEqual(h1['verified_scope']['tested_raw_values'], [0, 5, 10, 20])
         self.assertIn('raw / 48000', h1['encoding_provisional'])
-        self.assertIn('RUNTIME_SUPPORTED_HYPOTHESIS', h1['basis'])
+        self.assertIn('VERIFIED_RUNTIME', h1['basis'])
+        self.assertIn('encoding is separate and INFERRED', h1['basis'])
+        self.assertEqual(h1['encoding_evidence']['evidence'], 'INFERRED')
+        self.assertEqual(h1['max_delay_evidence']['evidence'], UNKNOWN)
+        self.assertEqual(h1['persistence_evidence']['evidence'], UNKNOWN)
 
         crafted = ZAC009.mock(bank04=CRAFTED_BANK)
         h8 = crafted.channel(8).get_time_alignment()
@@ -423,16 +440,23 @@ class TimeAlignmentCoreTests(unittest.TestCase):
         self.assertEqual(plan['changed_bytes'], 2)
         self.assertEqual(plan['time_raw'], 10)
         self.assertAlmostEqual(plan['delay_ms'], 10 / 48.0)
-        self.assertEqual(plan['classification'], 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertEqual(plan['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(plan['encoding_classification'], 'INFERRED')
+        self.assertIs(plan['safe_verified_value'], True)
         self.assertIs(plan['sample_rate_verified'], False)
         self.assertEqual(ch.get_time_alignment()['raw'], 0x1234)
 
-        plan2 = ch.set_time_alignment(delay_ms=0.5)
+        # Default writes reject the u16 transport value 24 (not H3-tested safe).
+        with self.assertRaises(ValidationError):
+            ch.set_time_alignment(delay_ms=0.5)
+        plan2 = ch.set_time_alignment(delay_ms=0.5, allow_unverified=True)
         self.assertEqual(plan2['new_record_hex'], '0101580218000106')
         self.assertEqual(plan2['time_raw'], 24)
+        self.assertIs(plan2['safe_verified_value'], False)
         plan3 = ch.set_time_alignment(delay_seconds=20 / 48000.0)
         self.assertEqual(plan3['new_record_hex'], '0101580214000106')
         self.assertEqual(plan3['time_raw'], 20)
+        self.assertIs(plan3['safe_verified_value'], True)
 
     def test_set_time_alignment_requires_one_value(self):
         ch = ZAC009.mock(bank04=CRAFTED_BANK).channel(8)
@@ -444,6 +468,14 @@ class TimeAlignmentCoreTests(unittest.TestCase):
             ch.set_time_alignment(raw=65536)
         with self.assertRaises(ValidationError):
             ch.set_time_alignment(delay_ms=-0.1)
+        for raw in (1, 15, 24, 65535):
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValidationError):
+                    ch.set_time_alignment(raw=raw)
+        plan = ch.set_time_alignment(raw=65535, allow_unverified=True)
+        self.assertEqual(plan['new_record_hex'], '01015802ffff0106')
+        self.assertIs(plan['safe_verified_value'], False)
+        self.assertIs(plan['dry_run'], True)
 
 
 class EvidenceTests(unittest.TestCase):
@@ -465,7 +497,10 @@ class EvidenceTests(unittest.TestCase):
                                 ('crossover.lpf_freq', VERIFIED_RUNTIME),
                                 ('routing.lanes', VERIFIED_RUNTIME),
                                 ('crossover.hpf_filter_code', INFERRED),
-                                ('output.time_alignment', INFERRED),
+                                ('output.time_alignment', VERIFIED_RUNTIME),
+                                ('output.time_alignment.encoding', INFERRED),
+                                ('output.time_alignment.max_delay', UNKNOWN),
+                                ('output.time_alignment.persistence', UNKNOWN),
                                 ('source.g0_flags', VERIFIED_STATIC),
                                 ('globals.g1_gate', VERIFIED_STATIC),
                                 ('output.polarity', UNKNOWN),
@@ -677,9 +712,17 @@ class RmwWriteTests(unittest.TestCase):
         self.assertEqual(res['readback_record_hex'], '010158020a000106')
         self.assertEqual(res['time_raw'], 10)
         self.assertAlmostEqual(res['delay_ms'], 10 / 48.0)
-        self.assertEqual(res['classification'], 'RUNTIME_SUPPORTED_HYPOTHESIS')
+        self.assertEqual(res['classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(res['encoding_classification'], 'INFERRED')
+        self.assertIs(res['safe_verified_value'], True)
+        self.assertEqual(res['verified_safe_raw_values'], [0, 5, 10, 20])
         self.assertIs(res['sample_rate_verified'], False)
+        self.assertIs(res['max_supported_verified'], False)
+        self.assertIs(res['persistence_verified'], False)
         self.assertIs(res['persisted_verified'], False)
+        with self.assertRaises(ValidationError):
+            self.ch.set_time_alignment(raw=24, dry_run=False, confirm=True)
+        self.assertEqual(len(self.spy.write_calls), 1)
         self.assertEqual(res['diff'], [
             {'offset': 0xFC, 'record': 31, 'record_offset': 4, 'old': '34', 'new': '0a'},
             {'offset': 0xFD, 'record': 31, 'record_offset': 5, 'old': '12', 'new': '00'},

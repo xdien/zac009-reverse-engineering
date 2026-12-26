@@ -16,9 +16,10 @@ their tests keep their behavior.
   `docs/experimental-evidence-summary.md`.
 - **Verified / INFERRED / UNKNOWN field matrix:**
   `docs/field-evidence-matrix.md` (source of truth: `zac009.core.FIELD_EVIDENCE`).
-- **Time Alignment Phase 2 runtime evidence (RUNTIME_SUPPORTED_HYPOTHESIS):**
-  `docs/time-alignment-runtime-evidence.md` (logs/observations:
-  `docs/time-alignment-runtime-logs.csv`, `docs/time-alignment-runtime-observations.csv`).
+- **Time Alignment Phase 2 runtime evidence (functional delay `VERIFIED_RUNTIME` on
+  H3; encoding `INFERRED`):** `docs/time-alignment-runtime-evidence.md`
+  (logs/observations: `docs/time-alignment-runtime-logs.csv`,
+  `docs/time-alignment-runtime-observations.csv`).
 - **Input Source read-only backlog + pending hardware validation:**
   `docs/input-source-backlog.md`.
 - **Runnable offline examples:** `examples/01_read_status.py`,
@@ -44,8 +45,8 @@ with ZAC009.mock() as dsp:            # in-memory MockDsp; never opens USB/HID
     # dry-run by default: returns the planned byte diff, sends no write frame
     ch.set_gain(-6.0)
     ch.set_enabled(False)
-    ch.set_time_alignment(raw=10)     # dry-run; provisional raw/48000 delay
-    print(ch.get_time_alignment())    # readback + RUNTIME_SUPPORTED_HYPOTHESIS caveats
+    ch.set_time_alignment(raw=10)     # dry-run; H3-tested safe value (0/5/10/20 default)
+    print(ch.get_time_alignment())    # functional VERIFIED_RUNTIME; encoding INFERRED
     ch.set_crossover(hpf_hz=60, lpf_hz=16000)
     ch.set_routing([0, 2])
     ch.set_eq(19, gain_db=-3.0)
@@ -102,12 +103,13 @@ only `ZAC009.mock()`.
   only; lane semantics `INFERRED` from listening.
 - PEQ `r00..r30`: freq/gain/bandwidth offsets confirmed by TEST-007; gain and
   bandwidth scaling `INFERRED`; unknown `+6..7` preserved by RMW.
-- Time Alignment `r31+4..5`: provisional `delay_seconds = raw / 48000` (20.833 µs/unit)
-  is `INFERRED` / `RUNTIME_SUPPORTED_HYPOTHESIS` from raw 5/10/20 operator reports;
-  sine-burst, multi-frequency, repeatability, persistence and final restore pending;
-  internal DSP sample rate and maximum supported delay are **not** independently
-  verified. `set_time_alignment(...)` accepts raw u16 0..65535 or delay_ms/delay_seconds
-  under the provisional fit, is dry-run by default and RMW-preserves other bytes.
+- Time Alignment `r31+4..5`: functional per-output delay on **H3** is `VERIFIED_RUNTIME`
+  for tested raw `0/5/10/20` (including raw 20 burst and raw 0 restore); numeric encoding
+  `delay_seconds = raw / 48000` (20.833 µs/unit) is `INFERRED`. Internal DSP sample rate,
+  maximum supported delay and EEPROM persistence are **not** independently verified;
+  independent burst repeatability pending. Default `set_time_alignment(...)` accepts only
+  the verified safe values `0/5/10/20` (H3-tested), not the u16 transport range
+  `0..65535`; `allow_unverified=True` is an explicit override.
 - `UNKNOWN` and preserved by RMW: polarity, EQ on/off, EQ preset
   index, r32 type/slope codes (`r32+3` is `INFERRED` from TEST-003 user
   follow-up), r34/r35/r36, G0 unknown bytes, G1 unknown bytes, G2, Bank03.
