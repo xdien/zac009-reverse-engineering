@@ -2,9 +2,9 @@
 
 ## Current state
 
-**W2_B_ACTIVE** — state B (r17 gain raw 540, r31[6]=1) is active after the
-single approved W2 write. No W3/W4 write has been sent. Bench is not at
-baseline until W3+W4 are executed.
+**W3_A2_ACTIVE** — state A2 (r17 gain raw 540, r31[6]=0) is active after the
+single approved W3 write. No W4 write has been sent. Bench is not at baseline
+until W4 is executed.
 
 ## W1 — S0 → A1 (executed 2026-12-26)
 
@@ -55,11 +55,36 @@ baseline until W3+W4 are executed.
   `d7ee05aa…fe6280`; r31 record SHA
   `4c58e150daf2db7c605eb27978c260912da5da489616c088d8ff28bdf65ebbc8`).
 
+## W3 — B → A2 (executed 2026-12-26)
+
+- Operator instruction: `chuyển A2 — Byte 6 = 0`.
+- Exact phrase supplied to tool:
+  `CONFIRM TEST-011 W3 block=2 record=0x1F r31[6]=0 r17_gain=540`.
+- Tool: `test-011-eq-bypass.py w3 --backup runs/eq-prep-b02-20261226T133322Z --execute`.
+- Dry-run matched B predecessor and expected `0xFE: 01→00`; then one write.
+- Target: Bank04 block 2, record `0x1F` (r31), absolute offset `0xFE`.
+- Payload: `01 00 58 02 00 00 00 06`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 1F 00 00 08 00 01 00 58 02 00 00 00 06 EC AA`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  selector/record `31`, echo `0000`; `ack_ok=true`.
+- r17: `07 03 1C 02 70 00 00 00` (unchanged).
+- r31: `01 00 58 02 00 00 01 06` → `01 00 58 02 00 00 00 06`.
+- Full-block diff: only `0xFE: 0x01→0x00`.
+- Readback block SHA-256: `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e`
+  (matches A1, as expected for A2).
+- H1 block0 unchanged:
+  `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`.
+- `writes_sent=1`, `readback_verified=true`, `persisted_verified=false`.
+- Post-W3 backup: `post-t011-w3-b02-20261226T144914Z` (block SHA
+  `8fa97471…ff997e`; r31 record SHA
+  `40d5c03facb64bd38cb33454a0dd55bf97d7e1981d53c946a8c4bd0b0ef001b0`).
+
 ## Next planned steps (not executed)
 
-- Measure **M2** in state B: H1 and H3 Vpp at **775 Hz and 2000 Hz**.
-- W3 is prepared only: restore only `r31[6]` `1→0` (state A2); exact phrase
-  `CONFIRM TEST-011 W3 block=2 record=0x1F r31[6]=0 r17_gain=540`; expected
-  block SHA `8fa97471f706c63363e0f32e9639eb17c2fd26b9ad262ca93c86a40ddeff997e`.
-- Then measure M3 at 775/2000 Hz, W4 restore baseline, M4.
+- Measure **M3** in state A2: H1 and H3 Vpp at **775 Hz and 2000 Hz**; compare
+  M3 vs M1 for A/B/A repeatability.
+- W4 is prepared only: restore r17 gain=593 (baseline state S4); exact phrase
+  `CONFIRM TEST-011 W4 block=2 record=0x11 gain=593 r31[6]=0`; expected block
+  SHA `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
+- Then measure M4 baseline check at 775/2000 Hz.
 - No automatic retries, power cycling, or unrelated writes.
