@@ -1,9 +1,9 @@
 # ZAC-009 MLPH-EV1.03 — Polarity runtime preparation (H3)
 
-Status: **WRITE EXECUTED AFTER OPERATOR APPROVAL; MEASUREMENT PENDING**.
-Section 7 records the single approved write and verified readback. The audio
-polarity behavior remains `HYPOTHESIS` until oscilloscope measurement; restore
-is prepared but not executed.
+Status: **RESTORED AND VERIFIED — BASELINE ORIGINAL**. The approved single-byte
+write and its approved restore are recorded below. No oscilloscope
+measurements were supplied between the write and restore, so audio polarity
+behavior remains `HYPOTHESIS`, not verified runtime evidence.
 
 ## 1. Evidence classification
 
@@ -219,6 +219,33 @@ was then sent; no retry, no automatic scan, no flash/EEPROM operation.
   pre-write H1 backup (SHA `df8fc0fd...9afa`).
 - `persisted_verified=false`; EEPROM persistence is not claimed.
 
-Current hardware state: **H3 r31[1]=1 active in verified readback; Time
-Alignment raw 0; awaiting oscilloscope measurement. Restore not executed.**
-No further write is prepared or authorized without operator approval.
+State after the write (superseded by §8): H3 r31[1]=1 active; Time Alignment
+raw 0; restore not yet executed at that time.
+
+## 8. Executed restore — operator approved the exact phrase
+
+The operator sent the exact phrase
+`CONFIRM POLARITY RESTORE block=2 record=0x1F r31=0100580200000006`.
+Exactly one restore A1 frame was sent; no retry, no additional candidate.
+
+- Result: `status=RESTORED_VERIFIED`, `writes_sent=1`,
+  `write_attempted=true`, `written=true`, `readback_verified=true`.
+- ACK type `81` (0x51), address 1, group 4, opcode 2, block 2, slot 0,
+  record/selector 31 (0x1F), echo `0000`.
+- Restore frame:
+  `77 77 77 ee a1 01 00 04 02 1f 00 00 08 00 01 00 58 02 00 00 00 06 ec aa`
+- Readback r31: `0100580200000006`; block SHA:
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`.
+- Independent read-only post-restore backup
+  `runs/post-polarity-restore-b02-20261226T130010Z` (created
+  `2026-12-26T13:00:10.477Z`) is byte-identical to the pre-write baseline;
+  the only diff from the written state is offset `249` (`0xF9`) `01 -> 00`.
+- H1 block 0 post-restore backup
+  `runs/post-polarity-restore-b00-20261226T130018Z` remains byte-identical
+  (`df8fc0fd...9afa`).
+- Time Alignment remains raw 0. `persisted_verified=false`.
+
+Current hardware state: **original baseline; r31 `0100580200000006`; no
+polarity candidate active. Polarity audio behavior remains `HYPOTHESIS`
+because no measurement was recorded before restore.** No further write is
+authorized without operator approval.
