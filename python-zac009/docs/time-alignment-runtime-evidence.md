@@ -20,9 +20,10 @@ encoding:
 **Not established:** the internal DSP sample rate is not independently verified; the
 maximum supported delay is not independently verified; `raw 0..65535` is only the
 uint16 transport range. Sine-burst cycle de-aliasing, multi-frequency checks,
-repeatability, power-cycle/EEPROM persistence and a final verified restore remain
-pending. ACK frames and RAM readback are protocol/readback evidence only, not proof of
-physical delay or EEPROM persistence (`persisted_verified=false`).
+repeatability and power-cycle/EEPROM persistence remain pending. A final restore to
+raw 0 was executed and readback-verified at 2026-12-26T12:27:36.203Z (`RESTORED_VERIFIED`).
+ACK frames and RAM readback are protocol/readback evidence only, not proof of physical
+delay or EEPROM persistence (`persisted_verified=false`).
 
 ## 2. Actual tool logs (writes, readback, restores)
 
@@ -39,7 +40,7 @@ write/restore result reported `writes_sent=1`, verified full-block readback and
 | 2026-12-26T11:42:15.443Z | write | 10 | `010058020a000006` | `8b2bc16ae26bcb719856e34b93dd1cdbd7d290309cc02e5d826371b57ab9d980` | verified; ACK type 81 |
 | 2026-12-26T11:47:07.647Z | restore | 0 | `0100580200000006` | `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` | `RESTORED_VERIFIED` |
 | 2026-12-26T11:47:47.644Z | write | 20 | `0100580214000006` | `1978c350a3c0e2d9037d467e85d36914e20044fd7595748cc8719d14edaf4eef` | verified; ACK type 81 |
-| pending | restore | 0 | target `0100580200000006` | target `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` | **not executed; awaiting operator approval** |
+| 2026-12-26T12:27:36.203Z | restore | 0 | `0100580200000006` | `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` | `RESTORED_VERIFIED` |
 
 Additional checks:
 
@@ -56,7 +57,7 @@ Additional checks:
   (`r31=0100580200000006`).
 - Restore phrase when approved:
   `CONFIRM RESTORE block=2 record=0x1F r31=0100580200000006`.
-- Current hardware state after this evidence update: **raw 20 active in RAM; not restored**.
+- Current hardware state after this evidence update: **raw 0 restored and readback-verified; H1 block 0 unchanged (`df8fc0fd...9afa`)**. Independent post-restore artifacts: `runs/post-raw20-restore-b0-20261226T1228Z` and `runs/post-raw20-restore-b2-20261226T1228Z` (copied locally under the phase-2 artifact directory).
 
 ## 3. Operator-reported observations (kept separate from predictions)
 
@@ -123,27 +124,24 @@ the currently active raw 20):
 Status: **prepared, not executed**; awaiting operator measurements / approval for any
 additional sequence.
 
-## 6. Repeatability and restore — pending operator approval
+## 6. Repeatability and restore — restore complete; repeatability pending
 
-**No hardware write was sent by this documentation/implementation update.** Current
-raw 20 remains active. Required restore when approved:
+Raw 20 was restored to raw 0 at `2026-12-26T12:27:36.203Z`:
 
-```bash
-python3 time_alignment_phase2.py restore \
-  --backup backup-bank04-original-20261226T1818Z-b02 --execute
-```
-
-Phrase: `CONFIRM RESTORE block=2 record=0x1F r31=0100580200000006`.
+- Result: `RESTORED_VERIFIED`; block 2 SHA `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`;
+  `readback_block_equals_backup=true`; only offset 252 changed `14 -> 00`; `writes_sent=1`;
+  `persisted_verified=false`.
+- Independent post-restore backup: block 0 `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`
+  (unchanged), block 2 `b5bd743a...a9165f`, r31 `0100580200000006`.
+- No license for another write: repeatability requires a new explicit operator approval.
 
 Repeatability plan (separate approval required for any new write):
 
-1. Capture raw 20 sine-burst result while raw 20 is active (optional before restore).
-2. Restore raw 0; verify block SHA `b5bd743a...a9165f` and H1 unchanged (target
-   `RESTORED_VERIFIED`); capture baseline burst.
-3. After explicit approval, repeat one nonzero setting in a fresh cycle (suggest raw 20,
+1. Capture baseline sine-burst measurement at raw 0 (current state) if not already done.
+2. After explicit approval, repeat one nonzero setting in a fresh cycle (suggest raw 20,
    or raw 10 for a second independent point), capture burst/envelope delay, restore raw
    0, verify block SHA and H1 again.
-4. Compare repeated delay within stated scope/probe uncertainty; only then consider
+3. Compare repeated delay within stated scope/probe uncertainty; only then consider
    upgrading from `RUNTIME_SUPPORTED_HYPOTHESIS`.
 
 ## 7. Python Core SDK preparation
