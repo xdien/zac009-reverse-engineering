@@ -9,7 +9,12 @@ and extends the `python3 -m zac009` CLI. Nothing is rewritten; legacy modules an
 their tests keep their behavior.
 
 - **Offline tests:** `cd python-zac009 && python3 -m unittest discover -s tests`
-  → 303 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
+  → 308 tests OK (7 skipped with stdlib-only Python), no hardware opened. See
+  `docs/test-report.md`.
+- **Optional MCU A1 regression emulator (Unicorn):**
+  `tools/mcu_a1_offline_emulator.py` + `tests/test_mcu_a1_forwarding.py`;
+  setup/scope in `docs/mcu-a1-offline-emulator.md`. Requires `unicorn==2.1.4`
+  in a separate venv; never touches hardware.
 - **Protocol reference:** `docs/protocol-reference.md` (updated frame, command,
   record, global and codec reference).
 - **Experimental evidence summary (TEST-001..TEST-008A + Master Volume):**
