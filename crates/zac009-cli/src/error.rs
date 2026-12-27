@@ -16,53 +16,65 @@ pub const EXIT_POLICY: u8 = 4;
 pub const EXIT_UNSUPPORTED: u8 = 5;
 
 /// Structured error rendered as JSON on stdout with a nonzero exit code.
+///
+/// Error envelopes carry a transport discriminator that reflects whether an
+/// in-memory simulator session actually ran:
+/// - `simulated: false`, `transport: "none"` for usage errors (`--transport`
+///   argument errors, unknown options/commands), unsupported `--transport usb`
+///   (which exits before any transport exists; `requested_transport: "usb"`
+///   stays in `error`), offline-command errors and pre-session fixture/snapshot
+///   load errors.
+/// - `simulated: true`, `transport: "simulator"` for errors from in-memory
+///   simulator session/protocol/plan/apply/scenario operations.
 #[derive(Debug, Clone)]
 pub struct CliError {
     pub exit: u8,
     pub code: String,
     pub message: String,
     pub details: Option<Json>,
+    pub simulated: bool,
+    pub transport: &'static str,
 }
 
 impl CliError {
-    /// Build a usage/argument error (exit 2).
-    pub fn usage(code: impl Into<String>, message: impl Into<String>) -> Self {
+    fn new(exit: u8, code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
-            exit: EXIT_USAGE,
+            exit,
             code: code.into(),
             message: message.into(),
             details: None,
+            simulated: false,
+            transport: "none",
         }
+    }
+
+    /// Build a usage/argument error (exit 2).
+    pub fn usage(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::new(EXIT_USAGE, code, message)
     }
 
     /// Build a protocol/transport/session/I/O/snapshot error (exit 3).
     pub fn protocol(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            exit: EXIT_PROTOCOL,
-            code: code.into(),
-            message: message.into(),
-            details: None,
-        }
+        Self::new(EXIT_PROTOCOL, code, message)
     }
 
     /// Build a safety/policy/confirmation/readback refusal (exit 4).
     pub fn policy(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            exit: EXIT_POLICY,
-            code: code.into(),
-            message: message.into(),
-            details: None,
-        }
+        Self::new(EXIT_POLICY, code, message)
     }
 
     /// Build an unsupported transport/feature error (exit 5).
     pub fn unsupported(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            exit: EXIT_UNSUPPORTED,
-            code: code.into(),
-            message: message.into(),
-            details: None,
-        }
+        Self::new(EXIT_UNSUPPORTED, code, message)
+    }
+
+    /// Mark this error as originating from an in-memory simulator session, so
+    /// the envelope reports `simulated: true`, `transport: "simulator"`.
+    #[must_use]
+    pub fn in_simulator(mut self) -> Self {
+        self.simulated = true;
+        self.transport = "simulator";
+        self
     }
 
     /// Attach one detail key/value to the structured `error` object.
@@ -90,8 +102,8 @@ impl CliError {
         }
         obj([
             ("ok", false.into()),
-            ("simulated", true.into()),
-            ("transport", "simulator".into()),
+            ("simulated", self.simulated.into()),
+            ("transport", self.transport.into()),
             ("error", Json::Object(error_entries)),
         ])
     }

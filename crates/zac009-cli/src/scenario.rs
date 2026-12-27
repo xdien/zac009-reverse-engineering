@@ -14,7 +14,8 @@ use crate::fixtures::FixtureBundle;
 use crate::io::{count_request_kind, hex_encode};
 use crate::json::{Json, arr, obj};
 use crate::render::{
-    add_fixture_context, base_success, plan_json, simulator_state_json, standard_limitations,
+    add_fixture_context, base_success, plan_json, set_write_accounting, simulator_state_json,
+    standard_limitations,
 };
 use crate::runtime::{
     apply_error, open_simulator_session, plan_error, session_error, write_recovery_state_str,
@@ -197,6 +198,7 @@ pub fn run_roundtrip(bundle: &FixtureBundle) -> Result<Json, CliError> {
             "explicit readback after apply did not match proposed record",
         ));
     }
+    let state_mutated_observed = true;
     steps.push(step(
         "readback",
         obj([
@@ -294,14 +296,20 @@ pub fn run_roundtrip(bundle: &FixtureBundle) -> Result<Json, CliError> {
     let _ = session.close();
     let a1_frames = count_request_kind(&device, 0xA1);
     let a2_frames = count_request_kind(&device, 0xA2);
+    let writes_performed = a1_frames > 0;
     let mut json = base_success("simulator");
     json.insert("scenario", "roundtrip".into());
     add_fixture_context(&mut json, bundle, &device);
     json.insert("target_block", SCENARIO_BLOCK.into());
     json.insert("target_record", record.into());
     json.insert("steps", arr(steps));
-    json.insert("a1_frames", a1_frames.into());
-    json.insert("a2_frames", a2_frames.into());
+    set_write_accounting(
+        &mut json,
+        a1_frames,
+        a2_frames,
+        Some(state_mutated_observed),
+    );
+    json.insert("state_restored_to_snapshot", true.into());
     json.insert(
         "result",
         obj([
@@ -311,7 +319,10 @@ pub fn run_roundtrip(bundle: &FixtureBundle) -> Result<Json, CliError> {
             ("readback_matches", true.into()),
             ("dsp_effect_verified", false.into()),
             ("persisted_verified", false.into()),
-            ("writes_performed", true.into()),
+            ("writes_performed", writes_performed.into()),
+            ("state_mutated", state_mutated_observed.into()),
+            ("a1_frames", a1_frames.into()),
+            ("a2_frames", a2_frames.into()),
         ]),
     );
     json.insert("simulator_state", simulator_state_json(&device));
@@ -354,7 +365,16 @@ fn error_kind(error: &ApplyError) -> &'static str {
     }
 }
 
-fn run_fault_case(bundle: &FixtureBundle, case: &FaultCase) -> Result<Json, CliError> {
+struct FaultCaseOutcome {
+    json: Json,
+    a1_frames: usize,
+    a2_frames: usize,
+    mutation_observed: bool,
+    restore_applied: bool,
+    final_matches_original: bool,
+}
+
+fn run_fault_case(bundle: &FixtureBundle, case: &FaultCase) -> Result<FaultCaseOutcome, CliError> {
     let mut device = bundle.new_device()?;
     let mut session: Session<SimulatorTransport> = open_simulator_session(&device, true)?;
 
@@ -567,7 +587,14 @@ fn run_fault_case(bundle: &FixtureBundle, case: &FaultCase) -> Result<Json, CliE
         ("steps", case_steps),
     ]);
     result.insert("simulator_state", simulator_state_json(&device));
-    Ok(result)
+    Ok(FaultCaseOutcome {
+        json: result,
+        a1_frames,
+        a2_frames,
+        mutation_observed,
+        restore_applied,
+        final_matches_original,
+    })
 }
 
 /// Run the fault-injection and explicit readback recovery scenario.
@@ -600,10 +627,10 @@ pub fn run_faults(bundle: &FixtureBundle) -> Result<Json, CliError> {
             expected_mutation_observed: false,
         },
     ];
-    let mut case_results = Vec::new();
+    let mut outcomes = Vec::new();
     let mut summary_steps = Vec::new();
     for case in &cases {
-        let result = run_fault_case(bundle, case)?;
+        let outcome = run_fault_case(bundle, case)?;
         summary_steps.push(step(
             "fault_case",
             obj([
@@ -613,8 +640,25 @@ pub fn run_faults(bundle: &FixtureBundle) -> Result<Json, CliError> {
                 ("recovered", true.into()),
             ]),
         ));
-        case_results.push(result);
+        outcomes.push(outcome);
     }
+    let total_a1: usize = outcomes.iter().map(|outcome| outcome.a1_frames).sum();
+    let total_a2: usize = outcomes.iter().map(|outcome| outcome.a2_frames).sum();
+    let mutation_case_count = outcomes
+        .iter()
+        .filter(|outcome| outcome.mutation_observed)
+        .count();
+    let restore_case_count = outcomes
+        .iter()
+        .filter(|outcome| outcome.restore_applied)
+        .count();
+    let final_matches_case_count = outcomes
+        .iter()
+        .filter(|outcome| outcome.final_matches_original)
+        .count();
+    let writes_performed = total_a1 > 0;
+    let state_mutated = mutation_case_count > 0;
+    let case_results: Vec<Json> = outcomes.into_iter().map(|outcome| outcome.json).collect();
     let fixture_device = bundle.new_device()?;
     let mut json = base_success("simulator");
     json.insert("scenario", "faults".into());
@@ -623,6 +667,13 @@ pub fn run_faults(bundle: &FixtureBundle) -> Result<Json, CliError> {
     json.insert("cases", arr(case_results));
     json.insert("case_count", cases.len().into());
     json.insert("all_expectations_met", true.into());
+    set_write_accounting(&mut json, total_a1, total_a2, Some(state_mutated));
+    json.insert("mutation_observed_case_count", mutation_case_count.into());
+    json.insert("restore_applied_case_count", restore_case_count.into());
+    json.insert(
+        "final_state_matches_original_case_count",
+        final_matches_case_count.into(),
+    );
     json.insert(
         "result",
         obj([
@@ -631,6 +682,12 @@ pub fn run_faults(bundle: &FixtureBundle) -> Result<Json, CliError> {
             ("no_blind_retry", true.into()),
             ("dsp_effect_verified", false.into()),
             ("persisted_verified", false.into()),
+            ("writes_performed", writes_performed.into()),
+            ("state_mutated", state_mutated.into()),
+            ("a1_frames", total_a1.into()),
+            ("a2_frames", total_a2.into()),
+            ("mutation_observed_case_count", mutation_case_count.into()),
+            ("restore_applied_case_count", restore_case_count.into()),
         ]),
     );
     json.insert("limitations", standard_limitations());

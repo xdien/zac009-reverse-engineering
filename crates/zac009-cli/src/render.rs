@@ -43,6 +43,10 @@ pub const fn connection_state_str(state: ConnectionState) -> &'static str {
 }
 
 /// Base success envelope shared by every command result.
+///
+/// Write/frame accounting is intentionally **not** seeded here: every command
+/// must call [`set_write_accounting`] explicitly so offline commands cannot
+/// accidentally report a stale zero or default.
 #[must_use]
 pub fn base_success(command: &str) -> Json {
     obj([
@@ -52,9 +56,35 @@ pub fn base_success(command: &str) -> Json {
         ("transport", "simulator".into()),
         ("mode", Json::Null),
         ("mode_status", "unknown".into()),
-        ("writes_performed", false.into()),
-        ("a1_frames", 0.into()),
     ])
+}
+
+/// Attach the standard top-level write/frame accounting fields.
+///
+/// Semantics (documented in the CLI README and help text):
+/// - `writes_performed` is `true` iff at least one A1 write-request frame was
+///   sent to the transport (an attempted write, including timeout or
+///   corrupted-ACK attempts). It does **not** prove ACK, RAM readback match,
+///   DSP audio effect, EEPROM persistence or device-state mutation.
+/// - `a1_frames` is the number of A1 request frames sent, so
+///   `writes_performed == (a1_frames > 0)` always holds.
+/// - `a2_frames` is the number of A2 request frames sent.
+/// - `state_mutated` is `true`/`false` only when the command observed whether
+///   simulated state changed during the command (not necessarily its final
+///   state; see restore/verify evidence), and `null` when unknown.
+pub fn set_write_accounting(
+    json: &mut Json,
+    a1_frames: usize,
+    a2_frames: usize,
+    state_mutated: Option<bool>,
+) {
+    json.insert("writes_performed", (a1_frames > 0).into());
+    json.insert("a1_frames", a1_frames.into());
+    json.insert("a2_frames", a2_frames.into());
+    json.insert(
+        "state_mutated",
+        state_mutated.map_or(Json::Null, Json::from),
+    );
 }
 
 /// Standard evidence/safety limitations shared across simulator results.

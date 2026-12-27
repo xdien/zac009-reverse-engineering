@@ -50,10 +50,10 @@ Options may appear before or after the command:
 | `--transport usb` | Unsupported in this phase: exit 5, no OS/HID access. |
 | `--pretty` | Pretty-print JSON. |
 | `--json` | Accepted as a no-op (output is always one JSON document). |
-| `--fixture-dir <dir>` | Load `<dir>/bank-03.bin` and `<dir>/bank-04.bin` as the tracked export-01 fixtures (hashes/sizes checked). Cannot combine with explicit bank paths. |
-| `--fixture-bank03 <path>` | Explicit export-01 Bank03 fixture path. Only the given fixture is loaded. |
-| `--fixture-bank04 <path>` | Explicit Bank04 fixture path; hash must match tracked export-01 or `preset-mode4` fixture. Only the given fixture is loaded. |
-| `--log-output <path>` | For simulator-session commands (`devices`, `info`, `read-channel`, `snapshot`, `plan`, `apply`, `diagnostics`), write the deterministic simulator protocol log as JSONL (no timestamps). |
+| `--fixture-dir <dir>` | Load `<dir>/bank-03.bin` and `<dir>/bank-04.bin` as the tracked export-01 fixtures (hashes/sizes checked). Cannot combine with explicit bank paths. Only for commands that load fixtures (`info`, `read-channel`, `snapshot`, `plan`, `apply`, `simulator`, `diagnostics`); rejected with exit 2 for `devices`, `diff` and `validate-preset`. |
+| `--fixture-bank03 <path>` | Explicit export-01 Bank03 fixture path. Only the given fixture is loaded. Same command applicability as `--fixture-dir`. |
+| `--fixture-bank04 <path>` | Explicit Bank04 fixture path; hash must match tracked export-01 or `preset-mode4` fixture. Only the given fixture is loaded. Same command applicability as `--fixture-dir`. |
+| `--log-output <path>` | For simulator-session commands (`devices`, `info`, `read-channel`, `snapshot`, `plan`, `apply`, `diagnostics`), write the deterministic simulator protocol log as JSONL (no timestamps). Rejected with exit 2 for all other commands. |
 
 Default fixtures are `python-zac009/export-01/bank-03.bin` and
 `python-zac009/export-01/bank-04.bin` resolved relative to the repository
@@ -63,14 +63,43 @@ defaults: an omitted bank stays zero/unloaded and is noted in `fixture_note`.
 Loading `preset-mode4/bank-04.bin` via `--fixture-bank04` labels the fixture
 manifest mode `4` while runtime `mode` stays `null` (unknown).
 
-Every JSON result (including errors) carries `"simulated": true` and
-`"transport": "simulator"`; top-level device/preset `"mode"` is always `null`
-with `"mode_status": "unknown"` because no verified mode mapping exists.
+Success envelopes carry `"simulated": true` and `"transport": "simulator"`.
+Error envelopes use a transport discriminator that reflects whether an
+in-memory simulator session actually ran:
+- `simulated: true`, `transport: "simulator"` for errors from simulator
+  session/protocol/plan/apply/scenario operations (including policy refusals
+  and fixture-independent session failures).
+- `simulated: false`, `transport: "none"` for usage errors (unknown
+  option/command, invalid arguments, fixture options on commands that do not
+  load fixtures), unsupported `--transport usb` (which exits 5 before any
+  transport exists and keeps `error.requested_transport: "usb"` plus
+  `hardware_access: false`), offline-command errors (`diff`/`validate-preset`
+  file/decode errors), pre-session fixture/snapshot load errors and the
+  `apply` missing-`--confirm` refusal (checked before a session opens).
+
+Top-level device/preset `"mode"` is always `null` with
+`"mode_status": "unknown"` because no verified mode mapping exists.
 Simulator globals use `SimulatorDevice` defaults (`DEFAULT_GLOBALS` matching
 the Python reference `MockDsp`), explicitly labeled as simulator defaults and
 not a captured device read. ACK, RAM readback, DSP audio effect and EEPROM
 persistence are distinct states: `dsp_effect_verified` and
 `persisted_verified` are always `false`.
+
+### Write/frame accounting semantics (all commands)
+
+Every success envelope explicitly carries:
+
+| Field | Meaning |
+|---|---|
+| `writes_performed` | **`true` iff at least one A1 write-request frame was sent to the transport** (an attempted write, including timeout or corrupted-ACK attempts). It does **not** prove ACK, RAM readback match, DSP audio effect, EEPROM persistence or device-state mutation. Always equal to `a1_frames > 0`. |
+| `a1_frames` | Number of A1 write-request frames actually sent. |
+| `a2_frames` | Number of A2 read-request frames actually sent. |
+| `state_mutated` | `true`/`false` when the command observed whether simulated state changed during the command (not necessarily its final state; see restore/verify evidence), `null` when unknown. For `faults` it is `true` iff any simulated case observed mutation in readback/restore; for errors it is `false` only when `a1_frames == 0` and `null` when an A1 frame may have been sent without dispatch (for example a pre-dispatch timeout or corrupted ACK). |
+
+Offline commands (`devices`, `diff`, `validate-preset`) report zero frames and
+`writes_performed: false` truthfully. `base_success` does not seed accounting,
+so every command populates these fields explicitly. Simulator writes mutate
+simulated live RAM only; no automatic EEPROM flush occurs.
 
 ## Commands and examples
 
@@ -120,9 +149,14 @@ target/debug/zac009 diagnostics --log-output out/diag.jsonl
 ### Output/behaviour notes
 
 - **All outputs** are a single JSON document on stdout (compact by default,
-  `--pretty` optional). Errors are:
-  `{"ok":false,"simulated":true,"transport":"simulator","error":{"code":...,
-  "message":...,"exit_code":...}}` with a nonzero exit code.
+  `--pretty` optional). Errors are
+  `{"ok":false,"simulated":<bool>,"transport":"simulator"|"none","error":{"code":...,
+  "message":...,"exit_code":...}}` with a nonzero exit code. See the error
+  transport discriminator contract above (`simulated: false,
+  transport: "none"` for pre-transport/usage/offline errors; `simulated: true,
+  transport: "simulator"` for simulator session errors). Policy errors also
+  include `writes_performed`, `a1_frames` and `state_mutated` with the same
+  semantics as success envelopes.
 - **`devices` / `info` / `diagnostics`** show simulator identity
   `0483:5750`, firmware `MLPH-EV1.03`, serial `ZAC009-SIMULATOR`, state
   `ready`, `mode: null`, fixture SHA-256/provenance and default-globals
@@ -154,8 +188,10 @@ target/debug/zac009 diagnostics --log-output out/diag.jsonl
   `a1_frames: 0`, also visible in `--log-output`). Output includes plan ID hex,
   kind (`record-update`/`restore`), block/record, predecessor/proposed record
   hex, byte diff, assessment (`evidence_class`, `evidence_scope`, `risk`),
-  expected readback SHA-256, confirmation binding/hint and
-  `writes_performed: false`. Policy refusals exit 4 with a structured error.
+  expected readback SHA-256, confirmation binding/hint,
+  `writes_performed: false` and `state_mutated: false`. Policy refusals exit 4
+  with a structured error (including `writes_performed`, `a1_frames`,
+  `state_mutated`).
 - **`apply`** requires explicit `--confirm <plan_id>` (no default/auto
   confirmation). It re-reads the current fixture state in a fresh simulator
   session, deterministically recomputes the plan ID and refuses mismatched or
@@ -168,22 +204,43 @@ target/debug/zac009 diagnostics --log-output out/diag.jsonl
   `apply_restore` for `--restore-snapshot`), reporting `ack_received`,
   `readback_matches`, `dsp_effect_verified: false`,
   `persisted_verified: false`, ACK fields, readback SHAs/record hex,
-  `writes_performed: true`, A1/A2 frame counts and simulated dirty/EEPROM state
+  `writes_performed: true` (one attempted A1 frame), `a1_frames`/`a2_frames`
+  actual totals, `state_mutated: true` when the before/after block hashes
+  differ (mutation observed via readback), and simulated dirty/EEPROM state
   (writes mutate live RAM only; no automatic EEPROM flush).
 - **`simulator --scenario roundtrip`** runs read → snapshot → conservative PEQ
   plan → confirm → apply → explicit readback → explicit restore plan/apply →
-  verify in-process against fixture state, returning a step trace.
-  **`--scenario faults`** exercises corrupted ACK (`bad_checksum` →
+  verify in-process against fixture state, returning a step trace. Top-level
+  accounting is consistent with the nested `result`: `a1_frames` is `2`,
+  `a2_frames` is `9`, `writes_performed: true` (two attempted A1
+  apply/restore frames), `state_mutated: true` (mutation observed by explicit
+  readback during apply), and `state_restored_to_snapshot: true` with
+  `result.restored_to_snapshot: true` (the final block matches the captured
+  snapshot; live RAM is restored although the simulated dirty/pending-flush
+  bitmap remains). Nested `result` repeats `writes_performed`, `state_mutated`
+  and the frame totals.
+- **`--scenario faults`** exercises corrupted ACK (`bad_checksum` →
   `AckRejected`), missed ACK after mutation (`drop_report` →
   `WriteUnknownAfterTimeout`), and pre-dispatch timeout (`timeout` →
   `WriteUnknownAfterTimeout`, no mutation), each followed by explicit
   `recover_by_readback(block)` recovery, session-health checks and restore to
-  the original snapshot. No blind retry or rollback is performed.
+  the original snapshot. Top-level accounting aggregates the three cases:
+  `a1_frames: 5`, `a2_frames: 21`, `writes_performed: true`, and
+  `state_mutated: true` (two of three cases observed mutation in readback;
+  one timeout case sent a frame with no mutation). Aggregate counts
+  `mutation_observed_case_count`, `restore_applied_case_count` and
+  `final_state_matches_original_case_count` are reported alongside per-case
+  `a1_frames`, `a2_frames`, `mutation_observed_in_readback` and
+  `restore_applied`; nested `result` repeats `writes_performed`,
+  `state_mutated` and the totals. No blind retry or rollback is performed.
 - **`diagnostics`** reports simulator/transport identity/state, fixture
   hashes/metadata, session write policy, supported/unsupported summary,
   dirty-mask/EEPROM/pending state, protocol log counts and an explicit
-  `no_hardware_probe: true` / `hardware_access: false` note. Optional
-  `--log-output` writes deterministic JSONL.
+  `no_hardware_probe: true` / `hardware_access: false` note. The `supported`
+  list labels the nominal RBJ PEQ response model as a `zac009-simulator`
+  library capability (labeled nominal-unmeasured, not a measured hardware
+  response; no CLI command surface yet). Optional `--log-output` writes
+  deterministic JSONL.
 
 ## Exit codes
 
@@ -191,7 +248,7 @@ target/debug/zac009 diagnostics --log-output out/diag.jsonl
 |---|---|
 | `0` | Success; `diff` equal; `validate-preset` valid. |
 | `1` | Negative result: `diff` found differences; `validate-preset` invalid. |
-| `2` | Usage/argument error (unknown command/option, missing argument, invalid channel/block/record/hex/blocks/scenario, conflicting options, offline command with `--log-output`). |
+| `2` | Usage/argument error (unknown command/option, missing argument, invalid channel/block/record/hex/blocks/scenario, conflicting options, offline command with `--log-output`, fixture-selection options on `devices`/`diff`/`validate-preset`). |
 | `3` | Protocol/transport/session/I/O/snapshot decode/encode/type-mismatch error (including fixture size/SHA-256 mismatches and failed output writes). |
 | `4` | Safety/policy/confirmation/stale-plan/readback refusal (`plan`/`apply` policy errors, missing/mismatched confirmation, unsupported mutation, no-change, snapshot mismatch, apply readback/ACK/timeout failures). |
 | `5` | Unsupported transport/feature: `--transport usb` in this phase (no OS/HID access attempted). |
@@ -212,8 +269,10 @@ target/debug/zac009 diagnostics --log-output out/diag.jsonl
   unknown pad bytes, r32 type/slope bytes and limiter controls are read-only.
 - PEQ/gain/bandwidth/time numerical encodings are INFERRED and runtime-tested
   only in narrow scopes (for example H3 block 2 r17 PEQ, H3 time values
-  `0/5/10/20`, H8 gain window `480..=600`). Simulator PEQ response modeling is
-  nominal-unmeasured, not measured audio.
+  `0/5/10/20`, H8 gain window `480..=600`). The nominal RBJ PEQ response model
+  exists only as a `zac009-simulator` workspace/library capability (explicitly
+  `nominal-unmeasured`, `measured = false`); there is no CLI command surface
+  for it yet and it is never a measured audio claim.
 - The simulator performs no real EEPROM persistence, hardware probing, DSP
   effect verification or physical I/O; ACK and RAM readback are never promoted
   to DSP effect or EEPROM persistence proof. Hardware gates H1/H2 remain

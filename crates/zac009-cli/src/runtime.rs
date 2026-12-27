@@ -34,7 +34,7 @@ pub fn open_simulator_session(
 pub fn session_error(error: SessionError) -> CliError {
     match error {
         SessionError::Plan(plan) => plan_error(plan),
-        other => CliError::protocol("session_error", other.to_string()),
+        other => CliError::protocol("session_error", other.to_string()).in_simulator(),
     }
 }
 
@@ -42,36 +42,48 @@ pub fn session_error(error: SessionError) -> CliError {
 #[must_use]
 pub fn plan_error(error: PlanError) -> CliError {
     match &error {
-        PlanError::Snapshot(_) => CliError::protocol("snapshot_error", error.to_string()),
-        PlanError::WritePolicyDenied => CliError::policy("write_policy_denied", error.to_string()),
+        PlanError::Snapshot(_) => {
+            CliError::protocol("snapshot_error", error.to_string()).in_simulator()
+        }
+        PlanError::WritePolicyDenied => {
+            CliError::policy("write_policy_denied", error.to_string()).in_simulator()
+        }
         PlanError::DeviceIdentityUnverified | PlanError::DeviceIdentityChanged => {
-            CliError::policy("device_identity_unverified", error.to_string())
+            CliError::policy("device_identity_unverified", error.to_string()).in_simulator()
         }
         PlanError::UnsupportedMutation(_) => {
-            CliError::policy("unsupported_mutation", error.to_string())
+            CliError::policy("unsupported_mutation", error.to_string()).in_simulator()
         }
         PlanError::UnsupportedTarget { .. } => {
-            CliError::policy("unsupported_target", error.to_string())
+            CliError::policy("unsupported_target", error.to_string()).in_simulator()
         }
         PlanError::SnapshotMismatch { .. } => {
-            CliError::policy("snapshot_mismatch", error.to_string())
+            CliError::policy("snapshot_mismatch", error.to_string()).in_simulator()
         }
-        PlanError::NoChange => CliError::policy("no_change", error.to_string()),
+        PlanError::NoChange => CliError::policy("no_change", error.to_string()).in_simulator(),
         PlanError::WriteStateUnknown { .. } => {
-            CliError::policy("write_state_unknown", error.to_string())
+            CliError::policy("write_state_unknown", error.to_string()).in_simulator()
         }
-        PlanError::SessionMismatch => CliError::policy("session_mismatch", error.to_string()),
-        PlanError::SessionFaulted => CliError::policy("session_faulted", error.to_string()),
+        PlanError::SessionMismatch => {
+            CliError::policy("session_mismatch", error.to_string()).in_simulator()
+        }
+        PlanError::SessionFaulted => {
+            CliError::policy("session_faulted", error.to_string()).in_simulator()
+        }
         PlanError::SessionNotVerified => {
-            CliError::policy("session_not_verified", error.to_string())
+            CliError::policy("session_not_verified", error.to_string()).in_simulator()
         }
-        PlanError::SessionClosed => CliError::policy("session_closed", error.to_string()),
+        PlanError::SessionClosed => {
+            CliError::policy("session_closed", error.to_string()).in_simulator()
+        }
         PlanError::TransportNotReady { .. } => {
-            CliError::policy("transport_not_ready", error.to_string())
+            CliError::policy("transport_not_ready", error.to_string()).in_simulator()
         }
-        PlanError::InvalidRecord { .. } => CliError::policy("invalid_record", error.to_string()),
+        PlanError::InvalidRecord { .. } => {
+            CliError::policy("invalid_record", error.to_string()).in_simulator()
+        }
         PlanError::InvalidPayloadLength { .. } => {
-            CliError::policy("invalid_payload_length", error.to_string())
+            CliError::policy("invalid_payload_length", error.to_string()).in_simulator()
         }
     }
 }
@@ -82,50 +94,64 @@ pub fn plan_error(error: PlanError) -> CliError {
 pub fn apply_error(error: ApplyError) -> CliError {
     match &error {
         ApplyError::ConfirmationMissing => {
-            CliError::policy("confirmation_missing", error.to_string())
+            CliError::policy("confirmation_missing", error.to_string()).in_simulator()
         }
         ApplyError::ConfirmationMismatch { .. } => {
-            CliError::policy("confirmation_mismatch", error.to_string())
+            CliError::policy("confirmation_mismatch", error.to_string()).in_simulator()
         }
-        ApplyError::StalePlan { .. } => CliError::policy("stale_plan", error.to_string()),
+        ApplyError::StalePlan { .. } => {
+            CliError::policy("stale_plan", error.to_string()).in_simulator()
+        }
         ApplyError::WriteUnknownAfterTimeout { .. } => {
-            CliError::policy("write_unknown_after_timeout", error.to_string())
+            CliError::policy("write_unknown_after_timeout", error.to_string()).in_simulator()
         }
-        ApplyError::AckRejected { .. } => CliError::policy("ack_rejected", error.to_string()),
-        ApplyError::ReadbackFailed { .. } => CliError::policy("readback_failed", error.to_string()),
+        ApplyError::AckRejected { .. } => {
+            CliError::policy("ack_rejected", error.to_string()).in_simulator()
+        }
+        ApplyError::ReadbackFailed { .. } => {
+            CliError::policy("readback_failed", error.to_string()).in_simulator()
+        }
         ApplyError::ReadbackMismatch { .. } => {
-            CliError::policy("readback_mismatch", error.to_string())
+            CliError::policy("readback_mismatch", error.to_string()).in_simulator()
         }
-        ApplyError::WritePolicyDenied => CliError::policy("write_policy_denied", error.to_string()),
+        ApplyError::WritePolicyDenied => {
+            CliError::policy("write_policy_denied", error.to_string()).in_simulator()
+        }
         ApplyError::DeviceIdentityUnverified | ApplyError::DeviceIdentityChanged => {
-            CliError::policy("device_identity_unverified", error.to_string())
+            CliError::policy("device_identity_unverified", error.to_string()).in_simulator()
         }
         ApplyError::SessionMismatch { .. } => {
-            CliError::policy("session_mismatch", error.to_string())
+            CliError::policy("session_mismatch", error.to_string()).in_simulator()
         }
         ApplyError::WriteStateUnknown { .. } => {
-            CliError::policy("write_state_unknown", error.to_string())
+            CliError::policy("write_state_unknown", error.to_string()).in_simulator()
         }
-        ApplyError::SessionFaulted => CliError::policy("session_faulted", error.to_string()),
+        ApplyError::SessionFaulted => {
+            CliError::policy("session_faulted", error.to_string()).in_simulator()
+        }
         ApplyError::SessionNotVerified => {
-            CliError::policy("session_not_verified", error.to_string())
+            CliError::policy("session_not_verified", error.to_string()).in_simulator()
         }
-        ApplyError::SessionClosed => CliError::policy("session_closed", error.to_string()),
+        ApplyError::SessionClosed => {
+            CliError::policy("session_closed", error.to_string()).in_simulator()
+        }
         ApplyError::TransportDisconnected => {
-            CliError::policy("transport_disconnected", error.to_string())
+            CliError::policy("transport_disconnected", error.to_string()).in_simulator()
         }
         ApplyError::TransportNotReady { .. } => {
-            CliError::policy("transport_not_ready", error.to_string())
+            CliError::policy("transport_not_ready", error.to_string()).in_simulator()
         }
-        ApplyError::WrongPlanKind { .. } => CliError::policy("wrong_plan_kind", error.to_string()),
+        ApplyError::WrongPlanKind { .. } => {
+            CliError::policy("wrong_plan_kind", error.to_string()).in_simulator()
+        }
         ApplyError::UnsupportedMutation(_) => {
-            CliError::policy("unsupported_mutation", error.to_string())
+            CliError::policy("unsupported_mutation", error.to_string()).in_simulator()
         }
         ApplyError::Request(_) | ApplyError::Protocol(_) => {
-            CliError::policy("apply_refused", error.to_string())
+            CliError::policy("apply_refused", error.to_string()).in_simulator()
         }
         ApplyError::PreconditionReadFailed { .. } => {
-            CliError::policy("precondition_read_failed", error.to_string())
+            CliError::policy("precondition_read_failed", error.to_string()).in_simulator()
         }
     }
 }

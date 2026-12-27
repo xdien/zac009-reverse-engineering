@@ -5,7 +5,8 @@ mod common;
 use std::fs;
 
 use common::{
-    J, TempDir, assert_a1_log_count, cli, cli_err, cli_ok, fixture_bank4,
+    J, TempDir, assert_a1_log_count, assert_no_transport_error_discriminator,
+    assert_simulator_error_discriminator, cli, cli_err, cli_ok, fixture_bank4,
     fixture_device_snapshot_with_change, fixture_path, modified_block_snapshot, parse_json,
     write_block_snapshot, write_snapshot,
 };
@@ -152,11 +153,32 @@ fn usage_errors_and_unsupported_transport() {
             .and_then(|e| e.str_at("code")),
         Some("invalid_channel")
     );
+    assert_no_transport_error_discriminator(&invalid_channel.json);
     cli_err(&["read-channel", "H11"], 2);
     cli_err(&["read-channel"], 2);
     cli_err(&["devices", "--bogus"], 2);
     cli_err(&["bogus-command"], 2);
-    cli_err(&["--transport", "bluetooth", "devices"], 2);
+    let bad_transport = cli_err(&["--transport", "bluetooth", "devices"], 2);
+    assert_no_transport_error_discriminator(&bad_transport.json);
+    let offline_missing = cli_err(&["diff", "missing-a.snap", "missing-b.snap"], 3);
+    assert_no_transport_error_discriminator(&offline_missing.json);
+    let simulator_policy = cli_err(
+        &[
+            "plan",
+            "--block",
+            "2",
+            "--record",
+            "34",
+            "--set-record",
+            "0102030405060708",
+        ],
+        4,
+    );
+    assert_simulator_error_discriminator(&simulator_policy.json);
+    let simulator_error = simulator_policy.json.get("error").expect("error");
+    assert_eq!(simulator_error.bool_at("writes_performed"), Some(false));
+    assert_eq!(simulator_error.usize_at("a1_frames"), Some(0));
+    assert_eq!(simulator_error.bool_at("state_mutated"), Some(false));
     cli_err(&["snapshot"], 2);
     cli_err(
         &[
@@ -178,6 +200,7 @@ fn usage_errors_and_unsupported_transport() {
         &["--transport", "usb", "devices", "--log-output", &log_path],
         5,
     );
+    assert_no_transport_error_discriminator(&usb.json);
     let error = usb.json.get("error").expect("error");
     assert_eq!(error.str_at("code"), Some("unsupported_transport"));
     assert_eq!(error.bool_at("hardware_access"), Some(false));
@@ -305,6 +328,7 @@ fn snapshot_device_and_block_roundtrip_and_fixture_selection() {
         rejected.json.get("error").and_then(|e| e.str_at("code")),
         Some("fixture_error")
     );
+    assert_no_transport_error_discriminator(&rejected.json);
 
     // Explicit preset-mode4 Bank04 is labeled honestly, does not mix default
     // Bank03, and runtime mode remains null.
@@ -412,6 +436,7 @@ fn diff_equal_different_and_errors() {
             .and_then(|e| e.str_at("code")),
         Some("snapshot_decode_error")
     );
+    assert_no_transport_error_discriminator(&malformed_err.json);
     cli_err(&["diff", &a_path, &temp.path_str("missing.snap")], 3);
     let type_err = cli_err(&["diff", &a_path, &block_a], 3);
     assert_eq!(
@@ -594,10 +619,12 @@ fn plan_dry_run_zero_a1_and_policy_refusals() {
         ],
         4,
     );
+    assert_simulator_error_discriminator(&unsupported_record.json);
     let error = unsupported_record.json.get("error").expect("error");
     assert_eq!(error.str_at("code"), Some("unsupported_mutation"));
     assert_eq!(error.bool_at("writes_performed"), Some(false));
     assert_eq!(error.usize_at("a1_frames"), Some(0));
+    assert_eq!(error.bool_at("state_mutated"), Some(false));
     assert_a1_log_count(std::path::Path::new(&policy_log), 0);
 
     let unknown_byte = cli_err(
@@ -703,6 +730,9 @@ fn apply_confirmation_binding_and_success_flags() {
     assert_eq!(missing_error.str_at("code"), Some("confirmation_missing"));
     assert_eq!(missing_error.usize_at("a1_frames"), Some(0));
     assert_eq!(missing_error.bool_at("writes_performed"), Some(false));
+    assert_eq!(missing_error.bool_at("state_mutated"), Some(false));
+    // Missing --confirm is refused before any simulator session opens.
+    assert_no_transport_error_discriminator(&missing.json);
 
     // Wrong confirmation: exit 4 and zero A1 frames.
     let wrong_log = temp.path_str("wrong.log");
@@ -730,6 +760,8 @@ fn apply_confirmation_binding_and_success_flags() {
     );
     assert_eq!(wrong_error.bool_at("writes_performed"), Some(false));
     assert_eq!(wrong_error.usize_at("a1_frames"), Some(0));
+    assert_eq!(wrong_error.bool_at("state_mutated"), Some(false));
+    assert_simulator_error_discriminator(&wrong.json);
     assert_a1_log_count(std::path::Path::new(&wrong_log), 0);
 
     // Plan ID bound to selection: a different proposed record refuses same ID.
@@ -779,6 +811,7 @@ fn apply_confirmation_binding_and_success_flags() {
     assert_eq!(json.bool_at("persisted_verified"), Some(false));
     assert_eq!(json.bool_at("writes_performed"), Some(true));
     assert_eq!(json.usize_at("a1_frames"), Some(1));
+    assert_eq!(json.bool_at("state_mutated"), Some(true));
     assert!(json.usize_at("a2_frames").unwrap_or(0) >= 4);
     let readback = json.get("readback").expect("readback");
     assert_eq!(readback.str_at("record_hex"), Some(PEQ_PROPOSED_HEX));
@@ -932,6 +965,17 @@ fn simulator_roundtrip_and_faults_scenarios() {
     assert_eq!(result.bool_at("dsp_effect_verified"), Some(false));
     assert_eq!(result.bool_at("persisted_verified"), Some(false));
     assert_eq!(roundtrip.json.usize_at("a1_frames"), Some(2));
+    assert_eq!(roundtrip.json.usize_at("a2_frames"), Some(9));
+    assert_eq!(roundtrip.json.bool_at("writes_performed"), Some(true));
+    assert_eq!(roundtrip.json.bool_at("state_mutated"), Some(true));
+    assert_eq!(
+        roundtrip.json.bool_at("state_restored_to_snapshot"),
+        Some(true)
+    );
+    assert_eq!(result.bool_at("writes_performed"), Some(true));
+    assert_eq!(result.bool_at("state_mutated"), Some(true));
+    assert_eq!(result.usize_at("a1_frames"), Some(2));
+    assert_eq!(result.usize_at("a2_frames"), Some(9));
     let state = roundtrip.json.get("simulator_state").expect("state");
     assert_eq!(state.bool_at("pending_flush"), Some(true));
     assert_eq!(state.bool_at("persisted_verified"), Some(false));
@@ -940,8 +984,50 @@ fn simulator_roundtrip_and_faults_scenarios() {
     assert_eq!(faults.json.str_at("scenario"), Some("faults"));
     assert_eq!(faults.json.usize_at("case_count"), Some(3));
     assert_eq!(faults.json.bool_at("all_expectations_met"), Some(true));
+    assert_eq!(faults.json.usize_at("a1_frames"), Some(5));
+    assert_eq!(faults.json.usize_at("a2_frames"), Some(21));
+    assert_eq!(faults.json.bool_at("writes_performed"), Some(true));
+    assert_eq!(faults.json.bool_at("state_mutated"), Some(true));
+    assert_eq!(
+        faults.json.usize_at("mutation_observed_case_count"),
+        Some(2)
+    );
+    assert_eq!(faults.json.usize_at("restore_applied_case_count"), Some(2));
+    assert_eq!(
+        faults
+            .json
+            .usize_at("final_state_matches_original_case_count"),
+        Some(3)
+    );
+    let faults_result = faults.json.get("result").expect("faults result");
+    assert_eq!(faults_result.bool_at("writes_performed"), Some(true));
+    assert_eq!(faults_result.bool_at("state_mutated"), Some(true));
+    assert_eq!(faults_result.usize_at("a1_frames"), Some(5));
+    assert_eq!(faults_result.usize_at("a2_frames"), Some(21));
+    assert_eq!(
+        faults_result.usize_at("mutation_observed_case_count"),
+        Some(2)
+    );
     let cases = faults.json.arr_at("cases").expect("cases");
     assert_eq!(cases.len(), 3);
+    let case_a1_total: usize = cases
+        .iter()
+        .map(|case| case.usize_at("a1_frames").unwrap_or(0))
+        .sum();
+    let case_a2_total: usize = cases
+        .iter()
+        .map(|case| case.usize_at("a2_frames").unwrap_or(0))
+        .sum();
+    assert_eq!(case_a1_total, 5);
+    assert_eq!(case_a2_total, 21);
+    assert_eq!(
+        faults.json.bool_at("state_mutated"),
+        Some(
+            cases
+                .iter()
+                .any(|case| case.bool_at("mutation_observed_in_readback") == Some(true))
+        )
+    );
     let mut saw_write_unknown = false;
     let mut saw_ack_rejected = false;
     for case in cases {
@@ -998,7 +1084,22 @@ fn diagnostics_reports_state_and_deterministic_log() {
             .iter()
             .any(|entry| entry.str_at("sha256") == Some(&sha256_hex(&fixture_bank4())))
     );
-    assert!(!json.arr_at("supported").expect("supported").is_empty());
+    let supported = json.arr_at("supported").expect("supported");
+    assert!(!supported.is_empty());
+    assert!(
+        supported
+            .iter()
+            .any(|entry| entry.as_str().is_some_and(|text| {
+                text.contains("zac009-simulator library capability")
+                    && text.contains("no CLI command surface yet")
+                    && text.contains("nominal-unmeasured")
+            }))
+    );
+    assert!(!supported.iter().any(|entry| {
+        entry.as_str() == Some(
+            "nominal RBJ PEQ response model (labeled nominal-unmeasured, not measured hardware response)",
+        )
+    }));
     assert!(!json.arr_at("unsupported").expect("unsupported").is_empty());
     let state = json.get("device_state").expect("state");
     assert_eq!(state.bool_at("pending_flush"), Some(false));
@@ -1047,4 +1148,173 @@ fn outputs_and_docs_avoid_personal_absolute_paths() {
     assert!(!readme.contains(manifest_dir));
     assert!(!readme.contains("/home/"));
     assert!(!readme.contains("\\Users\\"));
+}
+
+fn assert_write_accounting(
+    json: &J,
+    expected_a1: usize,
+    expected_a2: Option<usize>,
+    expected_state_mutated: bool,
+) {
+    let a1 = json.usize_at("a1_frames").expect("a1_frames");
+    let a2 = json.usize_at("a2_frames").expect("a2_frames");
+    let writes = json.bool_at("writes_performed").expect("writes_performed");
+    let state_mutated = json
+        .get("state_mutated")
+        .expect("state_mutated")
+        .as_bool()
+        .expect("state_mutated boolean");
+    assert_eq!(a1, expected_a1, "unexpected a1_frames");
+    if let Some(expected) = expected_a2 {
+        assert_eq!(a2, expected, "unexpected a2_frames");
+    }
+    assert_eq!(
+        writes,
+        a1 > 0,
+        "writes_performed must equal (a1_frames > 0)"
+    );
+    assert_eq!(state_mutated, expected_state_mutated);
+}
+
+#[test]
+fn all_commands_report_consistent_write_accounting() {
+    let temp = TempDir::new("accounting");
+    let snapshot_path = temp.path_str("device.zacdev");
+
+    let devices = cli_ok(&["devices"]);
+    assert_write_accounting(&devices.json, 0, Some(0), false);
+
+    let info = cli_ok(&["info"]);
+    assert_write_accounting(&info.json, 0, None, false);
+
+    let read = cli_ok(&["read-channel", "H3"]);
+    assert_write_accounting(&read.json, 0, None, false);
+
+    let snapshot = cli_ok(&["snapshot", "--output", &snapshot_path]);
+    assert_write_accounting(&snapshot.json, 0, None, false);
+
+    let diff = cli(&["diff", &snapshot_path, &snapshot_path]);
+    assert_eq!(diff.code, 0);
+    assert_write_accounting(&diff.json, 0, Some(0), false);
+
+    let validate = cli_ok(&["validate-preset", &snapshot_path]);
+    assert_write_accounting(&validate.json, 0, Some(0), false);
+
+    let (plan_json, plan_id, _log) = plan_for_block2_record17(&temp, "acct-plan.log");
+    assert_write_accounting(&plan_json, 0, None, false);
+
+    let applied = cli_ok(&[
+        "apply",
+        "--block",
+        "2",
+        "--record",
+        "17",
+        "--set-record",
+        PEQ_PROPOSED_HEX,
+        "--confirm",
+        &plan_id,
+    ]);
+    assert_write_accounting(&applied.json, 1, None, true);
+
+    let roundtrip = cli_ok(&["simulator", "--scenario", "roundtrip"]);
+    assert_write_accounting(&roundtrip.json, 2, Some(9), true);
+
+    let faults = cli_ok(&["simulator", "--scenario", "faults"]);
+    assert_write_accounting(&faults.json, 5, Some(21), true);
+
+    let diagnostics = cli_ok(&["diagnostics"]);
+    assert_write_accounting(&diagnostics.json, 0, None, false);
+
+    // Every successful command populates all accounting fields, and offline
+    // commands never claim writes.
+    for (name, output) in [
+        ("devices", &devices.json),
+        ("info", &info.json),
+        ("read-channel", &read.json),
+        ("snapshot", &snapshot.json),
+        ("diff", &diff.json),
+        ("validate-preset", &validate.json),
+        ("plan", &plan_json),
+        ("apply", &applied.json),
+        ("roundtrip", &roundtrip.json),
+        ("faults", &faults.json),
+        ("diagnostics", &diagnostics.json),
+    ] {
+        assert!(
+            output.get("writes_performed").is_some()
+                && output.get("a1_frames").is_some()
+                && output.get("a2_frames").is_some()
+                && output.get("state_mutated").is_some(),
+            "missing accounting field for {name}"
+        );
+    }
+    for offline in [&devices.json, &diff.json, &validate.json] {
+        assert_eq!(offline.bool_at("writes_performed"), Some(false));
+        assert_eq!(offline.usize_at("a1_frames"), Some(0));
+        assert_eq!(offline.usize_at("a2_frames"), Some(0));
+        assert_eq!(offline.bool_at("state_mutated"), Some(false));
+    }
+}
+
+#[test]
+fn fixture_options_rejected_on_commands_that_do_not_load_fixtures() {
+    let temp = TempDir::new("fixture-flags");
+    let snapshot_path = temp.path_str("device.zacdev");
+    cli_ok(&["snapshot", "--output", &snapshot_path]);
+
+    let fixture_dir = TempDir::new("fixture-flags-dir");
+    fs::copy(fixture_path("bank-03.bin"), fixture_dir.join("bank-03.bin")).unwrap();
+    fs::copy(fixture_path("bank-04.bin"), fixture_dir.join("bank-04.bin")).unwrap();
+    let valid_dir = fixture_dir.path().to_string_lossy().into_owned();
+    let valid_bank4 = fixture_dir
+        .join("bank-04.bin")
+        .to_string_lossy()
+        .into_owned();
+    let nonexistent = temp.path_str("nonexistent-fixture");
+    let nonexistent_file = temp.path_str("nonexistent-bank-04.bin");
+
+    let commands: Vec<(&str, Vec<String>)> = vec![
+        ("devices", vec!["devices".to_owned()]),
+        (
+            "diff",
+            vec![
+                "diff".to_owned(),
+                snapshot_path.clone(),
+                snapshot_path.clone(),
+            ],
+        ),
+        (
+            "validate-preset",
+            vec!["validate-preset".to_owned(), snapshot_path.clone()],
+        ),
+    ];
+    let fixture_options = [
+        ("--fixture-dir", nonexistent.as_str()),
+        ("--fixture-dir", valid_dir.as_str()),
+        ("--fixture-bank03", nonexistent.as_str()),
+        ("--fixture-bank03", valid_dir.as_str()),
+        ("--fixture-bank04", nonexistent_file.as_str()),
+        ("--fixture-bank04", valid_bank4.as_str()),
+    ];
+    for (command_name, base_args) in &commands {
+        for (option, value) in fixture_options {
+            let mut args = base_args.clone();
+            args.push(option.to_owned());
+            args.push(value.to_owned());
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            let output = cli_err(&refs, 2);
+            assert_no_transport_error_discriminator(&output.json);
+            let error = output.json.get("error").expect("error");
+            assert_eq!(error.str_at("code"), Some("invalid_arguments"));
+            let message = error.str_at("message").unwrap_or("");
+            assert!(
+                message.contains(option),
+                "error for {command_name} missing option {option}: {message}"
+            );
+            assert!(
+                message.contains(command_name),
+                "error for {command_name} missing command name: {message}"
+            );
+        }
+    }
 }

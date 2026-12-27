@@ -22,7 +22,7 @@ use crate::json::{Json, arr, obj};
 use crate::render::{
     ack_json, add_fixture_context, base_success, block_snapshot_json, connection_state_str,
     decoded_channel_json, device_snapshot_json, identity_json, log_counts_json, plan_json,
-    simulator_state_json, snapshot_metadata_json, standard_limitations,
+    set_write_accounting, simulator_state_json, snapshot_metadata_json, standard_limitations,
 };
 use crate::runtime::{apply_error, open_simulator_session, plan_error, session_error};
 use crate::scenario;
@@ -46,12 +46,31 @@ impl CommandOutput {
 
 type CmdResult = Result<CommandOutput, CliError>;
 
+/// Accounting for a policy error envelope.
+///
+/// `writes_performed` follows the documented definition: at least one A1
+/// write-request frame was sent to the transport (an attempted write,
+/// including timeout/corrupted-ACK attempts). It does not prove ACK, readback
+/// or mutation. `state_mutated` is `false` when zero A1 frames were sent (no
+/// write could have mutated state) and `null` (unknown) when a frame was sent,
+/// because a pre-dispatch timeout may send a frame without mutating state.
+fn policy_error_accounting(a1_frames: usize) -> (bool, Json) {
+    let state_mutated = if a1_frames == 0 {
+        Json::from(false)
+    } else {
+        Json::Null
+    };
+    (a1_frames > 0, state_mutated)
+}
+
 fn enrich_policy_error(error: CliError, device: &SimulatorDevice) -> CliError {
     if error.exit == EXIT_POLICY {
         let a1 = count_request_kind(device, 0xA1);
+        let (writes_performed, state_mutated) = policy_error_accounting(a1);
         error
-            .with_detail("writes_performed", (a1 > 0).into())
+            .with_detail("writes_performed", writes_performed.into())
             .with_detail("a1_frames", a1.into())
+            .with_detail("state_mutated", state_mutated)
     } else {
         error
     }
@@ -151,6 +170,29 @@ fn reject_offline_log_output(
     }
 }
 
+/// Reject fixture-selection options on commands that never load fixtures
+/// (`devices`, `diff`, `validate-preset`) instead of silently ignoring them.
+fn reject_fixture_options(
+    global: &crate::args::GlobalOptions,
+    command: &str,
+) -> Result<(), CliError> {
+    for (name, present) in [
+        ("--fixture-dir", global.fixture_dir.is_some()),
+        ("--fixture-bank03", global.fixture_bank03.is_some()),
+        ("--fixture-bank04", global.fixture_bank04.is_some()),
+    ] {
+        if present {
+            return Err(CliError::usage(
+                "invalid_arguments",
+                format!(
+                    "{name} is not supported for {command} (this command does not load fixtures)"
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 fn require_no_positionals(parser: &SubParser, usage: &str) -> Result<(), CliError> {
     parser.expect_positionals(0, usage)
 }
@@ -158,6 +200,7 @@ fn require_no_positionals(parser: &SubParser, usage: &str) -> Result<(), CliErro
 fn cmd_devices(parsed: &ParsedCli) -> CmdResult {
     let parser = SubParser::parse(&parsed.args, &[], &[])?;
     require_no_positionals(&parser, "zac009 devices")?;
+    reject_fixture_options(&parsed.global, "devices")?;
     let device = SimulatorDevice::new();
     let transport = SimulatorTransport::new(device.clone());
     let identity = transport.identity().clone();
@@ -193,6 +236,7 @@ fn cmd_devices(parsed: &ParsedCli) -> CmdResult {
         ),
     ]);
     let mut json = base_success("devices");
+    set_write_accounting(&mut json, 0, 0, Some(false));
     json.insert("device_count", 1_u8.into());
     json.insert("devices", arr(vec![entry]));
     json.insert("hardware_access", false.into());
@@ -265,9 +309,7 @@ fn cmd_info(parsed: &ParsedCli) -> CmdResult {
     json.insert("session", session_json);
     json.insert("mode", Json::Null);
     json.insert("mode_status", "unknown".into());
-    json.insert("writes_performed", false.into());
-    json.insert("a1_frames", a1_frames.into());
-    json.insert("a2_frames", a2_frames.into());
+    set_write_accounting(&mut json, a1_frames, a2_frames, Some(false));
     json.insert(
         "simulator",
         obj([
@@ -314,7 +356,8 @@ fn cmd_read_channel(parsed: &ParsedCli) -> CmdResult {
         .read_block(BankGroup::Bank4, channel.block_index())
         .map_err(session_error)?;
     let _ = session.close();
-    let decoded = decoded_channel_json(channel, &block_read.bytes)?;
+    let decoded =
+        decoded_channel_json(channel, &block_read.bytes).map_err(CliError::in_simulator)?;
     let a1_frames = count_request_kind(&device, 0xA1);
     let a2_frames = count_request_kind(&device, 0xA2);
     let mut json = base_success("read-channel");
@@ -327,8 +370,7 @@ fn cmd_read_channel(parsed: &ParsedCli) -> CmdResult {
     json.insert("block_size", block_read.bytes.len().into());
     json.insert("block_sha256", sha256_hex(&block_read.bytes).into());
     json.insert("decoded", decoded);
-    json.insert("a1_frames", a1_frames.into());
-    json.insert("a2_frames", a2_frames.into());
+    set_write_accounting(&mut json, a1_frames, a2_frames, Some(false));
     json.insert("limitations", standard_limitations());
     let result = Ok(CommandOutput::ok(json));
     attach_log_output(result, &device, parsed.global.log_output.as_deref())
@@ -365,9 +407,9 @@ fn cmd_snapshot(parsed: &ParsedCli) -> CmdResult {
     let (format, encoded, snapshot_summary, snapshot_json, blocks_list) =
         if let Some(block) = block_option {
             let snapshot = session.snapshot_block(block).map_err(session_error)?;
-            let encoded = snapshot
-                .encode()
-                .map_err(|error| CliError::protocol("snapshot_encode_error", error.to_string()))?;
+            let encoded = snapshot.encode().map_err(|error| {
+                CliError::protocol("snapshot_encode_error", error.to_string()).in_simulator()
+            })?;
             let summary = obj([
                 ("group", snapshot.group().wire_byte().into()),
                 ("block", snapshot.block().into()),
@@ -387,9 +429,9 @@ fn cmd_snapshot(parsed: &ParsedCli) -> CmdResult {
             let snapshot = session
                 .snapshot_device(&blocks, true)
                 .map_err(session_error)?;
-            let encoded = snapshot
-                .encode()
-                .map_err(|error| CliError::protocol("snapshot_encode_error", error.to_string()))?;
+            let encoded = snapshot.encode().map_err(|error| {
+                CliError::protocol("snapshot_encode_error", error.to_string()).in_simulator()
+            })?;
             let blocks_summary = arr(snapshot
                 .blocks()
                 .iter()
@@ -444,9 +486,7 @@ fn cmd_snapshot(parsed: &ParsedCli) -> CmdResult {
     json.insert("snapshot", snapshot_json);
     json.insert("mode", Json::Null);
     json.insert("mode_status", "unknown".into());
-    json.insert("writes_performed", false.into());
-    json.insert("a1_frames", a1_frames.into());
-    json.insert("a2_frames", a2_frames.into());
+    set_write_accounting(&mut json, a1_frames, a2_frames, Some(false));
     json.insert("limitations", standard_limitations());
     let result = Ok(CommandOutput::ok(json));
     attach_log_output(result, &device, parsed.global.log_output.as_deref())
@@ -696,6 +736,7 @@ fn cmd_diff(parsed: &ParsedCli) -> CmdResult {
     let parser = SubParser::parse(&parsed.args, &[], &[])?;
     parser.expect_positionals(2, "zac009 diff <before-snapshot> <after-snapshot>")?;
     reject_offline_log_output(&parsed.global, "diff")?;
+    reject_fixture_options(&parsed.global, "diff")?;
     let before_path_text = &parser.positionals()[0];
     let after_path_text = &parser.positionals()[1];
     let before = load_snapshot(Path::new(before_path_text))?;
@@ -745,8 +786,7 @@ fn cmd_diff(parsed: &ParsedCli) -> CmdResult {
     json.insert("missing_in_after", arr(missing_in_after));
     json.insert("missing_in_before", arr(missing_in_before));
     json.insert("globals_difference", globals_diff);
-    json.insert("writes_performed", false.into());
-    json.insert("a1_frames", 0_u8.into());
+    set_write_accounting(&mut json, 0, 0, Some(false));
     json.insert("limitations", standard_limitations());
     Ok(CommandOutput {
         json,
@@ -758,6 +798,7 @@ fn cmd_validate_preset(parsed: &ParsedCli) -> CmdResult {
     let parser = SubParser::parse(&parsed.args, &[], &[])?;
     parser.expect_positionals(1, "zac009 validate-preset <snapshot-file>")?;
     reject_offline_log_output(&parsed.global, "validate-preset")?;
+    reject_fixture_options(&parsed.global, "validate-preset")?;
     let path_text = &parser.positionals()[0];
     let loaded = load_snapshot(Path::new(path_text))?;
     let report = validate_snapshot(&loaded.kind);
@@ -779,8 +820,7 @@ fn cmd_validate_preset(parsed: &ParsedCli) -> CmdResult {
     json.insert("records_checked", report.records_checked.into());
     json.insert("globals_checked", report.globals_checked.into());
     json.insert("issues", report.issues_json());
-    json.insert("writes_performed", false.into());
-    json.insert("a1_frames", 0_u8.into());
+    set_write_accounting(&mut json, 0, 0, Some(false));
     json.insert("validation_limitations", arr(vec![
         "Offline snapshot validation only; no device or simulator session I/O was performed."
             .into(),
@@ -927,7 +967,8 @@ fn cmd_plan(parsed: &ParsedCli) -> CmdResult {
             return Err(CliError::protocol(
                 "internal_safety_violation",
                 format!("dry-run plan emitted {a1_frames} A1 write frame(s)"),
-            ));
+            )
+            .in_simulator());
         }
         let _ = session.close();
         let a2_frames = count_request_kind(&device, 0xA2);
@@ -953,9 +994,7 @@ fn cmd_plan(parsed: &ParsedCli) -> CmdResult {
             "expected_readback_sha256",
             hex_encode(&plan.expected_block_sha256()).into(),
         );
-        json.insert("writes_performed", false.into());
-        json.insert("a1_frames", a1_frames.into());
-        json.insert("a2_frames", a2_frames.into());
+        set_write_accounting(&mut json, a1_frames, a2_frames, Some(false));
         json.insert(
             "confirmation_binding",
             obj([
@@ -1013,7 +1052,8 @@ fn cmd_apply(parsed: &ParsedCli) -> CmdResult {
                 "apply requires explicit --confirm <plan_id> matching the recomputed plan ID; no default or automatic confirmation exists",
             )
             .with_detail("writes_performed", false.into())
-            .with_detail("a1_frames", 0_u8.into());
+            .with_detail("a1_frames", 0_u8.into())
+            .with_detail("state_mutated", false.into());
             return attach_log_output_error_only(error, parsed.global.log_output.as_deref());
         }
     };
@@ -1028,10 +1068,9 @@ fn cmd_apply(parsed: &ParsedCli) -> CmdResult {
                 "confirmation_mismatch",
                 "supplied --confirm value does not match the recomputed plan ID; no write was attempted",
             )
+            .in_simulator()
             .with_detail("recomputed_plan_id", recomputed_id.into())
-            .with_detail("supplied_confirmation", supplied_confirmation.as_str().into())
-            .with_detail("writes_performed", false.into())
-            .with_detail("a1_frames", count_request_kind(&device, 0xA1).into()));
+            .with_detail("supplied_confirmation", supplied_confirmation.as_str().into()));
         }
         let confirmation = session.confirm_plan(&plan).map_err(plan_error)?;
         let plan_summary = plan_json(&plan);
@@ -1116,9 +1155,8 @@ fn cmd_apply(parsed: &ParsedCli) -> CmdResult {
                 ),
             ]),
         );
-        json.insert("writes_performed", true.into());
-        json.insert("a1_frames", a1_frames.into());
-        json.insert("a2_frames", a2_frames.into());
+        let state_mutated = outcome.block_sha256_before != outcome.block_sha256_after;
+        set_write_accounting(&mut json, a1_frames, a2_frames, Some(state_mutated));
         json.insert("simulator_state", simulator_state_json(&device));
         json.insert("limitations", standard_limitations());
         Ok(CommandOutput::ok(json))
@@ -1142,9 +1180,9 @@ fn cmd_simulator(parsed: &ParsedCli) -> CmdResult {
     let scenario_name = parser.value("--scenario").unwrap_or("roundtrip");
     let bundle = load_fixtures(&parsed.global)?;
     let json = if scenario_name.eq_ignore_ascii_case("roundtrip") {
-        scenario::run_roundtrip(&bundle)?
+        scenario::run_roundtrip(&bundle).map_err(CliError::in_simulator)?
     } else if scenario_name.eq_ignore_ascii_case("faults") {
-        scenario::run_faults(&bundle)?
+        scenario::run_faults(&bundle).map_err(CliError::in_simulator)?
     } else {
         return Err(CliError::usage(
             "invalid_scenario",
@@ -1248,7 +1286,7 @@ fn cmd_diagnostics(parsed: &ParsedCli) -> CmdResult {
             "explicit confirmation-bound apply with full-block readback verification".into(),
             "offline snapshots ZACDEV01/ZACBLK01, diff and typed conservative validation".into(),
             "simulator fault injection, dirty/EEPROM state model and deterministic JSONL log".into(),
-            "nominal RBJ PEQ response model (labeled nominal-unmeasured, not measured hardware response)".into(),
+            "zac009-simulator library capability (no CLI command surface yet): nominal RBJ PEQ response model, labeled nominal-unmeasured and not a measured hardware response".into(),
         ]),
     );
     json.insert(
@@ -1270,8 +1308,7 @@ fn cmd_diagnostics(parsed: &ParsedCli) -> CmdResult {
             ("counts", log_counts_json(&device)),
         ]),
     );
-    json.insert("a1_frames", a1_frames.into());
-    json.insert("a2_frames", a2_frames.into());
+    set_write_accounting(&mut json, a1_frames, a2_frames, Some(false));
     json.insert("hardware_access", false.into());
     json.insert("os_hid_access", false.into());
     json.insert("no_hardware_probe", true.into());
@@ -1356,7 +1393,101 @@ Exit codes:
   4  safety / policy / confirmation / stale / readback refusal
   5  unsupported transport or feature (--transport usb in this phase)
 
+Write accounting (all success envelopes):
+  writes_performed  true iff at least one A1 write-request frame was sent to
+                    the transport (attempted write, including timeout or
+                    corrupted-ACK attempts). It does NOT prove ACK, RAM
+                    readback match, DSP audio effect, EEPROM persistence or
+                    state mutation. Always equals (a1_frames > 0).
+  a1_frames         A1 write-request frames sent; a2_frames: A2 read requests.
+  state_mutated     true/false when the command observed whether simulated
+                    state changed during the command (not necessarily final
+                    state; see restore/verify evidence); null when unknown.
+  Offline commands (devices, diff, validate-preset) report zero frames.
+
+Option applicability:
+  Fixture options (--fixture-dir/--fixture-bank03/--fixture-bank04) apply only
+  to commands that load fixtures (info, read-channel, snapshot, plan, apply,
+  simulator, diagnostics); devices, diff and validate-preset reject them
+  (exit 2). --log-output applies only to devices, info, read-channel,
+  snapshot, plan, apply and diagnostics; other commands reject it (exit 2).
+
+Error envelopes carry simulated=true, transport=simulator (JSON strings) for
+errors from in-memory simulator session/plan/apply/scenario operations; usage
+errors, --transport usb (requested_transport=usb), offline-command errors,
+pre-session fixture/snapshot load errors and apply missing --confirm refusals
+carry simulated=false, transport=none.
+
 All command output is one JSON document on stdout. --json is accepted as a
 no-op; --pretty enables pretty-printed JSON. Simulator mode never opens real
 hardware; hardware gates H1/H2 remain unauthorized.
 ";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
+        match value {
+            Json::Object(entries) => entries
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn policy_error_accounting_uses_attempted_write_definition() {
+        let (writes, mutated) = policy_error_accounting(0);
+        assert!(!writes);
+        assert_eq!(mutated, Json::Bool(false));
+
+        // One attempted A1 frame (for example a pre-dispatch timeout or
+        // corrupted ACK) is a write attempt but mutation is unknown.
+        let (writes, mutated) = policy_error_accounting(1);
+        assert!(writes);
+        assert_eq!(mutated, Json::Null);
+    }
+
+    #[test]
+    fn error_envelopes_distinguish_pre_transport_and_simulator_context() {
+        let usage = CliError::usage("invalid_arguments", "bad option")
+            .with_detail("writes_performed", false.into())
+            .with_detail("a1_frames", 0_u8.into())
+            .with_detail("state_mutated", false.into())
+            .to_json();
+        assert_eq!(field(&usage, "simulated"), Some(&Json::Bool(false)));
+        assert_eq!(field(&usage, "transport"), Some(&Json::Str("none".into())));
+        let usage_error = field(&usage, "error").expect("error object");
+        assert_eq!(
+            field(usage_error, "writes_performed"),
+            Some(&Json::Bool(false))
+        );
+        assert_eq!(field(usage_error, "a1_frames"), Some(&Json::Uint(0)));
+        assert_eq!(
+            field(usage_error, "state_mutated"),
+            Some(&Json::Bool(false))
+        );
+
+        let (writes, mutated) = policy_error_accounting(1);
+        let simulator_error = CliError::policy("write_unknown_after_timeout", "timeout")
+            .in_simulator()
+            .with_detail("writes_performed", writes.into())
+            .with_detail("a1_frames", 1_u8.into())
+            .with_detail("state_mutated", mutated)
+            .to_json();
+        assert_eq!(
+            field(&simulator_error, "simulated"),
+            Some(&Json::Bool(true))
+        );
+        assert_eq!(
+            field(&simulator_error, "transport"),
+            Some(&Json::Str("simulator".into()))
+        );
+        let error = field(&simulator_error, "error").expect("error object");
+        assert_eq!(field(error, "writes_performed"), Some(&Json::Bool(true)));
+        assert_eq!(field(error, "a1_frames"), Some(&Json::Uint(1)));
+        assert_eq!(field(error, "state_mutated"), Some(&Json::Null));
+    }
+}

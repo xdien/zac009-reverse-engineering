@@ -418,10 +418,20 @@ pub fn cli_err(args: &[&str], expected_code: i32) -> CliOutput {
         output.stdout
     );
     assert_eq!(output.json.bool_at("ok"), Some(false));
-    assert_eq!(output.json.bool_at("simulated"), Some(true));
-    assert_eq!(output.json.str_at("transport"), Some("simulator"));
     assert!(output.json.get("error").is_some(), "missing error object");
     output
+}
+
+/// Assert the pre-transport/usage/offline error discriminator.
+pub fn assert_no_transport_error_discriminator(json: &J) {
+    assert_eq!(json.bool_at("simulated"), Some(false));
+    assert_eq!(json.str_at("transport"), Some("none"));
+}
+
+/// Assert the in-memory simulator session error discriminator.
+pub fn assert_simulator_error_discriminator(json: &J) {
+    assert_eq!(json.bool_at("simulated"), Some(true));
+    assert_eq!(json.str_at("transport"), Some("simulator"));
 }
 
 pub fn fixture_path(file: &str) -> PathBuf {
