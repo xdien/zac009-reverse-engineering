@@ -1,0 +1,155 @@
+{
+  "baseline": {
+    "h1_backup": "test015-prep-b00-20261227T012728Z",
+    "h1_sha256": "df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa",
+    "h3_backup": "test015-prep-b02-20261227T012727Z",
+    "h3_r31_hex": "0100580200000006",
+    "h3_r34_hex": "03003800f4010100",
+    "h3_r35_hex": "a4013800f4010001",
+    "h3_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f"
+  },
+  "expected_ack": {
+    "address": 1,
+    "block": 2,
+    "echo": "0000",
+    "frame_hex": "77 77 77 EE 51 01 00 04 02 23 00 00 00 00 75 AA",
+    "group": 4,
+    "opcode": 2,
+    "record": 35,
+    "selector": 35,
+    "slot": 0,
+    "type": 81
+  },
+  "firmware": "MLPH-EV1.03",
+  "hardware_writes_authorized": false,
+  "persisted_verified": false,
+  "raw100_conditional": {
+    "Vpp_mV": 219.2031021678298,
+    "Vrms": 0.0775,
+    "dBu": -20.0
+  },
+  "scope": "H3 Bank04 block2 record 0x23 r35 word0 only; candidate limiter threshold hypothesis, not verified ZAC semantics; all enable flags and other bytes unchanged",
+  "stages": [
+    {
+      "confirmation_phrase": "CONFIRM TEST-015 W1 block=2 record=0x23 r35_w0=100",
+      "diffs": [
+        {
+          "new": "64",
+          "offset": 280,
+          "old": "a4",
+          "record": 35,
+          "record_offset": 0
+        },
+        {
+          "new": "00",
+          "offset": 281,
+          "old": "01",
+          "record": 35,
+          "record_offset": 1
+        }
+      ],
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 23 00 00 08 00 64 00 38 00 F4 01 00 01 25 AA",
+      "label": "S0->A1 lower r35 word0 420->100",
+      "offset_hex": "0x118",
+      "payload_hex": "64003800f4010001",
+      "post_r35_hex": "64003800f4010001",
+      "post_sha256": "3a67d72c70fe89f28eb3392251cfa64bf98013fba85cac2293ca66d674654930",
+      "pre_r35_hex": "a4013800f4010001",
+      "pre_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f",
+      "record": "0x23",
+      "record_index": 35,
+      "stage": "w1"
+    },
+    {
+      "confirmation_phrase": "CONFIRM TEST-015 W2 block=2 record=0x23 r35_w0=420",
+      "diffs": [
+        {
+          "new": "a4",
+          "offset": 280,
+          "old": "64",
+          "record": 35,
+          "record_offset": 0
+        },
+        {
+          "new": "01",
+          "offset": 281,
+          "old": "00",
+          "record": 35,
+          "record_offset": 1
+        }
+      ],
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 23 00 00 08 00 A4 01 38 00 F4 01 00 01 E4 AA",
+      "label": "A1->B restore baseline r35 word0 100->420",
+      "offset_hex": "0x118",
+      "payload_hex": "a4013800f4010001",
+      "post_r35_hex": "a4013800f4010001",
+      "post_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f",
+      "pre_r35_hex": "64003800f4010001",
+      "pre_sha256": "3a67d72c70fe89f28eb3392251cfa64bf98013fba85cac2293ca66d674654930",
+      "record": "0x23",
+      "record_index": 35,
+      "stage": "w2"
+    },
+    {
+      "confirmation_phrase": "CONFIRM TEST-015 W3 block=2 record=0x23 r35_w0=100",
+      "diffs": [
+        {
+          "new": "64",
+          "offset": 280,
+          "old": "a4",
+          "record": 35,
+          "record_offset": 0
+        },
+        {
+          "new": "00",
+          "offset": 281,
+          "old": "01",
+          "record": 35,
+          "record_offset": 1
+        }
+      ],
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 23 00 00 08 00 64 00 38 00 F4 01 00 01 25 AA",
+      "label": "B->A2 lower r35 word0 420->100 repeat",
+      "offset_hex": "0x118",
+      "payload_hex": "64003800f4010001",
+      "post_r35_hex": "64003800f4010001",
+      "post_sha256": "3a67d72c70fe89f28eb3392251cfa64bf98013fba85cac2293ca66d674654930",
+      "pre_r35_hex": "a4013800f4010001",
+      "pre_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f",
+      "record": "0x23",
+      "record_index": 35,
+      "stage": "w3"
+    },
+    {
+      "confirmation_phrase": "CONFIRM TEST-015 W4 block=2 record=0x23 r35_w0=420",
+      "diffs": [
+        {
+          "new": "a4",
+          "offset": 280,
+          "old": "64",
+          "record": 35,
+          "record_offset": 0
+        },
+        {
+          "new": "01",
+          "offset": 281,
+          "old": "00",
+          "record": 35,
+          "record_offset": 1
+        }
+      ],
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 23 00 00 08 00 A4 01 38 00 F4 01 00 01 E4 AA",
+      "label": "A2->S4 restore baseline r35 word0 100->420",
+      "offset_hex": "0x118",
+      "payload_hex": "a4013800f4010001",
+      "post_r35_hex": "a4013800f4010001",
+      "post_sha256": "b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f",
+      "pre_r35_hex": "64003800f4010001",
+      "pre_sha256": "3a67d72c70fe89f28eb3392251cfa64bf98013fba85cac2293ca66d674654930",
+      "record": "0x23",
+      "record_index": 35,
+      "stage": "w4"
+    }
+  ],
+  "test": "TEST-015"
+}
