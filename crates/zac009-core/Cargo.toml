@@ -1,6 +1,6 @@
 [package]
 name = "zac009-core"
-description = "Pure domain field codecs, evidence metadata and RMW helpers for ZAC-009"
+description = "Pure domain field codecs, evidence metadata, session safety and RMW helpers for ZAC-009"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,3 +8,7 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+zac009-protocol = { path = "../zac009-protocol" }
+zac009-transport = { path = "../zac009-transport" }
