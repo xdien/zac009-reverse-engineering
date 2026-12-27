@@ -2,11 +2,15 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 3 — ZAC Studio desktop application.
-Phase 2 offline exit gate is **accepted** after independent re-review
-(`phase-2-review-r2.md` PASS): Rust 186 tests (187 with `--all-features`),
-Python 308 tests (skipped=7), fixtures 73 fixtures / 6 metadata / 26 protocol
-entries. Phase 1 offline gate was accepted at `phase-1-review-r2.md`.
+**Current phase:** Phase 4 — measurement engine, Auto EQ and Auto Time Alignment (offline analysis first; 4D hardware characterization and live capture remain operator-gated).
+Phase 3 offline exit gate is **accepted** after independent re-review
+(`phase-3-review-r2.md` PASS; prior `phase-3-review.md` CHANGES REQUIRED
+M1–M7/L1–L4 remediated in `3038da0` + `bff9afa`). Phase 3 evidence: 125 FE
+tests, 76 Studio Rust tests, axe 0 violations, 38 runtime screenshots,
+self-contained Linux `.deb` built/extracted/smoked under Xvfb. Phase 2 offline
+exit gate is accepted after `phase-2-review-r2.md` PASS: Rust 186 tests
+(187 with `--all-features`), Python 308 tests (skipped=7), fixtures 73 / 6 / 26.
+Phase 1 offline gate was accepted at `phase-1-review-r2.md`.
 Native OS HID backend remains unimplemented (fail-closed boundary only);
 hardware gates H1/H2 remain unauthorized and were not performed.
 
@@ -35,6 +39,22 @@ hardware gates H1/H2 remain unauthorized and were not performed.
   (verdict: CHANGES REQUIRED for F1–F5; remediation applied in `0ff5b64`).
 - [`phase-2-review-r2.md`](phase-2-review-r2.md) — independent Phase 2
   re-review (verdict: PASS; Phase 2 offline exit gate accepted).
+- [`phase-3-review.md`](phase-3-review.md) — independent Phase 3 review
+  (verdict: CHANGES REQUIRED M1–M7/L1–L4; remediation in `3038da0` + `bff9afa`).
+- [`phase-3-review-r2.md`](phase-3-review-r2.md) — independent Phase 3
+  re-review (verdict: PASS; Phase 3 offline exit gate accepted).
+
+## Phase 3 artifacts
+
+- `apps/studio` — Tauri 2 + React 19/TypeScript/Vite original ZAC Studio UI:
+  overview, editors, local drafts/staging, versioned presets/compare,
+  explicit-confirm simulator apply/verify, separate restore, diagnostics
+  raw-frame/log + sanitized export, accessible keyboard/mobile flows.
+- `apps/studio/src-tauri` — typed command layer over simulator/core: 18
+  `studio_*` commands, embedded fixtures, read-only device/simulator write
+  boundary; Linux `.deb` bundle config (`docs`/README packaging commands).
+- `apps/studio/screenshots` — 38 current runtime captures + README/capture
+  script; `docs/architecture/phase-3-review-r2.md` PASS record.
 
 ## Phase 2 artifacts
 

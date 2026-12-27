@@ -1,6 +1,6 @@
 # ZAC Studio — Task Board
 
-Updated: 2026-12-27
+Updated: 2026-12-28
 Integration owner: lead (Hermes)
 Branch: `feat/zac-studio` (from `origin/main` `d61eac2`)
 
@@ -50,16 +50,26 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P3-03 | Studio shell: connection status/offline demo, overview H1–H10, diagnostics | Frontend engineer | DONE | `7033c0d`; `studio_overview` + Overview UI + local labels; mobile nav/footer/contrast/LIVE fixes; 18 FE + 23 Rust tests; Xvfb screenshots |
 | P3-04 | PEQ, mixer/routing, crossover and time-alignment editors with evidence labels | Frontend engineer | DONE | `89ab945`; read-only PEQ/Mixer/Crossover/Time Alignment screens, local drafts, policy validation, nominal models; 57 FE + 23 Rust tests; 8 screenshots |
 | P3-05 | Presets save/load/compare, explicit apply/verify/restore UI and failure states | Backend/FE engineers | DONE | `89e22ae`; presets UI + staged drafts + confirmed apply/verify/separate restore; 103 FE + 53 Rust tests; 8 screenshots; real Xvfb apply→verify→restore smoke |
-| P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | CHANGES_REQUIRED | `03eb05c` review (`phase-3-review.md`): no Blocker/High; Medium M1–M7 + Low L1–L4; gate not accepted |
+| P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | DONE | `03eb05c` review CHANGES REQUIRED M1–M7/L1–L4; remediated P3-07; closed by P3-08 PASS |
 | P3-07 | Phase 3 review remediation (copy/badge/screenshots, diagnostics log/export, persisted presets restore, E2E/a11y, packaging/self-contained fixtures) | Backend/FE/QA engineers | DONE | `3038da0` backend + `bff9afa` frontend: M1–M7/L1–L4 addressed; 76 Rust + 125 FE tests; axe 0 violations; 38 runtime screenshots; self-contained deb |
-| P3-08 | Phase 3 re-review (`phase-3-review-r2.md`) | QA / reviewer | IN_PROGRESS | `bff9afa`; verify M1–M7/L1–L4 remediation and regressions |
+| P3-08 | Phase 3 re-review (`phase-3-review-r2.md`) | QA / reviewer | DONE | `292370e` (`phase-3-review-r2.md`) PASS: no Blocker/High/Medium; M1–M7/L1–L4 closed; residual Low notes non-blocking; 125 FE, 76 Studio Rust, 186 workspace Rust, 308 Python skipped=7, `.deb` smoke; gate accepted |
+
+## Phase 4 — Measurement engine, Auto EQ and Auto Time Alignment
+
+| ID | Task | Owner | Status | Depends on |
+|---|---|---|---|---|
+| P4-01 | 4A analysis foundation: numerical PEQ response matching documented RBJ/Python oracle, frequency grid/cascade, FFT/windowing/transfer response, WAV/CSV import validation, synthetic calibration fixtures, stability/edge tests | Analysis engineer | READY | P3 offline; no hardware/live capture |
+| P4-02 | 4B deterministic Auto EQ optimizer library: editable target, constrained per-channel PEQ, cuts preference/boost + narrow notch limits, headroom/uncertainty/rejected-band reasons, baseline-vs-proposal residual; export proposal only | Analysis engineer | NOT_STARTED | P4-01 |
+| P4-03 | 4C Auto Time Alignment library: shared manual distance calculator + impulse correlation/confidence/peak ambiguity/reference gating; separate electronic/acoustic/group-delay concepts; refuse unreliable automation | Analysis engineer | NOT_STARTED | P4-01 |
+| P4-04 | Desktop UI: measurement import/preview, Auto EQ proposal/review/export, Auto TA proposal manual fallback; no auto-apply, validated ranges + hardware gate before writes | FE/BE engineers | NOT_STARTED | P4-01..P4-03 |
+| P4-05 | Phase 4 offline QA/visual/docs + independent review; 4D hardware characterization remain operator-gated (H2/H3 not requested) | QA / reviewer | NOT_STARTED | P4-04 |
 
 ## Later phases (not started)
 
 | Phase | Scope | Gate |
 |---|---|---|
 | P2 | USB HID adapter, CLI, pure-Rust stateful simulator | **DONE — offline gate accepted (`phase-2-review-r2.md`)** |
-| P3 | Tauri 2 + React/TS Studio UI against simulator | P2 offline; visual/UI QA |
+| P3 | Tauri 2 + React/TS Studio UI against simulator | **DONE — offline gate accepted (`phase-3-review-r2.md`)** |
 | P4 | Measurement, Auto EQ, Auto Time Alignment, characterization | P3; H2 per-operation owner approval for real writes |
 | P5 | Mobile readiness and separate Bluetooth control discovery | P4; no protocol assumption |
 | P6 | Stabilization, packaging/docs/release candidate | All gates; no publish without owner approval |
