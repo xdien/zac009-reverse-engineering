@@ -292,6 +292,14 @@ evidence.
   support expected DCP680 threshold behavior under current conditions;
   scope-limited conditional negative, semantics still `UNKNOWN`. Bench remains
   A1 raw100 because W2 restore phrase has not been sent; closure awaits W2.
+- TEST-015 static follow-up (`test-015-limiter-enable-investigation.md`):
+  no DCP680 Limiter Enable/Disable control, getter/setter/offset, or
+  serialized enable byte found in dialog 108/r34/r35 paths; DLG136
+  `ALLBYPASS`/`BY` targets separate 31-item block; r35 writer only writes
+  words 0..2 and bank init zeroes bytes 6/7; r35[6]=0 constant and r35[7]
+  varies by mode/form/template, not supported as enable. No enable experiment
+  prepared. STM32→DSP USART2 raw path is `VERIFIED_STATIC`; wire capture
+  `UNKNOWN`; RCA pre-out limiter topology `UNKNOWN`.
 
 ---
 

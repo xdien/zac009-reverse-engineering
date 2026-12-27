@@ -39,6 +39,15 @@ other byte remain unchanged.
   `0x4b0573` (`mov WORD PTR [edx+0x1e6e], ax`); no clamp is present in this
   function. Raw `100` is a positive signed-16 value (`0x0064 <= 0x7fff`) and
   is statically accepted by the setter/serializer path.
+- **Correction after deeper DCP680 trace
+  (`test-015-limiter-enable-investigation.md`):**
+  the Level spin range is **[0,420]** (`0x4398a0/0x4398a5`) and the Level
+  handler clamps proposed `Level` to be **>= the right-row threshold**
+  (`+0x1e76`, default 300) at `0x43a587..0x43a5a3`. The setter itself has no
+  clamp, and raw100 is directly representable on ZAC's raw USB transport, but
+  DCP680's UI would clamp raw100 upward unless that threshold were <=100.
+  This mismatch is one more reason the raw100 experiment is transport-valid
+  but not proof of DCP680 UI/semantic equivalence.
 - **`UNKNOWN` / not proven:** DCP680 GUI spin/edit bounds beyond the setter,
   and ZAC-009 DSP threshold semantics/units/operating range. On ZAC
   `MLPH-EV1.03`, the MCU has no validated fixed-offset consumer/clamp for r35;
