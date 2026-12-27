@@ -102,6 +102,14 @@ DCP680 mapping (static, DCP only):
 - This across-the-board mismatch (word2 500 vs 100; r34 word0 channel IDs vs
   300; byte7 semantics) is evidence that DCP680 UI defaults/scaling must not
   be assumed as ZAC DSP truth.
+- Cross-check all ten blocks in mode02/mode04 exports: `r34` bytes 4..7 are
+  constant `F4 01 01 00` everywhere (word2 500, Ratio 1, trailing 0), while
+  `r34[0]` is channel-ID-like `1,2,3,4,1,2,3,4,6,5` in both modes. `r31[0]`
+  is 1 on H3,H5,H7,H8,H9 in mode02 and 1 on all ten in mode04; `r31[6]` is
+  1 only on H1 in mode02; `r31[7]` is `06` everywhere; `r33` routing lanes
+  differ by mode. The mode byte is external, not inside these bank dumps.
+  These co-varying fields explain why H9/mode differences cannot be assigned
+  causally to limiter enable.
 
 ## 5. Is r35 write forwarded STM32→DSP over USART2?
 
