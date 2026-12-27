@@ -1,7 +1,18 @@
-//! Pure codecs for ZAC-009 USB HID long frames.
+//! Pure codecs for ZAC-009 USB HID long frames, typed requests and responses.
 //!
 //! This crate never opens a device, never allocates unbounded input from wire
 //! lengths, and never maps unverified device fields to product semantics.
+
+mod request;
+mod response;
+
+pub use request::{
+    BankGroup, BlockRead, GlobalIndex, GlobalRead, ReadRequest, RecordWrite, Request, RequestError,
+    RoutingWrite, VersionRead,
+};
+pub use response::{
+    Ack, ReadPayload, ReadResponse, ReadResponseReader, decode_read_response, validate_ack,
+};
 
 /// USB HID sync marker used by the host/device long-frame protocol.
 pub const HID_SYNC: [u8; 4] = [0x77, 0x77, 0x77, 0xEE];
@@ -16,20 +27,132 @@ pub const HID_OVERHEAD: usize = 16;
 /// Largest payload representable by the two-byte little-endian length field.
 pub const MAX_PAYLOAD: usize = u16::MAX as usize;
 
+/// Verified app firmware version payload (`A2/09/04`).
+pub const APP_VERSION: &[u8; 11] = b"MLPH-EV1.03";
+
+/// Byte length of [`APP_VERSION`].
+pub const APP_VERSION_LEN: usize = 11;
+
+/// Default logical device address (no probing is performed by this crate).
+pub const DEFAULT_ADDRESS: u8 = 0x01;
+
+/// Host query/operation frame kind (`A2`).
+pub const QUERY_KIND: u8 = 0xA2;
+
+/// Host write/control frame kind (`A1`).
+pub const WRITE_KIND: u8 = 0xA1;
+
+/// Reply type for a device acknowledgement (`0x51`).
+pub const ACK_KIND: u8 = 0x51;
+
+/// Reply type for a device validation error (`0x52`).
+pub const ERROR_KIND: u8 = 0x52;
+
+/// Reply type for data/status reads (`0x53`).
+pub const READ_KIND: u8 = 0x53;
+
+/// Only the live preset slot (`0x00`) is accepted by the verified operations.
+pub const ALLOWED_SLOT: u8 = 0x00;
+
+/// Group containing version and global settings (`0x09`).
+pub const GLOBALS_GROUP: u8 = 0x09;
+
+/// Group-9 index for the app version read.
+pub const VERSION_INDEX: u8 = 0x04;
+
+/// Allowed group-9 global indexes: G0 (`0x02`), G1 (`0x05`), G2 (`0x06`).
+pub const GLOBAL_INDEXES: [u8; 3] = [0x02, 0x05, 0x06];
+
+/// Global read payload length (8 bytes per global).
+pub const GLOBAL_PAYLOAD_SIZE: usize = 8;
+
+/// Diagnostic Bank03 group (`0x03`, read-only).
+pub const BANK3_GROUP: u8 = 0x03;
+
+/// Bank03 block count (5).
+pub const BANK3_COUNT: u8 = 5;
+
+/// Bank03 block size in bytes (`0x120`).
+pub const BANK3_SIZE: usize = 0x120;
+
+/// Live Bank04 group (`0x04`).
+pub const BANK4_GROUP: u8 = 0x04;
+
+/// Bank04 block count (10).
+pub const BANK4_COUNT: u8 = 10;
+
+/// Bank04 block size in bytes (`0x128`).
+pub const BANK4_SIZE: usize = 0x128;
+
+/// Bank block read selector (`0x77`).
+pub const BLOCK_READ_SELECTOR: u8 = 0x77;
+
+/// Record size in bytes (8).
+pub const RECORD_SIZE: usize = 8;
+
+/// Largest writable Bank04 record index (`0x24` = r36).
+pub const RECORD_INDEX_MAX: u8 = 0x24;
+
+/// Routing matrix record selector (`0x21` = r33).
+pub const ROUTING_RECORD: u8 = 0x21;
+
+/// Number of routing lanes / bytes in an r33 record (8).
+pub const ROUTING_LANE_COUNT: usize = 8;
+
 /// A malformed or unsupported wire frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProtocolError {
     BadSyncOrTruncatedHeader,
-    FrameLengthMismatch { expected: usize, actual: usize },
+    FrameLengthMismatch {
+        expected: usize,
+        actual: usize,
+    },
     BadTerminator(u8),
-    InvalidChecksum { expected: u8, actual: u8 },
-    PayloadTooLarge { length: usize },
-    ExpectedReportSize { actual: usize },
-    PayloadLengthMismatch { expected: usize, actual: usize },
-    PayloadExceedsBound { length: usize, bound: usize },
+    InvalidChecksum {
+        expected: u8,
+        actual: u8,
+    },
+    PayloadTooLarge {
+        length: usize,
+    },
+    ExpectedReportSize {
+        actual: usize,
+    },
+    PayloadLengthMismatch {
+        expected: usize,
+        actual: usize,
+    },
+    PayloadExceedsBound {
+        length: usize,
+        bound: usize,
+    },
     NonZeroFinalReportPadding,
     UnexpectedReportAfterCompletion,
     IncompleteResponseReports,
+    /// Device reply type differs from the type expected for this operation.
+    UnexpectedResponseType {
+        expected: u8,
+        actual: u8,
+    },
+    /// Device replied with validation error type `0x52`.
+    DeviceValidationError {
+        report: [u8; HID_REPORT_SIZE],
+    },
+    /// Reply header/echo does not match the request response key.
+    ResponseHeaderMismatch {
+        expected: [u8; 7],
+        actual: [u8; 7],
+    },
+    /// ACK payload length must be zero.
+    NonZeroAckLength {
+        length: u16,
+    },
+    /// Final-report padding bytes after the ACK frame must be zero.
+    NonZeroAckPadding,
+    /// Version response payload was not `MLPH-EV1.03`.
+    UnsupportedAppVersion {
+        payload: Vec<u8>,
+    },
 }
 
 impl std::fmt::Display for ProtocolError {
@@ -68,6 +191,25 @@ impl std::fmt::Display for ProtocolError {
                 f.write_str("unexpected report after completion or failure")
             }
             Self::IncompleteResponseReports => f.write_str("incomplete response reports"),
+            Self::UnexpectedResponseType { expected, actual } => write!(
+                f,
+                "unexpected response type 0x{actual:02X}, expected 0x{expected:02X}"
+            ),
+            Self::DeviceValidationError { .. } => {
+                f.write_str("device returned validation error 0x52")
+            }
+            Self::ResponseHeaderMismatch { .. } => f.write_str("response header/echo mismatch"),
+            Self::NonZeroAckLength { length } => {
+                write!(f, "ACK payload length must be 0, got {length}")
+            }
+            Self::NonZeroAckPadding => f.write_str("ACK nonzero padding"),
+            Self::UnsupportedAppVersion { payload } => {
+                write!(f, "unsupported app version payload: ")?;
+                for byte in payload {
+                    write!(f, "{byte:02X}")?;
+                }
+                Ok(())
+            }
         }
     }
 }
