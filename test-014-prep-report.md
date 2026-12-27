@@ -1,7 +1,8 @@
 # TEST-014 — Limiter candidate threshold runtime experiment (prepared only)
 
-Status: **W1_A1_ACTIVE** (candidate r35 word0 lowered raw 420→200; awaiting A1
-measurements). No automatic execution/retry/rollback. Firmware
+Status: **B_BASELINE_RESTORED** (W2 restored r35 word0 raw 420– unless/until
+W3 explicitly lowers it again; awaiting S1/B and A1 measurements). No
+automatic execution/retry/rollback. Firmware
 `MLPH-EV1.03`; bench: Optical Left only, CH1 H1 reference RCA, CH2 H3 target
 RCA, Time Alignment = 0, Polarity = Normal, speaker power outputs
 disconnected. Scope is **H3 Bank04 block2 record `0x23` (r35) word0 only**.
@@ -166,3 +167,20 @@ hardware writes were performed during this preparation.
   `runs/post-t014-w1-b00-20261227T004351Z` (copied local).
 - Bench is now A1 (raw 200). Next action: measure H1/H3 at 40/50/60/70/80%
   before requesting W2 restore to baseline.
+
+### W2 — A1→B verified (2026-12-27 ~00:48Z)
+
+- Exact phrase: `CONFIRM TEST-014 W2 block=2 record=0x23 r35_w0=420`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 23 00 00 08 00 A4 01 38 00 F4 01 00 01 E4 AA`.
+- Diff: `0x118 C8→A4`, `0x119 00→01`; only r35 word0 restored.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  record/selector `35` (`0x23`), echo `0000`, `ack_ok=true`.
+- Readback r35 `a4013800f4010001`; r31 unchanged; full-block SHA
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`
+  (exact S0 baseline); `readback_verified=true`; `writes_sent=1`;
+  `h1_unchanged=true`; `persisted_verified=false`.
+- Post-write backups: `runs/post-t014-w2-b02-20261227T004834Z`,
+  `runs/post-t014-w2-b00-20261227T004834Z` (copied local).
+- Bench is now B baseline (raw 420). A1 measurements were not reported before
+  W2; preserve that limitation. If further A/B comparison is needed, W3 is the
+  prepared repeat-lower stage and requires its own phrase.
