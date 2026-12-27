@@ -271,13 +271,13 @@ impl Reassembler {
                 bound: MAX_PAYLOAD,
             });
         }
-        if let Some(expected) = expected_payload
-            && expected > max_payload
-        {
-            return Err(ProtocolError::PayloadExceedsBound {
-                length: expected,
-                bound: max_payload,
-            });
+        if let Some(expected) = expected_payload {
+            if expected > max_payload {
+                return Err(ProtocolError::PayloadExceedsBound {
+                    length: expected,
+                    bound: max_payload,
+                });
+            }
         }
         Ok(Self {
             max_payload,
@@ -318,13 +318,13 @@ impl Reassembler {
         }
         if self.size.is_none() {
             let payload = payload_size(report)?;
-            if let Some(expected) = self.expected_payload
-                && payload != expected
-            {
-                return Err(ProtocolError::PayloadLengthMismatch {
-                    expected,
-                    actual: payload,
-                });
+            if let Some(expected) = self.expected_payload {
+                if payload != expected {
+                    return Err(ProtocolError::PayloadLengthMismatch {
+                        expected,
+                        actual: payload,
+                    });
+                }
             }
             if payload > self.max_payload {
                 return Err(ProtocolError::PayloadExceedsBound {

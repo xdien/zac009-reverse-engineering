@@ -143,6 +143,39 @@ fn reassembles_and_rejects_padding_or_incomplete() {
 }
 
 #[test]
+fn rejects_oversized_and_short_and_nonzero_multi_report_padding() {
+    assert!(matches!(
+        Frame::new(0xA1, 1, 0, 4, 0, 0, [0, 0], vec![0u8; 65_536]),
+        Err(ProtocolError::PayloadTooLarge { length: 65_536 })
+    ));
+    assert!(matches!(
+        Frame::decode(&[0x77, 0x77, 0x77, 0xEE, 0x51]),
+        Err(ProtocolError::BadSyncOrTruncatedHeader)
+    ));
+    assert!(matches!(
+        Reassembler::new(65_536, None),
+        Err(ProtocolError::PayloadExceedsBound { .. })
+    ));
+    assert!(matches!(
+        Reassembler::new(10, Some(11)),
+        Err(ProtocolError::PayloadExceedsBound { .. })
+    ));
+
+    let frame = Frame::new(0xA1, 1, 0, 4, 0, 0x23, [0, 0], vec![0xAA; 100]).expect("frame");
+    let mut reports = frame.encode_reports().expect("reports");
+    assert_eq!(reports.len(), 2);
+    // 100-byte payload + 16 overhead = 116 bytes; second report carries 52
+    // bytes of frame followed by padding. Nonzero final padding must reject.
+    reports[1][52] = 1;
+    let mut reassembler = Reassembler::new(296, None).expect("reassembler");
+    assert!(reassembler.feed(&reports[0]).expect("first").is_none());
+    assert!(matches!(
+        reassembler.feed(&reports[1]),
+        Err(ProtocolError::NonZeroFinalReportPadding)
+    ));
+}
+
+#[test]
 fn xor8_matches_reference_property() {
     for value in [0_u8, 1, 0x5A, 0x80, 0xFF] {
         assert_eq!(xor8(&[value]), value);
