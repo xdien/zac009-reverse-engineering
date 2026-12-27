@@ -28,8 +28,17 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P1-02 | Typed fields/evidence codecs and Python parity | Field-codec engineer | DONE | `94e1b11`; 47 core tests, 55 Rust tests total |
 | P1-03 | Session lifecycle, serialized transactions, timeouts | Core/safety engineer | DONE | `805995c`; version-gated read-only open, serialized reads, fault/recovery, timeouts |
 | P1-04 | Dry-run plans, RMW, safety gates, snapshot schema | Core/safety engineer | DONE | `805995c`; plans/confirmation/stale predecessor/ACK-vs-readback flags, explicit restore, binary snapshot, 21 new tests |
-| P1-05 | Differential/fuzz/negative tests and review | QA / reviewer | IN_PROGRESS | `e791ad7` (`phase-1-review.md`): CHANGES REQUIRED — B1/H1/H2/M1/M2 + L1–L4 |
-| P1-06 | Remediate Phase 1 review findings and re-review | Core/safety engineer + reviewer | IN_PROGRESS | `p1-fix` branch running; re-review required after fixes |
+| P1-05 | Differential/fuzz/negative tests and review | QA / reviewer | DONE | `e791ad7` CHANGES REQUIRED; re-review PASS `6368e83` (`phase-1-review-r2.md`) |
+| P1-06 | Remediate Phase 1 review findings and re-review | Core/safety engineer + reviewer | DONE | `3b0e134`; all B1/H1/H2/M1/M2/L1–L4 resolved; 109 Rust tests, 308 Python tests; Phase 1 offline gate accepted |
+
+## Phase 2 — USB HID adapter, CLI and stateful simulator
+
+| ID | Task | Owner | Status | Depends on |
+|---|---|---|---|---|
+| P2-01 | Stateful pure-Rust simulator ported from reference mock semantics with faults | Simulator engineer | IN_PROGRESS | P1 gate accepted |
+| P2-02 | Headless CLI: devices/info/read/snapshot/diff/validate/plan/simulator/diagnostics | CLI engineer | READY | P2-01 |
+| P2-03 | USB HID transport adapter boundary and OS instructions | Platform engineer | READY | P1; H1 only with approval |
+| P2-04 | CLI/simulator roundtrip QA, missed-ACK/partial-error tests, docs | QA / reviewer | NOT_STARTED | P2-01..P2-03 |
 
 ## Later phases (not started)
 

@@ -2,10 +2,11 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 1 — Rust protocol and typed DSP core SDK. Offline core
-implementation and P1-05 review remediation (B1/H1/H2/M1/M2/L2–L4) are applied
-on `feat/zac-studio-p1-fix`; independent re-review is pending before Phase 1 is
-closed. Hardware gates H1/H2 remain unauthorized and were not performed.
+**Current phase:** Phase 2 — USB HID adapter, CLI and stateful simulator.
+Phase 1 offline exit gate is **accepted** after independent re-review
+(`phase-1-review-r2.md` PASS): Rust 109 tests, Python 308 tests (skipped=7),
+fixtures 73 fixtures / 6 metadata / 26 protocol entries. Hardware gates H1/H2
+remain unauthorized and were not performed.
 
 - Phase 1 coverage matrix: [`phase-1-coverage.md`](phase-1-coverage.md).
 
@@ -25,8 +26,9 @@ closed. Hardware gates H1/H2 remain unauthorized and were not performed.
 - [`phase-0-review-r2.md`](phase-0-review-r2.md) — independent Phase 0
   re-review (verdict: PASS; non-blocking test-count drift later corrected).
 - [`phase-1-review.md`](phase-1-review.md) — independent Phase 1 review
-  (verdict: CHANGES REQUIRED for B1/H1/H2/M1/M2; remediation applied on
-  `feat/zac-studio-p1-fix`, re-review pending).
+  (verdict: CHANGES REQUIRED for B1/H1/H2/M1/M2; remediation applied).
+- [`phase-1-review-r2.md`](phase-1-review-r2.md) — independent Phase 1
+  re-review (verdict: PASS; Phase 1 offline exit gate accepted).
 
 ## Phase 1 artifacts
 

@@ -443,9 +443,9 @@ disposition and required fixes below. No hardware gate was requested or exercise
 
 ## Commands and exact results
 
-Environment: `/home/xdien/workspaces/zac-studio-worktrees/p1-review`, branch
+Environment: `<home>/workspaces/zac-studio-worktrees/p1-review`, branch
 `feat/zac-studio-p1-review` at `317d57a`, Linux x86_64, Rust stable (`cargo` from
-`~/.cargo/bin`), Python 3.14.9 (stdlib), no Unicorn installed.
+`<home>/.cargo/bin`), Python 3.14.9 (stdlib), no Unicorn installed.
 
 1. `PYTHON_BIN=python3 ./scripts/ci.sh` — exit 0:
    - `fixture-manifest OK: 73 fixtures, 6 metadata, 25 protocol entries`
