@@ -1,4 +1,4 @@
-# `zac009-analysis` — Phase 4A/4B offline measurement analysis and Auto EQ
+# `zac009-analysis` — Phase 4A/4B/4C offline measurement analysis, Auto EQ and Auto TA
 
 Pure `std`-only Rust library (no external crates, `unsafe_code = "forbid"`)
 for offline measurement/DSP analysis in ZAC Studio. It has **no** filesystem,
@@ -18,6 +18,7 @@ Every entry point works on caller-supplied values, `&[f64]`, `&[u8]` or `&str`.
 | `wav` | Pure-byte RIFF/WAVE validation and decoding for 16/24/32-bit PCM and 32-bit IEEE float, mono/multichannel. |
 | `measurement` | Typed measurement/metadata model and strict CSV import from `&str`/bytes with declared units. |
 | `auto_eq` | Phase 4B deterministic offline Auto EQ optimizer: validated inputs, editable target, constrained greedy/coordinate PEQ proposal, baseline-vs-proposal metrics, residual/rejected reasons, uncertainty summary, deterministic JSON/CSV export. **Proposal only; never applied.** |
+| `auto_ta` | Phase 4C Auto Time Alignment: shared manual distance calculator (`manual`) with `INFERRED` raw-policy comparison, gated acoustic impulse cross-correlation estimator (`acoustic`) with fractional-sample interpolation, confidence/ambiguity/SNR/repeatability gating and typed refusals, deterministic JSON/CSV exports. **Proposal only; never applied.** |
 
 ## Evidence and label limits
 
@@ -267,6 +268,165 @@ rounding/validation is a separate explicit step.
   candidates, bounded iterations/refinements) may miss a globally optimal band
   set; no global-optimum or flat-response claim is made.
 
+## Phase 4C Auto Time Alignment (`auto_ta`)
+
+`auto_ta` is a pure, `std`-only, offline module with two entry points:
+
+- `calculate_manual_time_alignment(&ManualTimeAlignmentInput) -> ManualTaResult`
+- `estimate_auto_time_alignment(&AutoTaInput) -> AutoTaResult`
+
+Both return `Proposal(Box<...>)` or `Refused(...)` with typed reasons. There is
+no playback, capture, audio-device, filesystem, network, clock, random,
+scheduling or hardware-write path, and no function applies a value to a device.
+Every proposal carries `proposal_only = true`, `requires_user_review = true`,
+`auto_apply = false`, `hardware_gate_required = true`,
+`measured_before_after = false`, `dsp_effect_verified = false`,
+`hardware_validated = false`, plus model/hypothesis labels.
+
+### Manual distance calculator (`auto_ta::manual`)
+
+- **Inputs:** `channels: Vec<ManualChannelDistance>` where each entry has a
+  non-empty unique label and `distance: Option<f64>` (missing is explicit and
+  refused, not defaulted), `distance_unit` (`cm`/`in`; strict
+  `parse_distance_unit` refuses other labels), `display_unit` (`ms`/`cm`/`in`;
+  strict `parse_display_unit`), `temperature_c` (finite and `> -273.15`),
+  `reference: ManualReference` (`AutoFarthest` default or explicit channel),
+  `encoding_model`, and display `rounding`.
+- **Formula:** `c(T) = 343.0 * sqrt((273.15 + T) / 293.15)` m/s (ideal-gas
+  anchor at 20 degC = 343.0 m/s); proposed electronic delay
+  `= (reference_distance - speaker_distance) / c(T)` seconds. Distance
+  conversions: `cm -> m / 100`, `in -> m * 2.54 / 100`.
+- **Reference:** default is the farthest speaker by distance; exact ties break
+  deterministically to the earliest channel in input order (lowest index). An
+  explicit reference may be selected; channels farther than it produce negative
+  proposed delays, flagged and refused for apply (never clamped).
+- **Unrounded calculations / display rounding:** all fields, conversions and raw
+  mappings use unrounded `f64`. Display text rounds half-up on the magnitude to
+  configured decimals (default ms 3, cm/in 2) and is presentation only;
+  precision outside `0..=9` is refused.
+- **Per-channel output:** `proposed_electronic_delay_seconds/ms`,
+  `acoustic_arrival_offset_vs_reference_ms = -proposed_electronic_delay_ms`,
+  `delay_cm`, `delay_inches`, `display_value`, `display_text`, `is_reference`,
+  `core_48k_raw`, `dcp680_raw`, `selected_raw`, `apply_policy_valid`.
+  `crossover_group_delay_included = false`: this geometric model does not
+  include crossover/loudspeaker group delay, and electronic delay, acoustic
+  arrival and crossover group delay are documented as separate quantities.
+- **Raw mapping (explicitly `INFERRED`; never a verified hardware mapping):**
+  - `core48k`: `delay_seconds = raw / 48000` and inverse
+    `raw = round_ties_even(delay_ms * 48)` (u16 `0..=65535`), 48 kHz assumed.
+  - `dcp680`: legacy DCP680 formatter hypothesis: `raw < 100 -> raw * 0.1 ms`;
+    `raw >= 100 -> raw - 90 ms`; inverse `delay_ms < 10 -> round_ties_even(delay_ms * 10)`
+    in `0..=99`, `delay_ms >= 10 -> round_ties_even(delay_ms + 90)` in
+    `100..=65535`; no UI clamp is applied.
+  - **Verified policy:** only raw set `{0, 5, 10, 20}` is runtime-verified on H3
+    Bank04 block 2 for `r31[4:6]`; mapping is `INFERRED`; maximum delay,
+    persistence and other channels/values are `UNKNOWN`.
+  - Every mapping reports the unclamped `candidate_raw` (including out-of-range
+    values), transport-valid `raw` if any, decoded/quantization error,
+    `in_verified_policy_set`, `apply_policy_valid`, and typed
+    `RawPolicyIssue`s (`NegativeDelay`, `NonFiniteDelay`, `OutOfRange`,
+    `OutsideVerifiedPolicy`). Out-of-policy/out-of-range/negative rows remain
+    visible in the proposal with `apply_policy_valid = false`; no value is
+    clamped.
+- **Refusals:** no channels, empty/duplicate label, missing/negative/non-finite
+  distance, invalid temperature, unknown reference, unsupported unit/model
+  label, invalid display precision, and non-finite computed results return
+  `Refused` with typed `ManualTaRefusalReason`s (no partial proposal).
+
+### Gated acoustic estimator (`auto_ta::acoustic`)
+
+- **Context (documentation only):** inputs are caller-supplied impulse
+  responses or equal-length `MeasurementBlock { test_input, measured_output }`
+  blocks captured with a repeatable isolated per-channel test signal and a
+  common timebase. Measurement blocks are converted with the existing
+  regularized `transfer::estimate_transfer_response` estimator. No playback or
+  capture code exists here.
+- **Inputs:** common `sample_rate_hz`, `reference_channel` (included in
+  `channels`, receives a zero-delay reference row), per-channel repeats (each
+  with its own declared sample rate and optional `declared_snr_db`),
+  `AcousticCalibration` flags, `AcousticValidationFlags` and `AutoTaConfig`.
+  All channels must share the reference channel's repeat count.
+- **Calibration/latency gating:** `reference_validated = true`,
+  `common_clock_session = true`, explicit finite `latency_uncertainty_ms`
+  within `max_latency_uncertainty_ms` (default 0.5 ms), and no
+  `reference_unreliable`/clipping/low-SNR/sample-rate mismatch flags are
+  required. `bluetooth_path = true` requires `loopback_calibrated = true` with
+  a finite nonnegative `loopback_latency_ms` (Bluetooth/OS latency guard).
+  `loopback_calibrated = false` is allowed only as an explicitly labeled
+  `UncalibratedRelativeOnlyHypothesis` (relative-only, no absolute latency
+  claim); supplying a loopback latency without the calibrated flag is refused.
+  `sequential_capture = true` requires `sequential_drift_bound_ms <=
+  max_sequential_drift_ms` (default 0.5 ms). Common loopback path latency
+  cancels in relative channel differences; no absolute latency is claimed.
+- **Algorithm:** traces are validated (finite, non-empty, bounded length,
+  peak-scaled RMS energy, estimated/declared SNR) and normalized to unit L2
+  norm. Linear cross-correlation is computed by zero-padded radix-2 FFT
+  (`c[lag] = sum_n speaker[n] * reference[n + lag]`): a positive peak lag means
+  the speaker arrives earlier than the reference and equals the electronic
+  delay that would align it. The integer peak is checked for search-boundary
+  placement, minimum normalized correlation (default 0.5) and peak-to-sidelobe
+  / peak-to-second-peak ratio outside `peak_exclusion_radius_samples` (default
+  4 samples; minimum ratio default 6 dB). Fractional peak location uses
+  windowed-sinc interpolation (Blackman-Harris, default half-width 24 samples)
+  with a 0.01-sample coarse scan plus bounded ternary refinement within
+  +-0.5 sample of the integer peak; accuracy is limited by input bandwidth,
+  noise and dispersion.
+- **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
+  (declared and/or estimated SNR outside the peak exclusion radius; `None`
+  means no measurable noise floor), `min_peak_correlation = 0.5`,
+  `min_peak_to_sidelobe_ratio_db = 6.0`, `max_repeat_spread_ms = 0.25`
+  (mean/min/max/spread/population-std-dev across repeats; aggregate is the
+  arithmetic mean), `max_samples_per_trace = 262144`, `max_channels = 32`,
+  `max_repeats = 16`, optional `max_lag_samples`, and optional nominal
+  `distance_speed_of_sound_mps` (default 343.0 m/s at 20 degC) for equivalent
+  distance. Invalid configuration fields return `InvalidConfig`. All lengths
+  are bounded and correlation FFT length is checked against `MAX_FFT_LENGTH`.
+- **Refused conditions (typed `AutoTaRefusalReason`, no guessed delay, no
+  clamp):** no channels, empty/duplicate label, missing reference, no repeats,
+  repeat-count mismatch, too many channels/repeats, invalid/mismatched sample
+  rates, empty/short/oversized traces, non-finite samples, measurement block
+  length mismatch or conversion error, low RMS/energy, clipping flag,
+  low-SNR/noise-floor flag or low effective SNR, invalid declared SNR,
+  unreliable/unvalidated reference, missing/inconsistent loopback calibration,
+  Bluetooth without loopback, missing common clock/session, missing/invalid/
+  excessive latency uncertainty, missing/invalid/excessive sequential drift
+  bound, invalid config, non-finite result, no clear peak, ambiguous peak
+  (peak-to-sidelobe below threshold), peak at search boundary, correlation
+  buffer too large, FFT error, inconsistent repeat spread, sequential drift
+  exceeded, and internal invariant failures. Refusals carry
+  `proposal_created = false`, `hardware_write_attempted = false`,
+  `auto_apply = false`.
+- **Per-channel output:** `estimated_relative_delay_ms`,
+  `proposed_electronic_delay_ms`, `acoustic_arrival_offset_vs_reference_ms`
+  (negative when the channel arrives earlier), optional `equivalent_distance_m`,
+  `confidence` with per-repeat `AcousticRepeatEstimate`s (fractional lag,
+  peak correlation signed/abs, peak-to-sidelobe ratio, second-peak lag and
+  separation, SNRs, RMS/peak diagnostics, boundary flag), aggregate
+  `AcousticConfidenceMetrics` (repeat spread/std-dev, peak/ratio/SNR summaries),
+  `ambiguity_diagnostics`, `drift_diagnostics`, `reference_latency`,
+  `trace_diagnostics`, raw mappings (`core_48k_raw`, `dcp680_raw`,
+  `selected_raw`) and `apply_policy_valid`. The reference channel row has
+  register delay zero, `is_reference = true`, no correlation confidence, and
+  the same raw-policy check. `crossover_group_delay_separated = false`:
+  measured relative arrival includes whatever crossover/loudspeaker/room
+  group delay is in the supplied traces and cannot be separated from
+  propagation delay by this estimator.
+- **Limits / non-claims:** no absolute latency, calibrated SPL or
+  arbitrary-microphone-position/reflectivity accuracy is implied. No live
+  capture, playback or hardware write exists; any later write requires explicit
+  user review, policy/range validation and a separate hardware gate.
+
+### Exports (pure, deterministic)
+
+- Manual: `manual_proposal_to_json`, `manual_proposal_to_csv`,
+  `manual_refusal_to_json`, `manual_refusal_to_csv`.
+- Acoustic: `auto_ta_proposal_to_json`, `auto_ta_proposal_to_csv`,
+  `auto_ta_repeat_diagnostics_to_csv`, `auto_ta_refusal_to_json`,
+  `auto_ta_refusal_to_csv`.
+- All export helpers are pure string functions with stable field/column/row
+  order; non-finite values serialize as JSON `null` / CSV `null`. No filesystem
+  I/O is performed.
+
 ## Fixtures
 
 `tests/fixtures/measurement_synthetic.csv` is a `SYNTHETIC` fixture generated
@@ -283,6 +443,15 @@ CARGO_TARGET_DIR=/tmp/zac-studio-target cargo clippy --workspace --all-targets -
 CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --workspace --offline
 PYTHON_BIN=python3 CARGO_NET_OFFLINE=true CARGO_TARGET_DIR=/tmp/zac-studio-target ./scripts/ci.sh
 ```
+
+The Phase 4C tests add manual calculator scenarios (known distances/temperature,
+tie-break, custom reference, conversions/rounding, invalid inputs, raw policy
+mapping and out-of-range/no-clamp behavior, deterministic exports) and acoustic
+scenarios (delta/band-limited pulses, fractional 0.25/0.5/0.75-sample recovery,
+low-energy/noisy/ambiguous/correlation-gate refusals, repeated spread and
+sequential drift, calibration/loopback/Bluetooth/latency gating, malformed
+inputs and config bounds, measurement-block conversion, equivalent distance,
+raw policy, deterministic exports and pathological arrays).
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position
