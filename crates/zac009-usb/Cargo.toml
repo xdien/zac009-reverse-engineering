@@ -1,0 +1,20 @@
+[package]
+name = "zac009-usb"
+description = "Offline USB HID adapter boundary for ZAC-009 control transports"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zac009-protocol = { path = "../zac009-protocol" }
+zac009-transport = { path = "../zac009-transport" }
+
+[features]
+default = []
+# Placeholder only: compiles a stub module that returns `Unsupported`.
+# It adds no dependency and never touches a HID device.
+hidapi = []

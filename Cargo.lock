@@ -26,3 +26,11 @@ dependencies = [
 [[package]]
 name = "zac009-transport"
 version = "0.1.0"
+
+[[package]]
+name = "zac009-usb"
+version = "0.1.0"
+dependencies = [
+ "zac009-protocol",
+ "zac009-transport",
+]
