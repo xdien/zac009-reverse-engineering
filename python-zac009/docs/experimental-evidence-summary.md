@@ -261,6 +261,19 @@ evidence.
   (`UNKNOWN`). **S0 anomaly preserved**: S0 readings match A1 within 0.13 dB
   (190/340@775) rather than flat S4 (336/340); chronology says S0 block was
   baseline — unresolved, not relabeled/discarded. `persisted_verified=false`.
+- TEST-013 closed (`test-013-report.md`, `test-013-runtime-evidence.md`,
+  `test-013-measurements.csv`, `test-013-model-residuals.csv`): at H3 r17
+  fixed gain540/bw112, frequency raw `775→1250→775` moved the selective
+  attenuation center to 1250 Hz; B−A1 normalized **+1.8277@500,
+  +3.1482@775, −3.1482@1250, −1.4876@2000 dB**; nominal prediction RMS
+  residual **0.2882 dB**; A2−A1 max **0.1066 dB**, S4−S0 max **0.1028 dB**.
+  All W1–W4 ACKs/readback SHAs/diffs/H1 integrity verified; baseline restored
+  exact SHA `b5bd743a…a9165f`. **Frequency-shift functionality
+  `VERIFIED_RUNTIME`** on H3 r17 for tested values `775↔1250 Hz` only; raw-Hz
+  numeric encoding `INFERRED`, u16 transport != verified hardware range,
+  documented ISO candidate 20..20000 Hz; all 310 bands/channels NOT
+  independently verified. Consolidated PEQ evidence in
+  `test-013-runtime-evidence.md`; r31[6] remains `UNKNOWN`/not EQ bypass.
 
 ---
 
@@ -284,13 +297,13 @@ evidence.
   — see `docs/input-source-backlog.md`.
 - r32 filter type/slope enum labels and dB/oct for filter codes; LPF slope mode
   outside the record.
-- PEQ absolute gain/Q/bandwidth calibration and response curves across
-  bands/channels. TEST-010 supplies one 11-point H3 r17 sweep and supports
-  0.1 dB/raw gain; TEST-012 supplies bandwidth raw112/224 at fixed gain/freq
-  and strongly supports octave-bandwidth over direct Q=raw/100. Absolute Q,
-  exact octave formula/scale, valid raw range beyond 112/224, other bands and
-  +6 dB/headroom behavior remain unmeasured; frequency retuning is prepared in
-  TEST-013 only.
+- PEQ calibration across all bands/channels and full ranges. TEST-010/012/013
+  establish functional gain/bandwidth/frequency on H3 r17 only for tested
+  values (gain raw540/593; bandwidth raw112/224; frequency raw775/1250 Hz).
+  INFERRED numerical codecs: gain `raw*0.1-60 dB`, bandwidth octave candidate
+  `raw*0.01+0.05`. Absolute Q, exact full-range formulas, +6 dB/headroom,
+  other bands/channels and all 310 bands remain unverified. r31[6] is NOT an
+  EQ bypass (`UNKNOWN`).
 - Master Volume full range (raw 0..47, > 66) and effect on all outputs.
 - Output enable/gain/r33 behavior on outputs other than H8; clipping behavior.
 - r34/r35/r36 semantics (peer candidates only); Bank03 field layout.

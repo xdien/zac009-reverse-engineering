@@ -168,8 +168,8 @@ fields.
 
 | Records | Offset | Meaning (Core SDK v0.1 evidence) |
 |---|---|---|
-| `r00..r30` | `0x000..0x0F7` | 31-band parametric EQ (scenario records, 8 bytes each); `+0..1` freq raw Hz (`INFERRED`), `+2..3` gain uint16 LE (`INFERRED`), `+4..5` bandwidth/Q word (`INFERRED`), `+6..7` preserve (`UNKNOWN`) |
-| `r31` | `0x0F8` | per-output control: `+0` enable/mute `0x00`/`0x01` (`VERIFIED_RUNTIME`, TEST-008A); `+1` polarity `0x00` Normal / `0x01` Reverse (`VERIFIED_RUNTIME` H3 only, A/B/A 2026-12-26, other values `UNKNOWN`); `+2..3` gain uint16 LE (`VERIFIED_RUNTIME`, TEST-006, raw 480..600 only); `+4..5` time alignment (`VERIFIED_RUNTIME` on H3 for raw 0/5/10/20; encoding `INFERRED`); `+6` EQ on/off (`UNKNOWN`); `+7` EQ preset index candidate (`UNKNOWN`) |
+| `r00..r30` | `0x000..0x0F7` | 31-band parametric EQ (8 bytes each): `+0..1` frequency raw u16 LE Hz (function `VERIFIED_RUNTIME` on H3 block2 r17 for tested 775/1250 Hz only; encoding `INFERRED`), `+2..3` gain u16 LE (function `VERIFIED_RUNTIME` on H3 r17 for tested raw 593/540; `db = raw*0.1 − 60` `INFERRED`), `+4..5` bandwidth/Q word (function `VERIFIED_RUNTIME` on H3 r17 for raw 112/224; octave candidate `oct = raw*0.01 + 0.05` `INFERRED`/hypothesis strongly supported; direct `Q=raw/100` contradicted), `+6..7` preserve (`UNKNOWN`) |
+| `r31` | `0x0F8` | per-output control: `+0` enable/mute `0x00`/`0x01` (`VERIFIED_RUNTIME`, TEST-008A); `+1` polarity `0x00` Normal / `0x01` Reverse (`VERIFIED_RUNTIME` H3 only, A/B/A 2026-12-26, other values `UNKNOWN`); `+2..3` gain uint16 LE (`VERIFIED_RUNTIME`, TEST-006, raw 480..600 only); `+4..5` time alignment (`VERIFIED_RUNTIME` on H3 for raw 0/5/10/20; encoding `INFERRED`); `+6` byte semantics `UNKNOWN` (`TEST-011`: no observable amplitude effect; **not** an EQ bypass/enable); `+7` EQ preset index candidate (`UNKNOWN`) |
 | `r32` | `0x100` | 6-byte crossover twice: `+0..1` HPF Hz (`VERIFIED_RUNTIME`, TEST-002), `+2` HPF type code (`UNKNOWN`), `+3` HPF filter code (`INFERRED`, TEST-003 user follow-up), `+4..5` LPF Hz (`VERIFIED_RUNTIME`, TEST-001), `+6` LPF type code (`UNKNOWN`), `+7` LPF filter code (`UNKNOWN`). No dB/oct slope claim is made for codes 1 or 3; preserve all code bytes by RMW |
 | `r33` | `0x108` | 8-lane routing matrix, lane `0..7`; only `0x00` (off) and `0x64` (on) are accepted by the conservative API (`VERIFIED_RUNTIME`, TEST-004/TEST-005; lane semantics `INFERRED`) |
 | `r34` | `0x110` | opaque at the MCU; peer candidate names only (`UNKNOWN`, preserve) |
@@ -218,7 +218,7 @@ G1/globals read-only (`ZAC009.read_globals()`, `ZAC009.master_volume()`,
 | Master Volume `G1[0..1]` | u16 LE, approximation `gain_db = raw - 66` | TEST-009 H8, raw 66/60/54/48 measured; absolute deviation up to 0.32 dB at raw 48; per-step slope deviation ≤ 0.06 dB/step; whole range, raw < 48, raw > 66, all-output effect `UNKNOWN` |
 | Crossover `r32+0..1` / `+4..5` | HPF/LPF frequency uint16 LE Hz, 1..20000 | TEST-002 (HPF 60/1000 Hz), TEST-001 (LPF 16000/100 Hz), H8 only; filter-code bytes `+2/+3/+6/+7` preserved by RMW; no dB/oct claim |
 | Routing `r33` | 8 lanes, each `0x00` or `0x64` | TEST-004/TEST-005 H8; other byte values rejected by the conservative API; lane semantics `INFERRED` |
-| PEQ `r00..r30` | `+0..1` freq raw Hz uint16 LE; `+2..3` gain uint16 LE `raw = round(600 + gain_db * 10)`; `+4..5` bandwidth `raw = round(bandwidth_octave * 100)`; `+6..7` preserve | Offsets/word widths confirmed by TEST-007 readback diffs; gain/bandwidth scaling `INFERRED` (strong-but-not-exact, not bench-measured); pad `UNKNOWN` |
+| PEQ `r00..r30` | `+0..1` frequency raw u16 LE Hz (`INFERRED`; transport `0..65535` is NOT a hardware range; documented/static candidate `20..20000` Hz); `+2..3` gain u16 LE `gain_db = raw*0.1 − 60.0` (`INFERRED`; software raw 0..1200); `+4..5` bandwidth octave candidate `oct = raw*0.01 + 0.05` (`INFERRED`/`HYPOTHESIS_STRONGLY_SUPPORTED`; raw 112→1.17 Oct, 224→2.29 Oct; direct `Q=raw/100` contradicted); `+6..7` preserve | Functionality `VERIFIED_RUNTIME` on **H3 Bank04 block2 record r17 only** for tested values: freq raw 775/1250 Hz (TEST-013, RMS residual 0.2882 dB vs nominal model), gain raw 593/540 (TEST-010/012/013), bandwidth raw 112/224 (TEST-012, octave nominal RMS 0.0882 dB vs direct-Q 2.9070 dB). All 310 bands/channels not independently verified; exact formulas/full ranges not calibrated; `r31[6]` is NOT an EQ bypass/enable (TEST-011 no observable amplitude change; semantics `UNKNOWN`); pad `UNKNOWN`; `persisted_verified=false` |
 
 Indexing convention (single normalization point `normalize_channel`):
 
@@ -240,7 +240,10 @@ Indexing convention (single normalization point `normalize_channel`):
   mode; other values require explicit experimental flags.
 - Range validation before serialization: output gain verified window raw
   `480..600`, HPF/LPF `1..20000` integer Hz, routing lanes `0..7` unique, EQ
-  band `0..30`; out-of-window values raise `ValidationError` before any I/O.
+  band `0..30`, PEQ freq `20..20000` Hz static candidate integer (runtime-verified
+  only 775/1250 Hz on H3 r17), PEQ gain raw `0..1200`, PEQ bandwidth raw
+  `0..1000` sanity (not verified hardware ranges); out-of-window values raise
+  `ValidationError` before any I/O.
 - Read-modify-write: every setter reads the current 8-byte record, patches only
   the target field bytes and copies every other byte (time alignment and polarity
   preserve each other, EQ on/preset, filter codes, EQ pad `+6..7`, r34..r36).
@@ -267,10 +270,20 @@ Indexing convention (single normalization point `normalize_channel`):
   4 × u16; the frequency words are bench-verified on H8, code bytes remain
   `INFERRED`/`UNKNOWN`.
 - `r31+1` is binary polarity verified `VERIFIED_RUNTIME` on H3: `0x00` Normal
-  / `0x01` Reverse (waveform inversion; other values `UNKNOWN`); `r31+6` is EQ
-  on/off and `r31+7` is an EQ preset index candidate (peer labels); `r31+0` is
-  the runtime-verified enable/mute byte, `r31+2..3` the runtime-verified gain
-  word, and `r31+4..5` runtime-verified Time Alignment on H3 for tested values.
+  / `0x01` Reverse (waveform inversion; other values `UNKNOWN`); `r31+6` has
+  `UNKNOWN` semantics (TEST-011 showed no observable amplitude change; **not**
+  implemented or claimed as EQ bypass/enable) and `r31+7` is an EQ preset index
+  candidate (peer label only); `r31+0` is the runtime-verified enable/mute byte,
+  `r31+2..3` the runtime-verified gain word, and `r31+4..5` runtime-verified Time
+  Alignment on H3 for tested values.
+- PEQ `r00..r30` encodings were corrected to the evidence-supported candidates:
+  gain `raw*0.1 − 60` dB; bandwidth octave candidate `raw*0.01 + 0.05` (not
+  direct `Q=raw/100`). Functionality is runtime-verified only on H3 Bank04
+  block2 r17 for tested values (freq 775/1250, gain raw 593/540, bandwidth raw
+  112/224); all 310 bands/channels are not independently verified. `r31[6]` is
+  not treated as an EQ bypass. An offline nominal response calculator
+  (`zac009_sdk.peq_response`) uses RBJ peaking EQ with
+  `Q = sqrt(2**N)/(2**N − 1)` and assumed `fs=48000` Hz.
 - G1 master volume is writable over USB via `A1/09/05` in dedicated bench tests
   (TEST-009) but is **read-only in Core SDK v0.1**; G0 mode/source writes and
   source switching are intentionally not exposed.

@@ -89,7 +89,40 @@ from zac009_sdk.errors import (ExperimentalGateError, SafetyViolation, Transport
 from zac009_sdk.output import R31_OFFSET, R31_RECORD, patch_r31
 from zac009_sdk.crossover import R32_OFFSET, R32_RECORD, patch_r32
 from zac009_sdk.routing import LANES, R33_OFFSET, R33_RECORD, WEIGHT_FULL
-from zac009_sdk.peq import NUM_BANDS, patch_record
+from zac009_sdk.peq import (NUM_BANDS, PEQBand, PEQBandUpdate, PEQSettings,
+                            bandwidth_oct_to_raw as _peq_bandwidth_oct_to_raw,
+                            bandwidth_raw_to_oct as _peq_bandwidth_raw_to_oct,
+                            decode_band, freq_hz_to_raw as _peq_freq_hz_to_raw,
+                            freq_raw_to_hz as _peq_freq_raw_to_hz,
+                            gain_db_to_raw as _peq_gain_db_to_raw,
+                            gain_raw_to_db as _peq_gain_raw_to_db,
+                            patch_record,
+                            PEQ_FREQ_TRANSPORT_MIN, PEQ_FREQ_TRANSPORT_MAX,
+                            PEQ_FREQ_STATIC_CANDIDATE_MIN_HZ,
+                            PEQ_FREQ_STATIC_CANDIDATE_MAX_HZ,
+                            PEQ_FREQ_RUNTIME_VERIFIED_VALUES_HZ,
+                            PEQ_FREQ_VERIFIED_HARDWARE_OPERATING_VALUES_HZ,
+                            PEQ_FREQ_VERIFIED_HARDWARE_SCOPE,
+                            PEQ_FREQ_FUNCTIONAL_CLASSIFICATION,
+                            PEQ_FREQ_ENCODING_CLASSIFICATION,
+                            PEQ_GAIN_RAW_MIN, PEQ_GAIN_RAW_MAX,
+                            PEQ_GAIN_RUNTIME_VERIFIED_RAW_VALUES,
+                            PEQ_GAIN_FUNCTIONAL_CLASSIFICATION,
+                            PEQ_GAIN_ENCODING_CLASSIFICATION,
+                            PEQ_BANDWIDTH_RAW_MIN, PEQ_BANDWIDTH_RAW_MAX,
+                            PEQ_BANDWIDTH_RUNTIME_VERIFIED_RAW_VALUES,
+                            PEQ_BANDWIDTH_FUNCTIONAL_CLASSIFICATION,
+                            PEQ_BANDWIDTH_ENCODING_CLASSIFICATION,
+                            PEQ_BANDWIDTH_ENCODING_STATUS,
+                            PEQ_VERIFIED_CHANNEL, PEQ_VERIFIED_BLOCK, PEQ_VERIFIED_RECORD,
+                            PEQ_RUNTIME_VERIFIED_SCOPE, PEQ_R31_6_CLASSIFICATION,
+                            PEQ_R31_6_NOTE,
+                            PEQ_FREQ_EVIDENCE, PEQ_GAIN_EVIDENCE, PEQ_BANDWIDTH_EVIDENCE,
+                            PEQ_EVIDENCE)
+from zac009_sdk.peq_response import (DEFAULT_SAMPLE_RATE_HZ, PEQ_RESPONSE_MODEL,
+                                     PEQ_RESPONSE_CLASSIFICATION, PEQ_RESPONSE_ASSUMPTIONS,
+                                     bandwidth_oct_to_q, peq_band_response_db,
+                                     peq_response_db, peq_response_delta_db)
 from zac009_sdk.preset import sha256
 from zac009_sdk.safety import (SafetyLayer, validate_payload_policy,
                                validate_write_target)
@@ -121,12 +154,29 @@ R33_LANE_ON = WEIGHT_FULL          # 0x64
 R33_LANE_OFF = 0x00
 R33_VERIFIED_LANE_VALUES = (R33_LANE_OFF, R33_LANE_ON)
 
-EQ_FREQ_MIN = 1
-EQ_FREQ_MAX = 20000
-EQ_GAIN_RAW_MIN = 0
-EQ_GAIN_RAW_MAX = 1200            # metadata sanity range for the 0.1 dB gain word
-EQ_BANDWIDTH_RAW_MIN = 1          # 0.01 octave
-EQ_BANDWIDTH_RAW_MAX = 1000       # 10.0 octaves
+EQ_FREQ_MIN = PEQ_FREQ_STATIC_CANDIDATE_MIN_HZ      # 20 Hz static candidate
+EQ_FREQ_MAX = PEQ_FREQ_STATIC_CANDIDATE_MAX_HZ      # 20000 Hz static candidate
+EQ_FREQ_TRANSPORT_MIN = PEQ_FREQ_TRANSPORT_MIN      # 0x0000 u16 wire only
+EQ_FREQ_TRANSPORT_MAX = PEQ_FREQ_TRANSPORT_MAX      # 0xFFFF u16 wire only
+EQ_FREQ_VERIFIED_VALUES_HZ = PEQ_FREQ_RUNTIME_VERIFIED_VALUES_HZ  # H3 r17: 775, 1250 only
+EQ_FREQ_VERIFIED_HARDWARE_OPERATING_VALUES_HZ = PEQ_FREQ_VERIFIED_HARDWARE_OPERATING_VALUES_HZ
+EQ_FREQ_VERIFIED_HARDWARE_SCOPE = PEQ_FREQ_VERIFIED_HARDWARE_SCOPE
+EQ_VERIFIED_HARDWARE_SCOPE = PEQ_FREQ_VERIFIED_HARDWARE_SCOPE
+EQ_GAIN_RAW_MIN = PEQ_GAIN_RAW_MIN
+EQ_GAIN_RAW_MAX = PEQ_GAIN_RAW_MAX                 # software sanity range only
+EQ_GAIN_VERIFIED_RAW_VALUES = PEQ_GAIN_RUNTIME_VERIFIED_RAW_VALUES  # H3 r17: 540, 593
+EQ_BANDWIDTH_RAW_MIN = PEQ_BANDWIDTH_RAW_MIN       # software sanity range (0.05 Oct)
+EQ_BANDWIDTH_RAW_MAX = PEQ_BANDWIDTH_RAW_MAX       # software sanity range (10.05 Oct)
+EQ_BANDWIDTH_VERIFIED_RAW_VALUES = PEQ_BANDWIDTH_RUNTIME_VERIFIED_RAW_VALUES  # 112, 224
+EQ_FUNCTIONAL_CLASSIFICATION = 'VERIFIED_RUNTIME'
+EQ_ENCODING_CLASSIFICATION = 'INFERRED'
+EQ_VERIFIED_CHANNEL = PEQ_VERIFIED_CHANNEL
+EQ_VERIFIED_BLOCK = PEQ_VERIFIED_BLOCK
+EQ_VERIFIED_RECORD = PEQ_VERIFIED_RECORD
+EQ_VERIFIED_SCOPE_NOTE = PEQ_RUNTIME_VERIFIED_SCOPE
+EQ_BANDWIDTH_ENCODING_STATUS = PEQ_BANDWIDTH_ENCODING_STATUS
+EQ_R31_6_CLASSIFICATION = PEQ_R31_6_CLASSIFICATION
+EQ_R31_6_NOTE = PEQ_R31_6_NOTE
 
 # Phase 2 runtime evidence (2026-12-26): functional delay on H3 is
 # VERIFIED_RUNTIME for the tested raw values; the numerical encoding remains
@@ -222,8 +272,10 @@ FIELD_EVIDENCE = {
         '(persisted_verified=false)'),
     'output.eq_on': (
         UNKNOWN,
-        'r31+6: DCP680 peer EQ on/off label; ZAC semantics unverified; '
-        'preserved byte-for-byte by RMW'),
+        'r31+6: DCP680 peer EQ on/off label; ZAC semantics UNKNOWN. TEST-011 showed no '
+        'observable amplitude change when toggling r31[6] 0->1->0 at tested points; '
+        'r31[6] is NOT implemented or claimed as an EQ bypass/enable; preserved '
+        'byte-for-byte by RMW'),
     'output.eq_preset': (
         UNKNOWN,
         'r31+7: DCP680 peer EQ preset index candidate; ZAC observed 0x06 unverified; '
@@ -274,19 +326,66 @@ FIELD_EVIDENCE = {
         'mode 0x04 listening: H1/H3 Left, H2/H4/H10 Right, H5..H8 both, H9 sub band; '
         '4 co-phased lanes ~+12 dB (TEST-005); not independently measured'),
     'eq.freq': (
+        VERIFIED_RUNTIME,
+        'TEST-013 on H3 Bank04 block2 record r17 (0x11), fixed gain raw540/bandwidth '
+        'raw112: moving frequency raw 775<->1250 moved the selective PEQ center from 775 '
+        'to 1250 Hz; B-A1 normalized +1.8277@500, +3.1482@775, -3.1482@1250, '
+        '-1.4876@2000 dB; nominal prediction RMS residual 0.2882 dB; A2-A1 max 0.1066 dB; '
+        'S4-S0 max 0.1028 dB. Frequency-shift functionality VERIFIED_RUNTIME on H3 r17 '
+        'for tested values 775/1250 Hz ONLY; numerical raw-Hz encoding INFERRED; u16 '
+        'transport range 0..65535 is NOT a hardware operating range; documented/static ISO '
+        'candidate 20..20000 Hz is not all runtime-verified; all 310 bands/channels NOT '
+        'independently verified; persisted_verified=false'),
+    'eq.freq.encoding': (
         INFERRED,
-        'TEST-007 E2 surgical readback diff: r19+0..1 is the frequency word '
-        '(raw 1600 -> 2500); Hz unit and ISO 1/3-octave ladder are data-based '
-        'observations in every block/mode'),
+        'Raw u16 LE interpreted as frequency in Hz is INFERRED (static layout, observed '
+        'ISO ladder and TEST-013 center shift support it; not a full-range numerical '
+        'calibration). u16 transport range 0..65535 is encoding/transport only, NOT a '
+        'hardware operating range; static/documented ISO candidate 20..20000 Hz is not '
+        'all runtime-verified'),
+    'eq.freq.hardware_operating_range': (
+        VERIFIED_RUNTIME,
+        'Verified hardware operating values are ONLY 775 and 1250 Hz on H3 Bank04 block2 '
+        'r17 (TEST-013 conditions); not a continuous/full operating range; all 310 '
+        'bands/channels are NOT independently verified; static candidate 20..20000 Hz and '
+        'u16 range 0..65535 are not verified hardware ranges'),
     'eq.gain': (
+        VERIFIED_RUNTIME,
+        'TEST-010/012/013 on H3 Bank04 block2 record r17: functional PEQ gain effect '
+        'VERIFIED_RUNTIME for tested raw values 593 and 540 only (center attenuation '
+        '-5.1068 dB at 775 Hz vs nominal -5.3 dB for raw 593->540; raw 540 held fixed in '
+        'TEST-012/013); numerical encoding raw*0.1-60 dB (raw 600 ~= 0 dB) is INFERRED; '
+        'only one 11-point sweep, not a full calibration; software range raw 0..1200 is '
+        'not a verified hardware range; other bands/channels not independently verified; '
+        'persisted_verified=false'),
+    'eq.gain.encoding': (
         INFERRED,
-        'r00..r30+2..3 u16 LE; offset confirmed by TEST-007 readback diff; '
-        'raw*0.1-60 dB formula is peer-derived (template/default raw 600); band gain '
-        'scale not bench-measured'),
+        'Gain encoding db = raw*0.1 - 60.0 dB and inverse raw = round((db+60)/0.1); '
+        'raw 600 ~= 0 dB candidate. Runtime-supported only for tested raw 593/540 on H3 '
+        'r17; not a full calibration and software range raw 0..1200 is not a verified '
+        'hardware operating range'),
     'eq.bandwidth': (
+        VERIFIED_RUNTIME,
+        'TEST-012 on H3 Bank04 block2 record r17, fixed gain540/freq775: bandwidth raw '
+        '112<->224 increased attenuation at 500 and 1250 Hz; B-A1 normalized -1.8659 dB@500, '
+        '0.0000@775, -1.8748 dB@1250; A1=A2. Functional bandwidth effect VERIFIED_RUNTIME '
+        'on H3 r17 for tested raw values 112/224 only; octave-bandwidth candidate '
+        'raw*0.01+0.05 Oct (112->1.17 Oct, 224->2.29 Oct) is INFERRED/HYPOTHESIS strongly '
+        'supported (nominal RMS residual 0.0882 dB); direct Q=raw/100 contradicted '
+        '(RMS 2.9070 dB, opposite direction); exact formula/full range not calibrated; '
+        'all 310 bands/channels not independently verified; persisted_verified=false'),
+    'eq.bandwidth.encoding': (
         INFERRED,
-        'r00..r30+4..5; raw = round(bandwidth_octave * 100) is strong-but-not-exact; '
-        'u16 word confirmed by TEST-007 E3/E4 (0x9C/0x9D moved); baseline r19 raw 112'),
+        'Octave-bandwidth candidate oct = raw*0.01 + 0.05 (raw 112 -> 1.17 Oct, raw 224 '
+        '-> 2.29 Oct) strongly supported HYPOTHESIS on H3 r17; direct Q=raw/100 is '
+        'contradicted (RMS 2.9070 dB vs 0.0882 dB octave model); exact formula, absolute Q '
+        'and full range are not calibrated'),
+    'eq.q': (
+        VERIFIED_RUNTIME,
+        'Alias of eq.bandwidth: functional bandwidth effect VERIFIED_RUNTIME on H3 r17 '
+        'for tested raw 112/224 only; octave-bandwidth candidate oct = raw*0.01 + 0.05 '
+        '(INFERRED/HYPOTHESIS strongly supported); direct Q=raw/100 contradicted; all 310 '
+        'bands/channels not independently verified; persisted_verified=false'),
     'eq.unknown_pad': (
         UNKNOWN,
         'r00..r30+6..7 unknown; preserved byte-for-byte by RMW'),
@@ -428,26 +527,49 @@ def gain_db_to_raw(gain_db):
 
 
 def eq_gain_db_to_raw(gain_db):
-    """PEQ band gain codec: ``raw = round(600 + gain_db * 10)`` (INFERRED scaling)."""
+    """PEQ band gain codec: ``raw = round((gain_db + 60) / 0.1)`` (INFERRED).
+
+    raw 540 -> -6.0 dB, raw 593 -> -0.7 dB; only those tested raw values are
+    runtime-supported on H3 r17.  Software sanity range raw 0..1200 is not a
+    verified hardware window.
+    """
     _require_number(gain_db, 'gain_db')
-    raw = int(round(600.0 + gain_db * 10.0))
+    raw = _peq_gain_db_to_raw(gain_db)
     if not EQ_GAIN_RAW_MIN <= raw <= EQ_GAIN_RAW_MAX:
         raise ValidationError(
             f'PEQ gain {gain_db} dB -> raw {raw} outside {EQ_GAIN_RAW_MIN}..{EQ_GAIN_RAW_MAX}')
     return raw
 
 
+def eq_gain_raw_to_db(raw):
+    """PEQ band gain decode: ``db = raw*0.1 - 60.0`` (INFERRED)."""
+    return _peq_gain_raw_to_db(raw)
+
+
+def eq_freq_raw_to_hz(raw):
+    """Decode PEQ frequency raw u16 as Hz (INFERRED; transport 0..65535 only)."""
+    return _peq_freq_raw_to_hz(raw)
+
+
+def eq_freq_hz_to_raw(hz):
+    """Encode PEQ frequency Hz (static candidate 20..20000; runtime-tested 775/1250)."""
+    hz = _require_int_hz(hz, 'freq_hz', EQ_FREQ_MIN, EQ_FREQ_MAX)
+    return _peq_freq_hz_to_raw(hz)
+
+
+def eq_bandwidth_raw_to_oct(raw):
+    """Decode PEQ bandwidth raw as octaves: ``raw*0.01 + 0.05`` (INFERRED/HYPOTHESIS)."""
+    return _peq_bandwidth_raw_to_oct(raw)
+
+
 def bandwidth_oct_to_raw(bandwidth_oct):
-    """PEQ bandwidth codec candidate: ``raw = round(bandwidth_octave * 100)``."""
+    """PEQ bandwidth codec candidate: ``raw = round((oct - 0.05) * 100)``.
+
+    raw 112 -> 1.17 Oct, raw 224 -> 2.29 Oct.  The octave model is
+    INFERRED/HYPOTHESIS strongly supported; direct Q=raw/100 is contradicted.
+    """
     _require_number(bandwidth_oct, 'bandwidth_oct')
-    raw = int(round(bandwidth_oct * 100.0))
-    if not EQ_BANDWIDTH_RAW_MIN <= raw <= EQ_BANDWIDTH_RAW_MAX:
-        raise ValidationError(
-            f'bandwidth {bandwidth_oct} oct -> raw {raw} outside software sanity range '
-            f'{EQ_BANDWIDTH_RAW_MIN}..{EQ_BANDWIDTH_RAW_MAX} '
-            f'({EQ_BANDWIDTH_RAW_MIN / 100.0}..{EQ_BANDWIDTH_RAW_MAX / 100.0} oct); '
-            'bandwidth scaling is INFERRED strong-but-not-exact')
-    return raw
+    return _peq_bandwidth_oct_to_raw(bandwidth_oct)
 
 
 def _time_raw(raw):
@@ -655,24 +777,84 @@ def _decode_eq_band(record, index):
     freq_raw = _u16(record, 0)
     gain_raw = _u16(record, 2)
     bw_raw = _u16(record, 4)
+    gain_db = round(_peq_gain_raw_to_db(gain_raw), 2)
+    octaves = round(_peq_bandwidth_raw_to_oct(bw_raw), 2)
     return {
         'band': index,
         'record_hex': record.hex(),
-        'freq': {'raw': freq_raw, 'hz_candidate': freq_raw, **_ev('eq.freq')},
+        'freq': {
+            'raw': freq_raw,
+            'hz_candidate': freq_raw,
+            'hz': freq_raw,
+            'encoding_candidate': 'raw u16 LE interpreted as Hz (INFERRED)',
+            'functional_classification': EQ_FUNCTIONAL_CLASSIFICATION,
+            'encoding_classification': EQ_ENCODING_CLASSIFICATION,
+            'verified_scope': {
+                'channel': EQ_VERIFIED_CHANNEL, 'block': EQ_VERIFIED_BLOCK,
+                'record': EQ_VERIFIED_RECORD,
+                'tested_raw_values_hz': list(EQ_FREQ_VERIFIED_VALUES_HZ),
+                'test': 'TEST-013', 'note': EQ_VERIFIED_HARDWARE_SCOPE,
+            },
+            'transport_range': {
+                'min': EQ_FREQ_TRANSPORT_MIN, 'max': EQ_FREQ_TRANSPORT_MAX,
+                'note': 'u16 wire field only; NOT a hardware operating range',
+            },
+            'static_candidate_range_hz': {
+                'min': EQ_FREQ_MIN, 'max': EQ_FREQ_MAX,
+                'note': 'documented/static ISO candidate; not all runtime-verified',
+            },
+            'all_bands_verified': False,
+            'persistence_verified': False,
+            'encoding_evidence': {'evidence': FIELD_EVIDENCE['eq.freq.encoding'][0],
+                                  'basis': FIELD_EVIDENCE['eq.freq.encoding'][1]},
+            **_ev('eq.freq'),
+        },
         'gain': {
             'raw': gain_raw,
-            'gain_db_candidate': round(gain_raw * 0.1 - 60.0, 2),
+            'gain_db_candidate': gain_db,
             'gain_db_formula_candidate': 'raw * 0.1 - 60.0',
+            'functional_classification': EQ_FUNCTIONAL_CLASSIFICATION,
+            'encoding_classification': EQ_ENCODING_CLASSIFICATION,
+            'verified_scope': {
+                'channel': EQ_VERIFIED_CHANNEL, 'block': EQ_VERIFIED_BLOCK,
+                'record': EQ_VERIFIED_RECORD,
+                'tested_raw_values': list(EQ_GAIN_VERIFIED_RAW_VALUES),
+                'test': 'TEST-010/012/013', 'note': EQ_VERIFIED_SCOPE_NOTE,
+            },
+            'software_range_raw': {'min': EQ_GAIN_RAW_MIN, 'max': EQ_GAIN_RAW_MAX,
+                                   'note': 'software sanity only; not a verified hardware window'},
+            'all_bands_verified': False,
+            'persistence_verified': False,
+            'encoding_evidence': {'evidence': FIELD_EVIDENCE['eq.gain.encoding'][0],
+                                  'basis': FIELD_EVIDENCE['eq.gain.encoding'][1]},
             **_ev('eq.gain'),
         },
         'bandwidth': {
             'raw': bw_raw,
-            'octaves_candidate': round(bw_raw / 100.0, 2),
-            'octaves_formula_candidate': 'round(bandwidth_octave * 100)',
+            'octaves_candidate': octaves,
+            'octaves_formula_candidate': 'raw * 0.01 + 0.05',
+            'encoding_status': EQ_BANDWIDTH_ENCODING_STATUS,
+            'functional_classification': EQ_FUNCTIONAL_CLASSIFICATION,
+            'encoding_classification': EQ_ENCODING_CLASSIFICATION,
+            'verified_scope': {
+                'channel': EQ_VERIFIED_CHANNEL, 'block': EQ_VERIFIED_BLOCK,
+                'record': EQ_VERIFIED_RECORD,
+                'tested_raw_values': list(EQ_BANDWIDTH_VERIFIED_RAW_VALUES),
+                'test': 'TEST-012', 'note': EQ_VERIFIED_SCOPE_NOTE,
+            },
+            'direct_q_raw_over_100_contradicted': True,
+            'all_bands_verified': False,
+            'persistence_verified': False,
+            'encoding_evidence': {'evidence': FIELD_EVIDENCE['eq.bandwidth.encoding'][0],
+                                  'basis': FIELD_EVIDENCE['eq.bandwidth.encoding'][1]},
             **_ev('eq.bandwidth'),
         },
         'reserved_hex': record[6:8].hex(),
         'reserved': _ev('eq.unknown_pad'),
+        'r31_6_classification': EQ_R31_6_CLASSIFICATION,
+        'r31_6_is_eq_bypass': False,
+        'all_bands_verified': False,
+        'persistence_verified': False,
     }
 
 
@@ -853,6 +1035,13 @@ class Channel:
         block = self._read_block()
         record = block[index * RECORD_SIZE:(index + 1) * RECORD_SIZE]
         return _decode_eq_band(record, index)
+
+    def get_eq_typed(self, band):
+        """Typed PEQ read: return :class:`PEQBand` preserving pad bytes +6..+7."""
+        index = _eq_band_index(band)
+        block = self._read_block()
+        record = block[index * RECORD_SIZE:(index + 1) * RECORD_SIZE]
+        return decode_band(record, index)
 
     # -- write machinery (RMW + dry-run + safety gates) -------------------
     def _plan_and_write(self, record_index, new_record, *, dry_run, confirm, note,
@@ -1084,36 +1273,88 @@ class Channel:
         result['lanes'] = list(new_record)
         return result
 
-    def set_eq(self, band, *, freq_hz=None, gain_db=None, bandwidth_oct=None,
-               dry_run=True, confirm=False):
-        """Patch one PEQ band (EQ record 0..30); +6..7 unknown bytes preserved by RMW."""
-        index = _eq_band_index(band)
-        if freq_hz is None and gain_db is None and bandwidth_oct is None:
-            raise ValidationError('set_eq needs freq_hz, gain_db and/or bandwidth_oct')
-        patches = []
-        if freq_hz is not None:
-            patches.append(('freq', _require_int_hz(freq_hz, 'freq_hz', EQ_FREQ_MIN, EQ_FREQ_MAX)))
-        if gain_db is not None:
-            patches.append(('gain', eq_gain_db_to_raw(gain_db)))
-        if bandwidth_oct is not None:
-            patches.append(('q', bandwidth_oct_to_raw(bandwidth_oct)))
+    def _apply_eq_patches(self, index, patches, *, dry_run, confirm, source):
+        if not patches:
+            raise ValidationError('PEQ patch requires at least one field')
         block = self._read_block()
         start = index * RECORD_SIZE
         old_record = block[start:start + RECORD_SIZE]
         new_record = old_record
         for field, raw in patches:
             new_record = patch_record(new_record, field, raw)
-        note = (f'PEQ band {index} patch {[f for f, _ in patches]}; '
-                'unknown bytes +6..7 preserved byte-for-byte; bandwidth scaling INFERRED')
+        note = (f'PEQ band {index} patch {[f for f, _ in patches]} ({source}); '
+                'unknown bytes +6..7 and all unrelated records preserved byte-for-byte; '
+                'functional effect VERIFIED_RUNTIME only on H3 r17 tested values; '
+                'numerical encoding INFERRED; r31[6] NOT an EQ bypass')
         field_evidence = {'freq': 'eq.freq', 'gain': 'eq.gain', 'q': 'eq.bandwidth'}
         basis = ' | '.join(
             f'{field}: {FIELD_EVIDENCE[field_evidence[field]][1]}'
             for field, _ in patches)
         result = self._plan_and_write(
             index, new_record, dry_run=dry_run, confirm=confirm, old_block=block,
-            note=note, evidence=INFERRED, basis=basis)
-        result['band'] = index
-        result['patched_fields'] = [field for field, _ in patches]
+            note=note, evidence=VERIFIED_RUNTIME, basis=basis)
+        result.update({
+            'band': index,
+            'patched_fields': [field for field, _ in patches],
+            'functional_classification': VERIFIED_RUNTIME,
+            'encoding_classification': INFERRED,
+            'encoding_status': (EQ_BANDWIDTH_ENCODING_STATUS if 'q' in
+                                [field for field, _ in patches] else None),
+            'verified_scope': {
+                'channel': EQ_VERIFIED_CHANNEL, 'block': EQ_VERIFIED_BLOCK,
+                'record': EQ_VERIFIED_RECORD,
+                'tested_values': {
+                    'freq_hz': list(EQ_FREQ_VERIFIED_VALUES_HZ),
+                    'gain_raw': list(EQ_GAIN_VERIFIED_RAW_VALUES),
+                    'bandwidth_raw': list(EQ_BANDWIDTH_VERIFIED_RAW_VALUES),
+                },
+                'note': EQ_VERIFIED_SCOPE_NOTE,
+            },
+            'r31_6_classification': EQ_R31_6_CLASSIFICATION,
+            'r31_6_is_eq_bypass': False,
+            'all_bands_verified': False,
+            'persistence_verified': False,
+        })
+        return result
+
+    def set_eq(self, band, *, freq_hz=None, gain_db=None, bandwidth_oct=None,
+               dry_run=True, confirm=False):
+        """Patch one PEQ band (EQ record 0..30); +6..7 unknown bytes preserved by RMW.
+
+        Field functionality is VERIFIED_RUNTIME on H3 r17 only for the tested
+        values; numerical encodings are INFERRED.  r31[6] is not touched and is
+        never treated as an EQ bypass/enable.  Dry-run by default.
+        """
+        index = _eq_band_index(band)
+        if freq_hz is None and gain_db is None and bandwidth_oct is None:
+            raise ValidationError('set_eq needs freq_hz, gain_db and/or bandwidth_oct')
+        patches = []
+        if freq_hz is not None:
+            patches.append(('freq', eq_freq_hz_to_raw(
+                _require_int_hz(freq_hz, 'freq_hz', EQ_FREQ_MIN, EQ_FREQ_MAX))))
+        if gain_db is not None:
+            patches.append(('gain', eq_gain_db_to_raw(gain_db)))
+        if bandwidth_oct is not None:
+            patches.append(('q', bandwidth_oct_to_raw(bandwidth_oct)))
+        return self._apply_eq_patches(index, patches, dry_run=dry_run, confirm=confirm,
+                                      source='set_eq')
+
+    def set_eq_typed(self, band, update, *, dry_run=True, confirm=False):
+        """Typed PEQ write via :class:`PEQSettings` or :class:`PEQBandUpdate`.
+
+        Routes through :meth:`_plan_and_write` (SafetyLayer RMW, dry-run default,
+        explicit ``dry_run=False, confirm=True`` plus Experimental Mode gates).
+        Only the requested field bytes change; unknown +6..7 and unrelated
+        records are preserved byte-for-byte.
+        """
+        if not isinstance(update, (PEQSettings, PEQBandUpdate)):
+            raise ValidationError('set_eq_typed expects PEQSettings or PEQBandUpdate')
+        index = _eq_band_index(band)
+        patches = update.to_patches()
+        result = self._apply_eq_patches(index, patches, dry_run=dry_run,
+                                        confirm=confirm, source='set_eq_typed')
+        result['typed_update'] = type(update).__name__
+        result['typed_update_fields'] = update.to_dict()
         return result
 
     def __repr__(self):
@@ -1344,7 +1585,21 @@ __all__ = [
     'VERIFIED_STATIC', 'VERIFIED_RUNTIME', 'INFERRED', 'UNKNOWN',
     'ZAC009', 'Channel', 'SourceAccess', 'evidence_of',
     'normalize_channel', 'normalize_lanes',
-    'gain_db_to_raw', 'raw_to_gain_db', 'eq_gain_db_to_raw', 'bandwidth_oct_to_raw',
+    'gain_db_to_raw', 'raw_to_gain_db',
+    'eq_gain_db_to_raw', 'eq_gain_raw_to_db', 'eq_freq_raw_to_hz', 'eq_freq_hz_to_raw',
+    'eq_bandwidth_raw_to_oct', 'bandwidth_oct_to_raw',
+    'EQ_FREQ_MIN', 'EQ_FREQ_MAX', 'EQ_FREQ_TRANSPORT_MIN', 'EQ_FREQ_TRANSPORT_MAX',
+    'EQ_FREQ_VERIFIED_VALUES_HZ', 'EQ_FREQ_VERIFIED_HARDWARE_OPERATING_VALUES_HZ',
+    'EQ_FREQ_VERIFIED_HARDWARE_SCOPE', 'EQ_GAIN_RAW_MIN', 'EQ_GAIN_RAW_MAX',
+    'EQ_GAIN_VERIFIED_RAW_VALUES', 'EQ_BANDWIDTH_RAW_MIN', 'EQ_BANDWIDTH_RAW_MAX',
+    'EQ_BANDWIDTH_VERIFIED_RAW_VALUES', 'EQ_FUNCTIONAL_CLASSIFICATION',
+    'EQ_ENCODING_CLASSIFICATION', 'EQ_VERIFIED_CHANNEL', 'EQ_VERIFIED_BLOCK',
+    'EQ_VERIFIED_RECORD', 'EQ_VERIFIED_SCOPE_NOTE', 'EQ_BANDWIDTH_ENCODING_STATUS',
+    'EQ_R31_6_CLASSIFICATION', 'EQ_R31_6_NOTE', 'PEQBand', 'PEQSettings', 'PEQBandUpdate',
+    'PEQ_FREQ_EVIDENCE', 'PEQ_GAIN_EVIDENCE', 'PEQ_BANDWIDTH_EVIDENCE', 'PEQ_EVIDENCE',
+    'DEFAULT_SAMPLE_RATE_HZ', 'PEQ_RESPONSE_MODEL', 'PEQ_RESPONSE_CLASSIFICATION',
+    'PEQ_RESPONSE_ASSUMPTIONS', 'bandwidth_oct_to_q', 'peq_band_response_db',
+    'peq_response_db', 'peq_response_delta_db',
     'TIME_ALIGNMENT_SAMPLE_RATE_HZ', 'TIME_ALIGNMENT_SECONDS_PER_UNIT',
     'TIME_ALIGNMENT_UNIT_US', 'TIME_ALIGNMENT_RAW_MIN', 'TIME_ALIGNMENT_RAW_MAX',
     'TIME_ALIGNMENT_VERIFIED_RAW_VALUES', 'TIME_ALIGNMENT_VERIFIED_CHANNEL',

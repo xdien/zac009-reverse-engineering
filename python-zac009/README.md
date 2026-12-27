@@ -8,8 +8,8 @@ MockDsp, preset) packages behind one spec-facing entry point, `zac009.core.ZAC00
 and extends the `python3 -m zac009` CLI. Nothing is rewritten; legacy modules and
 their tests keep their behavior.
 
-- **Offline tests:** `cd python-zac009 && python3 -m unittest discover tests`
-  → 285 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
+- **Offline tests:** `cd python-zac009 && python3 -m unittest discover -s tests`
+  → 303 tests OK (2 skipped), no hardware opened. See `docs/test-report.md`.
 - **Protocol reference:** `docs/protocol-reference.md` (updated frame, command,
   record, global and codec reference).
 - **Experimental evidence summary (TEST-001..TEST-008A + Master Volume):**
@@ -56,7 +56,12 @@ with ZAC009.mock() as dsp:            # in-memory MockDsp; never opens USB/HID
     print(ch.get_time_alignment())    # functional VERIFIED_RUNTIME; encoding INFERRED
     ch.set_crossover(hpf_hz=60, lpf_hz=16000)
     ch.set_routing([0, 2])
-    ch.set_eq(19, gain_db=-3.0)
+    ch.set_eq(19, gain_db=-3.0)       # dry-run; 775/1250 Hz tested on H3 r17 only
+    print(ch.get_eq_typed(19))        # typed PEQBand; preserves pad bytes +6..+7
+    from zac009_sdk import PEQBandUpdate, peq_response_delta_db
+    ch.set_eq_typed(19, PEQBandUpdate(gain_db=-6.0))  # dry-run by default
+    print(peq_response_delta_db([500, 775, 1250, 2000], center_a_hz=775,
+                                center_b_hz=1250, gain_db=-6.0, bandwidth_raw=112))
 
     print(dsp.master_volume())        # G1[0..1]; TEST-009 window raw 48..66 (H8 only)
     print(dsp.source.read_raw())      # read-only G0 bytes; no switching API
@@ -114,8 +119,21 @@ only `ZAC009.mock()`.
   filter-code bytes preserved by RMW; no dB/oct slope claim.
 - Routing `r33`: lanes `0..7`, values `0x00`/`0x64` only, TEST-004/TEST-005, H8
   only; lane semantics `INFERRED` from listening.
-- PEQ `r00..r30`: freq/gain/bandwidth offsets confirmed by TEST-007; gain and
-  bandwidth scaling `INFERRED`; unknown `+6..7` preserved by RMW.
+- PEQ `r00..r30`: field functionality (`eq.freq`/`eq.gain`/`eq.bandwidth`) is
+  `VERIFIED_RUNTIME` only on **H3 Bank04 block2 record r17** for tested values:
+  frequency raw `775`/`1250` Hz (TEST-013), gain raw `593`/`540`
+  (TEST-010/012/013), bandwidth raw `112`/`224` (TEST-012). Numerical encodings
+  are `INFERRED`: frequency raw u16 LE as Hz; gain `db = raw*0.1 − 60.0`
+  (raw 600 ≈ 0 dB); bandwidth octave candidate `oct = raw*0.01 + 0.05`
+  (raw 112 → 1.17 Oct, raw 224 → 2.29 Oct; direct `Q=raw/100` contradicted).
+  All 310 bands/channels are **not** independently verified; u16 transport
+  range `0..65535` is not a hardware operating range; documented/static ISO
+  candidate `20..20000` Hz is not all runtime-verified. `get_eq_typed` /
+  `set_eq_typed` use `PEQBand`/`PEQSettings`/`PEQBandUpdate`, dry-run default,
+  and RMW preserves unknown `+6..7` and unrelated records. `r31[6]` is **not**
+  an EQ bypass/enable (`UNKNOWN` semantics, TEST-011). Offline nominal response
+  calculator: `zac009_sdk.peq_response` (RBJ peaking, octave→Q, assumed
+  `fs=48000` Hz; model assumptions, not calibrated fact).
 - Time Alignment `r31+4..5`: functional per-output delay on **H3** is `VERIFIED_RUNTIME`
   for tested raw `0/5/10/20` (including raw 20 burst and raw 0 restore); numeric encoding
   `delay_seconds = raw / 48000` (20.833 µs/unit) is `INFERRED`. Internal DSP sample rate,

@@ -7,11 +7,14 @@ outputs disconnected. Firmware `MLPH-EV1.03`. Target Bank04 block2 r17
 
 ## Current state
 
-**S4_BASELINE_RESTORED** — W1–W4 executed and verified; bench returned to
-exact baseline (r17 `07 03 51 02 70 00 00 00`, block SHA
-`b5bd743a…a9165f`). Operator measurements M0–M4 at 500, 775, 1250, 2000 Hz
-remain pending before closing TEST-013. No further writes planned.
-`persisted_verified=false`.
+**CLOSED — S4 BASELINE RESTORED** — W1–W4 executed and verified; bench
+returned to exact baseline (r17 `07 03 51 02 70 00 00 00`, block SHA
+`b5bd743a…a9165f`). Operator measurements archived; B−A1 normalized response
+`+1.8277@500, +3.1482@775, −3.1482@1250, −1.4876@2000 dB`; nominal RMS
+residual 0.2882 dB; frequency-shift functionality `VERIFIED_RUNTIME` on
+H3 r17 for tested `775↔1250` Hz only. See `test-013-runtime-evidence.md` and
+`test-013-measurements.csv`. `persisted_verified=false`; no further writes.
+All 310 bands/channels are not independently verified.
 
 ## W1 — S0 → A1 reference (executed 2026-12-26T23:39Z)
 
@@ -106,13 +109,18 @@ remain pending before closing TEST-013. No further writes planned.
 - All W1–W4 ACKs/readback SHAs/diffs/H1 integrity verified; final baseline
   restoration exact. No further writes planned.
 
-## Pending measurements before closure
+## Closure summary
 
-- Operator measurements M0/S0, M1/A1, M2/B, M3/A2, M4/S4 at 500, 775, 1250,
-  2000 Hz remain needed to determine whether frequency raw 775↔1250 moves the
-  center as predicted. Do not claim frequency validation before archive.
-- No M0/S0 Vpp sweep was supplied before W1; baseline state was verified by
-  full-block hash only, not by a response measurement. Preserve this limitation
-  and do not relabel later S0 observations; the prior TEST-012 S0 anomaly
-  remains unresolved.
-- No automatic retries, batch writes, power cycling, or unrelated mutations.
+- Operator measurements archived in `test-013-measurements.csv` and
+  `test-013-model-residuals.csv`; raw values preserved verbatim.
+- B−A1 normalized: **+1.8277 dB@500, +3.1482@775, −3.1482@1250,
+  −1.4876@2000**. Nominal prediction residual RMS **0.2882 dB**; A2−A1 max
+  **0.1066 dB**; S4−S0 max **0.1028 dB**.
+- Frequency-shift functionality on H3 r17 for tested `775↔1250 Hz` is
+  **`VERIFIED_RUNTIME`**; numerical raw-Hz encoding remains `INFERRED`, wire
+  transport range is u16 only, documented static range `20..20000 Hz`, verified
+  hardware operating values only `{775,1250}` on H3 r17. Do not claim all
+  310 bands/channels verified.
+- Consolidated gain/bandwidth/frequency evidence:
+  `test-013-runtime-evidence.md`. r31[6] remains `UNKNOWN`; not implemented as
+  EQ bypass. `persisted_verified=false`; no further hardware writes authorized.

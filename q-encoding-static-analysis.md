@@ -65,12 +65,11 @@ This is not proof of a contradiction because:
 - `HYPOTHESIS`: TEST-010 effective Q ≈ 1.55 is a curve-fit estimate of a
   standard peaking response; sweep resolution and fixed-gain assumption limit
   it. It is not a Q calibration.
-- `UNKNOWN`: ZAC-009's exact Q/bandwidth raw encoding scale, exact filter
-  topology/coefficients in the output DSP, absolute Q calibration, and valid
-  DSP raw range outside tested values. TEST-012 runtime evidence strongly
+- `UNKNOWN`: ZAC-009's exact bandwidth/Q formula, absolute Q calibration, and
+  valid DSP raw range outside tested values. TEST-012/013 runtime evidence
   supports an octave-bandwidth behavior and contradicts direct `Q=raw/100`
-  under the tested conditions, but does not prove the exact DCP680 formula is
-  used by ZAC.
+  under tested conditions, but does not prove the exact DCP680 formula is used
+  across the full range.
 - `VERIFIED_STATIC` retraction: the earlier data-based guess
   `raw = round(oct*100)` is not what DCP680's serializer does; DCP680's verified
   static formula includes the `+0.05` offset (raw 112 → 1.17 oct). The ZAC
@@ -112,3 +111,17 @@ for octave-style encoding; direct `Q=raw/100` contradicted under tested
 conditions. Exact scale/offset, absolute Q and full valid range remain
 `UNKNOWN`. The S0 operator row anomaly is preserved separately in
 `test-012-runtime-evidence.md` and is not used to dismiss A1/B/A2 validation.
+
+## TEST-013 runtime result (closed 2026-12-26)
+
+At fixed r17 gain raw 540/bandwidth raw 112, frequency raw `775→1250→775`
+moved the selective attenuation center from 775 to 1250 Hz. B−A1 normalized
+`+1.8277 dB@500`, `+3.1482@775`, `−3.1482@1250`, `−1.4876@2000`; nominal
+standard-peaking prediction RMS residual `0.2882 dB`; A2−A1 max `0.1066 dB`;
+S4−S0 max `0.1028 dB`. Frequency-shift functionality is `VERIFIED_RUNTIME` on
+H3 r17 only for tested values `{775,1250}` Hz; raw u16 LE Hz numeric encoding
+is `INFERRED`; u16 transport range `0..65535` is not a hardware operating
+range; documented/static candidate `20..20000 Hz` is not all runtime-verified.
+All W1–W4 ACKs/readback SHAs/diffs/H1 integrity verified and baseline restored
+byte-exact (`b5bd743a…a9165f`). All 310 bands/channels are not independently
+verified; `persisted_verified=false`. See `test-013-runtime-evidence.md`.

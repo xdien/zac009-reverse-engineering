@@ -227,10 +227,14 @@ def build_parser():
     eq = ch_sub.add_parser('eq', parents=[conn], allow_abbrev=False,
                            help='patch one PEQ band (EQ record 0..30); unknown +6..7 preserved')
     eq.add_argument('band', type=int, metavar='BAND', help='EQ band / record index 0..30')
-    eq.add_argument('--freq', type=int, metavar='HZ', help='frequency 1..20000 Hz (raw Hz candidate)')
-    eq.add_argument('--db', type=float, metavar='DB', help='gain in dB (raw = round(600 + db*10))')
+    eq.add_argument('--freq', type=int, metavar='HZ',
+                    help='frequency 20..20000 Hz static candidate (raw Hz INFERRED; '
+                         'runtime-verified only 775/1250 Hz on H3 r17)')
+    eq.add_argument('--db', type=float, metavar='DB',
+                    help='gain in dB (INFERRED raw = round((db + 60) * 10); H3 r17 tested raw 540/593)')
     eq.add_argument('--bandwidth', type=float, metavar='OCT',
-                    help='bandwidth in octaves (raw = round(oct*100), INFERRED scaling)')
+                    help='bandwidth in octaves (INFERRED raw = round((oct - 0.05) * 100); '
+                         'H3 r17 tested raw 112/224)')
     _add_write_options(eq)
 
     # ---- rollback (dry-run default, confirmation gate) ------------------

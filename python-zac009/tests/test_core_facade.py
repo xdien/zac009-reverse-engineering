@@ -328,12 +328,16 @@ class ReadSurfaceTests(unittest.TestCase):
         self.assertEqual(eq['band'], 19)
         self.assertEqual(eq['record_hex'], '4006580270005aa5')
         self.assertEqual((eq['freq']['raw'], eq['freq']['hz_candidate']), (1600, 1600))
-        self.assertEqual(eq['freq']['evidence'], INFERRED)
+        self.assertEqual(eq['freq']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(eq['freq']['functional_classification'], 'VERIFIED_RUNTIME')
+        self.assertEqual(eq['freq']['encoding_classification'], 'INFERRED')
         self.assertEqual((eq['gain']['raw'], eq['gain']['gain_db_candidate']), (600, 0.0))
-        self.assertEqual(eq['gain']['evidence'], INFERRED)
+        self.assertEqual(eq['gain']['evidence'], VERIFIED_RUNTIME)
         self.assertEqual((eq['bandwidth']['raw'], eq['bandwidth']['octaves_candidate']),
-                         (112, 1.12))
-        self.assertEqual(eq['bandwidth']['evidence'], INFERRED)
+                         (112, 1.17))
+        self.assertEqual(eq['bandwidth']['evidence'], VERIFIED_RUNTIME)
+        self.assertEqual(eq['bandwidth']['encoding_classification'], 'INFERRED')
+        self.assertIs(eq['r31_6_is_eq_bypass'], False)
         self.assertEqual(eq['reserved_hex'], '5aa5')
         self.assertEqual(eq['reserved']['evidence'], UNKNOWN)
 
@@ -751,8 +755,10 @@ class WriteGateTests(unittest.TestCase):
                 self.ch.set_eq(19, **kwargs)
         self.assertEqual(eq_gain_db_to_raw(0.0), 600)
         self.assertEqual(eq_gain_db_to_raw(-3.0), 570)
-        self.assertEqual(bandwidth_oct_to_raw(1.12), 112)
-        self.assertEqual(bandwidth_oct_to_raw(0.33), 33)
+        self.assertEqual(bandwidth_oct_to_raw(1.17), 112)
+        self.assertEqual(bandwidth_oct_to_raw(2.29), 224)
+        self.assertEqual(bandwidth_oct_to_raw(1.12), 107)
+        self.assertEqual(bandwidth_oct_to_raw(0.33), 28)
         self.assertEqual(self.spy.write_calls, [])
 
 
@@ -903,8 +909,8 @@ class RmwWriteTests(unittest.TestCase):
         self.assertEqual(res['readback_record_hex'][-4:], '5aa5')
         res = self.ch.set_eq(19, freq_hz=2500, bandwidth_oct=1.12, dry_run=False,
                              confirm=True)
-        self.assertEqual(res['readback_record_hex'], 'c4093a0270005aa5')
-        self.assertEqual(self.block7()[19 * 8:19 * 8 + 8].hex(), 'c4093a0270005aa5')
+        self.assertEqual(res['readback_record_hex'], 'c4093a026b005aa5')
+        self.assertEqual(self.block7()[19 * 8:19 * 8 + 8].hex(), 'c4093a026b005aa5')
 
     def test_full_sequence_then_reads_reflect_state(self):
         self.ch.set_gain(-6.0, dry_run=False, confirm=True)
@@ -918,7 +924,7 @@ class RmwWriteTests(unittest.TestCase):
         self.assertEqual(blk[248:256], bytes([0x01, 0x01, 0x1C, 0x02, 0x34, 0x12, 0x01, 0x06]))
         self.assertEqual(blk[256:264], bytes.fromhex('e8030205803e0107'))
         self.assertEqual(blk[264:272], bytes.fromhex('6400640000000000'))
-        self.assertEqual(blk[19 * 8:19 * 8 + 8].hex(), 'c4093a0270005aa5')
+        self.assertEqual(blk[19 * 8:19 * 8 + 8].hex(), 'c4093a026b005aa5')
         self.assert_unknown_bytes_intact(blk)
 
         g = self.ch.get_gain()

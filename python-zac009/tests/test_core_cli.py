@@ -185,7 +185,7 @@ class CliDryRunAndValidationTests(CliTestBase):
             (['channel', '8', 'crossover', '--hpf', '100'], 32, '64000001803e0001'),
             (['channel', '8', 'routing', '--lanes', '0,2'], 33, '6400640000000000'),
             (['channel', '8', 'eq', '19', '--freq', '2500', '--db', '-3',
-              '--bandwidth', '2.24'], 19, 'c4093a02e0000000'),
+              '--bandwidth', '2.24'], 19, 'c4093a02db000000'),
         ]
         for index, (cmd, record, new_hex) in enumerate(cases):
             log = self.new_log(f'dry-{index}.jsonl')

@@ -129,19 +129,29 @@ def _tuple(value):
 _FIELD_DEFS = {
     # Bank04 r00..r30: 31 EQ bands, 8 bytes each.
     'eq.freq': dict(offset=0, size=2, type='u16', unit='Hz',
-                    default=1000, range=(1, 20000),
+                    default=1000, range=(20, 20000),
                     confidence=UNVERIFIED_PEER,
-                    hypothesis='raw u16 is frequency in Hz (ISO values observed); '
-                               'ZAC semantics unverified-peer (DCP680 hypothesis)'),
+                    hypothesis='raw u16 LE interpreted as frequency in Hz (INFERRED numeric '
+                               'encoding); functional frequency-shift VERIFIED_RUNTIME only on '
+                               'H3 Bank04 block2 r17 at tested raw values 775/1250 Hz (TEST-013); '
+                               'u16 transport range 0..65535 is NOT a hardware operating range; '
+                               'documented/static ISO candidate 20..20000 Hz is not all '
+                               'runtime-verified; all 310 bands/channels not independently verified'),
     'eq.gain': dict(offset=2, size=2, type='u16', unit='0.1 dB raw',
                     default=600, range=(0, 1200),
                     confidence=UNVERIFIED_PEER,
-                    hypothesis='display = raw*0.1 - 60.0 dB from DCP680 formatter; '
-                               'not live-verified for ZAC-009'),
-    'eq.q': dict(offset=4, size=2, type='u16', unit=None,
-                 default=52, range=(0, 65535),
+                    hypothesis='gain_db = raw*0.1 - 60.0 dB (INFERRED; raw 600 ~= 0 dB); '
+                               'functional gain effect VERIFIED_RUNTIME only on H3 r17 at tested '
+                               'raw values 593/540 (TEST-010/012/013); software sanity range '
+                               'raw 0..1200 is not a full calibration'),
+    'eq.q': dict(offset=4, size=2, type='u16', unit='Oct candidate',
+                 default=52, range=(0, 1000),
                  confidence=UNVERIFIED_DATA,
-                 hypothesis='raw Q-like value; physical scale unverified for ZAC'),
+                 hypothesis='octave-bandwidth candidate oct = raw*0.01 + 0.05 '
+                            '(raw 112 -> 1.17 Oct, raw 224 -> 2.29 Oct; INFERRED/HYPOTHESIS '
+                            'strongly supported TEST-012; direct Q=raw/100 contradicted); '
+                            'functional bandwidth effect VERIFIED_RUNTIME only on H3 r17 at '
+                            'tested raw values 112/224; exact formula/full range not calibrated'),
     # r31 at 0xF8 — layout/semantics from DCP680 static (Task 5); ZAC unverified-peer
     'r31.enable': dict(offset=0, size=1, type='u8', unit=None, default=1,
                        range=(0, 1), confidence=UNVERIFIED_PEER,
@@ -166,7 +176,9 @@ _FIELD_DEFS = {
     'r31.eq_on': dict(offset=6, size=1, type='u8', unit='enum 0=OFF/1=On candidate', default=0,
                       range=(0, 1), confidence=UNVERIFIED_PEER,
                       hypothesis='DCP680 EQ on/off byte6 (getter 0x4afbb0, setter 0x4afaf0; propagates '
-                                 '31 EQ band objects). NOT polarity. ZAC unverified-peer'),
+                                 '31 EQ band objects). NOT polarity. ZAC semantics UNKNOWN: TEST-011 '
+                                 'showed no observable amplitude effect at tested points; NOT an EQ '
+                                 'bypass/enable and never exposed as one by Core SDK; preserved by RMW'),
     'r31.eq_preset': dict(offset=7, size=1, type='u8', unit='preset index candidate', default=6,
                           confidence=UNVERIFIED_PEER,
                           hypothesis='DCP680 EQ preset index byte7 (getter 0x4b17e0, setters 0x4afcc0/'
@@ -284,6 +296,8 @@ _FIELD_ALIASES = {
     'r31.pad1': 'r31.polarity',
     'r31.flag6': 'r31.eq_on',
     'r31.ver7': 'r31.eq_preset',
+    # The u16 field at r00..r30+4 is octave bandwidth, not direct Q.
+    'eq.bandwidth': 'eq.q',
 }
 
 
