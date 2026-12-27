@@ -12,6 +12,9 @@ if ! command -v "$CARGO_BIN" >/dev/null 2>&1 && [ -x "$HOME/.cargo/bin/cargo" ];
   CARGO_BIN="$HOME/.cargo/bin/cargo"
 fi
 
+echo "== Fixture manifest integrity/schema =="
+"$PYTHON_BIN" scripts/check_fixtures.py
+
 echo "== Python reference tests (stdlib) =="
 PYTHONPATH=python-zac009 "$PYTHON_BIN" -m unittest discover -s python-zac009/tests -q
 
