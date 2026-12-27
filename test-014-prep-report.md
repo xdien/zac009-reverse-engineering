@@ -1,7 +1,8 @@
 # TEST-014 — Limiter candidate threshold runtime experiment (prepared only)
 
-Status: **A2_ACTIVE** (W3 lowered r35 word0 raw 420→200 again; final baseline
-restore W4 still pending). No automatic execution/retry/rollback. Firmware
+Status: **S4_BASELINE_RESTORED** (W4 restored r35 word0 raw 420; block2
+byte-exact baseline; awaiting runtime measurements before interpreting the
+experiment). No automatic execution/retry/rollback. Firmware
 `MLPH-EV1.03`; bench: Optical Left only, CH1 H1 reference RCA, CH2 H3 target
 RCA, Time Alignment = 0, Polarity = Normal, speaker power outputs
 disconnected. Scope is **H3 Bank04 block2 record `0x23` (r35) word0 only**.
@@ -202,3 +203,21 @@ hardware writes were performed during this preparation.
   `runs/post-t014-w3-b00-20261227T010315Z` (copied local).
 - Bench is now A2 (raw 200); final W4 baseline restore requires separate
   phrase. No A1/A2/B measurements have been reported in chat yet.
+
+### W4 — A2→S4 verified (2026-12-27 ~01:06Z)
+
+- Exact phrase: `CONFIRM TEST-014 W4 block=2 record=0x23 r35_w0=420`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 23 00 00 08 00 A4 01 38 00 F4 01 00 01 E4 AA`.
+- Diff: `0x118 C8→A4`, `0x119 00→01`; only r35 word0 restored.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  record/selector `35` (`0x23`), echo `0000`, `ack_ok=true`.
+- Readback r35 `a4013800f4010001`; r31 `0100580200000006`; full-block SHA
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f` —
+  byte-exact S0 baseline; `readback_verified=true`; `writes_sent=1`;
+  `h1_unchanged=true`; `persisted_verified=false`.
+- Post-write backups: `runs/post-t014-w4-b02-20261227T010607Z`,
+  `runs/post-t014-w4-b00-20261227T010607Z` (copied local).
+- W1–W4 write protocol audit complete; however **no A1/A2/B/S4 response
+  measurements have been reported in chat yet**. Do not classify limiter
+  threshold behavior from writes alone; preserve missing-measurement gap and
+  wait for operator tables before interpretation/closure.
