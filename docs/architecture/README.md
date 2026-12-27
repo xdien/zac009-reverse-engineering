@@ -2,7 +2,12 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 0 (audit/foundations), leading into Phase 1.
+**Current phase:** Phase 1 — Rust protocol and typed DSP core SDK. Offline core
+implementation and P1-05 review remediation (B1/H1/H2/M1/M2/L2–L4) are applied
+on `feat/zac-studio-p1-fix`; independent re-review is pending before Phase 1 is
+closed. Hardware gates H1/H2 remain unauthorized and were not performed.
+
+- Phase 1 coverage matrix: [`phase-1-coverage.md`](phase-1-coverage.md).
 
 ## Architecture decisions
 
@@ -19,6 +24,17 @@
   (initial verdict: CHANGES REQUIRED; fixes applied).
 - [`phase-0-review-r2.md`](phase-0-review-r2.md) — independent Phase 0
   re-review (verdict: PASS; non-blocking test-count drift later corrected).
+- [`phase-1-review.md`](phase-1-review.md) — independent Phase 1 review
+  (verdict: CHANGES REQUIRED for B1/H1/H2/M1/M2; remediation applied on
+  `feat/zac-studio-p1-fix`, re-review pending).
+
+## Phase 1 artifacts
+
+- [`phase-1-coverage.md`](phase-1-coverage.md) — Phase 1 implementation,
+  evidence, deferred/unsupported/UNKNOWN coverage and hardware-gate status.
+- `crates/zac009-core` — typed field codecs, evidence metadata, channel/lane
+  normalization, session safety gates, write plans, binary snapshots and
+  stepwise restore helpers.
 
 ## Phase 0 artifacts
 

@@ -20,13 +20,40 @@ pub fn to_hex(bytes: &[u8]) -> String {
 }
 
 pub fn pattern_block(seed: u8) -> Vec<u8> {
-    (0..296)
+    let mut block: Vec<u8> = (0..296)
         .map(|index| {
             let value =
                 (u16::try_from(index).expect("index fits") * 37 + u16::from(seed)).wrapping_add(11);
             u8::try_from(value & 0xFF).expect("masked to byte")
         })
-        .collect()
+        .collect();
+    // Keep deterministic unknown/other bytes from the pattern, but give
+    // r00..r30 and r31 policy-valid baseline words so write-plan tests exercise
+    // the intended field rather than accidental out-of-policy raw bytes.
+    // Bytes 6..7 stay pattern-derived (unknown preserved bytes).
+    for band in 0..31_u32 {
+        let start = usize::try_from(band).expect("band fits") * 8;
+        let freq = 20 + (u32::from(seed) + band) * 97 % 19_980;
+        let gain = (u32::from(seed) + band * 13) % 1201;
+        let bandwidth = (u32::from(seed) * 3 + band * 7) % 1001;
+        block[start..start + 2]
+            .copy_from_slice(&u16::try_from(freq).expect("freq fits").to_le_bytes());
+        block[start + 2..start + 4]
+            .copy_from_slice(&u16::try_from(gain).expect("gain fits").to_le_bytes());
+        block[start + 4..start + 6].copy_from_slice(
+            &u16::try_from(bandwidth)
+                .expect("bandwidth fits")
+                .to_le_bytes(),
+        );
+    }
+    let r31 = 31 * 8;
+    block[r31] = seed % 2;
+    block[r31 + 1] = (seed / 2) % 2;
+    let gain = 480 + u32::from(seed) % 121;
+    block[r31 + 2..r31 + 4].copy_from_slice(&u16::try_from(gain).expect("gain fits").to_le_bytes());
+    let times = [0_u16, 5, 10, 20];
+    block[r31 + 4..r31 + 6].copy_from_slice(&times[usize::from(seed) % 4].to_le_bytes());
+    block
 }
 
 pub fn diffs(before: &[u8], after: &[u8]) -> Vec<usize> {
@@ -39,7 +66,7 @@ pub fn diffs(before: &[u8], after: &[u8]) -> Vec<usize> {
         .collect()
 }
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::time::Duration;
@@ -64,6 +91,10 @@ pub struct ScriptedLog {
 #[derive(Clone)]
 pub struct ScriptedHandle {
     log: Rc<RefCell<ScriptedLog>>,
+    state: Rc<Cell<ConnectionState>>,
+    use_alternate_identity: Rc<Cell<bool>>,
+    flip_state_after_receive: Rc<Cell<Option<ConnectionState>>>,
+    flip_identity_after_receive: Rc<Cell<bool>>,
 }
 
 impl Default for ScriptedHandle {
@@ -76,15 +107,51 @@ impl ScriptedHandle {
     pub fn new() -> Self {
         Self {
             log: Rc::new(RefCell::new(ScriptedLog::default())),
+            state: Rc::new(Cell::new(ConnectionState::Ready)),
+            use_alternate_identity: Rc::new(Cell::new(false)),
+            flip_state_after_receive: Rc::new(Cell::new(None)),
+            flip_identity_after_receive: Rc::new(Cell::new(false)),
         }
     }
 
     pub fn transport(&self) -> ScriptedTransport {
+        self.transport_with_profiles(test_identity(), test_identity())
+    }
+
+    pub fn transport_with_identity(&self, identity: DeviceIdentity) -> ScriptedTransport {
+        self.transport_with_profiles(identity.clone(), identity)
+    }
+
+    pub fn transport_with_profiles(
+        &self,
+        identity: DeviceIdentity,
+        alternate_identity: DeviceIdentity,
+    ) -> ScriptedTransport {
         ScriptedTransport {
-            identity: test_identity(),
-            state: ConnectionState::Ready,
+            identity,
+            alternate_identity,
+            use_alternate_identity: Rc::clone(&self.use_alternate_identity),
+            state: Rc::clone(&self.state),
+            flip_state_after_receive: Rc::clone(&self.flip_state_after_receive),
+            flip_identity_after_receive: Rc::clone(&self.flip_identity_after_receive),
             log: Rc::clone(&self.log),
         }
+    }
+
+    pub fn set_state(&self, state: ConnectionState) {
+        self.state.set(state);
+    }
+
+    pub fn set_alternate_identity_active(&self, active: bool) {
+        self.use_alternate_identity.set(active);
+    }
+
+    pub fn set_state_after_next_receive(&self, state: Option<ConnectionState>) {
+        self.flip_state_after_receive.set(state);
+    }
+
+    pub fn switch_identity_after_next_receive(&self, switch: bool) {
+        self.flip_identity_after_receive.set(switch);
     }
 
     pub fn push_receive(&self, bytes: impl Into<Vec<u8>>) {
@@ -124,17 +191,25 @@ impl ScriptedHandle {
 
 pub struct ScriptedTransport {
     identity: DeviceIdentity,
-    state: ConnectionState,
+    alternate_identity: DeviceIdentity,
+    use_alternate_identity: Rc<Cell<bool>>,
+    state: Rc<Cell<ConnectionState>>,
+    flip_state_after_receive: Rc<Cell<Option<ConnectionState>>>,
+    flip_identity_after_receive: Rc<Cell<bool>>,
     log: Rc<RefCell<ScriptedLog>>,
 }
 
 impl Transport for ScriptedTransport {
     fn identity(&self) -> &DeviceIdentity {
-        &self.identity
+        if self.use_alternate_identity.get() {
+            &self.alternate_identity
+        } else {
+            &self.identity
+        }
     }
 
     fn state(&self) -> ConnectionState {
-        self.state
+        self.state.get()
     }
 
     fn send(&mut self, message: &[u8], _timeout: Duration) -> Result<(), TransportError> {
@@ -147,11 +222,19 @@ impl Transport for ScriptedTransport {
     }
 
     fn receive(&mut self, _timeout: Duration) -> Result<Vec<u8>, TransportError> {
-        self.log
+        let result = self
+            .log
             .borrow_mut()
             .incoming
             .pop_front()
-            .unwrap_or(Err(TransportError::Timeout))
+            .unwrap_or(Err(TransportError::Timeout));
+        if let Some(state) = self.flip_state_after_receive.take() {
+            self.state.set(state);
+        }
+        if self.flip_identity_after_receive.take() {
+            self.use_alternate_identity.set(true);
+        }
+        result
     }
 }
 

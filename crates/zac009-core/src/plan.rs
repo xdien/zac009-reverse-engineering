@@ -15,7 +15,7 @@ use zac009_protocol::{
     Ack, BANK4_COUNT, BANK4_SIZE, BankGroup, ProtocolError, RECORD_INDEX_MAX, RECORD_SIZE,
     RequestError,
 };
-use zac009_transport::{DeviceIdentity, TransportError};
+use zac009_transport::{ConnectionState, DeviceIdentity, TransportError};
 
 use crate::evidence::EvidenceClass;
 use crate::safety::{MutationAssessment, MutationError, WriteRisk};
@@ -112,6 +112,16 @@ pub enum PlanError {
     SessionFaulted,
     /// The session was closed.
     SessionClosed,
+    /// The transport does not report [`ConnectionState::Ready`].
+    TransportNotReady {
+        /// Current transport connection/capability state.
+        state: ConnectionState,
+    },
+    /// Device vendor/product identity was not verified against the expected
+    /// policy (`0483:5750` by default); the session is forced read-only.
+    DeviceIdentityUnverified,
+    /// Transport-reported identity changed after the session was opened.
+    DeviceIdentityChanged,
     /// A prior write left state unknown; explicit readback recovery is required.
     WriteStateUnknown {
         /// Target block from the ambiguous write.
@@ -160,6 +170,18 @@ impl fmt::Display for PlanError {
                 f.write_str("session is faulted; no blind retry or new plan is allowed")
             }
             Self::SessionClosed => f.write_str("session is closed"),
+            Self::TransportNotReady { state } => {
+                write!(
+                    f,
+                    "write planning requires a Ready transport, got {state:?}"
+                )
+            }
+            Self::DeviceIdentityUnverified => {
+                f.write_str("device vendor/product identity is unverified or wrong; writes refused")
+            }
+            Self::DeviceIdentityChanged => {
+                f.write_str("transport device identity changed after session open; writes refused")
+            }
             Self::WriteStateUnknown { block, record } => write!(
                 f,
                 "previous write to block {block} record 0x{record:02X} has unknown state; \
@@ -636,6 +658,16 @@ pub enum ApplyError {
     SessionFaulted,
     /// Transport reports disconnected.
     TransportDisconnected,
+    /// Transport is not [`ConnectionState::Ready`] (for example `ReadOnly`).
+    TransportNotReady {
+        /// Current transport connection/capability state.
+        state: ConnectionState,
+    },
+    /// Device vendor/product identity was not verified against the expected
+    /// policy (`0483:5750` by default); the session is forced read-only.
+    DeviceIdentityUnverified,
+    /// Transport-reported identity changed after the session was opened.
+    DeviceIdentityChanged,
     /// A previous write left state unknown; explicit readback recovery needed.
     WriteStateUnknown {
         /// Block of the ambiguous write.
@@ -736,6 +768,15 @@ impl fmt::Display for ApplyError {
                 f.write_str("session is faulted; explicit readback recovery or reopen required")
             }
             Self::TransportDisconnected => f.write_str("transport is disconnected"),
+            Self::TransportNotReady { state } => {
+                write!(f, "write apply requires a Ready transport, got {state:?}")
+            }
+            Self::DeviceIdentityUnverified => {
+                f.write_str("device vendor/product identity is unverified or wrong; writes refused")
+            }
+            Self::DeviceIdentityChanged => {
+                f.write_str("transport device identity changed after session open; writes refused")
+            }
             Self::WriteStateUnknown { block, record } => write!(
                 f,
                 "write state for block {block} record 0x{record:02X} is unknown; explicit \

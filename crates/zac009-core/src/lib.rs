@@ -23,6 +23,7 @@
     clippy::too_many_lines
 )]
 
+pub mod channel;
 pub mod error;
 pub mod evidence;
 pub mod fields;
@@ -33,6 +34,7 @@ mod sha256;
 pub mod snapshot;
 mod util;
 
+pub use channel::{ChannelId, normalize_lanes};
 pub use error::CoreError;
 pub use plan::{
     ApplyConfirmation, ApplyError, ApplyFailureCause, ApplyOutcome, ApplyStage, ByteDiff,
@@ -43,8 +45,9 @@ pub use safety::{
     validate_record_mutation,
 };
 pub use session::{
-    BlockRead, GlobalData, RecordRead, Session, SessionConfig, SessionError, SessionId,
-    SessionIdentity, WritePolicy, WriteRecoveryState,
+    BlockRead, EXPECTED_USB_PRODUCT_ID, EXPECTED_USB_VENDOR_ID, GlobalData, RecordRead,
+    RestoreBlockStatus, Session, SessionConfig, SessionError, SessionId, SessionIdentity,
+    WritePolicy, WriteRecoveryState,
 };
 pub use snapshot::{
     BLOCK_SNAPSHOT_MAGIC, BlockSnapshot, DEVICE_SNAPSHOT_MAGIC, DeviceSnapshot,

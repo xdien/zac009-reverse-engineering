@@ -306,6 +306,63 @@ fn record_write_golden_test015_frames_and_ack() {
 }
 
 #[test]
+fn record_write_golden_test012_r17_frame() {
+    // Manifest protocol fixture `test012.r17_block2.w1_tx_frame`
+    // (TEST-012 W1 / TEST-010 NEG6, H3 block 2 r17 gain raw 593->540).
+    const FRAME: &str = "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA";
+    const PAYLOAD: &str = "07 03 1c 02 70 00 00 00";
+
+    let wire = hex(FRAME);
+    let payload = hex(PAYLOAD);
+    assert_eq!(wire.len(), 24);
+    assert_eq!(payload.len(), 8);
+    assert_eq!(wire.last(), Some(&0xAA));
+    let checksum = zac009_protocol::xor8(&wire[4..wire.len() - 2]);
+    assert_eq!(checksum, 0xD5);
+    assert_eq!(wire[wire.len() - 2], checksum);
+
+    let frame = Frame::decode(&wire).expect("TEST-012 r17 frame decodes");
+    assert_eq!(frame.kind, 0xA1);
+    assert_eq!(frame.address, 1);
+    assert_eq!(frame.slot, 0);
+    assert_eq!(frame.group, 4);
+    assert_eq!(frame.index, 2);
+    assert_eq!(frame.selector, 0x11);
+    assert_eq!(frame.echo, [0, 0]);
+    assert_eq!(frame.payload, payload);
+    assert_eq!(frame.response_key(), [1, 0, 4, 2, 0x11, 0, 0]);
+    assert_eq!(frame.encode().expect("encode"), wire);
+    assert_eq!(
+        Frame::new(0xA1, 1, 0, 4, 2, 0x11, [0, 0], payload.clone()).expect("frame new"),
+        frame
+    );
+
+    let write = RecordWrite::new(1, 0, 4, 2, 0x11, &payload).expect("r17 write");
+    assert_eq!(write.frame(), frame);
+    assert_eq!(write.payload().as_slice(), payload.as_slice());
+    assert_eq!(write.response_key(), [1, 0, 4, 2, 0x11, 0, 0]);
+    assert_eq!(
+        write.encode_reports().expect("reports"),
+        vec![padded_report(FRAME)]
+    );
+    assert!(Request::from(write).is_write());
+
+    // Length/checksum corruption is rejected by the codec.
+    let mut bad_checksum = wire.clone();
+    bad_checksum[22] ^= 0x01;
+    assert!(matches!(
+        Frame::decode(&bad_checksum),
+        Err(ProtocolError::InvalidChecksum { .. })
+    ));
+    let mut bad_length = wire.clone();
+    bad_length.push(0x00);
+    assert!(matches!(
+        Frame::decode(&bad_length),
+        Err(ProtocolError::FrameLengthMismatch { .. })
+    ));
+}
+
+#[test]
 fn routing_write_conservative_golden() {
     let lanes = [0x64, 0, 0, 0, 0, 0, 0, 0];
     let routing = RoutingWrite::conservative(1, 0, 4, 7, &lanes).expect("TEST-004 r33");

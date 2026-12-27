@@ -1894,6 +1894,30 @@
       "test_ids": [
         "TEST-015"
       ]
+    },
+    {
+      "id": "test012.r17_block2.w1_tx_frame",
+      "protocol": "usb-hid-long-frame",
+      "direction": "request",
+      "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA",
+      "length": 24,
+      "checksum": "0xD5",
+      "payload_hex": "07031c0270000000",
+      "evidence_class": "VERIFIED_RUNTIME",
+      "limitations": "Exact recorded TEST-012 W1 / TEST-010 NEG6 transaction frame on H3 block 2 r17 (gain raw 593->540); all other PEQ bands/channels not independently verified; DSP effect/EEPROM persistence not proven (persisted_verified=false).",
+      "provenance": "test-012-runtime-evidence.md section W1 (exact TX frame), test-012-plan.json writes[0], and test-010-prep-report.md section 6.1 / test-010-report.md (NEG6 r17 payload 07031c0270000000)",
+      "firmware_version": "MLPH-EV1.03",
+      "mode": null,
+      "block": 2,
+      "record": 17,
+      "raw_values": {
+        "payload_hex": "07031c0270000000",
+        "frame_hex": "77 77 77 EE A1 01 00 04 02 11 00 00 08 00 07 03 1C 02 70 00 00 00 D5 AA"
+      },
+      "test_ids": [
+        "TEST-010",
+        "TEST-012"
+      ]
     }
   ],
   "notes": [
