@@ -1,0 +1,79 @@
+{
+  "appVersion": "0.1.0",
+  "contractVersion": 1,
+  "device": {
+    "firmware": "MLPH-EV1.03",
+    "identity": "0483:5750",
+    "mode": null,
+    "modeStatus": "unknown",
+    "productId": 22352,
+    "readOnly": true,
+    "serial": "ZAC009-SIMULATOR",
+    "state": "ready",
+    "vendorId": 1155,
+    "writePolicy": "read-only"
+  },
+  "fixtureSource": "default-export-01",
+  "fixtures": [
+    {
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "expectedSha256": "52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517",
+      "firmwareVersion": "MLPH-EV1.03",
+      "limitations": "Tracked evidence fixture; sha256 and size verified from the file in this repository. Bank03 is diagnostic-only; MCU semantics UNKNOWN.",
+      "mode": 2,
+      "name": "python-zac009/export-01/bank-03.bin",
+      "provenance": "Documented runtime mode-02 Bank03 export (5 x 288 B, all zero in observed export); expected hash in bank03-analysis.md, dsp-side-firmware-feasibility-report.md, r34-r35-analysis.md, python-zac009/docs/polarity-phase-analysis.md.",
+      "sha256": "52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517",
+      "size": 1440
+    },
+    {
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "expectedSha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+      "firmwareVersion": "MLPH-EV1.03",
+      "limitations": "Tracked evidence fixture; sha256 and size verified from the file in this repository. Bank04 runtime export; ram readback does not prove EEPROM persistence (persisted_verified=false).",
+      "mode": 2,
+      "name": "python-zac009/export-01/bank-04.bin",
+      "provenance": "Documented runtime mode-02 Bank04 export (10 x 296 B); expected hash in preset-analysis.md, r31/r32/r34-r35 analyses, dsp-side-firmware-feasibility-report.md, python-zac009/docs/polarity-phase-analysis.md; required by multiple tests and verifiers.",
+      "sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+      "size": 2960
+    }
+  ],
+  "globals": {
+    "notDeviceCapture": true,
+    "note": "Simulator default globals (G0/G1/G2) matching Python mock_dsp defaults; not a captured device global read.",
+    "rawHex": "04000100000000003c00190000320100060c0f1216170000",
+    "sha256": "c7d9be0e45768bcbaf7a07511103345985d644cf4873ecec1fac88433ac9fd6a",
+    "size": 24,
+    "source": "simulator-default"
+  },
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Studio backend is read-only in this scaffold: no apply, restore, reset, mode-change, save or persistence command is exposed."
+  ],
+  "ok": true,
+  "protocol": {
+    "expectedFirmware": "MLPH-EV1.03",
+    "expectedIdentity": "0483:5750",
+    "firmwareMatchesExpected": true,
+    "framing": "64-byte reports; host/device frames use 77 77 77 EE sync.",
+    "identityMatchesExpected": true,
+    "name": "ZAC-009 USB HID control protocol (simulator transport)",
+    "reportSize": 64,
+    "sessionVersionVerified": true
+  },
+  "readOnly": true,
+  "simulated": true,
+  "transport": "simulator",
+  "verification": {
+    "dspEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  },
+  "warnings": [
+    "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.",
+    "This build exposes only read-only simulator commands; no hardware transport path exists."
+  ]
+}

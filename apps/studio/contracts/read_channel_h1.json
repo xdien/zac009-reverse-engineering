@@ -1,0 +1,1764 @@
+{
+  "blockIndex": 0,
+  "blockSha256": "2c590c298830931aff31383c67e23409a0abd55de76fb33262e3dcc26b1abe1f",
+  "blockSize": 296,
+  "channel": "H1",
+  "channelNumber": 1,
+  "crossover": {
+    "hpfFreq": {
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "hz": 20,
+      "raw": 20,
+      "runtimeVerifiedValue": false
+    },
+    "hpfSlope": {
+      "dcp680CandidateLabel": "12dB/Oct",
+      "evidenceClass": "INFERRED",
+      "note": "DCP680 slope candidate only; ZAC only observed steeper transition for 0x01->0x03, nominal dB/oct/family/order UNKNOWN",
+      "raw": 1,
+      "rawHex": "0x01"
+    },
+    "hpfType": {
+      "dcp680CandidateLabel": "Link_Ril",
+      "evidenceClass": "UNKNOWN",
+      "note": "DCP680 type enum candidate only; ZAC semantics UNKNOWN",
+      "raw": 0,
+      "rawHex": "0x00"
+    },
+    "lpfFreq": {
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "hz": 16000,
+      "raw": 16000,
+      "runtimeVerifiedValue": true
+    },
+    "lpfSlope": {
+      "dcp680CandidateLabel": null,
+      "evidenceClass": "UNKNOWN",
+      "note": "LPF slope label is mode-dependent but the mode field is absent from r32; ZAC semantics UNKNOWN",
+      "raw": 1,
+      "rawHex": "0x01"
+    },
+    "lpfType": {
+      "dcp680CandidateLabel": "Link_Ril",
+      "evidenceClass": "UNKNOWN",
+      "note": "DCP680 type enum candidate only; ZAC semantics UNKNOWN",
+      "raw": 0,
+      "rawHex": "0x00"
+    },
+    "note": "candidate frequency range 1..=20000 Hz; type/slope/filter-code bytes preserved; toggles unsupported (DCP680 r32 layout [u16 freq][u8 type][u8 slope] x2; type labels and slope dB/oct mapping are DCP static candidates, not proven for ZAC-009)",
+    "offset": 256,
+    "rawHex": "14000001803e0001",
+    "record": 32,
+    "togglesSupported": false
+  },
+  "evidence": [
+    {
+      "basis": "TEST-013 on H3 Bank04 block2 record r17 (0x11), fixed gain raw540/bandwidth raw112: moving frequency raw 775<->1250 moved the selective PEQ center from 775 to 1250 Hz; B-A1 normalized +1.8277@500, +3.1482@775, -3.1482@1250, -1.4876@2000 dB; nominal prediction RMS residual 0.2882 dB; A2-A1 max 0.1066 dB; S4-S0 max 0.1028 dB. Frequency-shift functionality VERIFIED_RUNTIME on H3 r17 for tested values 775/1250 Hz ONLY; numerical raw-Hz encoding INFERRED; u16 transport range 0..65535 is NOT a hardware operating range; documented/static ISO candidate 20..20000 Hz is not all runtime-verified; all 310 bands/channels NOT independently verified; persisted_verified=false",
+      "encodingEvidenceClass": "INFERRED",
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "eq.freq"
+    },
+    {
+      "basis": "Raw u16 LE interpreted as frequency in Hz is INFERRED (static layout, observed ISO ladder and TEST-013 center shift support it; not a full-range numerical calibration). u16 transport range 0..65535 is encoding/transport only, NOT a hardware operating range; static/documented ISO candidate 20..20000 Hz is not all runtime-verified",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "INFERRED",
+      "field": "eq.freq.encoding"
+    },
+    {
+      "basis": "TEST-010/012/013 on H3 Bank04 block2 record r17: functional PEQ gain effect VERIFIED_RUNTIME for tested raw values 593 and 540 only (center attenuation -5.1068 dB at 775 Hz vs nominal -5.3 dB for raw 593->540); numerical encoding raw*0.1-60 dB (raw 600 ~= 0 dB) is INFERRED; only one 11-point sweep, not a full calibration; software range raw 0..1200 is not a verified hardware range; other bands/channels not independently verified; persisted_verified=false",
+      "encodingEvidenceClass": "INFERRED",
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "eq.gain"
+    },
+    {
+      "basis": "Gain encoding db = raw*0.1 - 60.0 dB and inverse raw = round((db+60)/0.1); raw 600 ~= 0 dB candidate. Runtime-supported only for tested raw 593/540 on H3 r17; not a full calibration and software range raw 0..1200 is not a verified hardware operating range",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "INFERRED",
+      "field": "eq.gain.encoding"
+    },
+    {
+      "basis": "TEST-012 on H3 Bank04 block2 record r17, fixed gain540/freq775: bandwidth raw 112<->224 increased attenuation at 500 and 1250 Hz; B-A1 normalized -1.8659 dB@500, 0.0000@775, -1.8748 dB@1250; A1=A2. Functional bandwidth effect VERIFIED_RUNTIME on H3 r17 for tested raw values 112/224 only; octave-bandwidth candidate raw*0.01+0.05 Oct (112->1.17 Oct, 224->2.29 Oct) is INFERRED/HYPOTHESIS strongly supported (nominal RMS residual 0.0882 dB); direct Q=raw/100 contradicted (RMS 2.9070 dB, opposite direction); exact formula/full range not calibrated; all 310 bands/channels not independently verified; persisted_verified=false",
+      "encodingEvidenceClass": "INFERRED",
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "eq.bandwidth"
+    },
+    {
+      "basis": "Octave-bandwidth candidate oct = raw*0.01 + 0.05 (raw 112 -> 1.17 Oct, raw 224 -> 2.29 Oct) strongly supported HYPOTHESIS on H3 r17; direct Q=raw/100 is contradicted (RMS 2.9070 dB vs 0.0882 dB octave model); exact formula, absolute Q and full range are not calibrated",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "INFERRED",
+      "field": "eq.bandwidth.encoding"
+    },
+    {
+      "basis": "r00..r30+6..7 unknown; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "eq.unknown_pad"
+    },
+    {
+      "basis": "TEST-008A M1/M2 on H8: r31+0 0x00 -> output silent, 0x01 -> audio restored; values other than 0x00/0x01 and other outputs UNKNOWN",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "output.enable"
+    },
+    {
+      "basis": "H3 A/B/A runtime validation (2026-12-26), Bank04 block 2, record 0x1F, r31[1] at block offset 0xF9: raw 0 -> 1 write ACK 0x51/readback verified, then restore 0 readback verified; operator reported waveform inversion; encoding 0=Normal, 1=Reverse verified on H3 only; other values, other outputs and continuous phase/degree are UNKNOWN; no quantitative phase/amplitude measurement claimed",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "output.polarity"
+    },
+    {
+      "basis": "TEST-006 on H8: r31+2..3 u16 LE, gain_db = (raw - 600) / 10, raw 480..600 measured deviation < 0.1 dB, raw 600 = 0 dB reference; raw > 600, raw < 480 and other outputs UNKNOWN",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "output.gain"
+    },
+    {
+      "basis": "Time Alignment functionality VERIFIED_RUNTIME on H3, Bank04 block 2, record 0x1F, r31[4:6] u16 LE, for tested raw values 0/5/10/20: writes/readbacks byte-verified; raw 20 sine-burst H3 lagged H1 by ~400 us; after restore raw 0 appeared simultaneous within scope resolution; no significant gain change or distortion; independent burst repeatability remains pending; numerical encoding is separate and INFERRED (raw/48000); sample rate, maximum delay and EEPROM persistence NOT verified; other outputs/values UNKNOWN; other bytes preserved",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "output.time_alignment"
+    },
+    {
+      "basis": "Provisional numerical encoding delay_seconds = raw / 48000 (20.833 us/unit); raw 5/10/20 observed horizontal shifts are consistent with this fit; internal DSP sample rate, independent burst repeatability and multi-frequency replication are NOT independently verified; other encodings not excluded",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "INFERRED",
+      "field": "output.time_alignment.encoding"
+    },
+    {
+      "basis": "Maximum supported delay/raw is not established; u16 raw 0..65535 is only the transport range and is NOT a verified safe write window; default writes accept only H3-tested safe values 0/5/10/20 unless explicitly overridden",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "output.time_alignment.max_delay"
+    },
+    {
+      "basis": "EEPROM persistence is NOT verified: ACK and RAM readback do not prove it; EEPROM flush is asynchronous and power-cycle/persistence testing is pending (persisted_verified=false)",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "output.time_alignment.persistence"
+    },
+    {
+      "basis": "r31+6: DCP680 peer EQ on/off label; ZAC semantics UNKNOWN. TEST-011 showed no observable amplitude change when toggling r31[6] 0->1->0 at tested points; r31[6] is NOT implemented or claimed as an EQ bypass/enable; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "output.eq_on"
+    },
+    {
+      "basis": "r31+7: DCP680 peer EQ preset index candidate; ZAC observed 0x06 unverified; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "output.eq_preset"
+    },
+    {
+      "basis": "TEST-002 on H8: r32+0..1 HPF frequency in Hz (write 60 -> 1000 Hz read back byte-exact at 0x100..0x101; restored to 60 Hz byte-exact in TEST-004 step 1); only 60 Hz and 1000 Hz tested",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "crossover.hpf_freq"
+    },
+    {
+      "basis": "TEST-001 on H8: r32+4..5 LPF frequency in Hz (raw 16000 -> 100 read back at 0x104..0x105, user-reported bass-only output, restore byte-exact; only 16000 Hz and 100 Hz tested)",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "crossover.lpf_freq"
+    },
+    {
+      "basis": "r32+2: DCP680 type enum candidate only; not consumed/proven on ZAC; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "crossover.hpf_type_code"
+    },
+    {
+      "basis": "TEST-003 on H8 (r32+3 0x01 -> 0x03 with HPF 1000 Hz, readback diff 0x103 only): user-reported follow-up reports a steeper transition, ~7.5 dB lower at 750 Hz after noise-floor estimation; nominal dB/oct, filter family and order UNKNOWN; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "INFERRED",
+      "field": "crossover.hpf_filter_code"
+    },
+    {
+      "basis": "r32+6: DCP680 type enum candidate only; not consumed/proven on ZAC; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "crossover.lpf_type_code"
+    },
+    {
+      "basis": "r32+7: DCP680 mode-dependent slope enum; the mode selector is not in the 8-byte record; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "crossover.lpf_filter_code"
+    },
+    {
+      "basis": "TEST-004/TEST-005 on H8: r33 8 lanes written with 0x00/0x64, record-confined readback diff, baseline SHA restored (TEST-005 T5); only 0x00/0x64 are conservative API values",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "field": "routing.lanes"
+    },
+    {
+      "basis": "mode 0x04 listening: H1/H3 Left, H2/H4/H10 Right, H5..H8 both, H9 sub band; 4 co-phased lanes ~+12 dB (TEST-005); not independently measured; even=Left/odd=Right is an unverified hypothesis",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "INFERRED",
+      "field": "routing.lane_semantics"
+    },
+    {
+      "basis": "r34 opaque at the MCU (no consumer/clamp/scale); peer candidate names only; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "r34"
+    },
+    {
+      "basis": "r35 opaque at the MCU (no consumer/clamp/scale); peer candidate names only; preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "r35"
+    },
+    {
+      "basis": "r36 8-byte name string candidate (zero in observed exports); preserved byte-for-byte by RMW",
+      "encodingEvidenceClass": null,
+      "evidenceClass": "UNKNOWN",
+      "field": "r36"
+    }
+  ],
+  "group": 4,
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Studio backend is read-only in this scaffold: no apply, restore, reset, mode-change, save or persistence command is exposed."
+  ],
+  "ok": true,
+  "output": {
+    "enable": {
+      "enabled": false,
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "legacyDisplay": "OFF",
+      "raw": 0,
+      "rawHex": "0x00",
+      "withinVerifiedValues": true
+    },
+    "gain": {
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "gainDb": 0.0,
+      "inVerifiedWindow": true,
+      "panelLevel": 60.0,
+      "raw": 600,
+      "verifiedWindowMax": 600,
+      "verifiedWindowMin": 480
+    },
+    "offset": 248,
+    "polarity": {
+      "evidenceClass": "VERIFIED_RUNTIME",
+      "inverted": false,
+      "label": "Normal",
+      "legacySdkLabel": "Pol+",
+      "raw": 0,
+      "rawHex": "0x00",
+      "withinVerifiedValues": true
+    },
+    "rawHex": "0000580200000106",
+    "record": 31,
+    "time": {
+      "dcp680Display": "0.0 ms",
+      "dcp680EvidenceClass": "INFERRED",
+      "dcp680Hypothesis": "DCP680 time formatter verified-static: raw<100 -> raw*0.1 ms; raw>=100 -> (raw-100)+10.0 ms = raw-90 ms; UI clamp [0,960] candidate; no ms->raw parser found; not live-verified for ZAC-009",
+      "dcp680HypothesisMs": 0.0,
+      "dcp680LegacyConfidence": "unverified-peer",
+      "encodingEvidenceClass": "INFERRED",
+      "functionalEvidenceClass": "VERIFIED_RUNTIME",
+      "inferredDelayMs": 0.0,
+      "inferredDelaySeconds": 0.0,
+      "inferredDelayUs": 0.0,
+      "maxDelayEvidenceClass": "UNKNOWN",
+      "persistenceEvidenceClass": "UNKNOWN",
+      "raw": 0,
+      "runtimeVerifiedValue": true,
+      "testedSafeRawValues": [
+        0,
+        5,
+        10,
+        20
+      ]
+    },
+    "unknownBytes": {
+      "eqOnEvidenceClass": "UNKNOWN",
+      "eqOnHex": "0x01",
+      "eqOnRaw": 1,
+      "eqPresetEvidenceClass": "UNKNOWN",
+      "eqPresetHex": "0x06",
+      "eqPresetRaw": 6,
+      "hex": "0106",
+      "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+    }
+  },
+  "peq": {
+    "bandCount": 31,
+    "bands": [
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 20,
+          "inStaticCandidateRange": true,
+          "raw": 20,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 0,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "1400580270000000",
+        "record": 0,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 25,
+          "inStaticCandidateRange": true,
+          "raw": 25,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 8,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "1900580270000000",
+        "record": 1,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 32,
+          "inStaticCandidateRange": true,
+          "raw": 32,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 2.1,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 621,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 16,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "20006d0270000000",
+        "record": 2,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 40,
+          "inStaticCandidateRange": true,
+          "raw": 40,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 4.6,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 646,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 24,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "2800860270000000",
+        "record": 3,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 50,
+          "inStaticCandidateRange": true,
+          "raw": 50,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 6.3,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 663,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 32,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "3200970270000000",
+        "record": 4,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 63,
+          "inStaticCandidateRange": true,
+          "raw": 63,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 3.8,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 638,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 40,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "3f007e0270000000",
+        "record": 5,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 80,
+          "inStaticCandidateRange": true,
+          "raw": 80,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 5.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 650,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 48,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "50008a0270000000",
+        "record": 6,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 100,
+          "inStaticCandidateRange": true,
+          "raw": 100,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 3.4,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 634,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 56,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "64007a0270000000",
+        "record": 7,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 125,
+          "inStaticCandidateRange": true,
+          "raw": 125,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 7.1,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 671,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 64,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "7d009f0270000000",
+        "record": 8,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 160,
+          "inStaticCandidateRange": true,
+          "raw": 160,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 5.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 650,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 72,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "a0008a0270000000",
+        "record": 9,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 200,
+          "inStaticCandidateRange": true,
+          "raw": 200,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 80,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "c800580270000000",
+        "record": 10,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 250,
+          "inStaticCandidateRange": true,
+          "raw": 250,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 88,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "fa00580270000000",
+        "record": 11,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 315,
+          "inStaticCandidateRange": true,
+          "raw": 315,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 96,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "3b01580270000000",
+        "record": 12,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 400,
+          "inStaticCandidateRange": true,
+          "raw": 400,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 104,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "9001580270000000",
+        "record": 13,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 500,
+          "inStaticCandidateRange": true,
+          "raw": 500,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 112,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "f401580270000000",
+        "record": 14,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 630,
+          "inStaticCandidateRange": true,
+          "raw": 630,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 3.8,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 638,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 120,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "76027e0270000000",
+        "record": 15,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 800,
+          "inStaticCandidateRange": true,
+          "raw": 800,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 128,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "2003580270000000",
+        "record": 16,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 1000,
+          "inStaticCandidateRange": true,
+          "raw": 1000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 136,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "e803580270000000",
+        "record": 17,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 1250,
+          "inStaticCandidateRange": true,
+          "raw": 1250,
+          "runtimeVerifiedValue": true
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 144,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "e204580270000000",
+        "record": 18,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 1600,
+          "inStaticCandidateRange": true,
+          "raw": 1600,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 152,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "4006580270000000",
+        "record": 19,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 2000,
+          "inStaticCandidateRange": true,
+          "raw": 2000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 160,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "d007580270000000",
+        "record": 20,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 2500,
+          "inStaticCandidateRange": true,
+          "raw": 2500,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 168,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "c409580270000000",
+        "record": 21,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 3150,
+          "inStaticCandidateRange": true,
+          "raw": 3150,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 176,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "4e0c580270000000",
+        "record": 22,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 4000,
+          "inStaticCandidateRange": true,
+          "raw": 4000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 184,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "a00f580270000000",
+        "record": 23,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 5000,
+          "inStaticCandidateRange": true,
+          "raw": 5000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 192,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "8813580270000000",
+        "record": 24,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 6300,
+          "inStaticCandidateRange": true,
+          "raw": 6300,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 200,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "9c18580270000000",
+        "record": 25,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 8000,
+          "inStaticCandidateRange": true,
+          "raw": 8000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 208,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "401f580270000000",
+        "record": 26,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 10000,
+          "inStaticCandidateRange": true,
+          "raw": 10000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 2.1,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 621,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 216,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "10276d0270000000",
+        "record": 27,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 12500,
+          "inStaticCandidateRange": true,
+          "raw": 12500,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": -0.4,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 596,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 224,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "d430540270000000",
+        "record": 28,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 16000,
+          "inStaticCandidateRange": true,
+          "raw": 16000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 2.9,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 629,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 232,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "803e750270000000",
+        "record": 29,
+        "runtimeVerifiedScope": false
+      },
+      {
+        "bandwidth": {
+          "encodingEvidenceClass": "INFERRED",
+          "encodingStatus": "HYPOTHESIS_STRONGLY_SUPPORTED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "octaves": 1.17,
+          "raw": 112,
+          "runtimeVerifiedValue": true
+        },
+        "freq": {
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "hz": 20000,
+          "inStaticCandidateRange": true,
+          "raw": 20000,
+          "runtimeVerifiedValue": false
+        },
+        "gain": {
+          "db": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inSoftwareRange": true,
+          "raw": 600,
+          "runtimeVerifiedValue": false
+        },
+        "offset": 240,
+        "pad": {
+          "evidenceClass": "UNKNOWN",
+          "hex": "0000"
+        },
+        "rawHex": "204e580270000000",
+        "record": 30,
+        "runtimeVerifiedScope": false
+      }
+    ],
+    "tailHex": "000058020000010614000001803e0001000000006464646401003800f4010100a4013800f40100000000000000000000",
+    "verifiedScope": {
+      "block": 2,
+      "channel": "H3",
+      "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+      "record": 17
+    }
+  },
+  "rawHex": "1400580270000000190058027000000020006d0270000000280086027000000032009702700000003f007e027000000050008a027000000064007a02700000007d009f0270000000a0008a0270000000c800580270000000fa005802700000003b015802700000009001580270000000f40158027000000076027e02700000002003580270000000e803580270000000e2045802700000004006580270000000d007580270000000c4095802700000004e0c580270000000a00f58027000000088135802700000009c18580270000000401f58027000000010276d0270000000d430540270000000803e750270000000204e580270000000000058020000010614000001803e0001000000006464646401003800f4010100a4013800f40100000000000000000000",
+  "readOnly": true,
+  "records": [
+    {
+      "kind": "peq",
+      "offset": 0,
+      "rawHex": "1400580270000000",
+      "record": 0
+    },
+    {
+      "kind": "peq",
+      "offset": 8,
+      "rawHex": "1900580270000000",
+      "record": 1
+    },
+    {
+      "kind": "peq",
+      "offset": 16,
+      "rawHex": "20006d0270000000",
+      "record": 2
+    },
+    {
+      "kind": "peq",
+      "offset": 24,
+      "rawHex": "2800860270000000",
+      "record": 3
+    },
+    {
+      "kind": "peq",
+      "offset": 32,
+      "rawHex": "3200970270000000",
+      "record": 4
+    },
+    {
+      "kind": "peq",
+      "offset": 40,
+      "rawHex": "3f007e0270000000",
+      "record": 5
+    },
+    {
+      "kind": "peq",
+      "offset": 48,
+      "rawHex": "50008a0270000000",
+      "record": 6
+    },
+    {
+      "kind": "peq",
+      "offset": 56,
+      "rawHex": "64007a0270000000",
+      "record": 7
+    },
+    {
+      "kind": "peq",
+      "offset": 64,
+      "rawHex": "7d009f0270000000",
+      "record": 8
+    },
+    {
+      "kind": "peq",
+      "offset": 72,
+      "rawHex": "a0008a0270000000",
+      "record": 9
+    },
+    {
+      "kind": "peq",
+      "offset": 80,
+      "rawHex": "c800580270000000",
+      "record": 10
+    },
+    {
+      "kind": "peq",
+      "offset": 88,
+      "rawHex": "fa00580270000000",
+      "record": 11
+    },
+    {
+      "kind": "peq",
+      "offset": 96,
+      "rawHex": "3b01580270000000",
+      "record": 12
+    },
+    {
+      "kind": "peq",
+      "offset": 104,
+      "rawHex": "9001580270000000",
+      "record": 13
+    },
+    {
+      "kind": "peq",
+      "offset": 112,
+      "rawHex": "f401580270000000",
+      "record": 14
+    },
+    {
+      "kind": "peq",
+      "offset": 120,
+      "rawHex": "76027e0270000000",
+      "record": 15
+    },
+    {
+      "kind": "peq",
+      "offset": 128,
+      "rawHex": "2003580270000000",
+      "record": 16
+    },
+    {
+      "kind": "peq",
+      "offset": 136,
+      "rawHex": "e803580270000000",
+      "record": 17
+    },
+    {
+      "kind": "peq",
+      "offset": 144,
+      "rawHex": "e204580270000000",
+      "record": 18
+    },
+    {
+      "kind": "peq",
+      "offset": 152,
+      "rawHex": "4006580270000000",
+      "record": 19
+    },
+    {
+      "kind": "peq",
+      "offset": 160,
+      "rawHex": "d007580270000000",
+      "record": 20
+    },
+    {
+      "kind": "peq",
+      "offset": 168,
+      "rawHex": "c409580270000000",
+      "record": 21
+    },
+    {
+      "kind": "peq",
+      "offset": 176,
+      "rawHex": "4e0c580270000000",
+      "record": 22
+    },
+    {
+      "kind": "peq",
+      "offset": 184,
+      "rawHex": "a00f580270000000",
+      "record": 23
+    },
+    {
+      "kind": "peq",
+      "offset": 192,
+      "rawHex": "8813580270000000",
+      "record": 24
+    },
+    {
+      "kind": "peq",
+      "offset": 200,
+      "rawHex": "9c18580270000000",
+      "record": 25
+    },
+    {
+      "kind": "peq",
+      "offset": 208,
+      "rawHex": "401f580270000000",
+      "record": 26
+    },
+    {
+      "kind": "peq",
+      "offset": 216,
+      "rawHex": "10276d0270000000",
+      "record": 27
+    },
+    {
+      "kind": "peq",
+      "offset": 224,
+      "rawHex": "d430540270000000",
+      "record": 28
+    },
+    {
+      "kind": "peq",
+      "offset": 232,
+      "rawHex": "803e750270000000",
+      "record": 29
+    },
+    {
+      "kind": "peq",
+      "offset": 240,
+      "rawHex": "204e580270000000",
+      "record": 30
+    },
+    {
+      "kind": "output",
+      "offset": 248,
+      "rawHex": "0000580200000106",
+      "record": 31
+    },
+    {
+      "kind": "crossover",
+      "offset": 256,
+      "rawHex": "14000001803e0001",
+      "record": 32
+    },
+    {
+      "kind": "routing",
+      "offset": 264,
+      "rawHex": "0000000064646464",
+      "record": 33
+    },
+    {
+      "kind": "unknown",
+      "offset": 272,
+      "rawHex": "01003800f4010100",
+      "record": 34
+    },
+    {
+      "kind": "unknown",
+      "offset": 280,
+      "rawHex": "a4013800f4010000",
+      "record": 35
+    },
+    {
+      "kind": "unknown",
+      "offset": 288,
+      "rawHex": "0000000000000000",
+      "record": 36
+    }
+  ],
+  "routing": {
+    "activeLanes": [
+      4,
+      5,
+      6,
+      7
+    ],
+    "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+    "lanes": [
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 0,
+        "physicalPercentCandidate": 0.0,
+        "raw": 0,
+        "rawHex": "0x00",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "left-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 1,
+        "physicalPercentCandidate": 0.0,
+        "raw": 0,
+        "rawHex": "0x00",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "right-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 2,
+        "physicalPercentCandidate": 0.0,
+        "raw": 0,
+        "rawHex": "0x00",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "left-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 3,
+        "physicalPercentCandidate": 0.0,
+        "raw": 0,
+        "rawHex": "0x00",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "right-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 4,
+        "physicalPercentCandidate": 100.0,
+        "raw": 100,
+        "rawHex": "0x64",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "left-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 5,
+        "physicalPercentCandidate": 100.0,
+        "raw": 100,
+        "rawHex": "0x64",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "right-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 6,
+        "physicalPercentCandidate": 100.0,
+        "raw": 100,
+        "rawHex": "0x64",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "left-hypothesis"
+      },
+      {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "inCandidateRange": true,
+        "inConservativeVerifiedValues": true,
+        "lane": 7,
+        "physicalPercentCandidate": 100.0,
+        "raw": 100,
+        "rawHex": "0x64",
+        "semanticsEvidenceClass": "INFERRED",
+        "sideHypothesis": "right-hypothesis"
+      }
+    ],
+    "offLanes": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "offset": 264,
+    "output": 0,
+    "outsideVerifiedValues": [],
+    "rawHex": "0000000064646464",
+    "record": 33,
+    "runtimeVerifiedScope": false
+  },
+  "simulated": true,
+  "transport": "simulator",
+  "unknownRecords": [
+    {
+      "evidenceClass": "UNKNOWN",
+      "note": "r34 opaque at the MCU (no consumer/clamp/scale); peer candidate names only; preserved byte-for-byte by RMW",
+      "offset": 272,
+      "rawHex": "01003800f4010100",
+      "readOnly": true,
+      "record": 34
+    },
+    {
+      "evidenceClass": "UNKNOWN",
+      "note": "r35 opaque at the MCU (no consumer/clamp/scale); peer candidate names only; preserved byte-for-byte by RMW",
+      "offset": 280,
+      "rawHex": "a4013800f4010000",
+      "readOnly": true,
+      "record": 35
+    },
+    {
+      "evidenceClass": "UNKNOWN",
+      "note": "r36 8-byte name string candidate (zero in observed exports); preserved byte-for-byte by RMW",
+      "offset": 288,
+      "rawHex": "0000000000000000",
+      "readOnly": true,
+      "record": 36
+    }
+  ],
+  "unsupported": [
+    "r31 bytes 6..7 are UNKNOWN; not EQ bypass/preset controls and preserved by RMW.",
+    "r34..r36 (including limiter-associated candidates) are opaque/unsupported and read-only; LIMITER_SUPPORTED=false.",
+    "r32 type/slope/filter-code bytes are UNKNOWN or INFERRED and not exposed as writable controls.",
+    "r33 even/odd lane side mapping is an unverified hypothesis; only 0x00/0x64 are conservative verified values.",
+    "PEQ numeric encodings are INFERRED; runtime PEQ scope is H3 block 2 r17 only; all 310 bands/channels are not independently verified."
+  ],
+  "verification": {
+    "dspEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  }
+}

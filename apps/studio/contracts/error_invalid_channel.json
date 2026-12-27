@@ -1,0 +1,19 @@
+{
+  "code": "invalid_channel",
+  "details": {
+    "allowed": [
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5",
+      "H6",
+      "H7",
+      "H8",
+      "H9",
+      "H10"
+    ],
+    "channel": "H0"
+  },
+  "message": "Channel must be a public channel id in H1..H10; H0, H11+ and non-channel strings are rejected."
+}

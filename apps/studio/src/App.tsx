@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  normalizeStudioError,
+  tauriStudioClient,
+  type LoadState,
+  type StudioClient,
+} from "./api/client";
+import type { ConnectionResponse } from "./api/types";
+import { BrandMark } from "./components/BrandMark";
+import { ConnectionScreen } from "./components/ConnectionScreen";
+import { DiagnosticsScreen } from "./components/DiagnosticsScreen";
+import { PlaceholderScreen } from "./components/PlaceholderScreen";
+import {
+  NAV_ITEMS,
+  PLACEHOLDER_COPY,
+  type PlaceholderViewId,
+  type ViewId,
+} from "./navigation";
+
+export interface AppProps {
+  client?: StudioClient;
+}
+
+export function App({ client = tauriStudioClient }: AppProps) {
+  const [activeView, setActiveView] = useState<ViewId>("connection");
+  const [connection, setConnection] = useState<LoadState<ConnectionResponse>>({
+    status: "loading",
+  });
+
+  const loadConnection = useCallback(() => {
+    setConnection({ status: "loading" });
+    void client.connection().then(
+      (data) => setConnection({ status: "ready", data }),
+      (error: unknown) =>
+        setConnection({ status: "error", error: normalizeStudioError(error) }),
+    );
+  }, [client]);
+
+  useEffect(() => {
+    loadConnection();
+  }, [loadConnection]);
+
+  let content;
+  if (activeView === "connection") {
+    content = (
+      <ConnectionScreen
+        state={connection}
+        onRetry={loadConnection}
+        onOpenDiagnostics={() => setActiveView("diagnostics")}
+      />
+    );
+  } else if (activeView === "diagnostics") {
+    content = <DiagnosticsScreen client={client} />;
+  } else {
+    const placeholderId: PlaceholderViewId = activeView;
+    const item = NAV_ITEMS.find((navItem) => navItem.id === placeholderId);
+    content = item ? (
+      <PlaceholderScreen
+        item={item}
+        copy={PLACEHOLDER_COPY[placeholderId]}
+        onBack={() => setActiveView("connection")}
+      />
+    ) : (
+      <PlaceholderScreen
+        item={{
+          id: placeholderId,
+          code: "--",
+          label: placeholderId,
+          kind: "planned",
+        }}
+        copy={PLACEHOLDER_COPY[placeholderId]}
+        onBack={() => setActiveView("connection")}
+      />
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
+      <header className="app-header">
+        <div className="brand">
+          <BrandMark />
+          <div className="brand-text">
+            <p className="brand-name">ZAC Studio</p>
+            <p className="brand-sub">ZAC-009 · MLPH-EV1.03 · local-first tuning</p>
+          </div>
+        </div>
+        <div className="header-status" aria-label="Session status">
+          {connection.status === "ready" && (
+            <>
+              <span className="badge badge-sim">Offline Demo · Simulator</span>
+              <span className="badge badge-readonly">Read-only</span>
+            </>
+          )}
+          {connection.status === "loading" && (
+            <span className="badge badge-sim">Opening Simulator</span>
+          )}
+          {connection.status === "error" && (
+            <span className="badge badge-danger">Simulator Unavailable</span>
+          )}
+        </div>
+      </header>
+
+      <nav className="sidebar" aria-label="Studio sections">
+        <p className="nav-group-title">Workspace</p>
+        <ul className="nav-list">
+          {NAV_ITEMS.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="nav-button"
+                aria-current={activeView === item.id ? "page" : undefined}
+                onClick={() => setActiveView(item.id)}
+              >
+                <span className="nav-code">{item.code}</span>
+                <span className="nav-label">{item.label}</span>
+                <span className={`nav-tag nav-tag--${item.kind}`}>
+                  {item.kind === "live"
+                    ? "Live"
+                    : item.kind === "scaffold"
+                      ? "Scaffold"
+                      : "Planned"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="sidebar-note">
+          <p className="nav-group-title">Phase 3 scaffold</p>
+          <p>
+            Simulator-only · read-only · no hardware access · H1/H2 unauthorized.
+          </p>
+        </div>
+      </nav>
+
+      <main id="main-content" className="main" tabIndex={-1}>
+        {content}
+      </main>
+    </div>
+  );
+}
