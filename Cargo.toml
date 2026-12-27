@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/zac009-protocol",
     "crates/zac009-transport",
+    "crates/zac009-core",
 ]
 
 [workspace.package]

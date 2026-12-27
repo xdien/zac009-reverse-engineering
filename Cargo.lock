@@ -3,6 +3,10 @@
 version = 4
 
 [[package]]
+name = "zac009-core"
+version = "0.1.0"
+
+[[package]]
 name = "zac009-protocol"
 version = "0.1.0"
 
