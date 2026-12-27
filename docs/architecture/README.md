@@ -13,6 +13,11 @@
 - [ADR-0005 — Application stack and platform boundary](ADR-0005-application-stack.md)
 - [ADR-0006 — Worktrees, branch integration and task ownership](ADR-0006-worktrees-and-integration.md)
 
+## Reviews
+
+- [`phase-0-review.md`](phase-0-review.md) — independent Phase 0 review
+  (initial verdict: CHANGES REQUIRED; fixes applied and pending re-review).
+
 ## Phase 0 artifacts
 
 - [`phase-0-audit.md`](phase-0-audit.md) — baseline, environment, constraints and open items.

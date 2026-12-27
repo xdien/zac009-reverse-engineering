@@ -135,7 +135,10 @@ runs `scripts/check_fixtures.py` to re-verify hashes/schema.
 - [x] Fresh-worktree Python baseline re-run after fixture tracking:
       `PYTHON_BIN=python3 ./scripts/ci.sh` in a clean worktree at `1481b15`
       → `Ran 308 tests ... OK (skipped=7)`, Rust 6+1 tests OK, fmt/clippy pass.
-- [ ] Independent reviewer acceptance of architecture and safety model.
+- [x] Independent reviewer initial pass recorded (`phase-0-review.md`):
+      CHANGES REQUIRED; offline fixes F1–F8 committed (`e68ae90`, `0564e57`,
+      `4cf0485`). Re-review pending before P0-08 sign-off.
+- [ ] Independent reviewer re-review acceptance of architecture and safety model.
 
 Open decisions/risks:
 - License is undecided (no `LICENSE`; `publish = false`); owner decision needed
