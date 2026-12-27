@@ -16,7 +16,9 @@
 ## Reviews
 
 - [`phase-0-review.md`](phase-0-review.md) — independent Phase 0 review
-  (initial verdict: CHANGES REQUIRED; fixes applied and pending re-review).
+  (initial verdict: CHANGES REQUIRED; fixes applied).
+- [`phase-0-review-r2.md`](phase-0-review-r2.md) — independent Phase 0
+  re-review (verdict: PASS; non-blocking test-count drift later corrected).
 
 ## Phase 0 artifacts
 

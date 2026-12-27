@@ -14,11 +14,11 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P0-01 | Desktop/host environment and repository audit | Lead / Python auditor | DONE | `phase-0-audit.md`, `python-sdk-inventory.md` |
 | P0-02 | Python SDK API/evidence inventory | Python auditor (worktree) | DONE | `python-sdk-inventory.md` |
 | P0-03 | Architecture ADRs (layering, transport/session, safety, fixtures, app stack, integration) | Lead | DONE | `ADR-0001`..`ADR-0006` |
-| P0-04 | Rust workspace skeleton, protocol + transport crates | Lead | DONE | `Cargo.toml`, `crates/`; 7 tests, fmt/clippy pass |
+| P0-04 | Rust workspace skeleton, protocol + transport crates | Lead | DONE | `Cargo.toml`, `crates/`; 8 tests (7 protocol + 1 transport), fmt/clippy pass |
 | P0-05 | Fixture manifest and provenance | Python auditor / Lead | DONE | `fixtures/manifest.json` (73 fixtures; 0 missing) |
 | P0-06 | Track gitignored runtime fixtures and restore clean-worktree baseline | Lead | DONE | `.gitignore`, four tracked evidence fixtures; clean worktree `308 OK (skipped=7)` at `1481b15` |
 | P0-07 | Local offline CI equivalent | Lead | DONE | `scripts/ci.sh`, `scripts/check_fixtures.py` |
-| P0-08 | Independent review of architecture/safety model | Independent reviewer | IN_REVIEW | Initial review `fa8f540` (`phase-0-review.md`): CHANGES REQUIRED; offline fixes committed `e68ae90`, `0564e57`, `4cf0485`; re-review pending |
+| P0-08 | Independent review of architecture/safety model | Independent reviewer | DONE | Initial `fa8f540` CHANGES REQUIRED; fixes `e68ae90`, `0564e57`, `4cf0485`; re-review `39bf924` (`phase-0-review-r2.md`) PASS |
 
 ## Phase 1 — Rust protocol and typed DSP core SDK
 
