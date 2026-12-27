@@ -28,7 +28,8 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P1-02 | Typed fields/evidence codecs and Python parity | Field-codec engineer | DONE | `94e1b11`; 47 core tests, 55 Rust tests total |
 | P1-03 | Session lifecycle, serialized transactions, timeouts | Core/safety engineer | DONE | `805995c`; version-gated read-only open, serialized reads, fault/recovery, timeouts |
 | P1-04 | Dry-run plans, RMW, safety gates, snapshot schema | Core/safety engineer | DONE | `805995c`; plans/confirmation/stale predecessor/ACK-vs-readback flags, explicit restore, binary snapshot, 21 new tests |
-| P1-05 | Differential/fuzz/negative tests and review | QA / reviewer | IN_PROGRESS | P1-01..P1-04; independent review pending |
+| P1-05 | Differential/fuzz/negative tests and review | QA / reviewer | IN_PROGRESS | `e791ad7` (`phase-1-review.md`): CHANGES REQUIRED — B1/H1/H2/M1/M2 + L1–L4 |
+| P1-06 | Remediate Phase 1 review findings and re-review | Core/safety engineer + reviewer | IN_PROGRESS | `p1-fix` branch running; re-review required after fixes |
 
 ## Later phases (not started)
 
