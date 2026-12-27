@@ -58,8 +58,8 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 
 | ID | Task | Owner | Status | Depends on |
 |---|---|---|---|---|
-| P4-01 | 4A analysis foundation: numerical PEQ response matching documented RBJ/Python oracle, frequency grid/cascade, FFT/windowing/transfer response, WAV/CSV import validation, synthetic calibration fixtures, stability/edge tests | Analysis engineer | READY | P3 offline; no hardware/live capture |
-| P4-02 | 4B deterministic Auto EQ optimizer library: editable target, constrained per-channel PEQ, cuts preference/boost + narrow notch limits, headroom/uncertainty/rejected-band reasons, baseline-vs-proposal residual; export proposal only | Analysis engineer | NOT_STARTED | P4-01 |
+| P4-01 | 4A analysis foundation: numerical PEQ response matching documented RBJ/Python oracle, frequency grid/cascade, FFT/windowing/transfer response, WAV/CSV import validation, synthetic calibration fixtures, stability/edge tests | Analysis engineer | DONE | `a7a796f`/`cafd56b`; new std-only `zac009-analysis`; oracle parity ≤1e-12; 44 new tests; workspace 230 Rust, 308 Python skipped=7 |
+| P4-02 | 4B deterministic Auto EQ optimizer library: editable target, constrained per-channel PEQ, cuts preference/boost + narrow notch limits, headroom/uncertainty/rejected-band reasons, baseline-vs-proposal residual; export proposal only | Analysis engineer | IN_PROGRESS | `cafd56b`; optimizer library |
 | P4-03 | 4C Auto Time Alignment library: shared manual distance calculator + impulse correlation/confidence/peak ambiguity/reference gating; separate electronic/acoustic/group-delay concepts; refuse unreliable automation | Analysis engineer | NOT_STARTED | P4-01 |
 | P4-04 | Desktop UI: measurement import/preview, Auto EQ proposal/review/export, Auto TA proposal manual fallback; no auto-apply, validated ranges + hardware gate before writes | FE/BE engineers | NOT_STARTED | P4-01..P4-03 |
 | P4-05 | Phase 4 offline QA/visual/docs + independent review; 4D hardware characterization remain operator-gated (H2/H3 not requested) | QA / reviewer | NOT_STARTED | P4-04 |
