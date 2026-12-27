@@ -45,9 +45,9 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 
 | ID | Task | Owner | Status | Depends on |
 |---|---|---|---|---|
-| P3-01 | Offline toolchain/dependency feasibility audit (Tauri 2, React/TS/Vite, UI test tooling) | Platform/FE engineer | IN_PROGRESS | Phase 2 offline gate accepted; no network downloads |
-| P3-02 | Tauri command boundary + typed DTOs over simulator/core session (no unrestricted shell/raw bridge) | Desktop backend engineer | READY | P3-01 |
-| P3-03 | Studio shell: connection status/offline demo, overview H1–H10, diagnostics | Frontend engineer | READY | P3-01/P3-02 |
+| P3-01 | Offline toolchain/dependency feasibility audit (Tauri 2, React/TS/Vite, UI test tooling) | Platform/FE engineer | DONE | `f523235`; Tauri 2.13/React 19/Vite 7 pinned; Linux WebKitGTK build + Xvfb runtime smoke; 12 FE + 19 Rust tests; no network needed after install |
+| P3-02 | Tauri command boundary + typed DTOs over simulator/core session (no unrestricted shell/raw bridge) | Desktop backend engineer | DONE | `f523235`; read-only `studio_connection`/`studio_diagnostics`/`studio_read_channel`; contract goldens + boundary tests; capabilities only `core:default` |
+| P3-03 | Studio shell: connection status/offline demo, overview H1–H10, diagnostics | Frontend engineer | IN_PROGRESS | `f523235` scaffold connection/diagnostics done; fix screenshot issues (mobile nav clip, sidebar footer clip, LIVE badge, contrast) + Overview pending |
 | P3-04 | PEQ, mixer/routing, crossover and time-alignment editors with evidence labels | Frontend engineer | READY | P3-03 |
 | P3-05 | Presets save/load/compare, explicit apply/verify/restore UI and failure states | Frontend engineer | READY | P3-04 |
 | P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | NOT_STARTED | P3-02..P3-05 |
