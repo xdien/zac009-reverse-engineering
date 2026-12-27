@@ -38,7 +38,8 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P2-01 | Stateful pure-Rust simulator ported from reference mock semantics with faults | Simulator engineer | DONE | `c6219c4`; 38 simulator tests, 147 Rust tests total; fixtures/faults/PEQ/log/session integration |
 | P2-02 | Headless CLI: devices/info/read/snapshot/diff/validate/plan/simulator/diagnostics | CLI engineer | DONE | `0d371b4`; 17 CLI tests, 164 Rust tests total; JSON + exit codes 0–5; zero A1 dry-run; explicit confirmation apply |
 | P2-03 | USB HID transport adapter boundary and OS instructions | Platform engineer | DONE | `945b691`/`af6e03c`; 18 tests (19 with hidapi feature); mock backend only, no native OS backend/H1 access |
-| P2-04 | CLI/simulator roundtrip QA, missed-ACK/partial-error tests, review, docs | QA / reviewer | IN_PROGRESS | `p2-review` worktree; Phase 2 exit gate review pending |
+| P2-04 | CLI/simulator roundtrip QA, missed-ACK/partial-error tests, review, docs | QA / reviewer | CHANGES_REQUIRED | `7b8eb3e` review report; F1 High + F2–F5; gate not accepted |
+| P2-05 | Phase 2 review remediation (CLI scenario summary, fixture flags, error labels) | CLI engineer | IN_PROGRESS | `7b8eb3e`; fix F1–F5 + tests |
 
 ## Later phases (not started)
 
