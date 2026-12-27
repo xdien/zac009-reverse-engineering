@@ -244,7 +244,7 @@ describe("ZAC Studio connection shell", () => {
     expect(screen.getByText("Offline Demo · Simulator")).toBeInTheDocument();
   });
 
-  it("renders navigation placeholders without fake controls or data", async () => {
+  it("renders the remaining planned Presets placeholder without fake controls or data", async () => {
     const user = userEvent.setup();
     const { client } = mockClient();
     render(<App client={client} />);
@@ -252,38 +252,24 @@ describe("ZAC Studio connection shell", () => {
 
     const nav = screen.getByRole("navigation", { name: /studio sections/i });
 
-    for (const placeholder of [
-      "Mixer",
-      "Crossover",
-      "Time Alignment",
-      "Presets",
-    ]) {
-      await user.click(
-        within(nav).getByRole("button", {
-          name: new RegExp(placeholder),
-        }),
-      );
-      expect(
-        screen.getByRole("heading", { level: 1, name: placeholder }),
-      ).toBeInTheDocument();
-      expect(screen.getByText("Planned screen")).toBeInTheDocument();
-      expect(screen.getByText("No fake data")).toBeInTheDocument();
-      expect(
-        screen.getByText(/This route exists only to establish navigation/i),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("slider")).toBeNull();
-      expect(screen.queryByRole("textbox")).toBeNull();
-      expect(screen.queryByRole("spinbutton")).toBeNull();
-      expect(screen.queryByRole("checkbox")).toBeNull();
-    }
-
     await user.click(
-      within(nav).getByRole("button", { name: /PEQ/ }),
+      within(nav).getByRole("button", { name: /Presets/ }),
     );
     expect(
-      screen.getByRole("heading", { level: 1, name: "PEQ" }),
+      screen.getByRole("heading", { level: 1, name: "Presets" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Roadmap Phase 3 · feature slice 4/)).toBeInTheDocument();
+    expect(screen.getByText("Planned screen")).toBeInTheDocument();
+    expect(screen.getByText("No fake data")).toBeInTheDocument();
+    expect(
+      screen.getByText(/This route exists only to establish navigation/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Roadmap Phase 3 · feature slice 7/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
 
     await user.click(
       screen.getByRole("button", { name: /return to connection/i }),
@@ -294,6 +280,50 @@ describe("ZAC Studio connection shell", () => {
     expect(
       screen.getAllByText("0483:5750").length,
     ).toBeGreaterThanOrEqual(1);
+  });
+
+  it("opens the read-only editor screens from navigation and labels them Ready", async () => {
+    const user = userEvent.setup();
+    const { client, readChannel } = mockClient();
+    render(<App client={client} />);
+    await screen.findByRole("region", { name: /device identity/i });
+
+    const nav = screen.getByRole("navigation", { name: /studio sections/i });
+    for (const label of ["Mixer", "PEQ", "Crossover", "Time Alignment"]) {
+      expect(
+        within(nav).getByRole("button", { name: new RegExp(label) }),
+      ).toHaveTextContent("Ready");
+    }
+
+    for (const [label, heading] of [
+      ["PEQ", "PEQ"],
+      ["Mixer", "Mixer"],
+      ["Crossover", "Crossover"],
+      ["Time Alignment", "Time Alignment"],
+    ] as const) {
+      await user.click(
+        within(nav).getByRole("button", { name: new RegExp(label) }),
+      );
+      expect(
+        await screen.findByRole("heading", { level: 1, name: heading }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getAllByText(
+          "Local draft — not written to device; validation only",
+        ).length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(screen.queryByText(/\bLIVE\b/)).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /^apply|write to device|save to device|restore/i }),
+      ).toBeNull();
+    }
+
+    // All screen reads were read-only channel reads only.
+    const calledChannels = readChannel.mock.calls.map((call) => call[0]);
+    expect(calledChannels).toContain("H1");
+    expect(calledChannels.every((channel) => /^H([1-9]|10)$/.test(channel))).toBe(
+      true,
+    );
   });
 
   it("runs diagnostics and read-only channel inspection with selected channel", async () => {
@@ -434,6 +464,21 @@ describe("ZAC Studio connection shell", () => {
     expect(
       within(nav).getByRole("button", { name: /Overview/ }),
     ).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /Mixer/ }),
+    ).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /PEQ/ }),
+    ).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /Crossover/ }),
+    ).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /Time Alignment/ }),
+    ).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /Presets/ }),
+    ).toHaveTextContent("Planned");
     expect(
       within(nav).getByRole("button", { name: /Diagnostics/ }),
     ).toHaveTextContent("Scaffold");

@@ -8,14 +8,17 @@ import {
 import type { ConnectionResponse } from "./api/types";
 import { BrandMark } from "./components/BrandMark";
 import { ConnectionScreen } from "./components/ConnectionScreen";
+import { CrossoverScreen } from "./components/CrossoverScreen";
 import { DiagnosticsScreen } from "./components/DiagnosticsScreen";
+import { MixerScreen } from "./components/MixerScreen";
 import { OverviewScreen } from "./components/OverviewScreen";
+import { PEQScreen } from "./components/PEQScreen";
 import { PlaceholderScreen } from "./components/PlaceholderScreen";
+import { TimeAlignmentScreen } from "./components/TimeAlignmentScreen";
 import {
   NAV_ITEMS,
   NAV_TAG_LABELS,
   PLACEHOLDER_COPY,
-  type PlaceholderViewId,
   type ViewId,
 } from "./navigation";
 
@@ -53,26 +56,33 @@ export function App({ client = tauriStudioClient }: AppProps) {
     );
   } else if (activeView === "overview") {
     content = <OverviewScreen client={client} />;
+  } else if (activeView === "mixer") {
+    content = <MixerScreen client={client} />;
+  } else if (activeView === "peq") {
+    content = <PEQScreen client={client} />;
+  } else if (activeView === "crossover") {
+    content = <CrossoverScreen client={client} />;
+  } else if (activeView === "time-alignment") {
+    content = <TimeAlignmentScreen client={client} />;
   } else if (activeView === "diagnostics") {
     content = <DiagnosticsScreen client={client} />;
   } else {
-    const placeholderId: PlaceholderViewId = activeView;
-    const item = NAV_ITEMS.find((navItem) => navItem.id === placeholderId);
+    const item = NAV_ITEMS.find((navItem) => navItem.id === activeView);
     content = item ? (
       <PlaceholderScreen
         item={item}
-        copy={PLACEHOLDER_COPY[placeholderId]}
+        copy={PLACEHOLDER_COPY.presets}
         onBack={() => setActiveView("connection")}
       />
     ) : (
       <PlaceholderScreen
         item={{
-          id: placeholderId,
+          id: activeView,
           code: "--",
-          label: placeholderId,
+          label: activeView,
           kind: "planned",
         }}
-        copy={PLACEHOLDER_COPY[placeholderId]}
+        copy={PLACEHOLDER_COPY.presets}
         onBack={() => setActiveView("connection")}
       />
     );
@@ -128,9 +138,10 @@ export function App({ client = tauriStudioClient }: AppProps) {
           ))}
         </ul>
         <div className="sidebar-note">
-          <p className="nav-group-title">Phase 3 scaffold</p>
+          <p className="nav-group-title">Phase 3 · read-only simulator</p>
           <p>
-            Simulator-only · read-only · no hardware access · H1/H2 unauthorized.
+            Simulator-only · read-only · local drafts only · no hardware access ·
+            H1/H2 unauthorized.
           </p>
         </div>
       </nav>
