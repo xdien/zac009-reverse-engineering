@@ -143,9 +143,9 @@ names.
 ### F7 — Personal absolute paths in tracked docs — Low (must fix)
 
 - `docs/architecture/phase-0-audit.md:20` exposes
-  `/home/xdien/.hermes/cache/scratch/legacy-AGENTS-zac009-polarity.md`.
+  `<home>/.hermes/cache/scratch/legacy-AGENTS-zac009-polarity.md`.
 - `docs/architecture/python-sdk-inventory.md:64` exposes a full venv path under
-  `/home/xdien/.hermes/...`.
+  `<home>/.hermes/...`.
 - Roadmap `§2.3` and ADR-0003 logging/presentation require redacting
   unnecessary personal paths in shared artifacts.
 
@@ -269,7 +269,7 @@ not tracked") and remove the repository owner's absolute home path.
    note/versioning per ADR-0004 (F4).
 5. Align ADR-0003 evidence classes with the manifest vocabulary (F5).
 6. Rename inventory crate proposals to `zac009-*` / mark superseded (F6).
-7. Redact personal `/home/xdien/...` paths from tracked docs (F7).
+7. Redact personal `<home>/...` paths from tracked docs (F7).
 8. Update the audit/task board with the verified fresh-worktree baseline
    (`308 OK, skipped=7`), corrected line count, and close P0-06/P0-08 after
    fixes (F8).

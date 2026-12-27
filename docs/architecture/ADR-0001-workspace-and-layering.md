@@ -30,9 +30,12 @@ Adopt a Rust workspace under `crates/` with strict layer boundaries:
    dependency of the desktop app.
 
 Use stable Rust, edition 2024, workspace MSRV **1.85**, `unsafe_code = "forbid"`,
-`cargo fmt`, `clippy -D warnings` and focused tests. Commit `Cargo.lock` for
-reproducible application builds. Initial crates are std-only; add dependencies
-only with an explicit need and license/reproducibility review.
+`cargo fmt`, `clippy -D warnings` and focused tests. `rust-toolchain.toml`
+tracks the `stable` channel with clippy/rustfmt (development used Rust 1.100.1
+on 2026-12-27); the source must remain compatible with 1.85, and a 1.85 CI
+check is required once that toolchain is available. Commit `Cargo.lock` for
+reproducible dependency resolution. Initial crates are std-only; add
+dependencies only with an explicit need and license/reproducibility review.
 
 Do not infer a crate license or add package metadata from this ADR. The repo
 currently has no `LICENSE` file; publishing is disabled (`publish = false`) and

@@ -15,8 +15,10 @@ The existing Python SDK is the reference implementation and remains unchanged.
 > exceptions and tracked `python-zac009/export-01/{bank-03.bin,bank-04.bin,
 > all-banks.bin}` plus `preset-mode4/bank-04.bin`; their hashes/sizes were
 > verified and added to `fixtures/manifest.json`. The audit results below
-> describe the initial worktree state; a fresh clean-worktree baseline is
-> recorded by the lead after that fixture fix. No Python source/tests changed.
+> describe the initial worktree state (including its 8 skips / missing-fixture
+> failures); after tracking, the clean-worktree baseline is 308 OK with
+> `skipped=7` (one previously skipped inspector fixture now runs). No Python
+> source/tests changed.
 
 ## 0. Verified facts and corrections to the brief
 
@@ -61,7 +63,7 @@ The existing Python SDK is the reference implementation and remains unchanged.
 | Item | Value |
 |---|---|
 | Python | 3.14.9 (stdlib only) |
-| Interpreter | `/home/xdien/.hermes/installs/dc9393aa13e388b2/environments/5a8641977d0c42479436f9b513ac202a/venv/bin/python3` |
+| Interpreter | workspace venv Python 3.14.9 (absolute path redacted) |
 | Optional Unicorn | Not installed (`ModuleNotFoundError: unicorn`); no scratch Unicorn venv found in worktree |
 | Network / hardware | None used; tests/examples use in-memory `MockDsp`/`MockTransport` |
 | Firmware | `MLPH-EV1.03`, `flash_64k.bin` SHA-256 `97a5085c…b2386`, 65,536 B |
@@ -354,20 +356,20 @@ or Bank03 write command exists. Internal helpers (`_open_dsp`,
 
 Proposed workspace crates (not yet implemented):
 
-- **`zac-protocol`** — pure frame/report codec, reassembly, XOR, padding,
+- **`zac009-protocol`** — pure frame/report codec, reassembly, XOR, padding,
   frame constants.
-- **`zac-transport`** — `DspTransport`/`ReportTransport` traits, session
+- **`zac009-transport`** — `DspTransport`/`ReportTransport` traits, session
   client, version gate, allowlists, Linux hidraw discovery/IO.
-- **`zac-core`** — evidence model, indexing normalization, typed codecs,
+- **`zac009-core`** — evidence model, indexing normalization, typed codecs,
   dry-run planning, write gates, safety layer, backup/restore, preset diff,
   experiments plan builder.
-- **`zac-analysis`** — offline export validation, inspector,
+- **`zac009-analysis`** — offline export validation, inspector,
   `peq_response` nominal model, reference-index/citation verifiers, offline
   plotting/signal tooling.
-- **`zac-simulator`** — `MockDsp`/`MockTransport`, fault injection,
+- **`zac009-simulator`** — `MockDsp`/`MockTransport`, fault injection,
   asynchronous EEPROM simulation, protocol log, optional Unicorn firmware
   harness integration.
-- **`zac-cli`** — `python3 -m zac009` equivalent argument parsing, output
+- **`zac009-cli`** — `python3 -m zac009` equivalent argument parsing, output
   rendering, confirmation prompts, JSON mode.
 
 Priority meanings: **P1** foundation required before any downstream work;
@@ -377,32 +379,32 @@ Priority meanings: **P1** foundation required before any downstream work;
 
 | Operation | Python reference entry point | Proposed Rust crate | Priority |
 |---|---|---|---|
-| Long-frame encode/decode, XOR, terminator, 64-byte report chunking | `zac009.frame.encode_frame`, `decode_frame`, `encode_reports`, `xor8`, `Frame` | `zac-protocol` | P1 |
-| Report reassembly + strict padding/size/echo validation | `zac009.frame.Reassembler`, `ReadOnlyClient.__read_fixed` | `zac-protocol` / `zac-transport` | P1 |
-| Error taxonomy and session faults | `zac009_sdk.errors.*`, `zac009.frame.ProtocolError` | `zac-protocol` / `zac-core` | P1 |
-| Transport abstractions (`ReportTransport`, `DspTransport`) | `zac009.client.Transport`, `zac009_sdk.transport` | `zac-transport` | P1 |
-| Version gate `MLPH-EV1.03`, allowlisted reads (G0/G1/G2, Bank04 0..9, Bank03 diagnostic) | `ReadOnlyClient`, `HidrawTransport`, `diagnostic_read_bank03_raw` | `zac-transport` | P1 |
-| Evidence vocabulary, field matrix, geometry/range constants, channel/lane normalization | `zac009.core` (`FIELD_EVIDENCE`, `evidence_of`, `normalize_channel`, `normalize_lanes`) | `zac-core` | P1 |
-| Validation policy: group/slot/block/record/payload and r33 conservative values | `validate_write_target`, `validate_payload_policy` | `zac-core` | P1 |
-| Read version/info/status/globals/master volume/source (read-only) | `ZAC009.version`, `info`, `status`, `read_globals*`, `master_volume`, `source` | `zac-core` | P1 |
-| Read channel snapshot + typed field getters | `Channel.read`, `get_enabled/polarity/gain/time_alignment/crossover/routing/eq/eq_typed` | `zac-core` | P1 |
-| PEQ/output/routing/crossover/time/global pure codecs and RMW patchers | `zac009_sdk.peq/output/routing/crossover/time_alignment/globals` | `zac-core` | P2 |
-| Typed PEQ settings/partial updates (`PEQBand`, `PEQSettings`, `PEQBandUpdate`) | `zac009_sdk.peq`, `ZAC009.set_eq_typed` | `zac-core` | P2 |
-| Dry-run byte-diff plan generation (no write frame) | `Channel._plan_and_write` dry-run branch, all `set_*` defaults, CLI dry-run | `zac-core` | P2 |
-| Write gates (`experimental` + `risk_acknowledged` + `confirm=True`) | `Channel._plan_and_write` real branch, `SafetyLayer._require_gate` | `zac-core` | P2 |
-| Safety backup, baseline assert, single write, ACK/readback, confined diff, unexpected-diff rollback, recovery plan | `SafetyLayer.backup/write_record/rollback/recovery_plan` | `zac-core` | P2 |
-| Backup snapshot/integrity and preset export/import/diff/rollback plans | `zac009_sdk.preset.*`, `BackupSnapshot`, `verify_backup_integrity` | `zac-core` | P2 |
-| Offline nominal PEQ response model (RBJ, octave→Q, assumption labels) | `zac009_sdk.peq_response.*` | `zac-analysis` | P2 |
-| In-memory mock device, mock transport, fault injection, EEPROM flush simulation, protocol log JSONL | `MockDsp`, `MockTransport`, `zac009_sdk.mock_dsp.demo` | `zac-simulator` | P2 |
-| CLI Core commands: info/status/source/backup/channel/rollback, JSON/text output, mock seeding | `zac009.__main__` facade commands | `zac-cli` | P2 |
-| Linux hidraw discovery (VID/PID/descriptors/serial) and strict report I/O | `zac009.hidraw.select_device`, `Hidraw` | `zac-transport` | P3 |
-| Legacy read-only commands `version` / `export` (15 blocks + manifest) | `zac009.export.export_banks`, CLI | `zac-analysis` / `zac-cli` | P3 |
-| Offline export validation and inspector (`analyze` / `inspect`) | `zac009.analysis.analyze_export`, `zac009.inspector.*` | `zac-analysis` / `zac-cli` | P3 |
-| Experimental test-plan builder (8 plans, exact diffs) | `zac009_sdk.experiments.build_plan/validate_plan` | `zac-core` / `zac-analysis` | P3 |
-| Citation verifiers and static reference index (`--check`) | `python-zac009/tools/verify_*.py`, `build_reference_index.py` | `zac-analysis` | P3 |
-| Synthetic validation signal generator and limiter-transfer plot | `tools/generate_polarity_phase_limiter_signals.py`, `plot_limiter_transfer.py` | `zac-analysis` | P4 |
-| Optional Unicorn firmware-path regression harness | `tools/mcu_a1_offline_emulator.py`, `tests/test_mcu_a1_forwarding.py` | `zac-simulator` (optional) | P4 |
-| Historical bench/capture scripts and root phase tools | `polarity_phase1.py`, `time_alignment_phase2.py`, `monitor_input_source.py`, `experiment5_gpio.py`, etc. | reference only / `zac-analysis` | P4 |
+| Long-frame encode/decode, XOR, terminator, 64-byte report chunking | `zac009.frame.encode_frame`, `decode_frame`, `encode_reports`, `xor8`, `Frame` | `zac009-protocol` | P1 |
+| Report reassembly + strict padding/size/echo validation | `zac009.frame.Reassembler`, `ReadOnlyClient.__read_fixed` | `zac009-protocol` / `zac009-transport` | P1 |
+| Error taxonomy and session faults | `zac009_sdk.errors.*`, `zac009.frame.ProtocolError` | `zac009-protocol` / `zac009-core` | P1 |
+| Transport abstractions (`ReportTransport`, `DspTransport`) | `zac009.client.Transport`, `zac009_sdk.transport` | `zac009-transport` | P1 |
+| Version gate `MLPH-EV1.03`, allowlisted reads (G0/G1/G2, Bank04 0..9, Bank03 diagnostic) | `ReadOnlyClient`, `HidrawTransport`, `diagnostic_read_bank03_raw` | `zac009-transport` | P1 |
+| Evidence vocabulary, field matrix, geometry/range constants, channel/lane normalization | `zac009.core` (`FIELD_EVIDENCE`, `evidence_of`, `normalize_channel`, `normalize_lanes`) | `zac009-core` | P1 |
+| Validation policy: group/slot/block/record/payload and r33 conservative values | `validate_write_target`, `validate_payload_policy` | `zac009-core` | P1 |
+| Read version/info/status/globals/master volume/source (read-only) | `ZAC009.version`, `info`, `status`, `read_globals*`, `master_volume`, `source` | `zac009-core` | P1 |
+| Read channel snapshot + typed field getters | `Channel.read`, `get_enabled/polarity/gain/time_alignment/crossover/routing/eq/eq_typed` | `zac009-core` | P1 |
+| PEQ/output/routing/crossover/time/global pure codecs and RMW patchers | `zac009_sdk.peq/output/routing/crossover/time_alignment/globals` | `zac009-core` | P2 |
+| Typed PEQ settings/partial updates (`PEQBand`, `PEQSettings`, `PEQBandUpdate`) | `zac009_sdk.peq`, `ZAC009.set_eq_typed` | `zac009-core` | P2 |
+| Dry-run byte-diff plan generation (no write frame) | `Channel._plan_and_write` dry-run branch, all `set_*` defaults, CLI dry-run | `zac009-core` | P2 |
+| Write gates (`experimental` + `risk_acknowledged` + `confirm=True`) | `Channel._plan_and_write` real branch, `SafetyLayer._require_gate` | `zac009-core` | P2 |
+| Safety backup, baseline assert, single write, ACK/readback, confined diff, unexpected-diff rollback, recovery plan | `SafetyLayer.backup/write_record/rollback/recovery_plan` | `zac009-core` | P2 |
+| Backup snapshot/integrity and preset export/import/diff/rollback plans | `zac009_sdk.preset.*`, `BackupSnapshot`, `verify_backup_integrity` | `zac009-core` | P2 |
+| Offline nominal PEQ response model (RBJ, octave→Q, assumption labels) | `zac009_sdk.peq_response.*` | `zac009-analysis` | P2 |
+| In-memory mock device, mock transport, fault injection, EEPROM flush simulation, protocol log JSONL | `MockDsp`, `MockTransport`, `zac009_sdk.mock_dsp.demo` | `zac009-simulator` | P2 |
+| CLI Core commands: info/status/source/backup/channel/rollback, JSON/text output, mock seeding | `zac009.__main__` facade commands | `zac009-cli` | P2 |
+| Linux hidraw discovery (VID/PID/descriptors/serial) and strict report I/O | `zac009.hidraw.select_device`, `Hidraw` | `zac009-transport` | P3 |
+| Legacy read-only commands `version` / `export` (15 blocks + manifest) | `zac009.export.export_banks`, CLI | `zac009-analysis` / `zac009-cli` | P3 |
+| Offline export validation and inspector (`analyze` / `inspect`) | `zac009.analysis.analyze_export`, `zac009.inspector.*` | `zac009-analysis` / `zac009-cli` | P3 |
+| Experimental test-plan builder (8 plans, exact diffs) | `zac009_sdk.experiments.build_plan/validate_plan` | `zac009-core` / `zac009-analysis` | P3 |
+| Citation verifiers and static reference index (`--check`) | `python-zac009/tools/verify_*.py`, `build_reference_index.py` | `zac009-analysis` | P3 |
+| Synthetic validation signal generator and limiter-transfer plot | `tools/generate_polarity_phase_limiter_signals.py`, `plot_limiter_transfer.py` | `zac009-analysis` | P4 |
+| Optional Unicorn firmware-path regression harness | `tools/mcu_a1_offline_emulator.py`, `tests/test_mcu_a1_forwarding.py` | `zac009-simulator` (optional) | P4 |
+| Historical bench/capture scripts and root phase tools | `polarity_phase1.py`, `time_alignment_phase2.py`, `monitor_input_source.py`, `experiment5_gpio.py`, etc. | reference only / `zac009-analysis` | P4 |
 
 ## 4. Evidence limits and classifications encoded in code/docs
 

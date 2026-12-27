@@ -1,8 +1,17 @@
 # ZAC-009 DSP Reverse Engineering Project
 
-This repository contains tools, analysis, and reports for reverse engineering the ZAC-009 DSP amplifier firmware and protocol.
+This repository contains tools, analysis, and reports for reverse engineering the ZAC-009 DSP amplifier firmware and protocol, and the in-progress original **ZAC Studio** application.
 
-## Project Structure
+## ZAC Studio (Phase 0 foundations)
+
+- Roadmap, ADRs and phase task board: `docs/architecture/`
+- Rust workspace: `crates/zac009-protocol`, `crates/zac009-transport`
+- Fixture provenance manifest: `fixtures/manifest.json`
+- Offline CI equivalent: `./scripts/ci.sh` (no hardware/network)
+- Reference Python SDK: `python-zac009/` (preserved; not modified by Phase 0)
+- Current status: Phase 0 audit/foundations; no hardware mutation authorized.
+
+## Reverse-engineering Project Structure
 
 - `python-zac009/` - Python library for ZAC-009 communication and analysis
   - `zac009/` - Core SDK v0.1 high-level `ZAC009` facade + CLI (`python3 -m zac009`)

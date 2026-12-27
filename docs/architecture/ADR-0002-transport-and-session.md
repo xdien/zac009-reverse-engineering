@@ -61,3 +61,13 @@ boundary; the domain contract does not change.
   supports; the worker isolates UI responsiveness and is testable with a mock.
 - Write ambiguity must be represented explicitly in session result states
   (`UnknownAfterTimeout`, `Partial`, etc.) rather than converted to success.
+- **Cancellation boundary (Phase 1/2):** `close()` alone cannot interrupt a
+  blocking `receive()` on another thread; the worker may only cancel between
+  calls unless the concrete adapter exposes a pollable handle or a bounded
+  interrupt. Phase 1/2 must implement/test an explicit cancellation token or
+  nonblocking poll strategy before claiming immediate disconnect cancellation.
+- **Payload/message bound:** `MAX_PAYLOAD = 65_535` in the protocol crate is the
+  wire-format u16 limit, not an accepted transport job size. The transport
+  layer caps one byte message at `MAX_MESSAGE_BYTES = 4096`; core adapters must
+  reject encoded requests exceeding the transport bound before send and never
+  assume unbounded payloads are accepted by USB/Bluetooth.

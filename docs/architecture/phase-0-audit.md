@@ -17,8 +17,8 @@ injection, EEPROM mutation or parameter experiment was performed.
 - No Rust workspace, Tauri app, JavaScript package manifest, Rust toolchain
   pin or project license file existed. `AGENTS.md` was untracked and contained
   stale context for the prior `zac009-polarity-limiter` project; it was archived
-  outside the repo at `/home/xdien/.hermes/cache/scratch/legacy-AGENTS-zac009-polarity.md`
-  and replaced with current project context.
+  outside the repo (untracked, location not committed) and replaced with current
+  project context.
 - Four tests-required runtime export fixtures were gitignored and therefore
   absent from fresh git worktrees: `python-zac009/export-01/{bank-03.bin,
   bank-04.bin,all-banks.bin}` and `preset-mode4/bank-04.bin`. The audit
@@ -56,12 +56,16 @@ PYTHONPATH=python-zac009 python3 -m unittest discover -s python-zac009/tests -q
 flash/snapshot not distributed)
 ```
 
-With the optional Unicorn venv used for MCU emulator regression, the five
-`test_mcu_a1_forwarding` tests also pass and the suite reports `OK (skipped=2)`.
+With the optional Unicorn venv used for MCU emulator regression, the lead
+previously recorded five `test_mcu_a1_forwarding` tests passing and the suite
+reporting `OK (skipped=2)`. That optional dependency was not present in the
+independent reviewer worktree, so the `skipped=2` run is a recorded observation
+from the earlier session rather than independently re-run there; the stdlib
+baseline (`308 OK`, `skipped=7`) was independently verified in a clean worktree.
 
 Fresh-worktree issue and resolution are documented in §1. The Python reference
 source and tests were not modified. The detailed API/evidence inventory is in
-[`python-sdk-inventory.md`](python-sdk-inventory.md): 633 lines covering the
+[`python-sdk-inventory.md`](python-sdk-inventory.md): 644 lines covering the
 `zac009` Core SDK, CLI, legacy `zac009` modules, `zac009_sdk`, mock transports,
 evidence/range limits and draft migration mapping.
 
@@ -110,10 +114,16 @@ Accepted ADRs:
 - [`ADR-0006`](ADR-0006-worktrees-and-integration.md) feature branch/worktree
   ownership and integration rules.
 
-`fixtures/manifest.json` now records 73 verified binary/synthetic fixtures,
-metadata fixtures, protocol vectors and zero missing expected assets. All
-hashes/sizes were programmatically verified; no raw capture was invented, and
-synthetic/offline-emulated entries are labeled separately.
+`fixtures/manifest.json` records 73 verified binary/synthetic fixtures plus 6
+metadata fixtures, `schema_version` `"1.0.0"`, with structured
+`firmware_version`/`mode`/`block`/`record`/`raw_values`/`test_ids` keys on every
+fixture/metadata/protocol entry (null = not applicable/not established), and
+zero missing expected assets. Hashes/sizes are programmatically verified; no
+raw capture was invented, and synthetic/offline-emulated entries are labeled
+separately. `python-zac009/export-01/manifest.json` is indexed as preserved
+historical metadata (it contains legacy device identifiers also present in
+older tracked evidence; excluded from external distribution). `scripts/ci.sh`
+runs `scripts/check_fixtures.py` to re-verify hashes/schema.
 
 ## 6. Phase 0 exit gate and open items
 
@@ -122,8 +132,9 @@ synthetic/offline-emulated entries are labeled separately.
 - [x] Rust workspace skeleton compiles and passes tests.
 - [x] ADRs and safety/evidence model written.
 - [x] Fixture manifest checked with provenance/hashes.
-- [ ] Fresh-worktree Python baseline re-run after fixture tracking (record exact
-      result before gate sign-off).
+- [x] Fresh-worktree Python baseline re-run after fixture tracking:
+      `PYTHON_BIN=python3 ./scripts/ci.sh` in a clean worktree at `1481b15`
+      → `Ran 308 tests ... OK (skipped=7)`, Rust 6+1 tests OK, fmt/clippy pass.
 - [ ] Independent reviewer acceptance of architecture and safety model.
 
 Open decisions/risks:

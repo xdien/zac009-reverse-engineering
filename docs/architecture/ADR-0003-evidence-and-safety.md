@@ -21,10 +21,17 @@ Every behavior/field carries an evidence class and explicit scope:
 - `VERIFIED_STATIC` — verified in firmware/dump/datasheet/code with cited
   address or artifact.
 - `VERIFIED_RUNTIME` — observed on the physical device in a documented test.
-- `OFFLINE_EMULATED` — reproduced by an offline harness; not physical proof.
+- `OFFLINE_EMULATED` — reproduced by an offline emulator/harness; not physical
+  proof.
 - `INFERRED` — engineering inference from evidence (legacy docs may say
   `HYPOTHESIS`; the manifest/API maps `HYPOTHESIS` to `INFERRED`).
 - `UNKNOWN` — insufficient evidence.
+
+`SYNTHETIC` is an auxiliary fixture-source marker for generated test
+stimuli/selftest data; it is not evidence that any device behavior was
+observed and must never be promoted to a hardware evidence class. The fixture
+manifest uses `OFFLINE_EMULATED` as a core evidence class and lists `SYNTHETIC`
+separately under `evidence_class_vocabulary.auxiliary_markers`.
 
 Track independent axes: transport, function/mapping, numeric encoding,
 tested operating range, persistence and channel/band coverage. Never collapse
