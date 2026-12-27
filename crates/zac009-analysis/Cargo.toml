@@ -1,0 +1,10 @@
+[package]
+name = "zac009-analysis"
+description = "Offline measurement analysis: nominal PEQ response model, FFT/windowing, transfer response, WAV/CSV import validation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

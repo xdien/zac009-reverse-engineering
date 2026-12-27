@@ -12,4 +12,7 @@ workspace = true
 [dependencies]
 zac009-protocol = { path = "../zac009-protocol" }
 zac009-transport = { path = "../zac009-transport" }
+zac009-analysis = { path = "../zac009-analysis" }
+
+[dev-dependencies]
 zac009-core = { path = "../zac009-core" }

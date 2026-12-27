@@ -1,0 +1,10 @@
+# source: synthetic-analysis-p4-01-nominal-peq
+# provenance: SYNTHETIC fixture generated from the nominal RBJ peaking-biquad formula (same model as python-zac009/zac009_sdk/peq_response.py) for P4-01 tests; not captured hardware data
+# sample_rate_hz: 48000
+# mic: synthetic-uncalibrated
+# calibration: none-validated
+frequency_hz,magnitude_db,phase_rad
+500,-0.853065393808394,-0.2366013382455
+775,-2.49041656604796,-0.333797895195945
+1250,-6,8.28146065677564e-15
+2000,-2.52788568246856,0.334499337175347
