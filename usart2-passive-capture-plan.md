@@ -57,11 +57,12 @@ Static serializer `0x080098EC` for group 4 emits a **24-byte MCU->DSP** frame:
 `5A 5A 5A EE 51 01 03 04 <block> <record> <F> 08 <8 payload bytes> <block> <record> <xor> AA`
 
 - bytes 0..3 sync `5A 5A 5A EE`; bytes 4..6 `51 01 03`; byte7 group `04`;
-  byte8 block (`02` for H3 block2); byte9 record; byte10 flag/gate
+  byte8 block (`02` for H3 block2); byte9 record; byte10 F flag
   (`0x200001C1`, normally `00`, can be `01` during bulk/push); byte11 length
   `08`; bytes12..19 raw 8-byte record; bytes20/21 repeat block/record;
   byte22 XOR over bytes4..21; byte23 `AA`.
-- Byte 10 is the MCU gate byte, **not** a limiter enable; group 1/2/3 are
+- Byte 10 is the outbound MCU F flag (a peer-visible header flag, **not** a
+  limiter enable or branch gate); group 1/2/3 are
   filtered by serializer, group 4 is sent only when caller invokes it.
 - DSP->MCU frames start `7F 7F 7F`; byte16 = `0x5A`; capture both if possible.
 - Boot/bulk also sends group 9 handshake frames (`5A 5A 5A EE 51 01 03 09 ...`)
@@ -70,7 +71,7 @@ Static serializer `0x080098EC` for group 4 emits a **24-byte MCU->DSP** frame:
 ### Expected baseline frames (H3, block 2, current restored baseline)
 
 These are statically calculated MCU->DSP frames for baseline payloads. Byte 10
-is shown for `F=00`; if gate is high, change byte 10 to `01` and increment
+is shown for `F=00`; if the F flag is high, change byte 10 to `01` and increment
 the XOR byte accordingly (the displayed F=01 line gives the exact variant).
 
 - r17 `0x11`, baseline payload `07 03 51 02 70 00 00 00`:
@@ -100,7 +101,7 @@ the analyzer sees the MCU->DSP `5A 5A 5A EE` frame above.
 3. **Capture A — passive boot/bulk:** record full boot handshake and bulk
    group 4 stream with no host write. Decode all 24-byte frames at 57600;
    verify group 9 prefix, record 0x23 appears for all 10 blocks, baseline
-   r17/r31/r35 payloads match backups, byte10 gate state and XOR.
+   r17/r31/r35 payloads match backups, byte10 F flag state and XOR.
 4. **Capture B — known-working r17/r31 reference writes:** in a separately
    approved session, perform the already validated r17 and r31 writes one at
    a time with their own restore, capturing both PA2 TX and PA3 RX; save USB
@@ -117,4 +118,4 @@ the analyzer sees the MCU->DSP `5A 5A 5A EE` frame above.
    remaining suspect is DSP-side consumer/activation, not MCU transport. If
    r35 frame is absent while r17/r31 appear, investigate dispatch trigger.
    This distinction is passive observation; do not infer enable-bit meaning
-   from flag byte 10 (`0x200001C1` is a framing gate, not limiter enable).
+   from flag byte 10 (`0x200001C1` is a frame F flag, not a limiter enable).

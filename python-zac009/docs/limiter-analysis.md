@@ -210,8 +210,9 @@ Observed bytes (all pinned by `L-ZAC-01..L-ZAC-12`):
   serialized. Future write tooling must restrict writes to blocks `0..9` and
   intended records and must not fuzz out-of-range indices.
 - USART2 serializer `0x080098EC` and byte writer `0x08009A4C`:
-  - group 3 path stores zero to `0x200001D9` and sends **no bank payload**
-    (`L-ZAC-12`, `ZAC-SER-G3-NOOP`); groups 1/2 do the same;
+  - groups 1/2 early-return before touching `0x200001D9`; group 3 also returns
+    **before** the zero store at `0x08009908–0x0800990C` and sends **no bank
+    payload** (`0x080098FC–0x08009906`, `L-ZAC-12`, `ZAC-SER-G3-NOOP`);
   - group 4 path computes `0x20000DA6 + block*0x128 + record*8` (`L-ZAC-15..17`),
     reads 8 raw bytes and emits them with header/XOR parity/terminator via the
     USART2 byte-out at `0x08009E64` (`L-ZAC-19..20`). The DSP-bound USART2

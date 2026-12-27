@@ -198,10 +198,12 @@ guarded line or in a "0x02 is X" assertion.
   [U1-04]):** entry [SER-35], status probe `FUN_08009d2a` [SER-36], DR read
   `FUN_08009e5c` [SER-37], USART2 base literal `0x40004400` [SER-38]. It collects the
   17-byte peer frame (`strb r2,[r3,#0x8]` → `0x200007ea` [SER-39], `cmp r0,#0x11`
-  [SER-40]), takes `payload[14]` at `0x200007f8` [SER-41], saves it to
-  `0x200001c2` [SER-42][SER-43], and does `tst r0,#0x30` [SER-44]: bit1 of `G0[2]` is
+  [SER-40]), stores `payload[14]` (`0x200007f8`) to `0x20000802` [SER-41],
+  takes `payload[15]` (`0x200007f9`) [SER-42], compares it with cached
+  `0x200001c2` [SER-43], and does `tst r0,#0x30` [SER-44]: bit1 of `G0[2]` is
   set via `orr r1,r1,#0x2` → `strb r1,[r0,#0x2]` (`0x200019da`) [SER-45][SER-46]
-  [SER-47] or cleared via `bic r1,r1,#0x2` [SER-48][SER-49][SER-50]; decompiled
+  [SER-47] or cleared via `bic r1,r1,#0x2` [SER-48][SER-49][SER-50]; a change
+  also zeroes the 16-bit counter at `0x200001c4`; decompiled
   [SER-51][SER-52][SER-53]. So `G0[2]` bit1 is a **peer-status flag**, not a source
   selector; `G0[2]` closure [CLOSE-03]. The DSP→MCU frame layout is in
   `startup-clock-dsp.md:269`.

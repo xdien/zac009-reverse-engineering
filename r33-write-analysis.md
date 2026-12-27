@@ -253,11 +253,14 @@ tượng tương ứng. (Không loại trừ peer có ACK riêng; RX ISR không 
   `n × 10000` vòng (đơn vị thời gian thực **unverified**, phụ thuộc clock).
 - Ghi 1 record qua A1 slot 0 (N≤8): gọi `080098EC` **một lần ngay** sau khi copy RAM
   (`0800A46C`/`0800A4B0`), không chèn delay; sau đó ngay lập tức reply ACK 0x51.
-- Sau đó vòng main `0800C1EC` sẽ gửi **thêm 1 lần deferred resend** cùng record:
-  main đếm `0x200001F6`; khi >3 (`0800C2D2`) và `0x2000000E==0` → gọi
-  `080098EC(4, *0x200001E5, *0x200001E6)` (`0800C2DE–0800C2EA`), xoá cờ
-  `0x200001D9`. `080098EC` cũng tự xoá `0x200001D9` ở đầu. Kết quả (static): mỗi
-  lần ghi 1 record phát ra DSP **2 frame** (1 ngay + 1 trễ ~4 vòng main).
+- Sau đó vòng main `0800C1EC` có thể **gửi lại định kỳ** cùng record: mỗi vòng
+  tăng `0x200001F6`; khi >3 (`0800C2D2`) và `0x2000000E==0` → gọi
+  `080098EC(4, *0x200001E5, *0x200001E6)` (`0800C2DE–0800C2EA`), reset bộ đếm
+  `0x200001F6=0`, rồi ghi 1 vào `0x200001D9` — byte này **write-only, không có
+  reader**, không phải điều kiện gửi. Triplet `E4/E5/E6` không bị xoá sau khi gửi,
+  nên resend lặp lại ~mỗi 4 vòng main cho đến khi có lệnh ghi khác thay triplet.
+  Vì vậy số frame thực tế phụ thuộc nhịp main loop (**INFERRED**), không được
+  khẳng định cố định "2 frame".
 - Ghi N≥9 (hoặc gọi apply): vòng 36 record, mỗi record gọi `080098EC` rồi
   `FUN_0800614E(2)` (`0800A430–0800A436`).
 - Bulk full push `080089E0` (khi startup `08008F30` / chọn preset `08007370`):
@@ -294,7 +297,7 @@ USB RX frame (A1 04 b 21, N=8, data)
   │     *0x200001D8 = 1            (pending flush)
   │     *0x200001F4 = 0            (reset bộ đếm flush)
   │     *0x20000238 |= 0x20<<b     (dirty mask block b)
-  │     *0x200001D9 = 1            (pending deferred resend)
+  │     *0x200001D9 = 1            (write-only completion flag; no reader)
   │     *0x200001F6 = 0
   │     *0x200001E4 = 4; *0x200001E5 = b; *0x200001E6 = 0x21
   └─ ACK: tx[4]=0x51, len=0, FUN_0800982C reply 16 byte (+pad 64)
@@ -307,13 +310,13 @@ Vòng main (0800C1EC), mỗi vòng:
   │                0x20000DA6 + b*0x128, 0x128)   (paged I2C write)
   │       cuối hàm: *0x20000238 = 0
   │     *0x200001F4=0; *0x200001D8=0
-  └─ nếu *0x200001D9 == 1: *0x200001F6++; khi >3 && *0x2000000E==0:
-        FUN_080098EC(4, *0x200001E5, *0x200001E6)  (gửi lại 1 lần)
-        *0x200001D9 = 0
+  └─ mỗi vòng: *0x200001F6++ (không đọc 1D9); khi >3 && *0x2000000E==0:
+        FUN_080098EC(4, *0x200001E5, *0x200001E6)  (gửi lại; triplet còn)
+        *0x200001F6 = 0; *0x200001D9 = 1 (write-only)
 ```
 
-Thứ tự thực tế: **RAM → gửi DSP (ngay) → đánh dirty → (async) ACK → (async) gửi
-DSP lần 2 → (async) flush EEPROM**. Không có "apply" riêng cho record vì ghi
+Thứ tự thực tế: **RAM → gửi DSP (ngay) → đánh dirty/flags → ACK cục bộ →
+(async) gửi DSP định kỳ → (async) flush EEPROM**. Không có "apply" riêng cho record vì ghi
 record đã gửi ngay. Không có dirty flag dạng đọc được qua USB; cờ nằm trong RAM MCU.
 
 ### Các đường khác (để phân biệt)

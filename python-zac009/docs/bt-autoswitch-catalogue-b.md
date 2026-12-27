@@ -198,8 +198,9 @@ Frame layout (verified instruction by instruction in `FUN_080098ec`):
   during bulk send [CB-F06].
 - `xor` is seeded `group ^ 0x53 ^ p2 ^ p3 ^ flag ^ 8`, then XORed with the 8
   payload bytes, and p2/p3 are sent again before the checksum [CB-F02].
-- Before sending, byte `0x200001d9` is cleared [CB-F02] and it is set again
-  after a resend completes [CB-F05].
+- `0x200001d9` is write-only (no reader): the serializer stores 0 near entry
+  (after the early-return guards) and the main loop stores 1 after a resend;
+  it does not gate resends [CB-F02][CB-F05].
 - Groups 1, 2 and 3 emit **no bytes at all** (early return) [CB-F01].
 - Group 9: `p3=0` G0, `p3=1` G1, `p3=2` G2, each 8 bytes from
   `0x200019d8 + p3*8`; group 4: five 288-byte blocks in RAM at
@@ -316,7 +317,7 @@ base, `r9 = 0x200019d8` G0 base):
 | `0x20000169/16a` | saved G0[0]/G0[1] before A1/09/02 overwrite | [CB-C01] |
 | `0x200001d7` | last G0[0] sent on `9/0/0` | [CB-E16] |
 | `0x200001d8` | block-EEPROM dirty flag; 20-pass debounce → `FUN_080073f8(0)` | [CB-T03] |
-| `0x200001d9` | resend complete flag set after resend send | [CB-F05] |
+| `0x200001d9` | write-only completion flag (0 by serializer, 1 after resend); no reader | [CB-F02] [CB-F05] |
 | `0x200001e4/e5/e6` | resend triplet (group, p2, p3) | [CB-D07] [CB-F05] |
 | `0x200001f4` | flush debounce counter (threshold 20) | [CB-T03] |
 | `0x200001f6` | resend debounce counter (>3 + delay 0 triggers) | [CB-F05] |
