@@ -274,6 +274,16 @@ evidence.
   documented ISO candidate 20..20000 Hz; all 310 bands/channels NOT
   independently verified. Consolidated PEQ evidence in
   `test-013-runtime-evidence.md`; r31[6] remains `UNKNOWN`/not EQ bypass.
+- TEST-014 closed (`test-014-prep-report.md`, `test-014-runtime-evidence.md`,
+  `test-014-measurements.csv`): on H3 Bank04 block2 r35 word0 raw
+  `420→200→420→200→420` (only offsets `0x118..0x119`), ACKs/readback
+  SHAs/diffs/H1 full-block integrity and final byte-exact S0 restore verified.
+  No observable independent H3 limiting at 1 kHz, 40–80% volume; normalized
+  **A1 +0.0394 dB and A2 −0.0393 dB at 80% versus S0**, not the nominal
+  DCP-scaling −2.07 dB prediction; A2 repeats the null. **`VERIFIED_RUNTIME`
+  conditional negative** within tested conditions; r35 word0 semantics/
+  activation remain `UNKNOWN`, threshold field **not universally disproven**,
+  no claim beyond 80%, one frequency/record/channel, or EEPROM persistence.
 
 ---
 

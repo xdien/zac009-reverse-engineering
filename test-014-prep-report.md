@@ -1,8 +1,9 @@
-# TEST-014 — Limiter candidate threshold runtime experiment (prepared only)
+# TEST-014 — Limiter candidate threshold runtime experiment (closed)
 
-Status: **S4_BASELINE_RESTORED** (W4 restored r35 word0 raw 420; block2
-byte-exact baseline; awaiting runtime measurements before interpreting the
-experiment). No automatic execution/retry/rollback. Firmware
+Status: **CLOSED — S4 BASELINE RESTORED** (conditional negative; r35 word0
+raw200 vs raw420 produced no observable independent H3 limiting at 1 kHz /
+40–80%; no universal disproof of threshold semantics). No automatic
+execution/retry/rollback. Firmware
 `MLPH-EV1.03`; bench: Optical Left only, CH1 H1 reference RCA, CH2 H3 target
 RCA, Time Alignment = 0, Polarity = Normal, speaker power outputs
 disconnected. Scope is **H3 Bank04 block2 record `0x23` (r35) word0 only**.
@@ -147,8 +148,9 @@ retry, power cycle or unrelated mutation.
    seek a separate operator decision before any recovery write. No automatic
    rollback is embedded.
 
-`persisted_verified=false`; all writes require explicit stage phrase. No
-hardware writes were performed during this preparation.
+`persisted_verified=false`; all writes require explicit stage phrase.
+W1–W4 were executed only after their separate operator phrases; final S4
+baseline restored byte-exact.
 
 ## 7. Execution log
 
@@ -217,7 +219,11 @@ hardware writes were performed during this preparation.
   `h1_unchanged=true`; `persisted_verified=false`.
 - Post-write backups: `runs/post-t014-w4-b02-20261227T010607Z`,
   `runs/post-t014-w4-b00-20261227T010607Z` (copied local).
-- W1–W4 write protocol audit complete; however **no A1/A2/B/S4 response
-  measurements have been reported in chat yet**. Do not classify limiter
-  threshold behavior from writes alone; preserve missing-measurement gap and
-  wait for operator tables before interpretation/closure.
+- W1–W4 write protocol audit complete; measurements were later supplied by
+  the operator and are archived in `test-014-measurements.csv` / classified in
+  `test-014-runtime-evidence.md`. **Closed: conditional negative** — no
+  observable independent H3 limiting for r35 word0 raw200 vs raw420 at 40–80%
+  volume; normalized A1 +0.0394 dB and A2 −0.0393 dB at 80% versus S0, not the
+  predicted −2.07 dB. A2 repeats the null result, S4 restores byte-exact S0.
+  Classification is scope-limited; threshold field is **not** universally
+  disproven, semantics remain `UNKNOWN`.
