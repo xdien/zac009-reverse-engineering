@@ -19,11 +19,10 @@ use zac009_core::{
     ApplyError, BlockSnapshot, ChannelId, PlanError, Session, SessionConfig, SessionError,
     WritePlan, WriteRecoveryState,
 };
-use zac009_protocol::{BankGroup, DEFAULT_ADDRESS, QUERY_KIND, WRITE_KIND};
-use zac009_simulator::{
-    FaultKind, FaultParams, LogDirection, SimulatorDevice, SimulatorTransport, sha256_hex,
-};
+use zac009_protocol::{BankGroup, DEFAULT_ADDRESS};
+use zac009_simulator::{FaultKind, FaultParams, SimulatorTransport, sha256_hex};
 
+use crate::diagnostics::{OperationHistoryDto, delta_u32, frame_counts};
 use crate::dto_ops::{
     ApplyPlanRequest, BlockDigestDto, ByteDiffDto, ChangeSetRequest, ExecuteFailureDto,
     ExecutePlanRequest, ExecutePlanResponse, OperationVerificationDto, PlanDigestsDto,
@@ -110,24 +109,28 @@ fn ready_state(inner: &mut Inner) -> Result<&mut ReadyState, StudioError> {
     }
 }
 
-fn frame_counts(device: &SimulatorDevice) -> (u32, u32) {
-    let mut a1: u32 = 0;
-    let mut a2: u32 = 0;
-    for entry in device.log() {
-        if entry.direction != LogDirection::Request {
-            continue;
-        }
-        if entry.kind == Some(WRITE_KIND) {
-            a1 = a1.saturating_add(1);
-        } else if entry.kind == Some(QUERY_KIND) {
-            a2 = a2.saturating_add(1);
-        }
-    }
-    (a1, a2)
-}
-
-fn delta_u32(after: u32, before: u32) -> u32 {
-    after.saturating_sub(before)
+fn record_rejected_execution(
+    state: &mut ReadyState,
+    action: &str,
+    plan_kind: &str,
+    summary: &str,
+    code: &str,
+    before: (u32, u32),
+) {
+    let after = frame_counts(&state.device);
+    let a1_frames = delta_u32(after.0, before.0);
+    let mut entry = OperationHistoryDto::new(action, summary);
+    entry.plan_kind = Some(plan_kind.to_owned());
+    entry.result = Some("rejected".to_owned());
+    entry.error_code = Some(code.to_owned());
+    entry.a1_frames = a1_frames;
+    entry.a2_frames = delta_u32(after.1, before.1);
+    entry.writes_attempted = 0;
+    entry.writes_performed = a1_frames > 0;
+    entry.ack_received = Some(false);
+    entry.readback_performed = Some(false);
+    entry.readback_matches = Some(false);
+    state.record_history(entry);
 }
 
 fn capture_ready_state(state: &mut ReadyState) -> Result<CapturedSnapshot, StudioError> {
@@ -654,7 +657,28 @@ impl StudioService {
     pub fn snapshot_capture(&self) -> Result<SnapshotDto, StudioError> {
         let mut inner = self.lock_inner();
         let state = ready_state(&mut inner)?;
-        let captured = capture_and_register(state)?;
+        let (a1_before, a2_before) = frame_counts(&state.device);
+        let captured = match capture_and_register(state) {
+            Ok(captured) => captured,
+            Err(error) => {
+                let (a1_after, a2_after) = frame_counts(&state.device);
+                let mut entry = OperationHistoryDto::new("snapshot_capture", "capture failed");
+                entry.result = Some("error".to_owned());
+                entry.error_code = Some(error.code.clone());
+                entry.a1_frames = delta_u32(a1_after, a1_before);
+                entry.a2_frames = delta_u32(a2_after, a2_before);
+                state.record_history(entry);
+                return Err(error);
+            }
+        };
+        let (a1_after, a2_after) = frame_counts(&state.device);
+        let mut entry = OperationHistoryDto::new("snapshot_capture", "captured simulator snapshot");
+        entry.result = Some("ok".to_owned());
+        entry.a1_frames = delta_u32(a1_after, a1_before);
+        entry.a2_frames = delta_u32(a2_after, a2_before);
+        entry.readback_performed = Some(true);
+        entry.readback_matches = Some(true);
+        state.record_history(entry);
         Ok(captured.dto)
     }
 
@@ -797,6 +821,33 @@ impl StudioService {
         let (a1_after, a2_after) = frame_counts(&state.device);
         let a1_frames = delta_u32(a1_after, a1_before);
         let a2_frames = delta_u32(a2_after, a2_before);
+        let mut entry = OperationHistoryDto::new(
+            "plan_apply",
+            format!(
+                "dry-run apply plan for {} with {} write(s), approved={}",
+                channel.label(),
+                plan.writes.len(),
+                plan.approved
+            ),
+        );
+        entry.channel = Some(channel.label().to_owned());
+        entry.plan_kind = Some("apply".to_owned());
+        entry.result = Some(
+            if plan.approved {
+                "planned"
+            } else {
+                "unapproved"
+            }
+            .to_owned(),
+        );
+        entry.a1_frames = a1_frames;
+        entry.a2_frames = a2_frames;
+        entry.writes_attempted = 0;
+        entry.writes_performed = false;
+        entry.ack_received = Some(false);
+        entry.readback_performed = Some(false);
+        entry.readback_matches = Some(false);
+        state.record_history(entry);
         Ok(build_plan_response(
             &plan,
             Some(channel),
@@ -964,6 +1015,11 @@ impl StudioService {
                     .to_owned(),
             );
         }
+        if let Some(preset_id) = &snapshot.source_preset_id {
+            extra_warnings.push(format!(
+                "Restore target snapshot was loaded from local preset {preset_id}; it is a local preset file, not a live device capture."
+            ));
+        }
         let plan = StoredPlan {
             plan_id: plan_id.clone(),
             kind: "restore",
@@ -983,10 +1039,37 @@ impl StudioService {
             metadata_warnings: metadata_warnings.clone(),
             consumed: false,
         };
+        let source_was_preset = snapshot.source_preset_id.is_some();
         state.plans.insert(plan_id, plan.clone());
         let (a1_after, a2_after) = frame_counts(&state.device);
         let a1_frames = delta_u32(a1_after, a1_before);
         let a2_frames = delta_u32(a2_after, a2_before);
+        let mut entry = OperationHistoryDto::new(
+            "plan_restore",
+            format!(
+                "dry-run restore plan with {} write(s), approved={}, fromPreset={}",
+                plan.writes.len(),
+                plan.approved,
+                source_was_preset
+            ),
+        );
+        entry.plan_kind = Some("restore".to_owned());
+        entry.result = Some(
+            if plan.approved {
+                "planned"
+            } else {
+                "unapproved"
+            }
+            .to_owned(),
+        );
+        entry.a1_frames = a1_frames;
+        entry.a2_frames = a2_frames;
+        entry.writes_attempted = 0;
+        entry.writes_performed = false;
+        entry.ack_received = Some(false);
+        entry.readback_performed = Some(false);
+        entry.readback_matches = Some(false);
+        state.record_history(entry);
         Ok(build_plan_response(
             &plan,
             None,
@@ -1035,7 +1118,22 @@ impl StudioService {
         }
         let mut inner = self.lock_inner();
         let state = ready_state(&mut inner)?;
+        let action = if expected_kind == "restore" {
+            "execute_restore"
+        } else {
+            "execute_plan"
+        };
+        let (a1_before, a2_before) = frame_counts(&state.device);
+        let before = (a1_before, a2_before);
         let Some(plan) = state.plans.get(&request.plan_id).cloned() else {
+            record_rejected_execution(
+                state,
+                action,
+                expected_kind,
+                "execution rejected: plan_not_found",
+                "plan_not_found",
+                before,
+            );
             return Err(StudioError::plan_not_found());
         };
         let confirmation = request
@@ -1044,21 +1142,69 @@ impl StudioService {
             .map(str::trim)
             .filter(|value| !value.is_empty());
         let Some(confirmation) = confirmation else {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: confirmation_required",
+                "confirmation_required",
+                before,
+            );
             return Err(StudioError::confirmation_required());
         };
         if confirmation != plan.plan_id {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: confirmation_mismatch",
+                "confirmation_mismatch",
+                before,
+            );
             return Err(StudioError::confirmation_mismatch());
         }
         if plan.kind != expected_kind {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: wrong_plan_kind",
+                "wrong_plan_kind",
+                before,
+            );
             return Err(StudioError::wrong_plan_kind(expected_kind, plan.kind));
         }
         if !plan.approved {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: plan_not_approved",
+                "plan_not_approved",
+                before,
+            );
             return Err(StudioError::plan_not_approved());
         }
         if plan.consumed {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: plan_already_used",
+                "plan_already_used",
+                before,
+            );
             return Err(StudioError::plan_already_used());
         }
         if Instant::now() >= plan.expires_at {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: expired",
+                "stale_plan",
+                before,
+            );
             return Err(StudioError::stale_plan("expired"));
         }
         let current_identity = state.write_session.identity();
@@ -1074,27 +1220,78 @@ impl StudioService {
             || state.write_session.session_id().raw() != plan.session_id
             || session_digest != plan.session_digest
         {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: session_mismatch",
+                "stale_plan",
+                before,
+            );
             return Err(StudioError::stale_plan("session_mismatch"));
         }
-        let (a1_before, a2_before) = frame_counts(&state.device);
         // Validate current state digest before any backup/write.
         let current_before = capture_ready_state(state)?;
         if current_before.state_digest() != plan.state_digest {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: state_changed",
+                "stale_plan",
+                before,
+            );
             return Err(StudioError::stale_plan("state_changed"));
         }
         for write in &plan.writes {
             let Some(block_bytes) = block_slice(&current_before.bank04, write.block) else {
+                record_rejected_execution(
+                    state,
+                    action,
+                    plan.kind,
+                    "execution rejected: state_changed",
+                    "stale_plan",
+                    before,
+                );
                 return Err(StudioError::stale_plan("state_changed"));
             };
-            let actual = record_at(block_bytes, write.record)
-                .map_err(|_| StudioError::stale_plan("state_changed"))?;
+            let actual = match record_at(block_bytes, write.record) {
+                Ok(actual) => actual,
+                Err(_) => {
+                    record_rejected_execution(
+                        state,
+                        action,
+                        plan.kind,
+                        "execution rejected: state_changed",
+                        "stale_plan",
+                        before,
+                    );
+                    return Err(StudioError::stale_plan("state_changed"));
+                }
+            };
             if actual != write.predecessor_record {
+                record_rejected_execution(
+                    state,
+                    action,
+                    plan.kind,
+                    "execution rejected: predecessor_changed",
+                    "stale_plan",
+                    before,
+                );
                 return Err(StudioError::stale_plan("predecessor_changed"));
             }
         }
         // Prepare and register a backup snapshot before any write attempt.
         let backup = capture_and_register(state)?;
         if backup.state_digest() != plan.state_digest {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: state_changed",
+                "stale_plan",
+                before,
+            );
             return Err(StudioError::stale_plan("state_changed"));
         }
         if let Some(entry) = state.plans.get_mut(&plan.plan_id) {
@@ -1430,7 +1627,7 @@ impl StudioService {
             readback_verification.performed,
             readback_verification.matches && all_records_success,
         );
-        let mut warnings = execute_warnings();
+        let mut warnings = execute_warnings(plan.kind);
         if result == "partial" {
             warnings.push(
                 "Partial completion: earlier records completed and later records were not applied; no automatic rollback was performed."
@@ -1442,7 +1639,7 @@ impl StudioService {
                     .to_owned(),
             );
         }
-        Ok(ExecutePlanResponse {
+        let response = ExecutePlanResponse {
             ok,
             simulated: true,
             transport: "simulator".to_owned(),
@@ -1464,7 +1661,31 @@ impl StudioService {
             verification,
             warnings,
             limitations: execute_limitations(),
-        })
+        };
+        let mut entry = OperationHistoryDto::new(
+            action,
+            format!(
+                "{} plan result={} records={}",
+                plan.kind,
+                response.result,
+                response.records.len()
+            ),
+        );
+        entry.plan_kind = Some(plan.kind.to_owned());
+        entry.result = Some(response.result.clone());
+        entry.error_code = response
+            .failure
+            .as_ref()
+            .map(|failure| failure.code.clone());
+        entry.a1_frames = response.a1_frames;
+        entry.a2_frames = response.a2_frames;
+        entry.writes_attempted = response.writes_attempted;
+        entry.writes_performed = response.writes_performed;
+        entry.ack_received = Some(response.verification.ack_received);
+        entry.readback_performed = Some(response.verification.readback_performed);
+        entry.readback_matches = Some(response.verification.readback_matches);
+        state.record_history(entry);
+        Ok(response)
     }
 
     /// Fresh zero-write verification against an in-memory snapshot or plan.
@@ -1524,7 +1745,7 @@ impl StudioService {
                     .to_owned(),
             );
         }
-        Ok(VerifyStateResponse {
+        let response = VerifyStateResponse {
             ok: true,
             simulated: true,
             transport: "simulator".to_owned(),
@@ -1547,7 +1768,28 @@ impl StudioService {
             verification: OperationVerificationDto::new(false, true, matched),
             warnings,
             limitations: verify_limitations(),
-        })
+        };
+        let mut entry = OperationHistoryDto::new(
+            "verify_state",
+            format!(
+                "verify against {} target matched={}",
+                response.target.kind, response.matched
+            ),
+        );
+        entry.result = Some(if response.matched {
+            "matched".to_owned()
+        } else {
+            "mismatch".to_owned()
+        });
+        entry.a1_frames = response.a1_frames;
+        entry.a2_frames = response.a2_frames;
+        entry.writes_attempted = response.writes_attempted;
+        entry.writes_performed = response.writes_performed;
+        entry.ack_received = Some(false);
+        entry.readback_performed = Some(response.verification.readback_performed);
+        entry.readback_matches = Some(response.verification.readback_matches);
+        state.record_history(entry);
+        Ok(response)
     }
 }
 

@@ -1,10 +1,12 @@
 //! ZAC Studio Tauri backend — simulator-only command boundary.
 //!
-//! Commands: `studio_connection`, `studio_diagnostics`, `studio_read_channel`,
-//! `studio_overview`, `studio_snapshot_capture`, `studio_presets_list`,
-//! `studio_preset_save`, `studio_preset_get`, `studio_preset_delete`,
-//! `studio_compare`, `studio_plan_apply`, `studio_execute_plan`,
-//! `studio_verify_state`, `studio_plan_restore`, `studio_execute_restore`.
+//! Commands: `studio_connection`, `studio_diagnostics`,
+//! `studio_diagnostics_trace`, `studio_diagnostics_export`,
+//! `studio_read_channel`, `studio_overview`, `studio_snapshot_capture`,
+//! `studio_presets_list`, `studio_preset_save`, `studio_preset_get`,
+//! `studio_preset_delete`, `studio_preset_load_snapshot`, `studio_compare`,
+//! `studio_plan_apply`, `studio_execute_plan`, `studio_verify_state`,
+//! `studio_plan_restore`, `studio_execute_restore`.
 //!
 //! No hardware, HID, USB, UART, shell or network path exists. The only
 //! filesystem access is the local preset library module under the Tauri
@@ -13,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 pub mod commands;
+pub mod diagnostics;
 pub mod dto;
 pub mod dto_ops;
 pub mod error;
@@ -27,16 +30,44 @@ pub mod snapshots;
 use tauri::Manager;
 
 use commands::{
-    studio_compare, studio_connection, studio_diagnostics, studio_execute_plan,
-    studio_execute_restore, studio_overview, studio_plan_apply, studio_plan_restore,
-    studio_preset_delete, studio_preset_get, studio_preset_save, studio_presets_list,
-    studio_read_channel, studio_snapshot_capture, studio_verify_state,
+    studio_compare, studio_connection, studio_diagnostics, studio_diagnostics_export,
+    studio_diagnostics_trace, studio_execute_plan, studio_execute_restore, studio_overview,
+    studio_plan_apply, studio_plan_restore, studio_preset_delete, studio_preset_get,
+    studio_preset_load_snapshot, studio_preset_save, studio_presets_list, studio_read_channel,
+    studio_snapshot_capture, studio_verify_state,
 };
 use service::StudioService;
 
+/// Register the complete narrow typed command handler on a Tauri builder.
+///
+/// Shared by the real desktop runtime and the mock-runtime IPC command-layer
+/// tests (`tauri::test::mock_builder`).
+pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder.invoke_handler(tauri::generate_handler![
+        studio_connection,
+        studio_diagnostics,
+        studio_diagnostics_trace,
+        studio_diagnostics_export,
+        studio_read_channel,
+        studio_overview,
+        studio_snapshot_capture,
+        studio_presets_list,
+        studio_preset_save,
+        studio_preset_get,
+        studio_preset_delete,
+        studio_preset_load_snapshot,
+        studio_compare,
+        studio_plan_apply,
+        studio_execute_plan,
+        studio_verify_state,
+        studio_plan_restore,
+        studio_execute_restore
+    ])
+}
+
 /// Run the Tauri desktop application.
 pub fn run() {
-    let result = tauri::Builder::default()
+    let result = register_commands(tauri::Builder::default())
         .setup(|app| {
             let service = match app.path().app_data_dir() {
                 Ok(dir) => StudioService::with_preset_dir(&dir.join("presets")),
@@ -45,23 +76,6 @@ pub fn run() {
             app.manage(service);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            studio_connection,
-            studio_diagnostics,
-            studio_read_channel,
-            studio_overview,
-            studio_snapshot_capture,
-            studio_presets_list,
-            studio_preset_save,
-            studio_preset_get,
-            studio_preset_delete,
-            studio_compare,
-            studio_plan_apply,
-            studio_execute_plan,
-            studio_verify_state,
-            studio_plan_restore,
-            studio_execute_restore
-        ])
         .run(tauri::generate_context!());
     if let Err(error) = result {
         eprintln!("ZAC Studio failed to start: {error}");

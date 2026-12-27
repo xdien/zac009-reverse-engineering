@@ -1,0 +1,54 @@
+{
+  "deviceWrite": false,
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists.",
+    "Loaded snapshot comes from a local immutable preset JSON file (raw blocks re-verified by SHA-256) rather than a live device capture; identity/firmware metadata may mismatch the current simulator and makes restore plans unapproved."
+  ],
+  "loadedFromPreset": true,
+  "localLibraryOperation": true,
+  "metadata": {
+    "bank03Sha256": "52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517",
+    "bank04Sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+    "createdAt": 0,
+    "fixtureSource": "default-export-01",
+    "globalsSha256": "c7d9be0e45768bcbaf7a07511103345985d644cf4873ecec1fac88433ac9fd6a",
+    "identity": {
+      "firmware": "MLPH-EV1.03",
+      "identity": "0483:5750",
+      "mode": null,
+      "modeStatus": "unknown",
+      "productId": 22352,
+      "serial": "ZAC009-SIMULATOR",
+      "vendorId": 1155
+    },
+    "name": "Loaded Contract Preset",
+    "presetId": "preset-normalized",
+    "protocolVersion": 1,
+    "schemaVersion": 1,
+    "seriesId": "series-normalized",
+    "snapshotDigest": "c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    "source": "simulator",
+    "sourceCapturedAt": 0,
+    "sourceSnapshotId": "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    "version": 1
+  },
+  "ok": true,
+  "presetId": "preset-normalized",
+  "simulated": true,
+  "snapshotId": "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+  "transport": "simulator",
+  "verification": {
+    "dspAudioEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  },
+  "warnings": [
+    "Snapshot was loaded from a local preset file into this session's in-memory snapshot registry; zero A1 frames were sent and no simulator or device state was modified.",
+    "The loaded snapshot is usable only by the existing dry-run restore plan (studio_plan_restore) followed by separate explicit restore confirmation; nothing is planned, applied or restored automatically.",
+    "An identical snapshot was already present in this session's in-memory registry; the content-addressed entry was reused deterministically."
+  ]
+}

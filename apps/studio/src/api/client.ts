@@ -5,7 +5,9 @@ import type {
   CompareRequest,
   CompareResponse,
   ConnectionResponse,
+  DiagnosticsExportResponse,
   DiagnosticsResponse,
+  DiagnosticsTraceResponse,
   ExecutePlanRequest,
   ExecutePlanResponse,
   OverviewResponse,
@@ -14,6 +16,7 @@ import type {
   PresetDeleteResponse,
   PresetIdRequest,
   PresetListResponse,
+  PresetLoadSnapshotResponse,
   PresetResponse,
   PresetSaveRequest,
   SnapshotDto,
@@ -49,10 +52,26 @@ export interface StudioWriteClient extends StudioClient {
   executeRestore(request: ExecutePlanRequest): Promise<ExecutePlanResponse>;
 }
 
+/**
+ * Extended backend client surface for diagnostics trace/export and persisted
+ * preset snapshot loading. Separate from `StudioWriteClient` so existing
+ * screen mocks that implement the Phase 3 screen surface stay type-valid until
+ * the frontend consumes these new methods.
+ */
+export interface StudioBackendClient extends StudioWriteClient {
+  diagnosticsTrace(): Promise<DiagnosticsTraceResponse>;
+  diagnosticsExport(): Promise<DiagnosticsExportResponse>;
+  presetLoadSnapshot(request: PresetIdRequest): Promise<PresetLoadSnapshotResponse>;
+}
+
 /** Tauri-backed client using only the narrow typed app commands. */
-export const tauriStudioClient: StudioWriteClient = {
+export const tauriStudioClient: StudioBackendClient = {
   connection: () => invoke<ConnectionResponse>("studio_connection"),
   diagnostics: () => invoke<DiagnosticsResponse>("studio_diagnostics"),
+  diagnosticsTrace: () =>
+    invoke<DiagnosticsTraceResponse>("studio_diagnostics_trace"),
+  diagnosticsExport: () =>
+    invoke<DiagnosticsExportResponse>("studio_diagnostics_export"),
   readChannel: (channel: string) =>
     invoke<ChannelReadResponse>("studio_read_channel", { channel }),
   overview: () => invoke<OverviewResponse>("studio_overview"),
@@ -64,6 +83,10 @@ export const tauriStudioClient: StudioWriteClient = {
     invoke<PresetResponse>("studio_preset_get", { request }),
   presetDelete: (request: PresetIdRequest) =>
     invoke<PresetDeleteResponse>("studio_preset_delete", { request }),
+  presetLoadSnapshot: (request: PresetIdRequest) =>
+    invoke<PresetLoadSnapshotResponse>("studio_preset_load_snapshot", {
+      request,
+    }),
   compare: (request: CompareRequest) =>
     invoke<CompareResponse>("studio_compare", { request }),
   planApply: (request: ApplyPlanRequest) =>

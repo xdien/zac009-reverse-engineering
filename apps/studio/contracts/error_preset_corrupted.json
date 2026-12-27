@@ -1,0 +1,8 @@
+{
+  "code": "preset_corrupted",
+  "details": {
+    "presetId": "badpreset",
+    "reason": "invalid_json"
+  },
+  "message": "Preset badpreset is corrupted or invalid and was not loaded."
+}

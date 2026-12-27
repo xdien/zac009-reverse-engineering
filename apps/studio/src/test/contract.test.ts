@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import compareGolden from "../../contracts/compare.json";
 import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
+import diagnosticsExportGolden from "../../contracts/diagnostics_export.json";
+import diagnosticsTraceGolden from "../../contracts/diagnostics_trace.json";
 import errorConfirmationGolden from "../../contracts/error_confirmation_required.json";
 import errorConfirmationMismatchGolden from "../../contracts/error_confirmation_mismatch.json";
 import errorInvalidRequestGolden from "../../contracts/error_invalid_request.json";
 import errorGolden from "../../contracts/error_invalid_channel.json";
 import errorPolicyRejectedGolden from "../../contracts/error_policy_rejected.json";
+import errorPresetCorruptedGolden from "../../contracts/error_preset_corrupted.json";
 import errorStaleGolden from "../../contracts/error_stale_plan.json";
 import executePlanGolden from "../../contracts/execute_plan.json";
 import overviewGolden from "../../contracts/overview.json";
@@ -15,6 +18,7 @@ import planApplyGolden from "../../contracts/plan_apply.json";
 import planRestoreGolden from "../../contracts/plan_restore.json";
 import presetDeleteGolden from "../../contracts/preset_delete.json";
 import presetListGolden from "../../contracts/preset_list.json";
+import presetLoadSnapshotGolden from "../../contracts/preset_load_snapshot.json";
 import presetSaveGolden from "../../contracts/preset_save.json";
 import channelGolden from "../../contracts/read_channel_h1.json";
 import snapshotGolden from "../../contracts/snapshot.json";
@@ -83,7 +87,12 @@ import type {
   CompareReferenceDto,
   CompareResponse,
   DecodedFieldDiffDto,
+  DiagnosticsExportResponse,
+  DiagnosticsExportSafetyDto,
+  DiagnosticsTraceResponse,
   ExecuteFailureDto,
+  OperationHistoryDto,
+  RawLogEntryDto,
   ExecutePlanResponse,
   GlobalsSnapshotDto,
   OperationVerificationDto,
@@ -93,6 +102,8 @@ import type {
   PresetDeleteResponse,
   PresetFileErrorDto,
   PresetListResponse,
+  PresetLoadedMetadataDto,
+  PresetLoadSnapshotResponse,
   PresetProvenanceDto,
   PresetRecordDto,
   PresetResponse,
@@ -2192,5 +2203,334 @@ describe("P3-05a preset list/delete, restore plan and error goldens", () => {
       assertNoProofTrue(value, label);
       assertNoHostPaths(JSON.stringify(value), label);
     }
+  });
+});
+
+
+const RAW_LOG_ENTRY_KEYS = exactKeys<RawLogEntryDto>()([
+  "seq",
+  "direction",
+  "hex",
+  "length",
+  "kind",
+  "address",
+  "slot",
+  "group",
+  "index",
+  "selector",
+  "echo",
+  "payloadLen",
+  "note",
+]);
+const OPERATION_HISTORY_KEYS = exactKeys<OperationHistoryDto>()([
+  "seq",
+  "action",
+  "summary",
+  "channel",
+  "planKind",
+  "result",
+  "errorCode",
+  "a1Frames",
+  "a2Frames",
+  "writesAttempted",
+  "writesPerformed",
+  "ackReceived",
+  "readbackPerformed",
+  "readbackMatches",
+]);
+const DIAGNOSTICS_TRACE_KEYS = exactKeys<DiagnosticsTraceResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "readOnly",
+  "appVersion",
+  "contractVersion",
+  "serviceReady",
+  "failure",
+  "logLimit",
+  "logTotal",
+  "logTruncated",
+  "rawLog",
+  "historyLimit",
+  "historyTotal",
+  "historyTruncated",
+  "operationHistory",
+  "a1FramesTotal",
+  "a2FramesTotal",
+  "warnings",
+  "limitations",
+  "verification",
+  "hardwareAccess",
+  "networkAccess",
+  "persistenceEnabled",
+]);
+const DIAGNOSTICS_EXPORT_SAFETY_KEYS = exactKeys<DiagnosticsExportSafetyDto>()([
+  "simulated",
+  "readOnly",
+  "hardwareAccess",
+  "networkAccess",
+  "persistenceEnabled",
+  "persistedVerified",
+  "dspEffectVerified",
+  "hardwareValidated",
+  "a1FramesTotal",
+  "a2FramesTotal",
+]);
+const DIAGNOSTICS_EXPORT_KEYS = exactKeys<DiagnosticsExportResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "readOnly",
+  "appVersion",
+  "contractVersion",
+  "protocolVersion",
+  "exportSchema",
+  "mimeType",
+  "filenameHint",
+  "content",
+  "contentSha256",
+  "contentBytes",
+  "warnings",
+  "limitations",
+  "verification",
+  "hardwareAccess",
+  "networkAccess",
+  "persistenceEnabled",
+]);
+const PRESET_LOADED_METADATA_KEYS = exactKeys<PresetLoadedMetadataDto>()([
+  "presetId",
+  "seriesId",
+  "version",
+  "name",
+  "createdAt",
+  "source",
+  "identity",
+  "fixtureSource",
+  "sourceSnapshotId",
+  "sourceCapturedAt",
+  "schemaVersion",
+  "protocolVersion",
+  "bank03Sha256",
+  "bank04Sha256",
+  "globalsSha256",
+  "snapshotDigest",
+]);
+const PRESET_LOAD_SNAPSHOT_KEYS = exactKeys<PresetLoadSnapshotResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "localLibraryOperation",
+  "deviceWrite",
+  "loadedFromPreset",
+  "presetId",
+  "snapshotId",
+  "metadata",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+
+describe("P3-07 remediation contract goldens (diagnostics trace/export, preset load)", () => {
+  it("diagnostics_trace golden matches raw log and operation history keys", () => {
+    const trace = diagnosticsTraceGolden as unknown as DiagnosticsTraceResponse;
+    assertKeys(
+      diagnosticsTraceGolden,
+      DIAGNOSTICS_TRACE_KEYS,
+      "diagnostics_trace",
+      ["failure"],
+    );
+    expect(trace.ok).toBe(true);
+    expect(trace.simulated).toBe(true);
+    expect(trace.transport).toBe("simulator");
+    expect(trace.readOnly).toBe(true);
+    expect(trace.serviceReady).toBe(true);
+    expect(trace.failure).toBeUndefined();
+    expect(trace.logLimit).toBe(200);
+    expect(trace.historyLimit).toBe(200);
+    expect(trace.a1FramesTotal).toBe(0);
+    expect(trace.hardwareAccess).toBe(false);
+    expect(trace.networkAccess).toBe(false);
+    expect(trace.persistenceEnabled).toBe(false);
+    const rawLog = assertArray(trace.rawLog, "trace.rawLog");
+    expect(rawLog.length).toBeGreaterThan(0);
+    for (const [index, entry] of rawLog.entries()) {
+      const parsed = assertKeys(
+        entry,
+        RAW_LOG_ENTRY_KEYS,
+        `trace.rawLog[${index}]`,
+      );
+      expect(String(parsed.hex)).toMatch(/^[0-9a-f]*$/);
+      expect(String(parsed.note)).not.toContain("\n");
+    }
+    const history = assertArray(
+      trace.operationHistory,
+      "trace.operationHistory",
+    );
+    expect(history.length).toBeGreaterThan(0);
+    for (const [index, entry] of history.entries()) {
+      const parsed = assertKeys(
+        entry,
+        OPERATION_HISTORY_KEYS,
+        `trace.operationHistory[${index}]`,
+      );
+      expect(parsed.a1Frames).toBe(0);
+      expect(parsed.writesPerformed).toBe(false);
+    }
+    assertKeys(
+      diagnosticsTraceGolden.verification,
+      VERIFICATION_KEYS,
+      "trace.verification",
+    );
+    expect(trace.verification).toEqual({
+      persistedVerified: false,
+      dspEffectVerified: false,
+      hardwareValidated: false,
+    });
+  });
+
+  it("diagnostics_export golden carries deterministic sanitized bundle content", () => {
+    const exported =
+      diagnosticsExportGolden as unknown as DiagnosticsExportResponse;
+    assertKeys(
+      diagnosticsExportGolden,
+      DIAGNOSTICS_EXPORT_KEYS,
+      "diagnostics_export",
+    );
+    expect(exported.ok).toBe(true);
+    expect(exported.readOnly).toBe(true);
+    expect(exported.exportSchema).toBe("zac-studio-diagnostics-export/1");
+    expect(exported.mimeType).toBe("application/json");
+    expect(exported.filenameHint).toBe("zac-studio-diagnostics.json");
+    expect(exported.protocolVersion).toBe(1);
+    expect(exported.contentSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(new TextEncoder().encode(exported.content).length).toBe(
+      exported.contentBytes,
+    );
+    expect(exported.hardwareAccess).toBe(false);
+    expect(exported.networkAccess).toBe(false);
+    expect(exported.persistenceEnabled).toBe(false);
+    const bundle = JSON.parse(exported.content) as Record<string, unknown>;
+    assertKeys(
+      bundle,
+      [
+        "schema",
+        "appVersion",
+        "contractVersion",
+        "protocolVersion",
+        "connection",
+        "diagnostics",
+        "trace",
+        "warnings",
+        "limitations",
+        "verification",
+        "safety",
+      ],
+      "export.content",
+    );
+    expect(bundle.schema).toBe("zac-studio-diagnostics-export/1");
+    expect(bundle.appVersion).toBe("0.1.0");
+    expect(bundle.contractVersion).toBe(1);
+    expect(bundle.protocolVersion).toBe(1);
+    const safety = assertKeys(
+      bundle.safety,
+      DIAGNOSTICS_EXPORT_SAFETY_KEYS,
+      "export.content.safety",
+    );
+    expect(safety.persistedVerified).toBe(false);
+    expect(safety.dspEffectVerified).toBe(false);
+    expect(safety.hardwareValidated).toBe(false);
+    expect(safety.hardwareAccess).toBe(false);
+    expect(safety.networkAccess).toBe(false);
+    expect(safety.persistenceEnabled).toBe(false);
+    expect(assertArray(bundle.warnings, "export.warnings").length).toBeGreaterThan(0);
+    expect(assertArray(bundle.limitations, "export.limitations").length).toBeGreaterThan(0);
+    assertKeys(bundle.diagnostics, DIAGNOSTICS_KEYS, "export.content.diagnostics", [
+      "failure",
+    ]);
+    assertKeys(bundle.trace, DIAGNOSTICS_TRACE_KEYS, "export.content.trace", [
+      "failure",
+    ]);
+  });
+
+  it("preset_load_snapshot golden matches metadata/registry response keys", () => {
+    const response =
+      presetLoadSnapshotGolden as unknown as PresetLoadSnapshotResponse;
+    assertKeys(
+      presetLoadSnapshotGolden,
+      PRESET_LOAD_SNAPSHOT_KEYS,
+      "preset_load_snapshot",
+    );
+    expect(response.ok).toBe(true);
+    expect(response.simulated).toBe(true);
+    expect(response.transport).toBe("simulator");
+    expect(response.localLibraryOperation).toBe(true);
+    expect(response.deviceWrite).toBe(false);
+    expect(response.loadedFromPreset).toBe(true);
+    expect(response.presetId).toBe("preset-normalized");
+    expect(response.snapshotId).toMatch(/^snap_[0-9a-f]{64}$/);
+    assertKeys(
+      response.metadata,
+      PRESET_LOADED_METADATA_KEYS,
+      "preset_load_snapshot.metadata",
+    );
+    const metadata = response.metadata;
+    expect(metadata.presetId).toBe("preset-normalized");
+    expect(metadata.seriesId).toBe("series-normalized");
+    expect(metadata.createdAt).toBe(0);
+    expect(metadata.sourceCapturedAt).toBe(0);
+    expect(metadata.schemaVersion).toBe(1);
+    expect(metadata.protocolVersion).toBe(1);
+    expect(metadata.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(response.snapshotId).toBe(`snap_${metadata.snapshotDigest}`);
+    assertKeys(metadata.identity, SNAPSHOT_IDENTITY_KEYS, "loaded.identity");
+    expect(metadata.identity.mode).toBeNull();
+    expect(metadata.identity.modeStatus).toBe("unknown");
+    assertKeys(
+      response.verification,
+      SAFETY_FLAGS_KEYS,
+      "preset_load_snapshot.verification",
+    );
+    expect(response.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+    expect(response.warnings.length).toBeGreaterThanOrEqual(2);
+    expect(response.limitations.length).toBeGreaterThan(0);
+  });
+
+  it("corrupted preset error golden keeps structured path-free error keys", () => {
+    const error = errorPresetCorruptedGolden as unknown as StudioError;
+    assertKeys(
+      errorPresetCorruptedGolden,
+      ERROR_KEYS,
+      "error_preset_corrupted",
+    );
+    expect(error.code).toBe("preset_corrupted");
+    expect(typeof error.message).toBe("string");
+    expect(error.details).toEqual({
+      presetId: "badpreset",
+      reason: "invalid_json",
+    });
+  });
+
+  it("P3-07 goldens contain no proof-true claims or host paths", () => {
+    for (const [label, value] of [
+      ["diagnostics_trace", diagnosticsTraceGolden],
+      ["diagnostics_export", diagnosticsExportGolden],
+      ["preset_load_snapshot", presetLoadSnapshotGolden],
+      ["error_preset_corrupted", errorPresetCorruptedGolden],
+    ] as const) {
+      assertNoProofTrue(value, label);
+      assertNoHostPaths(JSON.stringify(value), label);
+    }
+    const exported =
+      diagnosticsExportGolden as unknown as DiagnosticsExportResponse;
+    assertKeys(
+      diagnosticsExportGolden,
+      DIAGNOSTICS_EXPORT_KEYS,
+      "diagnostics_export",
+    );
+    assertNoHostPaths(exported.content, "diagnostics_export.content");
   });
 });

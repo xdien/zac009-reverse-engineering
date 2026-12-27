@@ -7,7 +7,7 @@
 #[must_use]
 pub fn connection_warnings() -> Vec<String> {
     vec![
-        "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.".to_owned(),
+        "Simulated device data comes from compile-time embedded copies of the tracked export-01 fixtures (SHA-256 verified at load) plus simulator default globals; it is not a live device capture.".to_owned(),
         "This build exposes read-only simulator commands plus explicit simulator-only dry-run plan/apply/verify/restore commands; no hardware transport path exists.".to_owned(),
     ]
 }
@@ -120,11 +120,18 @@ pub fn plan_limitations() -> Vec<String> {
     limitations
 }
 
-/// Warnings attached to execution responses.
+/// Warnings attached to execution responses (`plan_kind` is `apply`/`restore`).
 #[must_use]
-pub fn execute_warnings() -> Vec<String> {
+pub fn execute_warnings(plan_kind: &str) -> Vec<String> {
+    let kind = if plan_kind == "restore" {
+        "restore"
+    } else {
+        "apply"
+    };
     vec![
-        "Simulator apply mutates only in-memory live RAM; EEPROM persistence and DSP audio effect are not verified.".to_owned(),
+        format!(
+            "Simulator {kind} mutates only in-memory live RAM; EEPROM persistence and DSP audio effect are not verified."
+        ),
         "A backup snapshot was captured before the first write attempt; restoring it is a separate explicit operation.".to_owned(),
         "No blind retry or automatic rollback is performed after a fault; inspect truthful per-record ACK/readback/state accounting.".to_owned(),
     ]
@@ -196,6 +203,65 @@ pub fn compare_limitations() -> Vec<String> {
     let mut limitations = standard_limitations();
     limitations.push(
         "Decoded field diffs use core codecs; numerical encodings remain INFERRED and unknown/padding bytes are reported verbatim without semantic claims."
+            .to_owned(),
+    );
+    limitations
+}
+
+/// Warnings attached to diagnostics trace responses.
+#[must_use]
+pub fn diagnostics_trace_warnings() -> Vec<String> {
+    vec![
+        "Diagnostic trace is read-only: reading simulator log entries and operation history sends zero A1 frames and performs zero simulator mutations.".to_owned(),
+        "Raw log entries and operation history are bounded to the most recent 200 entries; notes and summaries are sanitized and truncated.".to_owned(),
+    ]
+}
+
+/// Limitations attached to diagnostics trace responses.
+#[must_use]
+pub fn diagnostics_trace_limitations() -> Vec<String> {
+    let mut limitations = standard_limitations();
+    limitations.push(
+        "Trace covers only this in-memory simulator session's bounded protocol log and operation history; it is not hardware, EEPROM or audio validation.".to_owned(),
+    );
+    limitations
+}
+
+/// Warnings attached to diagnostics export responses.
+#[must_use]
+pub fn diagnostics_export_warnings() -> Vec<String> {
+    vec![
+        "Sanitized diagnostic bundle is generated in memory as a JSON string; no file was written to disk and no host path, username, credential or secret is included.".to_owned(),
+        "Export is read-only: zero A1 frames are sent and no simulator state is mutated while exporting.".to_owned(),
+        "Raw log entries and operation history inside the bundle are bounded to the most recent 200 entries; notes and summaries are sanitized and truncated.".to_owned(),
+    ]
+}
+
+/// Limitations attached to diagnostics export responses.
+#[must_use]
+pub fn diagnostics_export_limitations() -> Vec<String> {
+    let mut limitations = standard_limitations();
+    limitations.push(
+        "Exported bundle reflects only this simulator session's bounded log, history and summaries; it is not hardware, EEPROM or audio validation and must be reviewed for sensitive test data before sharing.".to_owned(),
+    );
+    limitations
+}
+
+/// Warnings attached to preset snapshot load responses.
+#[must_use]
+pub fn preset_load_snapshot_warnings() -> Vec<String> {
+    vec![
+        "Snapshot was loaded from a local preset file into this session's in-memory snapshot registry; zero A1 frames were sent and no simulator or device state was modified.".to_owned(),
+        "The loaded snapshot is usable only by the existing dry-run restore plan (studio_plan_restore) followed by separate explicit restore confirmation; nothing is planned, applied or restored automatically.".to_owned(),
+    ]
+}
+
+/// Limitations attached to preset snapshot load responses.
+#[must_use]
+pub fn preset_load_snapshot_limitations() -> Vec<String> {
+    let mut limitations = standard_limitations();
+    limitations.push(
+        "Loaded snapshot comes from a local immutable preset JSON file (raw blocks re-verified by SHA-256) rather than a live device capture; identity/firmware metadata may mismatch the current simulator and makes restore plans unapproved."
             .to_owned(),
     );
     limitations

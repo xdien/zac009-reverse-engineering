@@ -43,6 +43,8 @@ pub struct CapturedSnapshot {
     pub bank04: Vec<u8>,
     /// Raw G0+G1+G2 bytes (`24`).
     pub globals: Vec<u8>,
+    /// Local preset id when this snapshot was loaded from the preset library.
+    pub source_preset_id: Option<String>,
 }
 
 impl CapturedSnapshot {
@@ -422,6 +424,7 @@ pub fn capture_snapshot(
         bank03: bank03_bytes,
         bank04: bank04_bytes,
         globals,
+        source_preset_id: None,
     })
 }
 

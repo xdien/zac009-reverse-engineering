@@ -6,10 +6,11 @@
 
 use serde_json::Value;
 
-const SRC_FILES: [(&str, &str); 13] = [
+const SRC_FILES: [(&str, &str); 14] = [
     ("src/lib.rs", include_str!("../src/lib.rs")),
     ("src/main.rs", include_str!("../src/main.rs")),
     ("src/commands.rs", include_str!("../src/commands.rs")),
+    ("src/diagnostics.rs", include_str!("../src/diagnostics.rs")),
     ("src/service.rs", include_str!("../src/service.rs")),
     ("src/mapping.rs", include_str!("../src/mapping.rs")),
     ("src/dto.rs", include_str!("../src/dto.rs")),
@@ -67,6 +68,8 @@ fn registered_commands_stay_narrow_and_simulator_only() {
     for command in [
         "studio_connection",
         "studio_diagnostics",
+        "studio_diagnostics_trace",
+        "studio_diagnostics_export",
         "studio_read_channel",
         "studio_overview",
         "studio_snapshot_capture",
@@ -74,6 +77,7 @@ fn registered_commands_stay_narrow_and_simulator_only() {
         "studio_preset_save",
         "studio_preset_get",
         "studio_preset_delete",
+        "studio_preset_load_snapshot",
         "studio_compare",
         "studio_plan_apply",
         "studio_execute_plan",
@@ -145,7 +149,11 @@ fn tauri_config_and_capabilities_stay_minimal() {
         serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json parses");
     assert_eq!(config["productName"], Value::from("ZAC Studio"));
     assert_eq!(config["identifier"], Value::from("com.zac009.studio"));
-    assert_eq!(config["bundle"]["active"], Value::from(false));
+    assert_eq!(config["bundle"]["active"], Value::from(true));
+    assert_eq!(
+        config["bundle"]["targets"],
+        Value::from(vec![Value::from("deb")])
+    );
     let windows = config["app"]["windows"].as_array().expect("windows array");
     assert_eq!(windows.len(), 1);
     assert_eq!(windows[0]["label"], Value::from("main"));
@@ -211,5 +219,21 @@ fn package_lock_is_committed_and_pinned() {
     assert_eq!(
         root["devDependencies"]["@tauri-apps/cli"],
         Value::from("2.13.1")
+    );
+}
+
+#[test]
+fn embedded_fixture_copies_match_tracked_export_01_originals() {
+    let app_bank03 = include_bytes!("../fixtures/bank-03.bin");
+    let original_bank03 = include_bytes!("../../../../python-zac009/export-01/bank-03.bin");
+    let app_bank04 = include_bytes!("../fixtures/bank-04.bin");
+    let original_bank04 = include_bytes!("../../../../python-zac009/export-01/bank-04.bin");
+    assert_eq!(
+        app_bank03, original_bank03,
+        "embedded Bank03 copy drifted from python-zac009/export-01 original"
+    );
+    assert_eq!(
+        app_bank04, original_bank04,
+        "embedded Bank04 copy drifted from python-zac009/export-01 original"
     );
 }

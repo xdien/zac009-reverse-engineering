@@ -13,13 +13,14 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::dto_ops::{
-    MAX_PRESET_FILE_BYTES, PRESET_RECORD_KIND, PRESET_RECORD_SCHEMA_VERSION, PresetFileErrorDto,
-    PresetRecordDto,
+    MAX_PRESET_FILE_BYTES, PRESET_RECORD_KIND, PRESET_RECORD_SCHEMA_VERSION,
+    PRESET_TYPED_FIELDS_NOTE, PresetFileErrorDto, PresetRecordDto, SNAPSHOT_PROTOCOL_VERSION,
 };
 use crate::error::StudioError;
+use crate::presets::build_typed_channels;
 use crate::snapshots::{
     BANK03_BLOCK_SIZE, BANK03_BLOCKS, BANK04_BLOCK_SIZE, BANK04_BLOCKS, decode_bank_snapshot,
-    decode_globals_snapshot, is_safe_id,
+    decode_globals_snapshot, is_safe_id, snapshot_digest_hex,
 };
 
 /// Maximum preset identifier length.
@@ -31,6 +32,15 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug, Clone)]
 pub struct PresetStore {
     root: PathBuf,
+}
+
+/// A validated preset record plus non-fatal integrity warnings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadedPreset {
+    /// Validated record with typed fields re-decoded from raw snapshot bytes.
+    pub record: PresetRecordDto,
+    /// Non-fatal integrity warnings (raw bytes/hashes remain authoritative).
+    pub integrity_warnings: Vec<String>,
 }
 
 enum RootState {
@@ -187,10 +197,14 @@ impl PresetStore {
             .map_err(|error| store_error(io_kind_label(&error), "Preset file could not be read."))
     }
 
-    fn parse_record(id: &str, bytes: &[u8]) -> Result<PresetRecordDto, &'static str> {
-        let record: PresetRecordDto = serde_json::from_slice(bytes).map_err(|_| "invalid_json")?;
+    fn parse_record(id: &str, bytes: &[u8]) -> Result<LoadedPreset, &'static str> {
+        let mut record: PresetRecordDto =
+            serde_json::from_slice(bytes).map_err(|_| "invalid_json")?;
         if record.schema_version != PRESET_RECORD_SCHEMA_VERSION {
             return Err("unsupported_schema_version");
+        }
+        if record.protocol_version != SNAPSHOT_PROTOCOL_VERSION {
+            return Err("unsupported_protocol_version");
         }
         if record.record_kind != PRESET_RECORD_KIND {
             return Err("invalid_record_kind");
@@ -198,29 +212,72 @@ impl PresetStore {
         if record.preset_id != id || !is_safe_id(&record.preset_id, MAX_PRESET_ID_LEN) {
             return Err("preset_id_mismatch");
         }
-        let _bank03 = decode_bank_snapshot(
+        let bank03 = decode_bank_snapshot(
             &record.snapshot.bank03,
             zac009_protocol::BankGroup::Bank3.wire_byte(),
             BANK03_BLOCKS,
             BANK03_BLOCK_SIZE,
         )?;
-        let _bank04 = decode_bank_snapshot(
+        let bank04 = decode_bank_snapshot(
             &record.snapshot.bank04,
             zac009_protocol::BankGroup::Bank4.wire_byte(),
             BANK04_BLOCKS,
             BANK04_BLOCK_SIZE,
         )?;
-        let _globals = decode_globals_snapshot(&record.snapshot.globals)?;
-        Ok(record)
+        let globals = decode_globals_snapshot(&record.snapshot.globals)?;
+
+        let mut integrity_warnings = Vec::new();
+        // Never trust stored typedFields: re-decode them from verified raw bytes
+        // and flag stale/tampered summaries instead of displaying them.
+        let decoded_channels =
+            build_typed_channels(&bank04).map_err(|_| "typed_fields_decode_failed")?;
+        if record.typed_fields.channels != decoded_channels {
+            record.typed_fields.channels = decoded_channels;
+            integrity_warnings.push(
+                "Preset typed fields were inconsistent with raw snapshot bytes and were re-decoded from the raw Bank04 data."
+                    .to_owned(),
+            );
+        }
+        if record.typed_fields.note != PRESET_TYPED_FIELDS_NOTE {
+            record.typed_fields.note = PRESET_TYPED_FIELDS_NOTE.to_owned();
+            integrity_warnings.push(
+                "Preset typed-fields note was non-canonical and was normalized on load.".to_owned(),
+            );
+        }
+        // Bind identity/provenance metadata to the content digest recorded as
+        // the source snapshot id. Mismatch is non-fatal (raw bytes are still
+        // validated) but is surfaced as an integrity warning.
+        let digest = snapshot_digest_hex(
+            &record.identity,
+            &record.provenance.fixture_source,
+            &record.provenance.fixtures,
+            &bank03,
+            &bank04,
+            &globals,
+        );
+        let expected_source_snapshot_id = format!("snap_{digest}");
+        if record.source_snapshot_id != expected_source_snapshot_id {
+            integrity_warnings.push(
+                "Preset sourceSnapshotId does not match its identity/fixture/raw-byte digest; identity metadata may have been edited or is not hash-bound."
+                    .to_owned(),
+            );
+        }
+        Ok(LoadedPreset {
+            record,
+            integrity_warnings,
+        })
     }
 
-    /// Read and validate one preset by id.
+    /// Read, validate and integrity-check one preset by id.
+    ///
+    /// Returns the record plus non-fatal integrity warnings (stale typed
+    /// fields re-decoded, identity/digest binding mismatch).
     ///
     /// # Errors
     ///
     /// Returns `invalid_preset_id`, `preset_not_found`, `preset_store_error`
     /// or `preset_corrupted` with path-free details.
-    pub fn read(&self, id: &str) -> Result<PresetRecordDto, StudioError> {
+    pub fn read_with_integrity(&self, id: &str) -> Result<LoadedPreset, StudioError> {
         validate_preset_id(id)?;
         match self.inspect_root(false)? {
             RootState::Missing => return Err(StudioError::preset_not_found()),
@@ -228,6 +285,16 @@ impl PresetStore {
         }
         let bytes = self.read_file_bytes(id)?;
         Self::parse_record(id, &bytes).map_err(|reason| corrupted_error(id, reason))
+    }
+
+    /// Read and validate one preset by id (integrity warnings discarded).
+    ///
+    /// # Errors
+    ///
+    /// Returns `invalid_preset_id`, `preset_not_found`, `preset_store_error`
+    /// or `preset_corrupted` with path-free details.
+    pub fn read(&self, id: &str) -> Result<PresetRecordDto, StudioError> {
+        self.read_with_integrity(id).map(|loaded| loaded.record)
     }
 
     /// Write a new immutable record. Never overwrites an existing id/file.
@@ -321,38 +388,37 @@ impl PresetStore {
             ));
         }
         drop(file);
-        // Re-check target is still absent/non-symlink before rename.
-        match fs::symlink_metadata(&target) {
-            Ok(metadata) => {
+        // `hard_link` fails atomically with `AlreadyExists` when the target
+        // exists, so the immutable target file is never overwritten even by a
+        // concurrent local writer (no check-then-rename TOCTOU window).
+        match fs::hard_link(&temp_path, &target) {
+            Ok(()) => {
                 let _ = fs::remove_file(&temp_path);
-                if metadata.file_type().is_symlink() {
+                Ok(())
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                let _ = fs::remove_file(&temp_path);
+                if let Ok(metadata) = fs::symlink_metadata(&target)
+                    && metadata.file_type().is_symlink()
+                {
                     return Err(store_error(
                         "symlink_rejected",
                         "Preset target is a symlink and was rejected.",
                     ));
                 }
-                return Err(store_error(
+                Err(store_error(
                     "already_exists",
                     "Preset already exists; immutable records are never overwritten.",
-                ));
+                ))
             }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
                 let _ = fs::remove_file(&temp_path);
-                return Err(store_error(
+                Err(store_error(
                     io_kind_label(&error),
-                    "Preset target could not be re-checked before rename.",
-                ));
+                    "Preset file could not be atomically committed.",
+                ))
             }
         }
-        if let Err(error) = fs::rename(&temp_path, &target) {
-            let _ = fs::remove_file(&temp_path);
-            return Err(store_error(
-                io_kind_label(&error),
-                "Preset file could not be atomically committed.",
-            ));
-        }
-        Ok(())
     }
 
     /// Delete one preset file by id.

@@ -8,8 +8,9 @@
  * sets and invariant values declared here.
  *
  * Literal safety types (`simulated: true`, `readOnly: true`, mode `null`,
- * verification flags `false`) encode the scaffold's no-hardware/no-write/no-
- * proof boundary in the type system as well as at runtime.
+ * verification flags `false`) encode the simulator-only no-hardware/no-proof
+ * boundary in the type system as well as at runtime. Simulator-only writes
+ * exist exclusively through explicit dry-run plan + confirmation commands.
  */
 
 export type EvidenceClass =
@@ -128,6 +129,101 @@ export interface DiagnosticsResponse {
   globals: GlobalsInfo | null;
   evidence: EvidenceSummary;
   unsupported: string[];
+  warnings: string[];
+  limitations: string[];
+  verification: VerificationFlags;
+  hardwareAccess: false;
+  networkAccess: false;
+  persistenceEnabled: false;
+}
+
+export interface RawLogEntryDto {
+  seq: number;
+  direction: string;
+  hex: string;
+  length: number;
+  kind: number | null;
+  address: number | null;
+  slot: number | null;
+  group: number | null;
+  index: number | null;
+  selector: number | null;
+  echo: string | null;
+  payloadLen: number | null;
+  note: string;
+}
+
+export interface OperationHistoryDto {
+  seq: number;
+  action: string;
+  summary: string;
+  channel: string | null;
+  planKind: string | null;
+  result: string | null;
+  errorCode: string | null;
+  a1Frames: number;
+  a2Frames: number;
+  writesAttempted: number;
+  writesPerformed: boolean;
+  ackReceived: boolean | null;
+  readbackPerformed: boolean | null;
+  readbackMatches: boolean | null;
+}
+
+export interface DiagnosticsTraceResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  readOnly: true;
+  appVersion: string;
+  contractVersion: number;
+  serviceReady: boolean;
+  failure?: StudioError;
+  logLimit: number;
+  logTotal: number;
+  logTruncated: boolean;
+  rawLog: RawLogEntryDto[];
+  historyLimit: number;
+  historyTotal: number;
+  historyTruncated: boolean;
+  operationHistory: OperationHistoryDto[];
+  a1FramesTotal: number;
+  a2FramesTotal: number;
+  warnings: string[];
+  limitations: string[];
+  verification: VerificationFlags;
+  hardwareAccess: false;
+  networkAccess: false;
+  persistenceEnabled: false;
+}
+
+export interface DiagnosticsExportSafetyDto {
+  simulated: true;
+  readOnly: true;
+  hardwareAccess: false;
+  networkAccess: false;
+  persistenceEnabled: false;
+  persistedVerified: false;
+  dspEffectVerified: false;
+  hardwareValidated: false;
+  a1FramesTotal: number;
+  a2FramesTotal: number;
+}
+
+export interface DiagnosticsExportResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  readOnly: true;
+  appVersion: string;
+  contractVersion: number;
+  protocolVersion: number;
+  exportSchema: string;
+  mimeType: string;
+  filenameHint: string;
+  content: string;
+  contentSha256: string;
+  contentBytes: number;
   warnings: string[];
   limitations: string[];
   verification: VerificationFlags;
@@ -711,6 +807,40 @@ export interface PresetListResponse {
   deviceWrite: false;
   presets: PresetSummaryDto[];
   errors: PresetFileErrorDto[];
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface PresetLoadedMetadataDto {
+  presetId: string;
+  seriesId: string;
+  version: number;
+  name: string;
+  createdAt: number;
+  source: string;
+  identity: SnapshotIdentityDto;
+  fixtureSource: string;
+  sourceSnapshotId: string;
+  sourceCapturedAt: number;
+  schemaVersion: number;
+  protocolVersion: number;
+  bank03Sha256: string;
+  bank04Sha256: string;
+  globalsSha256: string;
+  snapshotDigest: string;
+}
+
+export interface PresetLoadSnapshotResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  localLibraryOperation: true;
+  deviceWrite: false;
+  loadedFromPreset: true;
+  presetId: string;
+  snapshotId: string;
+  metadata: PresetLoadedMetadataDto;
   warnings: string[];
   limitations: string[];
   verification: SafetyFlagsDto;

@@ -13,25 +13,31 @@ use zac009_core::{ChannelId, CoreError};
 use zac009_protocol::BankGroup;
 use zac009_simulator::sha256_hex;
 
+use crate::diagnostics::{OperationHistoryDto, delta_u32, frame_counts};
 use crate::dto::ChannelSummaryDto;
 use crate::dto_ops::{
     CompareByteDiffDto, CompareChannelDto, CompareRecordDto, CompareReferenceDto, CompareRequest,
-    CompareResponse, CompareSourceRequest, DecodedFieldDiffDto, MAX_PRESET_DESCRIPTION_CHARS,
-    MAX_PRESET_NAME_CHARS, PRESET_RECORD_KIND, PRESET_RECORD_SCHEMA_VERSION, PresetDeleteResponse,
-    PresetIdRequest, PresetListResponse, PresetProvenanceDto, PresetRecordDto, PresetResponse,
-    PresetSaveRequest, PresetSnapshotDto, PresetSummaryDto, PresetTypedFieldsDto,
-    SNAPSHOT_PROTOCOL_VERSION, SafetyFlagsDto, SnapshotIdentityDto,
+    CompareResponse, CompareSourceRequest, DecodedFieldDiffDto, GlobalsSnapshotDto,
+    MAX_PRESET_DESCRIPTION_CHARS, MAX_PRESET_NAME_CHARS, PRESET_RECORD_KIND,
+    PRESET_RECORD_SCHEMA_VERSION, PRESET_TYPED_FIELDS_NOTE, PresetDeleteResponse, PresetIdRequest,
+    PresetListResponse, PresetLoadSnapshotResponse, PresetLoadedMetadataDto, PresetProvenanceDto,
+    PresetRecordDto, PresetResponse, PresetSaveRequest, PresetSnapshotDto, PresetSummaryDto,
+    PresetTypedFieldsDto, SNAPSHOT_PROTOCOL_VERSION, SNAPSHOT_SCHEMA_VERSION, SafetyFlagsDto,
+    SnapshotDigestsDto, SnapshotDto, SnapshotIdentityDto,
 };
 use crate::error::StudioError;
 use crate::mapping::{build_channel_summary, hex, record_kind};
 use crate::messages::{
-    compare_limitations, compare_warnings, preset_library_limitations, preset_library_warnings,
+    compare_limitations, compare_warnings, connection_warnings, preset_library_limitations,
+    preset_library_warnings, preset_load_snapshot_limitations, preset_load_snapshot_warnings,
+    snapshot_limitations,
 };
 use crate::preset_store::PresetStore;
 use crate::service::{Inner, ReadyState, StudioService};
 use crate::snapshots::{
     BANK03_BLOCK_SIZE, BANK03_BLOCKS, BANK04_BLOCK_SIZE, BANK04_BLOCKS, CAPTURE_READ_CALLS,
-    capture_snapshot, decode_bank_snapshot, decode_globals_snapshot, is_safe_id, now_ms,
+    CapturedSnapshot, capture_snapshot, decode_bank_snapshot, decode_globals_snapshot, is_safe_id,
+    now_ms, snapshot_digest_hex,
 };
 
 const MAX_PRESET_ID_LEN: usize = 128;
@@ -91,12 +97,17 @@ fn validate_description(raw: Option<&str>) -> Result<Option<String>, StudioError
     Ok(Some(description.to_owned()))
 }
 
-fn build_typed_channels(bank04: &[u8]) -> Result<Vec<ChannelSummaryDto>, StudioError> {
+/// Decode typed per-channel summaries from verified raw Bank04 bytes.
+///
+/// # Errors
+///
+/// Returns a structured decode/geometry error; never panics.
+pub(crate) fn build_typed_channels(bank04: &[u8]) -> Result<Vec<ChannelSummaryDto>, StudioError> {
     let mut channels = Vec::with_capacity(BANK04_BLOCKS);
     for number in 1..=10_u8 {
         let channel = ChannelId::new(number).map_err(|_error| {
             StudioError::new(
-                "preset_save_failed",
+                "preset_decode_failed",
                 "Channel index is outside H1..H10 while decoding typed preset fields.",
             )
             .with_details(serde_json::json!({ "reason": "invalid_channel_index" }))
@@ -105,7 +116,7 @@ fn build_typed_channels(bank04: &[u8]) -> Result<Vec<ChannelSummaryDto>, StudioE
         let end = start + BANK04_BLOCK_SIZE;
         let Some(block) = bank04.get(start..end) else {
             return Err(StudioError::new(
-                "preset_save_failed",
+                "preset_decode_failed",
                 "Preset Bank04 geometry is invalid while decoding typed fields.",
             )
             .with_details(serde_json::json!({ "reason": "unexpected_block_size" })));
@@ -160,7 +171,13 @@ impl StudioService {
     /// unusable (symlink, non-directory or unreadable).
     pub fn presets_list(&self) -> Result<PresetListResponse, StudioError> {
         let (records, errors) = self.preset_store().list()?;
+        let summary = format!(
+            "listed {} preset(s) with {} skipped file error(s)",
+            records.len(),
+            errors.len()
+        );
         let presets = records.iter().map(summary_from_record).collect();
+        self.record_local_history("presets_list", summary, "ok", None);
         Ok(PresetListResponse {
             ok: true,
             simulated: true,
@@ -182,8 +199,34 @@ impl StudioService {
     /// Returns `invalid_preset_id`, `preset_not_found`, `preset_corrupted` or
     /// a structured store error, never panicking and never leaking paths.
     pub fn preset_get(&self, request: PresetIdRequest) -> Result<PresetResponse, StudioError> {
-        let record = self.preset_store().read(&request.preset_id)?;
-        Ok(preset_wrapper(record))
+        let loaded = self
+            .preset_store()
+            .read_with_integrity(&request.preset_id)?;
+        let mut response = preset_wrapper(loaded.record);
+        response.warnings.extend(loaded.integrity_warnings);
+        self.record_local_history(
+            "preset_get",
+            "read local preset record".to_owned(),
+            "ok",
+            None,
+        );
+        Ok(response)
+    }
+
+    fn record_local_history(
+        &self,
+        action: &str,
+        summary: String,
+        result: &str,
+        error_code: Option<&str>,
+    ) {
+        let mut inner = self.lock_inner();
+        if let Inner::Ready(state) = &mut *inner {
+            let mut entry = OperationHistoryDto::new(action, summary);
+            entry.result = Some(result.to_owned());
+            entry.error_code = error_code.map(str::to_owned);
+            state.record_history(entry);
+        }
     }
 
     /// Delete one local preset by id.
@@ -197,6 +240,12 @@ impl StudioService {
         request: PresetIdRequest,
     ) -> Result<PresetDeleteResponse, StudioError> {
         self.preset_store().delete(&request.preset_id)?;
+        self.record_local_history(
+            "preset_delete",
+            "deleted local preset record".to_owned(),
+            "ok",
+            None,
+        );
         Ok(PresetDeleteResponse {
             ok: true,
             simulated: true,
@@ -286,14 +335,194 @@ impl StudioService {
             },
             typed_fields: PresetTypedFieldsDto {
                 channels,
-                note: "Typed fields decoded with core codecs; numerical encodings remain INFERRED and unknown records r34..r36 / padding bytes remain opaque UNKNOWN read-only data."
-                    .to_owned(),
+                note: PRESET_TYPED_FIELDS_NOTE.to_owned(),
             },
             warnings: captured.dto.warnings.clone(),
             limitations: captured.dto.limitations.clone(),
         };
         store.write_new(&record)?;
+        let mut entry = OperationHistoryDto::new(
+            "preset_save",
+            format!("saved local immutable preset {}", record.preset_id),
+        );
+        entry.result = Some("ok".to_owned());
+        state.record_history(entry);
         Ok(preset_wrapper(record))
+    }
+
+    /// Load a saved local preset's source snapshot into the current session's
+    /// in-memory snapshot registry with full integrity revalidation.
+    ///
+    /// Zero writes, zero simulator reads, no device access. The registered
+    /// snapshot id is usable by `studio_plan_restore` only; nothing is planned,
+    /// applied or restored automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns structured invalid-id/not-found/corrupted/store errors; the
+    /// stored service failure when the simulator service is not ready; or a
+    /// `snapshot_registry_conflict` error if a different in-memory snapshot
+    /// already occupies the recomputed content-addressed id.
+    pub fn preset_load_snapshot(
+        &self,
+        request: PresetIdRequest,
+    ) -> Result<PresetLoadSnapshotResponse, StudioError> {
+        let mut inner = self.lock_inner();
+        let state = ready_state(&mut inner)?;
+        let loaded = self
+            .preset_store()
+            .read_with_integrity(&request.preset_id)?;
+        let record = loaded.record;
+        let bank03 = decode_bank_snapshot(
+            &record.snapshot.bank03,
+            BankGroup::Bank3.wire_byte(),
+            BANK03_BLOCKS,
+            BANK03_BLOCK_SIZE,
+        )
+        .map_err(|reason| preset_decode_error(&record.preset_id, reason))?;
+        let bank04 = decode_bank_snapshot(
+            &record.snapshot.bank04,
+            BankGroup::Bank4.wire_byte(),
+            BANK04_BLOCKS,
+            BANK04_BLOCK_SIZE,
+        )
+        .map_err(|reason| preset_decode_error(&record.preset_id, reason))?;
+        let globals = decode_globals_snapshot(&record.snapshot.globals)
+            .map_err(|reason| preset_decode_error(&record.preset_id, reason))?;
+        let snapshot_digest = snapshot_digest_hex(
+            &record.identity,
+            &record.provenance.fixture_source,
+            &record.provenance.fixtures,
+            &bank03,
+            &bank04,
+            &globals,
+        );
+        let snapshot_id = format!("snap_{snapshot_digest}");
+        let mut warnings = preset_load_snapshot_warnings();
+        warnings.extend(loaded.integrity_warnings);
+        if record.source_snapshot_id != snapshot_id {
+            warnings.push(
+                "Registered snapshot id was recomputed from verified preset content/identity and differs from the preset's recorded sourceSnapshotId; restore planning uses the recomputed id."
+                    .to_owned(),
+            );
+        }
+        let existing = state.snapshots.get(&snapshot_id).cloned();
+        if let Some(existing) = existing {
+            let same = existing.bank03 == bank03
+                && existing.bank04 == bank04
+                && existing.globals == globals
+                && existing.dto.identity == record.identity
+                && existing.dto.fixture_source == record.provenance.fixture_source
+                && existing.dto.fixtures == record.provenance.fixtures;
+            if !same {
+                return Err(StudioError::new(
+                    "snapshot_registry_conflict",
+                    "A different in-memory snapshot already uses the recomputed snapshot id.",
+                )
+                .with_details(serde_json::json!({
+                    "snapshotId": snapshot_id,
+                    "reason": "snapshot_id_conflict",
+                })));
+            }
+            warnings.push(
+                "An identical snapshot was already present in this session's in-memory registry; the content-addressed entry was reused deterministically."
+                    .to_owned(),
+            );
+        } else {
+            let captured_at = now_ms();
+            let dto = SnapshotDto {
+                ok: true,
+                simulated: true,
+                transport: "simulator".to_owned(),
+                snapshot_id: snapshot_id.clone(),
+                captured_at,
+                source: format!("preset:{}", record.preset_id),
+                schema_version: SNAPSHOT_SCHEMA_VERSION,
+                protocol_version: record.protocol_version,
+                fixture_source: record.provenance.fixture_source.clone(),
+                identity: record.identity.clone(),
+                fixtures: record.provenance.fixtures.clone(),
+                bank03: record.snapshot.bank03.clone(),
+                bank04: record.snapshot.bank04.clone(),
+                globals: GlobalsSnapshotDto {
+                    source: record.snapshot.globals.source.clone(),
+                    not_device_capture: record.snapshot.globals.not_device_capture,
+                    raw_hex: record.snapshot.globals.raw_hex.clone(),
+                    size: record.snapshot.globals.size,
+                    sha256: record.snapshot.globals.sha256.clone(),
+                },
+                digests: SnapshotDigestsDto {
+                    bank03_sha256: record.snapshot.bank03.sha256.clone(),
+                    bank04_sha256: record.snapshot.bank04.sha256.clone(),
+                    globals_sha256: record.snapshot.globals.sha256.clone(),
+                    snapshot_digest: snapshot_digest.clone(),
+                },
+                warnings: {
+                    let mut snapshot_warnings = connection_warnings();
+                    snapshot_warnings.push(format!(
+                        "Snapshot was loaded from local preset {} rather than captured from a live device.",
+                        record.preset_id
+                    ));
+                    snapshot_warnings
+                },
+                limitations: snapshot_limitations(),
+                verification: SafetyFlagsDto::none(),
+            };
+            state.snapshots.insert(
+                snapshot_id.clone(),
+                CapturedSnapshot {
+                    dto,
+                    bank03: bank03.clone(),
+                    bank04: bank04.clone(),
+                    globals: globals.clone(),
+                    source_preset_id: Some(record.preset_id.clone()),
+                },
+            );
+        }
+        let mut entry = OperationHistoryDto::new(
+            "preset_load_snapshot",
+            "loaded snapshot from local preset (zero device writes)".to_owned(),
+        );
+        entry.result = Some("ok".to_owned());
+        entry.writes_attempted = 0;
+        entry.writes_performed = false;
+        entry.a1_frames = 0;
+        entry.a2_frames = 0;
+        entry.ack_received = Some(false);
+        entry.readback_performed = Some(false);
+        entry.readback_matches = Some(false);
+        state.record_history(entry);
+        Ok(PresetLoadSnapshotResponse {
+            ok: true,
+            simulated: true,
+            transport: "simulator".to_owned(),
+            local_library_operation: true,
+            device_write: false,
+            loaded_from_preset: true,
+            preset_id: record.preset_id.clone(),
+            snapshot_id: snapshot_id.clone(),
+            metadata: PresetLoadedMetadataDto {
+                preset_id: record.preset_id.clone(),
+                series_id: record.series_id.clone(),
+                version: record.version,
+                name: record.name.clone(),
+                created_at: record.created_at,
+                source: record.source.clone(),
+                identity: record.identity.clone(),
+                fixture_source: record.provenance.fixture_source.clone(),
+                source_snapshot_id: record.source_snapshot_id.clone(),
+                source_captured_at: record.source_captured_at,
+                schema_version: record.schema_version,
+                protocol_version: record.protocol_version,
+                bank03_sha256: record.snapshot.bank03.sha256.clone(),
+                bank04_sha256: record.snapshot.bank04.sha256.clone(),
+                globals_sha256: record.snapshot.globals.sha256.clone(),
+                snapshot_digest,
+            },
+            warnings,
+            limitations: preset_load_snapshot_limitations(),
+            verification: SafetyFlagsDto::none(),
+        })
     }
 
     /// Read-only compare of base vs target local preset/snapshot/current state.
@@ -308,12 +537,15 @@ impl StudioService {
         let mut inner = self.lock_inner();
         let state = ready_state(&mut inner)?;
         let store = self.preset_store();
+        let (a1_before, a2_before) = frame_counts(&state.device);
         let base = resolve_compare_side(&store, state, &base_selection)?;
         let target = resolve_compare_side(&store, state, &target_selection)?;
         let mut metadata_warnings = vec![
             "Device/preset mode is unknown (mode: null) for both references; mode equality cannot be assessed."
                 .to_owned(),
         ];
+        metadata_warnings.extend(base.integrity_warnings.iter().cloned());
+        metadata_warnings.extend(target.integrity_warnings.iter().cloned());
         if base.reference.device_identity != target.reference.device_identity {
             metadata_warnings.push(
                 "Device identity metadata differs between base and target references.".to_owned(),
@@ -421,6 +653,22 @@ impl StudioService {
         let total_records = u32::try_from(BANK04_BLOCKS * RECORDS_PER_BLOCK).unwrap_or(u32::MAX);
         let mut warnings = compare_warnings();
         warnings.extend(metadata_warnings.iter().cloned());
+        let (a1_after, a2_after) = frame_counts(&state.device);
+        let mut entry = OperationHistoryDto::new(
+            "compare",
+            format!(
+                "compared references: {} changed / {} unchanged record(s)",
+                total_changed, total_unchanged
+            ),
+        );
+        entry.result = Some("ok".to_owned());
+        entry.a1_frames = delta_u32(a1_after, a1_before);
+        entry.a2_frames = delta_u32(a2_after, a2_before);
+        entry.writes_attempted = 0;
+        entry.writes_performed = false;
+        entry.readback_performed = Some(true);
+        entry.readback_matches = Some(total_changed == 0);
+        state.record_history(entry);
         Ok(CompareResponse {
             ok: true,
             simulated: true,
@@ -504,6 +752,7 @@ struct ResolvedCompareSide {
     bank03: Vec<u8>,
     bank04: Vec<u8>,
     globals: Vec<u8>,
+    integrity_warnings: Vec<String>,
 }
 
 struct ReferenceMeta<'a> {
@@ -549,7 +798,9 @@ fn resolve_compare_side(
 ) -> Result<ResolvedCompareSide, StudioError> {
     match selection {
         CompareSelection::Preset(id) => {
-            let record = store.read(id)?;
+            let loaded = store.read_with_integrity(id)?;
+            let integrity_warnings = loaded.integrity_warnings;
+            let record = loaded.record;
             let bank03 = decode_bank_snapshot(
                 &record.snapshot.bank03,
                 BankGroup::Bank3.wire_byte(),
@@ -585,6 +836,7 @@ fn resolve_compare_side(
                 bank03,
                 bank04,
                 globals,
+                integrity_warnings,
             })
         }
         CompareSelection::Snapshot(id) => {
@@ -612,6 +864,7 @@ fn resolve_compare_side(
                 bank03: snapshot.bank03,
                 bank04: snapshot.bank04,
                 globals: snapshot.globals,
+                integrity_warnings: Vec::new(),
             })
         }
         CompareSelection::Current => {
@@ -637,6 +890,7 @@ fn resolve_compare_side(
                 bank03: captured.bank03,
                 bank04: captured.bank04,
                 globals: captured.globals,
+                integrity_warnings: Vec::new(),
             })
         }
     }

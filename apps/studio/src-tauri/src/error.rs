@@ -74,7 +74,7 @@ impl StudioError {
             ),
             SimulatorError::Io { .. } => (
                 "io_error",
-                "Fixture could not be read. Run from the repository checkout with the tracked export-01 fixtures present, or set ZAC_STUDIO_FIXTURE_DIR to a directory containing bank-03.bin and bank-04.bin.",
+                "Fixture could not be read. Default builds use embedded export-01 fixture copies verified against tracked hashes; an explicit ZAC_STUDIO_FIXTURE_DIR override must contain bank-03.bin and bank-04.bin.",
                 json!({}),
             ),
             SimulatorError::DuplicateFixtureBank { .. } => (

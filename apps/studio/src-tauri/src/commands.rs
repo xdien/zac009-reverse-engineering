@@ -9,13 +9,15 @@
 use serde::de::DeserializeOwned;
 use tauri::State;
 
+use crate::diagnostics::{DiagnosticsExportResponse, DiagnosticsTraceResponse};
 use crate::dto::{
     ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, OverviewResponse, StudioError,
 };
 use crate::dto_ops::{
     ApplyPlanRequest, CompareRequest, CompareResponse, ExecutePlanRequest, ExecutePlanResponse,
     PlanResponse, PlanRestoreRequest, PresetDeleteResponse, PresetIdRequest, PresetListResponse,
-    PresetResponse, PresetSaveRequest, SnapshotDto, VerifyStateRequest, VerifyStateResponse,
+    PresetLoadSnapshotResponse, PresetResponse, PresetSaveRequest, SnapshotDto, VerifyStateRequest,
+    VerifyStateResponse,
 };
 use crate::service::StudioService;
 
@@ -49,6 +51,22 @@ pub fn studio_connection(
 #[tauri::command]
 pub fn studio_diagnostics(service: State<'_, StudioService>) -> DiagnosticsResponse {
     service.diagnostics()
+}
+
+/// Return bounded, sanitized raw simulator log entries and operation history.
+///
+/// Read-only pure read: zero A1 write frames and zero simulator mutations.
+#[tauri::command]
+pub fn studio_diagnostics_trace(service: State<'_, StudioService>) -> DiagnosticsTraceResponse {
+    service.diagnostics_trace()
+}
+
+/// Return a sanitized, path-free diagnostic bundle as an in-memory JSON string.
+///
+/// No file write, no host paths, no hardware/network access.
+#[tauri::command]
+pub fn studio_diagnostics_export(service: State<'_, StudioService>) -> DiagnosticsExportResponse {
+    service.diagnostics_export()
 }
 
 /// Read one channel `H1..H10` read-only and return raw + typed decoded fields.
@@ -142,6 +160,22 @@ pub fn studio_preset_delete(
 ) -> Result<PresetDeleteResponse, StudioError> {
     let request: PresetIdRequest = parse_request("studio_preset_delete", request)?;
     service.preset_delete(request)
+}
+
+/// Load a saved local preset's source snapshot into the in-memory snapshot
+/// registry after full integrity revalidation (zero writes, zero device I/O).
+///
+/// # Errors
+///
+/// Returns structured invalid-id/not-found/corrupted/store/conflict errors;
+/// never performs simulator/device writes or auto-plans a restore.
+#[tauri::command]
+pub fn studio_preset_load_snapshot(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<PresetLoadSnapshotResponse, StudioError> {
+    let request: PresetIdRequest = parse_request("studio_preset_load_snapshot", request)?;
+    service.preset_load_snapshot(request)
 }
 
 /// Compare two local presets/snapshots/current simulator state read-only.

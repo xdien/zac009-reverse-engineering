@@ -121,8 +121,9 @@ path exists in this build.
   preset mode. Device/preset mode remains `unknown` (`mode: null`).
 - **Linux tested, Windows/macOS untested.** Build, tests and runtime smoke were
   performed on Linux only. No cross-platform claim is made.
-- **No publishing/signing/bundling.** `publish = false`, `bundle.active = false`;
-  no installer, package upload or store action is configured.
+- **No publishing/signing.** `publish = false`; Linux debug `.deb` bundling is
+  configured (`bundle.active = true`, target `deb`), but no AppImage/Windows/
+  macOS bundle, package upload, store action or signing is configured.
 
 ## Prerequisites (Linux, tested)
 
@@ -207,13 +208,15 @@ npm run tauri -- dev
 xvfb-run -a -s "-screen 0 1440x1000x24" ./src-tauri/target/debug/zac-studio
 ```
 
-Fixture resolution: by default the backend looks for
-`python-zac009/export-01/{bank-03.bin,bank-04.bin}` relative to the crate's
-compile-time repository location (`env!("CARGO_MANIFEST_DIR")/../../..`). For a
-relocated binary or tests, set `ZAC_STUDIO_FIXTURE_DIR` to a directory
-containing those two files. Both files are size- and SHA-256-verified; failures
-return a structured `fixture_load_failed` error with the repository-relative
-fixture name and remediation, never an absolute host path.
+Fixture resolution: default services load compile-time embedded copies of
+`python-zac009/export-01/{bank-03.bin,bank-04.bin}` under
+`src-tauri/fixtures/` via `include_bytes!`, still size- and SHA-256-
+verified against the tracked manifest hashes. No host checkout path is used at
+runtime, so a relocated/installed binary works without fixture files or env
+vars. For explicit dev/test overrides, set `ZAC_STUDIO_FIXTURE_DIR` to a
+directory containing those two files. Failures return a structured
+`fixture_load_failed` error with the repository-relative fixture name and
+remediation, never an absolute host path.
 
 ## Architecture
 
@@ -877,23 +880,29 @@ packaging are untested.
 - The app lives outside the root Cargo workspace with its own lockfile and
   requires Rust 1.92+ for Tauri 2.13.0 (host tested with 1.100.1); root workspace
   MSRV/lockfile/CI are untouched.
-- Default fixture lookup uses the compile-time repository path; a relocated
-  binary must set `ZAC_STUDIO_FIXTURE_DIR` (or a future slice should bundle
-  read-only fixtures). No absolute path is ever returned to the frontend.
-- No Tauri bundle/installer is produced (`bundle.active = false`); no icon set
-  beyond `icons/icon.png`, no signing, no store metadata.
+- Default fixtures are compile-time embedded copies of the tracked export-01
+  bytes (`src-tauri/fixtures/`, drift-checked against the originals);
+  no host checkout path is used or embedded at runtime. `ZAC_STUDIO_FIXTURE_DIR`
+  remains only as an explicit dev/test override. No absolute path is ever
+  returned to the frontend.
+- Linux debug `.deb` bundling is configured (`bundle.active = true`, target
+  `deb`, 128×128 icon `icons/icon.png`); no AppImage, Windows/macOS bundle,
+  signing or store metadata exists.
 - P3-05a adds simulator-only snapshot/preset/compare/plan/apply/verify/restore
-  backend commands; P3-05b adds the Presets UI consuming them. No mode-change,
-  EEPROM flush, logging export, measurement, mobile or Bluetooth functionality
-  exists.
+  backend commands; P3-05b adds the Presets UI consuming them; P3-07 adds
+  bounded sanitized diagnostics trace/export and explicit persisted-preset →
+  snapshot-registry load (zero device writes). No mode-change, EEPROM flush,
+  device logging export, measurement, mobile or Bluetooth functionality exists.
 - Backend gap: `PresetSummaryDto` list entries expose snapshot ids and bank
   digests but no byte sizes; the UI therefore shows byte sizes in snapshot
   capture and the read-only preset detail panel, not in the list summary row.
-- Restore targets must be in the current in-memory snapshot registry. A preset
-  saved in an earlier app session offers its `sourceSnapshotId` in the restore
-  selector with an explicit note; planning then returns structured
-  `snapshot_not_found` without writing. The preset file is not silently
-  re-imported into the snapshot registry.
+- Restore targets must be in the current in-memory snapshot registry. An
+  explicit zero-write `studio_preset_load_snapshot({presetId})` command now
+  revalidates a saved preset and registers its snapshot in the registry for the
+  existing dry-run plan + separate confirmed restore flow (never auto-planned/
+  restored). Prior-session restore planning still returns structured
+  `snapshot_not_found` until that explicit load is called; the Presets UI
+  wiring is a remaining frontend slice.
 - After an apply/restore mutation the UI clears affected local drafts (target
   channel after apply; all channels after restore) to avoid stale planning, and
   editor/Overview screens re-read current simulator state on navigation.
@@ -941,15 +950,56 @@ packaging are untested.
    end-to-end against the real simulator backend (including fault injection
    paths through the UI), review the draft/apply/verify/restore boundary and
    evidence labels independently, and run a packaging spike.
-2. **Sanitized diagnostic export:** path-free JSON of connection, diagnostics
-   and overview/editor summaries with explicit evidence labels (no host paths or
-   secrets).
+2. **Diagnostics UI:** the backend now provides bounded raw-frame/log trace and
+   sanitized in-memory diagnostic export (`studio_diagnostics_trace`,
+   `studio_diagnostics_export`); the Diagnostics screen wiring is the next
+   frontend slice.
 3. **ADR-0002 worker boundary:** move the session behind a typed worker thread
    before any physical USB transport is introduced; keep no hardware path until
    H1/H2 approval.
-4. **Optional backend preset-summary sizes / snapshot import design:** add
-   summary byte sizes and an explicit, confirmed way to import a stored preset
-   snapshot into the registry only if later approved (not implemented here;
-   backend/contract scope).
-5. **Packaging spike:** icon set, Linux `.deb`/AppImage build in a separate
-   owner-approved slice; document untested Windows/macOS targets.
+4. **Preset restore UI wiring:** backend `studio_preset_load_snapshot` is
+   implemented (zero-write, integrity-revalidated); the Presets UI must consume
+   it and label unavailable restore targets before selection.
+5. **Packaging follow-up:** Linux debug `.deb` is integrated and smoke-tested
+   from an extracted package (see below); Windows/macOS targets and larger icon
+   sets remain untested/unconfigured.
+
+## Backend / packaging (P3-07 remediation)
+
+- New zero-write backend surface: `studio_diagnostics_trace` (bounded last
+  200 raw simulator log entries + last 200 operation-history entries, sanitized
+  and deterministic), `studio_diagnostics_export` (path-free JSON bundle
+  returned as an in-memory string with MIME/filename hint; no file write), and
+  `studio_preset_load_snapshot({presetId})` (revalidates a persisted preset and
+  registers its snapshot for the existing `studio_plan_restore` +
+  `studio_execute_restore` confirmation flow; never auto-plans/restores).
+  Contracts/TS types (`StudioBackendClient`) are pinned by Rust/TS goldens.
+- Preset JSON loading is strict (`deny_unknown_fields`), re-decodes typed fields
+  from verified raw bytes with integrity warnings, binds identity provenance to
+  the content digest with a warning on mismatch, and commits immutable files
+  with an atomic no-overwrite link (no check-then-rename race).
+- Linux debug `.deb` build (from `apps/studio`; remap flags keep host/source
+  paths out of the binary/debug info):
+
+```bash
+ROOT=$(cd ../.. && pwd)
+RUSTFLAGS="--remap-path-prefix=/tmp/zac-studio-target=/build-target --remap-path-prefix=$HOME=/build --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$ROOT=/src" \
+CARGO_TARGET_DIR=/tmp/zac-studio-target CARGO_INCREMENTAL=0 \
+npm run tauri -- build --debug --bundles deb
+```
+
+  Artifact: `/tmp/zac-studio-target/debug/bundle/deb/ZAC Studio_0.1.0_amd64.deb`
+  (package `zac-studio` 0.1.0 amd64, ~40.8 MiB; contains `/usr/bin/zac-studio`,
+  desktop entry, 128×128 icon, gstreamer asset helper). `bundle.active = true`
+  with target `deb` only; no AppImage download/targets; no signing or publish.
+  Without the `RUSTFLAGS` remap the build still works but debug/panic source
+  paths include the local checkout; runtime fixture loading never does.
+- Extracted-package smoke: `dpkg-deb -x <deb> /tmp/zac-deb-smoke`, then launched
+  `/tmp/zac-deb-smoke/usr/bin/zac-studio` under `Xvfb :98` (`1280x900x24`) with
+  isolated temp `HOME`/`XDG_*` dirs, `WEBKIT_DISABLE_COMPOSITING_MODE=1`,
+  `LIBGL_ALWAYS_SOFTWARE=1`, and `ZAC_STUDIO_FIXTURE_DIR`/`PRESET_DIR` unset.
+  The window rendered the Connection screen with `0483:5750` / `MLPH-EV1.03` /
+  `ZAC009-SIMULATOR` from embedded fixtures; only Mesa DRI3 warnings were logged.
+  String audit of both built and extracted binaries found zero home-directory,
+  username, worktree or personal path strings. Windows/macOS packaging is
+  untested.

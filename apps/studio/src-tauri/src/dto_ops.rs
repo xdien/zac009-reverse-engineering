@@ -27,6 +27,8 @@ pub const MAX_PRESET_FILE_BYTES: usize = 1024 * 1024;
 pub const MAX_PRESET_NAME_CHARS: usize = 120;
 /// Maximum preset description length in Unicode scalar values.
 pub const MAX_PRESET_DESCRIPTION_CHARS: usize = 2000;
+/// Canonical explanatory note stored with typed preset fields.
+pub const PRESET_TYPED_FIELDS_NOTE: &str = "Typed fields decoded with core codecs; numerical encodings remain INFERRED and unknown records r34..r36 / padding bytes remain opaque UNKNOWN read-only data.";
 
 /// Explicit non-proof verification flags (always false).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,7 +90,7 @@ impl OperationVerificationDto {
 
 /// One raw block inside a captured snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BlockSnapshotDto {
     /// Block index inside the bank group.
     pub block: u8,
@@ -102,7 +104,7 @@ pub struct BlockSnapshotDto {
 
 /// Raw bank plus per-block digests.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BankSnapshotDto {
     /// Protocol group byte (`0x03` Bank03, `0x04` Bank04).
     pub group: u8,
@@ -116,7 +118,7 @@ pub struct BankSnapshotDto {
 
 /// Raw simulator globals captured with a snapshot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GlobalsSnapshotDto {
     /// Source label (`simulator-default` or `simulator-live`).
     pub source: String,
@@ -132,7 +134,7 @@ pub struct GlobalsSnapshotDto {
 
 /// Device identity metadata captured on snapshots and presets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SnapshotIdentityDto {
     /// Formatted USB identity (`0483:5750`).
     pub identity: String,
@@ -208,7 +210,7 @@ pub struct SnapshotDto {
 
 /// Fixture provenance stored on a preset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresetProvenanceDto {
     /// Fixture bundle source label.
     pub fixture_source: String,
@@ -218,7 +220,7 @@ pub struct PresetProvenanceDto {
 
 /// Raw block snapshot payload stored inside a preset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresetSnapshotDto {
     /// Raw Bank03 blocks.
     pub bank03: BankSnapshotDto,
@@ -230,7 +232,7 @@ pub struct PresetSnapshotDto {
 
 /// Typed decoded fields stored inside a preset.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresetTypedFieldsDto {
     /// Per-channel decoded summaries using core codecs.
     pub channels: Vec<ChannelSummaryDto>,
@@ -239,8 +241,12 @@ pub struct PresetTypedFieldsDto {
 }
 
 /// Immutable versioned local preset record (persisted as one JSON file).
+///
+/// `deny_unknown_fields` keeps the versioned schema strict: unknown fields
+/// (including future fields without a schema-version bump) are rejected by the
+/// preset store instead of being silently ignored.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresetRecordDto {
     /// Record schema version.
     pub schema_version: u32,
@@ -399,6 +405,74 @@ pub struct PresetDeleteResponse {
     /// Deleted preset id.
     pub deleted_preset_id: String,
     /// Warnings.
+    pub warnings: Vec<String>,
+    /// Limitations.
+    pub limitations: Vec<String>,
+    /// Explicit non-proof flags (all false).
+    pub verification: SafetyFlagsDto,
+}
+
+/// Metadata attached to a snapshot loaded from a local preset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetLoadedMetadataDto {
+    /// Source preset identifier.
+    pub preset_id: String,
+    /// Source preset series identifier.
+    pub series_id: String,
+    /// Source preset version within its series.
+    pub version: u32,
+    /// Source preset display name.
+    pub name: String,
+    /// Source preset creation time in Unix epoch milliseconds.
+    pub created_at: u64,
+    /// Source label recorded on the preset (`simulator`).
+    pub source: String,
+    /// Device identity/firmware metadata stored on the preset (mode unknown).
+    pub identity: SnapshotIdentityDto,
+    /// Fixture source label recorded on the preset.
+    pub fixture_source: String,
+    /// Original source snapshot id recorded when the preset was saved.
+    pub source_snapshot_id: String,
+    /// Original source snapshot capture time in Unix epoch milliseconds.
+    pub source_captured_at: u64,
+    /// Preset record schema version.
+    pub schema_version: u32,
+    /// Preset protocol schema version.
+    pub protocol_version: u32,
+    /// Bank03 SHA-256 recorded on the preset.
+    pub bank03_sha256: String,
+    /// Bank04 SHA-256 recorded on the preset.
+    pub bank04_sha256: String,
+    /// Globals SHA-256 recorded on the preset.
+    pub globals_sha256: String,
+    /// Recomputed content digest used as the registered snapshot id suffix.
+    pub snapshot_digest: String,
+}
+
+/// Response of `studio_preset_load_snapshot`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresetLoadSnapshotResponse {
+    /// Always `true` on success.
+    pub ok: bool,
+    /// Explicit simulator discriminator.
+    pub simulated: bool,
+    /// Transport label.
+    pub transport: String,
+    /// Local library/registry operation (not a device write).
+    pub local_library_operation: bool,
+    /// Always `false`: loading a preset snapshot never writes to the device.
+    pub device_write: bool,
+    /// Always `true`: snapshot came from a local preset file.
+    pub loaded_from_preset: bool,
+    /// Source preset identifier.
+    pub preset_id: String,
+    /// Registered in-memory snapshot identifier usable by `studio_plan_restore`.
+    pub snapshot_id: String,
+    /// Snapshot metadata/provenance (path-free).
+    pub metadata: PresetLoadedMetadataDto,
+    /// Warnings (integrity revalidation, registry reuse, provenance).
     pub warnings: Vec<String>,
     /// Limitations.
     pub limitations: Vec<String>,

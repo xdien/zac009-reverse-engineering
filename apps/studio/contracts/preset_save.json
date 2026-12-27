@@ -1721,7 +1721,7 @@
     },
     "version": 1,
     "warnings": [
-      "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.",
+      "Simulated device data comes from compile-time embedded copies of the tracked export-01 fixtures (SHA-256 verified at load) plus simulator default globals; it is not a live device capture.",
       "This build exposes read-only simulator commands plus explicit simulator-only dry-run plan/apply/verify/restore commands; no hardware transport path exists."
     ]
   },

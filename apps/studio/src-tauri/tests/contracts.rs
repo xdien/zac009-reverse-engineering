@@ -18,7 +18,8 @@ use serde_json::Value;
 use std::time::{SystemTime, UNIX_EPOCH};
 use zac_studio_lib::dto_ops::{
     ApplyPlanRequest, ChangeSetRequest, CompareRequest, CompareSourceRequest, ExecutePlanRequest,
-    PeqBandChangeRequest, PlanRestoreRequest, PresetSaveRequest, VerifyStateRequest,
+    PeqBandChangeRequest, PlanRestoreRequest, PresetIdRequest, PresetSaveRequest,
+    VerifyStateRequest,
 };
 use zac_studio_lib::service::StudioService;
 
@@ -377,4 +378,59 @@ fn invalid_request_error_contract_matches_golden() {
     );
     let error = result.expect_err("unknown fields must be rejected");
     check_contract("error_invalid_request", &to_value(&error));
+}
+
+#[test]
+fn diagnostics_trace_contract_matches_golden() {
+    let preset_dir = unique_temp_dir("diagnostics-trace");
+    let service = StudioService::with_preset_dir(&preset_dir);
+    service.connection().expect("connection");
+    service.read_channel("H1").expect("read H1");
+    let trace = service.diagnostics_trace();
+    check_contract("diagnostics_trace", &to_value(&trace));
+    let _ = fs::remove_dir_all(&preset_dir);
+}
+
+#[test]
+fn diagnostics_export_contract_matches_golden() {
+    let preset_dir = unique_temp_dir("diagnostics-export");
+    let service = StudioService::with_preset_dir(&preset_dir);
+    let export = service.diagnostics_export();
+    check_contract("diagnostics_export", &to_value(&export));
+    let _ = fs::remove_dir_all(&preset_dir);
+}
+
+#[test]
+fn preset_load_snapshot_contract_matches_golden() {
+    let preset_dir = unique_temp_dir("preset-load-snapshot");
+    let service = StudioService::with_preset_dir(&preset_dir);
+    let saved = service
+        .preset_save(PresetSaveRequest {
+            name: "Loaded Contract Preset".to_owned(),
+            description: Some("contract golden".to_owned()),
+            snapshot_id: None,
+        })
+        .expect("preset save response");
+    let loaded = service
+        .preset_load_snapshot(PresetIdRequest {
+            preset_id: saved.preset.preset_id,
+        })
+        .expect("preset load snapshot response");
+    check_normalized_contract("preset_load_snapshot", &to_value(&loaded));
+    let _ = fs::remove_dir_all(&preset_dir);
+}
+
+#[test]
+fn corrupted_preset_error_contract_matches_golden() {
+    let preset_dir = unique_temp_dir("preset-corrupted");
+    fs::create_dir_all(&preset_dir).expect("create preset dir");
+    fs::write(preset_dir.join("badpreset.json"), b"{not-json").expect("write corrupt");
+    let service = StudioService::with_preset_dir(&preset_dir);
+    let error = service
+        .preset_load_snapshot(PresetIdRequest {
+            preset_id: "badpreset".to_owned(),
+        })
+        .expect_err("corrupt preset must be rejected");
+    check_contract("error_preset_corrupted", &to_value(&error));
+    let _ = fs::remove_dir_all(&preset_dir);
 }
