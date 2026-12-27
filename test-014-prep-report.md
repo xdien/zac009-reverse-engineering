@@ -1,8 +1,7 @@
 # TEST-014 — Limiter candidate threshold runtime experiment (prepared only)
 
-Status: **B_BASELINE_RESTORED** (W2 restored r35 word0 raw 420– unless/until
-W3 explicitly lowers it again; awaiting S1/B and A1 measurements). No
-automatic execution/retry/rollback. Firmware
+Status: **A2_ACTIVE** (W3 lowered r35 word0 raw 420→200 again; final baseline
+restore W4 still pending). No automatic execution/retry/rollback. Firmware
 `MLPH-EV1.03`; bench: Optical Left only, CH1 H1 reference RCA, CH2 H3 target
 RCA, Time Alignment = 0, Polarity = Normal, speaker power outputs
 disconnected. Scope is **H3 Bank04 block2 record `0x23` (r35) word0 only**.
@@ -184,3 +183,22 @@ hardware writes were performed during this preparation.
 - Bench is now B baseline (raw 420). A1 measurements were not reported before
   W2; preserve that limitation. If further A/B comparison is needed, W3 is the
   prepared repeat-lower stage and requires its own phrase.
+
+### W3 — B→A2 verified (2026-12-27 ~01:03Z)
+
+- First attempt failed read-only before any write: no exact ZAC009 hidraw
+  match (`found 0`), `writes_sent=0`; after operator powered the amplifier,
+  fresh dry-run matched B baseline and W3 proceeded.
+- Exact phrase: `CONFIRM TEST-014 W3 block=2 record=0x23 r35_w0=200`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 23 00 00 08 00 C8 00 38 00 F4 01 00 01 89 AA`.
+- Diff: `0x118 A4→C8`, `0x119 01→00`.
+- ACK: type `81`, address `1`, slot `0`, group `4`, opcode `2`, block `2`,
+  record/selector `35` (`0x23`), echo `0000`, `ack_ok=true`.
+- Readback r35 `c8003800f4010001`; r31 `0100580200000006`; full-block SHA
+  `fb8310b1578eea9d6ecece30681befc38d7a7c91a40d13252b94a36be10a7eb7`;
+  `readback_verified=true`; `writes_sent=1`; `h1_unchanged=true`;
+  `persisted_verified=false`.
+- Post-write backups: `runs/post-t014-w3-b02-20261227T010315Z`,
+  `runs/post-t014-w3-b00-20261227T010315Z` (copied local).
+- Bench is now A2 (raw 200); final W4 baseline restore requires separate
+  phrase. No A1/A2/B measurements have been reported in chat yet.
