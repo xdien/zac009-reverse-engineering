@@ -19,6 +19,10 @@
 //!   multichannel) and CSV measurement import with typed errors, units,
 //!   metadata and explicit uncalibrated warnings.
 //! * [`units`] — validated dB/linear/phase/angular conversions.
+//! * [`auto_eq`] — Phase 4B deterministic offline Auto EQ proposal optimizer.
+//! * [`auto_ta`] — Phase 4C manual distance calculator and gated acoustic
+//!   relative-arrival estimator with fractional-sample interpolation, raw
+//!   policy comparison and deterministic exports. Proposal only; never applied.
 //!
 //! Live audio acquisition is intentionally absent in Phase 4A; a future
 //! capture adapter is expected to produce the same validated sample/measurement
@@ -38,6 +42,7 @@
 )]
 
 pub mod auto_eq;
+pub mod auto_ta;
 pub mod complex;
 pub mod fft;
 pub mod grid;
@@ -61,6 +66,7 @@ pub use auto_eq::{
     StopReason, TargetCurve, TargetSource, TargetSpec, TargetUsed, optimize_auto_eq,
     proposal_bands_to_csv, proposal_diagnostics_to_csv, proposal_to_json, refusal_to_json,
 };
+pub use auto_ta::*;
 pub use complex::Complex;
 pub use fft::{
     FftLengthPolicy, FftOutput, MAX_FFT_LENGTH, SignalError, fft_complex, fft_radix2, fft_real,
