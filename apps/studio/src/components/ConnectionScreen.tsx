@@ -293,14 +293,15 @@ function ConnectionDetails({
           <div className="card-header">
             <div>
               <p className="card-kicker">Safety boundary</p>
-              <h2 id="boundary-heading">Read-only scaffold</h2>
+              <h2 id="boundary-heading">Read-only source · simulator-only explicit writes</h2>
             </div>
-            <span className="badge badge-readonly">No write path</span>
+            <span className="badge badge-readonly">No hardware write path</span>
           </div>
           <ul className="check-list">
-            <li>No write, apply, restore, reset, mode-change, save or persistence command exists.</li>
-            <li>No hardware, HID, USB, UART, device-node or network access path exists.</li>
-            <li>Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.</li>
+            <li>This connection screen and all device reads are read-only; no hardware write, reset, mode-change, EEPROM flush or persistence path exists.</li>
+            <li>Simulator-only dry-run plans, explicit confirmed apply/verify and separate restore live on the Presets screen; mutations are in-memory and ephemeral.</li>
+            <li>No HID, USB, UART, device-node or network access path exists.</li>
+            <li>Hardware gates H1/H2 remain unauthorized; no hardware validation, EEPROM persistence or DSP audio-effect proof is claimed.</li>
           </ul>
           <div className="actions">
             <button

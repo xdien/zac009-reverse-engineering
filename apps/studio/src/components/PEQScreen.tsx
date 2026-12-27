@@ -13,7 +13,12 @@ import {
   useChannelLabels,
   useChannelRead,
 } from "./EditorShared";
-import { useChannelDrafts } from "../draftHistory";
+import { useStudioDrafts } from "../studioDraftStore";
+import {
+  buildPeqContribution,
+  type PeqChannelDraft,
+  type StageContribution,
+} from "../presetStaging";
 import {
   PEQ_BANDWIDTH_RAW_MAX,
   PEQ_FREQ_MAX_HZ,
@@ -40,10 +45,6 @@ import {
   type PeqCurveBand,
   type ResolvedPeqBand,
 } from "../peqMath";
-
-interface PeqChannelDraft {
-  bands: Record<number, PeqBandFieldDraft>;
-}
 
 function baseBandDraft(band: PeqBandDto): PeqBandFieldDraft {
   return initialPeqDraftFields(band);
@@ -111,7 +112,7 @@ export function PEQScreen({ client }: { client: StudioClient }) {
   const [selectedRecord, setSelectedRecord] = useState(0);
   const labels = useChannelLabels();
   const { state, retry } = useChannelRead(client, channel);
-  const drafts = useChannelDrafts<PeqChannelDraft>();
+  const { peq: drafts, setContribution } = useStudioDrafts();
 
   useEffect(() => {
     setSelectedRecord(0);
@@ -190,6 +191,9 @@ export function PEQScreen({ client }: { client: StudioClient }) {
           }
           onUndo={() => drafts.undo(channel)}
           onReset={() => drafts.reset(channel)}
+          onStage={(contribution) =>
+            setContribution(channel, "peq", contribution)
+          }
         />
       )}
     </section>
@@ -205,6 +209,7 @@ function PeqContent({
   onSetDraft,
   onUndo,
   onReset,
+  onStage,
 }: {
   data: ChannelReadResponse;
   channel: string;
@@ -218,11 +223,19 @@ function PeqContent({
   ) => void;
   onUndo: () => void;
   onReset: () => void;
+  onStage: (contribution: StageContribution) => void;
 }) {
   const baseDraft = useMemo(() => buildBaseChannelDraft(data), [data]);
   const currentDraft = draftEntry?.current ?? baseDraft;
   const dirty = channelDraftDirty(baseDraft, draftEntry?.current);
   const canUndo = draftEntry !== undefined && draftEntry.history.length > 0;
+  const stageContribution = useMemo(
+    () => buildPeqContribution(data, currentDraft, dirty),
+    [data, currentDraft, dirty],
+  );
+  useEffect(() => {
+    onStage(stageContribution);
+  }, [onStage, stageContribution]);
 
   const resolved = useMemo(() => {
     const map = new Map<number, ResolvedPeqBand>();
@@ -826,6 +839,16 @@ function PeqChart({
           uses the selected band r{formatRecord(selectedRecord)}; summed curve adds
           all valid bands in this channel.
         </p>
+        <p className="small">
+          <strong>X axis:</strong> logarithmic frequency from {PEQ_FREQ_MIN_HZ} Hz
+          (left) to {PEQ_FREQ_MAX_HZ / 1000} kHz (right). The dashed 0 dB line is
+          the nominal model baseline, not a measurement.
+        </p>
+        <p className="small">
+          <strong>Caution:</strong> the summed nominal boost can become large
+          when multiple bands overlap. Headroom and clipping are not modeled
+          here (and this is not a measurement or DSP-effect prediction).
+        </p>
       </div>
 
       <figure className="peq-figure">
@@ -841,7 +864,8 @@ function PeqChart({
             bands
           </title>
           <desc id="peq-chart-desc">
-            Log frequency axis 20 to 20000 Hz, linear dB axis ±{yMax} dB.{" "}
+            Log frequency axis 20 Hz to 20 kHz (20 to 20000 Hz), linear dB axis
+            ±{yMax} dB with dashed 0 dB nominal baseline.{" "}
             {peakText}{" "}
             {individualCurve
               ? `Selected band r${formatRecord(selectedRecord)} nominal curve shown.`
@@ -911,7 +935,7 @@ function PeqChart({
             textAnchor="middle"
             className="peq-axis-label"
           >
-            Frequency (Hz, log scale)
+            Frequency (Hz, log scale · 20 Hz → 20 kHz)
           </text>
           <text
             x={12}
@@ -926,12 +950,16 @@ function PeqChart({
         <figcaption className="muted small">
           <span className="chart-legend">
             <span className="chart-legend-item">
-              <span className="swatch swatch--band" aria-hidden="true" /> Individual
-              band r{formatRecord(selectedRecord)} (nominal)
+              <span className="swatch swatch--band" aria-hidden="true" /> Selected
+              band r{formatRecord(selectedRecord)} contribution (nominal)
             </span>
             <span className="chart-legend-item">
               <span className="swatch swatch--sum" aria-hidden="true" /> Summed
               nominal model (all valid bands)
+            </span>
+            <span className="chart-legend-item">
+              <span className="swatch swatch--zero" aria-hidden="true" /> 0 dB
+              baseline (model reference)
             </span>
           </span>
           {!selectedValid || !selectedCurveAvailable
@@ -940,7 +968,8 @@ function PeqChart({
           {excludedCurveBands.length > 0
             ? ` Bands excluded from summed curve (outside policy or invalid): ${excludedCurveBands.map((record) => `r${formatRecord(record)}`).join(", ")}.`
             : ""}
-          {" "}Nominal modeled response (not measured, not calibrated).
+          {" "}Nominal modeled response (not measured, not calibrated). Headroom
+          and clipping are not modeled.
         </figcaption>
       </figure>
 

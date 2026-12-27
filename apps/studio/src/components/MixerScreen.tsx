@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { normalizeStudioError, type StudioClient } from "../api/client";
 import type { ChannelReadResponse, StudioError } from "../api/types";
 import {
@@ -12,7 +12,11 @@ import {
   SimulationBanner,
   useChannelLabels,
 } from "./EditorShared";
-import { useChannelDrafts } from "../draftHistory";
+import { useStudioDrafts } from "../studioDraftStore";
+import {
+  buildRoutingContribution,
+  type StageContribution,
+} from "../presetStaging";
 import { hexByte } from "../byteHex";
 import {
   ROUTING_LANE_OFF,
@@ -38,7 +42,7 @@ export function MixerScreen({ client }: { client: StudioClient }) {
   const labels = useChannelLabels();
   const [state, setState] = useState<BulkState>({ status: "loading" });
   const [reloadCounter, setReloadCounter] = useState(0);
-  const drafts = useChannelDrafts<RoutingDraft>();
+  const { routing: drafts, setContribution } = useStudioDrafts();
   const [rejectedMessage, setRejectedMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -122,6 +126,9 @@ export function MixerScreen({ client }: { client: StudioClient }) {
           rejectedMessage={rejectedMessage}
           onReject={(message) => setRejectedMessage(message)}
           onClearReject={() => setRejectedMessage(null)}
+          onStage={(contribution) =>
+            setContribution(channel, "routing", contribution)
+          }
         />
       )}
     </section>
@@ -140,6 +147,7 @@ function MixerContent({
   rejectedMessage,
   onReject,
   onClearReject,
+  onStage,
 }: {
   entries: Array<{ channel: string; data: ChannelReadResponse }>;
   channel: string;
@@ -152,9 +160,31 @@ function MixerContent({
   rejectedMessage: string | null;
   onReject: (message: string) => void;
   onClearReject: () => void;
+  onStage: (contribution: StageContribution) => void;
 }) {
   const selectedEntry =
     entries.find((entry) => entry.channel === channel) ?? entries[0];
+  const baseLanes = selectedEntry
+    ? routingBaseLanes(selectedEntry.data.routing.lanes)
+    : [];
+  const baseDraft: RoutingDraft = { lanes: baseLanes };
+  const draft = selectedEntry ? (draftEntry?.current ?? baseDraft) : baseDraft;
+  const dirty =
+    selectedEntry !== undefined &&
+    draftEntry !== undefined &&
+    !lanesEqual(draft.lanes, baseLanes);
+  const stageContribution = useMemo(
+    () =>
+      selectedEntry
+        ? buildRoutingContribution(selectedEntry.data, draft, dirty)
+        : null,
+    [dirty, draft, selectedEntry],
+  );
+  useEffect(() => {
+    if (stageContribution) {
+      onStage(stageContribution);
+    }
+  }, [onStage, stageContribution]);
   if (!selectedEntry) {
     return (
       <div className="card" role="status">
@@ -164,10 +194,6 @@ function MixerContent({
     );
   }
   const data = selectedEntry.data;
-  const baseLanes = routingBaseLanes(data.routing.lanes);
-  const baseDraft: RoutingDraft = { lanes: baseLanes };
-  const draft = draftEntry?.current ?? baseDraft;
-  const dirty = draftEntry !== undefined && !lanesEqual(draft.lanes, baseLanes);
   const canUndo = draftEntry !== undefined && draftEntry.history.length > 0;
 
   const validation = validateRoutingDraft(baseLanes, draft);

@@ -67,6 +67,20 @@ describe("PEQ editor screen (read-only backend, local drafts only)", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("table")).toHaveTextContent("Frequency (Hz)");
     expect(screen.getByRole("table")).toHaveTextContent("Summed nominal (dB)");
+    // Explicit chart legend, x-axis endpoints and headroom/clipping caution.
+    expect(
+      screen.getAllByText(/0 dB baseline \(model reference\)/).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/Selected band r00 contribution \(nominal\)/).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/logarithmic frequency from 20 Hz \(left\) to 20 kHz \(right\)/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(/Headroom and clipping are not modeled/i).length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/20 Hz → 20 kHz/).length).toBeGreaterThan(0);
 
     // Evidence vocabulary and runtime scope wording.
     expect(screen.getAllByText("freq: VERIFIED_RUNTIME").length).toBeGreaterThan(0);

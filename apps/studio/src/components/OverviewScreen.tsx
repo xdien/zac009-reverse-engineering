@@ -67,8 +67,9 @@ export function OverviewScreen({ client }: OverviewScreenProps) {
         <p className="lede">
           Concise read-only summary of simulator globals and all ten outputs decoded
           from tracked export-01 fixtures. Every value is labeled with its evidence
-          class; nothing here is a live measurement, a hardware readback or a write
-          path.
+          class; nothing here is a live measurement, a hardware readback or a
+          write path. Explicit simulator-only apply/restore live on the Presets
+          screen.
         </p>
       </div>
 
@@ -205,7 +206,7 @@ function OverviewContent({
           <dt>Transport</dt>
           <dd className="value-mono">{data.transport}</dd>
           <dt>Read-only</dt>
-          <dd>{String(data.readOnly)} · no write path</dd>
+          <dd>{String(data.readOnly)} · no writes from this read-only source</dd>
           <dt>Device / preset mode</dt>
           <dd>
             <span className="flag-unknown">unknown</span>{" "}

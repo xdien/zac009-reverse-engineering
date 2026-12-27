@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useMemo,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -19,7 +20,12 @@ import {
   useChannelLabels,
   useChannelRead,
 } from "./EditorShared";
-import { useChannelDrafts } from "../draftHistory";
+import { useStudioDrafts } from "../studioDraftStore";
+import {
+  buildTimeContribution,
+  type StageContribution,
+  type TimeRawDraft,
+} from "../presetStaging";
 import { patchU16LeHex, selectBytesHex } from "../byteHex";
 import {
   CM_PER_MS_AT_20C,
@@ -45,10 +51,6 @@ import {
   type DistanceUnit,
   type TimeEncodingModel,
 } from "../timeAlignment";
-
-interface TimeRawDraft {
-  rawText: string;
-}
 
 interface CalculatorState {
   delayInput: string;
@@ -93,7 +95,7 @@ export function TimeAlignmentScreen({ client }: { client: StudioClient }) {
   const [channel, setChannel] = useState("H1");
   const labels = useChannelLabels();
   const { state, retry } = useChannelRead(client, channel);
-  const drafts = useChannelDrafts<TimeRawDraft>();
+  const { time: drafts, setContribution } = useStudioDrafts();
   const [delayInput, setDelayInput] = useState("");
   const [encodingModel, setEncodingModel] =
     useState<TimeEncodingModel>("core48k");
@@ -188,6 +190,9 @@ export function TimeAlignmentScreen({ client }: { client: StudioClient }) {
           onUndo={() => drafts.undo(channel)}
           onReset={() => drafts.reset(channel)}
           calc={calculatorState}
+          onStage={(contribution) =>
+            setContribution(channel, "time", contribution)
+          }
         />
       )}
     </section>
@@ -202,6 +207,7 @@ function TimeAlignmentContent({
   onUndo,
   onReset,
   calc,
+  onStage,
 }: {
   data: ChannelReadResponse;
   channel: string;
@@ -214,6 +220,7 @@ function TimeAlignmentContent({
   onUndo: () => void;
   onReset: () => void;
   calc: CalculatorState;
+  onStage: (contribution: StageContribution) => void;
 }) {
   const {
     delayInput,
@@ -241,6 +248,13 @@ function TimeAlignmentContent({
 
   const rawValidation = validateTimeRawText(draft.rawText);
   const draftErrors = [...rawValidation.errors, ...rawValidation.policyErrors];
+  const stageContribution = useMemo(
+    () => buildTimeContribution(data, draft, dirty),
+    [data, dirty, draft],
+  );
+  useEffect(() => {
+    onStage(stageContribution);
+  }, [onStage, stageContribution]);
   const draftValid = draftErrors.length === 0;
   const currentValidation = validateTimeRawText(baseDraft.rawText);
 

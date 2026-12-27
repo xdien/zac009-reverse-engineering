@@ -8,8 +8,6 @@ export type ViewId =
   | "presets"
   | "diagnostics";
 
-export type PlaceholderViewId = Extract<ViewId, "presets">;
-
 export type NavItemKind = "active" | "ready" | "scaffold" | "planned";
 
 export interface NavItem {
@@ -26,7 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "peq", code: "04", label: "PEQ", kind: "ready" },
   { id: "crossover", code: "05", label: "Crossover", kind: "ready" },
   { id: "time-alignment", code: "06", label: "Time Alignment", kind: "ready" },
-  { id: "presets", code: "07", label: "Presets", kind: "planned" },
+  { id: "presets", code: "07", label: "Presets", kind: "ready" },
   { id: "diagnostics", code: "08", label: "Diagnostics", kind: "scaffold" },
 ];
 
@@ -35,25 +33,4 @@ export const NAV_TAG_LABELS: Record<NavItemKind, string> = {
   ready: "Ready",
   scaffold: "Scaffold",
   planned: "Planned",
-};
-
-export interface PlaceholderCopy {
-  title: string;
-  phase: string;
-  description: string;
-  bullets: string[];
-}
-
-export const PLACEHOLDER_COPY: Record<PlaceholderViewId, PlaceholderCopy> = {
-  presets: {
-    title: "Presets",
-    phase: "Roadmap Phase 3 · feature slice 7",
-    description:
-      "Planned local versioned preset save/load/compare with explicit apply and verified restore later.",
-    bullets: [
-      "Versioned portable preset format carrying raw snapshot, typed fields and device firmware/mode identity.",
-      "Atomic local file writes, no secrets; opening a preset is preview only.",
-      "Apply and restore are separate explicit operations and are not implemented in this read-only scaffold.",
-    ],
-  },
 };

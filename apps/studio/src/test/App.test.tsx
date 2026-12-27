@@ -6,13 +6,15 @@ import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
 import overviewGolden from "../../contracts/overview.json";
 import channelGolden from "../../contracts/read_channel_h1.json";
+import presetListGolden from "../../contracts/preset_list.json";
 import { App } from "../App";
-import type { StudioClient } from "../api/client";
+import type { StudioClient, StudioWriteClient } from "../api/client";
 import type {
   ChannelReadResponse,
   ConnectionResponse,
   DiagnosticsResponse,
   OverviewResponse,
+  PresetListResponse,
   StudioError,
 } from "../api/types";
 import { CHANNEL_LABELS_STORAGE_KEY } from "../channelLabels";
@@ -21,6 +23,7 @@ const connectionData = connectionGolden as unknown as ConnectionResponse;
 const diagnosticsData = diagnosticsGolden as unknown as DiagnosticsResponse;
 const overviewData = overviewGolden as unknown as OverviewResponse;
 const channelData = channelGolden as unknown as ChannelReadResponse;
+const presetListData = presetListGolden as unknown as PresetListResponse;
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -45,18 +48,30 @@ function channelResponseFor(channel: string): ChannelReadResponse {
   };
 }
 
-function mockClient(overrides: Partial<StudioClient> = {}) {
+function mockClient(overrides: Partial<StudioWriteClient> = {}) {
   const connection = vi.fn(async () => connectionData);
   const diagnostics = vi.fn(async () => diagnosticsData);
   const readChannel = vi.fn(async (channel: string) =>
     channelResponseFor(channel),
   );
   const overview = vi.fn(async () => overviewData);
-  const client: StudioClient = {
+  const presetsList = vi.fn(async () => presetListData);
+  const client: StudioWriteClient = {
     connection,
     diagnostics,
     readChannel,
     overview,
+    snapshotCapture: vi.fn(),
+    presetsList,
+    presetSave: vi.fn(),
+    presetGet: vi.fn(),
+    presetDelete: vi.fn(),
+    compare: vi.fn(),
+    planApply: vi.fn(),
+    executePlan: vi.fn(),
+    verifyState: vi.fn(),
+    planRestore: vi.fn(),
+    executeRestore: vi.fn(),
     ...overrides,
   };
   return {
@@ -65,6 +80,7 @@ function mockClient(overrides: Partial<StudioClient> = {}) {
     diagnostics: client.diagnostics as typeof diagnostics,
     readChannel: client.readChannel as typeof readChannel,
     overview: client.overview as typeof overview,
+    presetsList: client.presetsList as typeof presetsList,
   };
 }
 
@@ -244,9 +260,9 @@ describe("ZAC Studio connection shell", () => {
     expect(screen.getByText("Offline Demo · Simulator")).toBeInTheDocument();
   });
 
-  it("renders the remaining planned Presets placeholder without fake controls or data", async () => {
+  it("opens the implemented Presets screen with local-library and dry-run semantics", async () => {
     const user = userEvent.setup();
-    const { client } = mockClient();
+    const { client, presetsList } = mockClient();
     render(<App client={client} />);
     await screen.findByRole("region", { name: /device identity/i });
 
@@ -256,30 +272,33 @@ describe("ZAC Studio connection shell", () => {
       within(nav).getByRole("button", { name: /Presets/ }),
     );
     expect(
-      screen.getByRole("heading", { level: 1, name: "Presets" }),
+      await screen.findByRole("heading", { level: 1, name: "Presets" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Planned screen")).toBeInTheDocument();
-    expect(screen.getByText("No fake data")).toBeInTheDocument();
+    expect(presetsList).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Listed Preset")).toBeInTheDocument();
+    expect(screen.queryByText("Planned screen")).toBeNull();
     expect(
-      screen.getByText(/This route exists only to establish navigation/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Roadmap Phase 3 · feature slice 7/),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("slider")).toBeNull();
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.queryByRole("spinbutton")).toBeNull();
-    expect(screen.queryByRole("checkbox")).toBeNull();
-
-    await user.click(
-      screen.getByRole("button", { name: /return to connection/i }),
-    );
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Connection" }),
+      screen.getByRole("heading", {
+        level: 2,
+        name: /Staged changes & explicit apply/i,
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByText("0483:5750").length,
-    ).toBeGreaterThanOrEqual(1);
+      screen.getByRole("heading", {
+        level: 2,
+        name: /Separate explicit restore flow/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\bLIVE\b/)).toBeNull();
+    expect(
+      screen.getAllByText(/Local library only|local JSON/i).length,
+    ).toBeGreaterThan(0);
+    // No write commands are invoked just by opening the screen.
+    expect(client.planApply).not.toHaveBeenCalled();
+    expect(client.executePlan).not.toHaveBeenCalled();
+    expect(client.planRestore).not.toHaveBeenCalled();
+    expect(client.executeRestore).not.toHaveBeenCalled();
+    expect(client.presetSave).not.toHaveBeenCalled();
   });
 
   it("opens the read-only editor screens from navigation and labels them Ready", async () => {
@@ -478,7 +497,7 @@ describe("ZAC Studio connection shell", () => {
     ).toHaveTextContent("Ready");
     expect(
       within(nav).getByRole("button", { name: /Presets/ }),
-    ).toHaveTextContent("Planned");
+    ).toHaveTextContent("Ready");
     expect(
       within(nav).getByRole("button", { name: /Diagnostics/ }),
     ).toHaveTextContent("Scaffold");

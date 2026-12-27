@@ -1,18 +1,26 @@
-# ZAC Studio — simulator-only backend: local presets, dry-run plans, explicit apply/verify/restore
+# ZAC Studio — simulator-only local presets, staged drafts, explicit apply/verify/restore UI
 
-Simulator-only desktop scaffold for the ZULEX ALFINE / CARDA ZAC-009
-(`MLPH-EV1.03`). P3-05a adds the versioned local preset library, snapshot
+Simulator-only desktop app for the ZULEX ALFINE / CARDA ZAC-009
+(`MLPH-EV1.03`). P3-05a added the versioned local preset library, snapshot
 capture, read-only compare, narrow typed dry-run plan builders, explicit
-confirmed simulator apply, separate fresh readback verification and a separate
-explicit restore flow on top of the existing `zac009-simulator` +
-`zac009-core` session. No hardware path exists in this build.
+confirmed simulator apply, fresh readback verification and a separate explicit
+restore flow on top of the existing `zac009-simulator` + `zac009-core` session.
+P3-05b wires the Presets UI to those commands: local preset library / save /
+inspect / delete with inline confirmation / read-only compare, a shared
+in-memory draft store that stages narrow typed changes from the editor screens,
+dry-run plan review, exact typed confirmation, explicit simulator apply,
+separate verification and an independent restore confirmation flow. No hardware
+path exists in this build.
 
 > **Status:** P3-01/P3-02 scaffold, P3-03 Overview, P3-04 read-only editor
-> screens and **P3-05a backend** (presets/plans/apply/verify/restore) are
-> implemented against the in-memory simulator. Editor screens still expose
-> **local drafts only**; the Presets navigation item remains an explicit
-> placeholder until P3-05b wires UI screens to these backend commands. Hardware
-> gates H1/H2 remain unauthorized and no hardware validation is claimed.
+> screens, **P3-05a backend** (presets/plans/apply/verify/restore) and **P3-05b
+> Presets/Apply UI** are implemented against the in-memory simulator. Editor
+> screens (PEQ, Mixer, Crossover, Time Alignment) still edit **local drafts
+> only** — now in an app-level in-memory draft store — and never call a write
+> command; explicit simulator-only staging/planning/apply/verify/restore lives
+> on the Presets screen (navigation status `Ready`, Diagnostics remains
+> `Scaffold`, no `LIVE` badge). Hardware gates H1/H2 remain unauthorized and no
+> hardware validation is claimed.
 
 ## What is guaranteed / what is not
 
@@ -74,12 +82,17 @@ explicit restore flow on top of the existing `zac009-simulator` +
   rollback, reports `partial` / `unknown_after_write` and leaves the backup
   snapshot for an explicit restore.
 - **Local drafts are not device writes.** PEQ, Mixer, Crossover and Time
-  Alignment drafts live only in React component memory for the current app
-  session. They are never shown as applied, never sent to a backend command,
-  never persisted to `localStorage`/disk and never written to a device. Each
-  screen displays **“Local draft — not written to device; validation only”**,
-  validates against Phase 1 policy **without clamping**, and offers Undo / Reset
-  draft. P3-05b will add the preset/apply UI on top of the P3-05a backend.
+  Alignment drafts live only in the app-level React draft store
+  (`src/studioDraftStore.tsx`) for the current app session. They are never shown
+  as applied, never persisted to `localStorage`/disk and never written to a
+  device; editor screens only call `studio_read_channel`. Each screen displays
+  **“Local draft — not written to device; validation only”** and clarifies that
+  there is no device reset/apply/write/save/restore/persistence command for the
+  draft and that Undo/Reset only affect the in-memory local draft. Validation
+  matches Phase 1 policy **without clamping** and shows exact per-field
+  messages. Editor screens publish narrow typed stage contributions to the
+  Presets screen; invalid/out-of-policy drafts stay visibly invalid and cannot be
+  planned. This is separate from the Presets UI; it is not a hardware write.
 - **P3-05a DTO/contract additions.** Existing four command envelopes remain
   contract-compatible apart from updated simulator-only wording; new command
   DTOs and contract goldens (`snapshot`, `preset_save`, `preset_list`,
@@ -210,22 +223,28 @@ apps/studio/
 ├── src/                          React + TypeScript static SPA
 │   ├── api/types.ts              explicit TS interfaces mirroring Rust DTOs
 │   ├── api/client.ts             narrow StudioClient + Tauri invoke adapters
-│   ├── navigation.ts             nav labels, status tags + honest placeholder copy
+│   ├── navigation.ts             nav labels and honest status tags
 │   ├── channelLabels.ts          localStorage-only local label/role metadata
 │   ├── byteHex.ts                pure hex/u16 LE RMW preview helpers
 │   ├── draftHistory.ts           in-memory per-channel draft + undo/reset hook
+│   ├── studioDraftStore.tsx      app-level shared in-memory drafts + stage contributions
+│   ├── presetStaging.ts          pure draft -> narrow ChangeSet builders + per-channel staging
+│   ├── presetExecution.ts        pure confirmation-gating + execution outcome helpers
 │   ├── peqMath.ts                nominal RBJ PEQ model, codec parity, PEQ draft validation
 │   ├── routing.ts                r33 lane validation + local draft helpers
 │   ├── crossover.ts              r32 frequency validation + RMW preview helpers
 │   ├── timeAlignment.ts          delay calculator + r31 time raw/delay model helpers
 │   ├── App.tsx                   responsive shell, status header, nav routing
-│   ├── components/               Connection, Overview, Diagnostics, Placeholder,
-│   │                             Mixer, PEQ, Crossover, TimeAlignment,
-│   │                             EditorShared (selector/banner/evidence/chrome),
+│   ├── components/               Connection, Overview, Diagnostics, Mixer, PEQ,
+│   │                             Crossover, TimeAlignment, EditorShared,
+│   │                             PresetsScreen, PresetsLibrary, CompareSection,
+│   │                             ApplyFlow, RestoreFlow, PlanReview,
+│   │                             ExecutionResult (incl. VerifyPanel), PresetShared,
 │   │                             BrandMark
 │   ├── styles.css                original dark engineering visual system
-│   └── test/                     connection/overview/diagnostics/screens/math
-│                                 tests, contract golden validation, jest-dom setup
+│   └── test/                     connection/overview/diagnostics/editor/math,
+│                                 staging + execution helpers, presets/apply/restore
+│                                 screen tests, contract golden validation, fixtures
 ├── contracts/*.json              shared Rust/TS contract goldens
 ├── screenshots/*.png             runtime evidence from the built Linux binary
 ├── src-tauri/                    self-contained Cargo workspace
@@ -454,7 +473,11 @@ verification flags.
 
 All editor screens call `studio_read_channel` only: PEQ/Crossover/Time
 Alignment read the selected channel; Mixer reads all ten channels to build the
-H1–H10 matrix. No editor screen invokes any P3-05a command yet (P3-05b).
+H1–H10 matrix. No editor screen invokes any P3-05a snapshot/preset/plan/execute/
+verify/restore command; only `PresetsScreen` (through `StudioWriteClient`) calls
+those commands from explicit operator actions. Opening the Presets screen lists
+local presets only; it never plans, executes, saves or deletes anything until
+the operator acts.
 
 ### Structured errors
 
@@ -484,7 +507,7 @@ cover the existing four commands and P3-05a additions (`snapshot`,
 `error_confirmation_mismatch`, `error_stale_plan`, `error_policy_rejected`,
 `error_invalid_request`). Dynamic generated ids/timestamps/session digest are
 normalized in contract tests. `src/api/types.ts` mirrors all Rust DTOs and
-`src/api/client.ts` exposes `StudioWriteClient` (all 15 commands) for P3-05b.
+`src/api/client.ts` exposes `StudioWriteClient` (all 15 commands), consumed by the P3-05b Presets UI.
 If a future slice intentionally changes backend DTOs: update Rust DTOs +
 `src/api/types.ts`, run `UPDATE_STUDIO_CONTRACTS=1 cargo test --test contracts`
 in `src-tauri`, review the golden diff, and run both suites in the same commit.
@@ -492,8 +515,8 @@ in `src-tauri`, review the golden diff, and run both suites in the same commit.
 ## Screens and local-draft semantics
 
 Navigation statuses are honest: Connection `Active`, Overview/Mixer/PEQ/
-Crossover/Time Alignment `Ready`, Diagnostics `Scaffold`, Presets `Planned`.
-No `LIVE` badge is rendered anywhere. Every editor screen shows:
+Crossover/Time Alignment/Presets `Ready`, Diagnostics `Scaffold`. No `LIVE`
+badge is rendered anywhere. Every editor screen shows:
 
 - **Simulation banner** (`Simulated device`, `Read-only`, `Offline Demo`,
   transport `simulator`, explicit `simulated`/`readOnly` values) and proof flags
@@ -506,8 +529,12 @@ No `LIVE` badge is rendered anywhere. Every editor screen shows:
 - **Local draft banner** with the exact label **“Local draft — not written to
   device; validation only”**, draft validity badge (`No draft changes` /
   `Valid draft (local only)` / `Not valid for apply`), field-level error text,
-  `Undo last change` and `Reset draft`. Typing into one field coalesces into a
-  single undo step; clearing starts a new step. Drafts are in-memory only.
+  `Undo last change` and `Reset draft`. The wording explicitly states there is
+  no device reset, apply, write, save, restore or persistence command for these
+  drafts; Undo/Reset only affect the in-memory local draft, and explicit
+  simulator-only staging/apply is a separate flow on the Presets screen. Typing
+  into one field coalesces into a single undo step; clearing starts a new step.
+  Drafts live in the app-level memory store only (no `localStorage`/disk).
 
 ### PEQ (`PEQScreen`, `src/peqMath.ts`)
 
@@ -535,15 +562,19 @@ No `LIVE` badge is rendered anywhere. Every editor screen shows:
   byte-for-byte and show current/proposed 8-byte record hex
   (`bytes 0..1 freq, 2..3 gain, 4..5 bandwidth`, LE u16).
 - **Nominal modeled response chart** (SVG, log frequency 20 Hz–20 kHz):
-  individual selected-band curve and summed curve over all valid bands,
-  explicitly labeled **Nominal modeled response (not measured, not calibrated)**,
+  individual selected-band contribution curve, summed curve over all valid
+  bands, and an explicit dashed 0 dB baseline legend item, explicitly labeled
+  **Nominal modeled response (not measured, not calibrated)**,
   `INFERRED_NOMINAL_MODEL`, `nominal-unmeasured`, model
   `RBJ peaking biquad with octave-bandwidth Q = sqrt(2**N)/(2**N - 1)`,
-  assumed `fs = 48000 Hz`. Bands outside policy/invalid are excluded from the
-  summed curve and named; if the selected band draft is invalid no individual
-  curve is drawn. Accessible SVG title/desc, visible peak/min summary and a
-  sampled nominal table (tested against Python/Rust golden values including
-  TEST-013 and H1 fixture sums).
+  assumed `fs = 48000 Hz`. X-axis endpoints are stated as 20 Hz → 20 kHz (log
+  scale) in the chart copy/label/desc, with a visible caution that summed
+  nominal boost can become large and headroom/clipping are **not modeled**
+  (no fabricated clipping prediction). Bands outside policy/invalid are
+  excluded from the summed curve and named; if the selected band draft is
+  invalid no individual curve is drawn. Accessible SVG title/desc, visible
+  peak/min summary and a sampled nominal table (tested against Python/Rust
+  golden values including TEST-013 and H1 fixture sums).
 - Runtime-tested values are shown for scope transparency only: frequency
   `775/1250 Hz`, gain raw `540/593`, bandwidth raw `112/224` (H3 block 2 r17
   only). Other bands/channels are outside runtime-verified scope.
@@ -622,6 +653,130 @@ No `LIVE` badge is rendered anywhere. Every editor screen shows:
     button to place the derived raw into the local draft (only when a raw is
     derivable; out-of-policy raw is then marked not valid for apply).
 
+### Presets library, staged drafts, explicit apply/verify and separate restore (`PresetsScreen`)
+
+`PresetsScreen` replaces the former placeholder (`Presets` nav status `Ready`)
+and composes `PresetsLibrary`, `CompareSection`, `ApplyFlow`, `RestoreFlow`,
+`PlanReview`, `ExecutionResult` and `VerifyPanel` over the typed
+`StudioWriteClient`.
+
+- **Local preset library** (`studio_presets_list`, `studio_preset_save`,
+  `studio_preset_get`, `studio_preset_delete`):
+  - Lists immutable local preset summaries: name/description, `seriesId`,
+    `version`, `createdAt`, source snapshot id, identity/firmware/mode
+    (`unknown` / `null`), bank03/bank04/globals SHA-256 digests, and local
+    library-only / no-EEPROM wording. List summaries do not include byte sizes
+    (backend DTO gap documented below); sizes/digests are shown in snapshot
+    capture and the read-only detail panel.
+  - Loading, empty, structured error + retry, and corrupt-file diagnostics
+    (`errors[]` file basename, reason, path-free message) states. Host paths are
+    never requested or rendered.
+  - Optional read-only snapshot capture (`studio_snapshot_capture`) shows
+    snapshot id, capture time, identity/firmware/mode, sizes/digests and false
+    proof flags; save may reuse that captured `snapshotId` or let the backend
+    capture current state. Name is required/non-empty (client-side field error
+    and structured backend errors); description is optional. Saves create a new
+    immutable version (same trimmed name → next version/same series, new
+    `presetId`), never overwrite, and display created version/presetId/seriesId.
+  - `Inspect preset (read-only)` fetches `studio_preset_get` and renders a
+    read-only detail panel (metadata, provenance, snapshot sizes/digests, raw
+    hex in collapsible blocks, typed channel summaries, warnings/limitations,
+    false proof flags) without any write control.
+  - `Delete preset` requires an explicit second inline confirmation with
+    `Cancel`; errors display structured codes/messages; success refreshes the
+    list. `Select source snapshot for restore flow` only selects a snapshot
+    target; it does not plan or execute.
+  - Clearly labeled as local app-data JSON, not EEPROM/device persistence.
+
+- **Read-only compare** (`studio_compare`): choose base/target from saved local
+  presets or `current` simulator state; shows reference metadata (base/target
+  kind/name/id/capturedAt, identity/firmware/serial/mode unknown, fixture
+  source, bank digests), metadata warnings (mode unknown, identity/firmware/
+  serial/USB differences, Bank03/globals differences), totals
+  `totalRecords/unchangedRecords/changedRecords`, per-channel changed records
+  with base/target raw hex, exact byte diffs, decoded field diffs with evidence
+  classes, unchanged channel counts, and explicit unknown/preserved
+  read-only/zero-write wording. No writes or plan calls occur.
+
+- **Shared in-memory draft store + staging** (`studioDraftStore.tsx`,
+  `presetStaging.ts`): the four editor screens use the app-level store (React
+  context; standalone screen tests fall back to local memory) with the same
+  per-channel Undo/Reset semantics. Each screen publishes a typed
+  `StageContribution` for its channel:
+  - PEQ → `peqBands[{ band, freqHz?, gainRaw?, bandwidthRaw? }]` only for
+    changed, valid fields; untouched fields/bands and pad bytes are excluded.
+  - Mixer → `routingLanes[{ lane, value }]` only for changed lanes in
+    `{0, 100}`; unsupported values block staging.
+  - Crossover → `crossover{ hpfFrequencyHz?, lpfFrequencyHz? }` only for changed
+    in-range frequencies.
+  - Time Alignment → `timeAlignment{ timeRaw }` only when changed and inside
+    `{0, 5, 10, 20}`.
+  Any invalid/out-of-policy dirty draft keeps the channel visibly invalid with
+  exact per-field messages (prefixed by kind/band) and disables planning for
+  that channel; values are never clamped or dropped. Valid drafts on other
+  channels remain independently selectable. One explicitly selected channel is
+  planned at a time; no implicit multi-channel changes.
+
+- **Explicit apply flow** (`ApplyFlow`, `PlanReview`, `ExecutionResult`,
+  `VerifyPanel`):
+  ```
+  editor local draft (memory only)
+    -> stage narrow typed ChangeSet per channel (invalid => blocked + exact errors)
+    -> select exactly one valid channel
+    -> "Review plan (dry run — no writes)" => studio_plan_apply({ channel, changes })
+         zero A1 frames / zero writes; renders approvedToApply, zero-write formula,
+         exact predecessor/proposed hex + byte diffs + evidence/risk, write count,
+         preserved unknown/padding note, metadata warnings, binding digests, expiry
+    -> type exact planId (never prefilled/defaulted/reused; button disabled otherwise)
+    -> "Apply to simulator (ephemeral)" => studio_execute_plan({ planId, confirmPlanId })
+         single attempt; no automatic retry or rollback
+    -> truthful result: applied / partial / unknown_after_write / failed_before_write,
+         writesAttempted, writesPerformed, a1Frames/a2Frames, stateMutated(+observed),
+         separate per-record ACK vs readback, readback verification + blocks/diffs,
+         backup snapshotId + backup restore path, false persistence/audio/hardware flags
+    -> "Verify state (read-only readback)" => studio_verify_state({ planId })
+         matched/mismatch, target+readback digests, block table, record diffs,
+         zero writes/A1/stateMutated, separate ACK/readback/persistence classes
+  ```
+  Partial/unknown/failed results use danger styling (never success styling),
+  highlight unknown write state and point to the backup snapshot for the
+  separate restore flow. `failed_before_write`/draft-preserving errors keep the
+  draft available for a fresh plan; any observed mutation clears the applied
+  channel's drafts so stale edits cannot be re-planned. Structured rejection
+  (`confirmation_required`, `confirmation_mismatch`, `stale_plan`,
+  `plan_already_used`, `wrong_plan_kind`, `plan_not_approved`, policy errors)
+  displays code/message/details, disables reuse of that plan/confirmation and
+  offers `Re-plan`; no automatic retry happens. Navigating back to Overview or
+  an editor screen mounts it fresh and re-reads current simulator state.
+
+- **Separate restore flow** (`RestoreFlow`): independent from apply in state,
+  plan id, confirmation input, Execute button and command. Target options are
+  snapshots in the current session registry: captured snapshots, execution
+  backup snapshots (returned by apply/restore and added only on execution),
+  and local preset source snapshot ids (if not in the in-memory registry the
+  backend returns structured `snapshot_not_found`, shown safely). Apply result
+  exposes an explicit `Use backup snapshot for restore (separate flow)` button
+  that selects the target only — it never plans or executes restore. Flow:
+  ```
+  select snapshot -> "Prepare restore (dry run — no writes)" => studio_plan_restore({ snapshotId })
+    -> PlanReview (metadata warnings incl. mode unknown / identity mismatch;
+       approvedToApply false disables confirmation; Bank03/globals mismatch rejected)
+    -> type exact restore planId (separate input, never shared/prefilled)
+    -> "Execute restore on simulator (ephemeral)" => studio_execute_restore({ planId, confirmPlanId })
+    -> truthful ExecutionResult + backup path -> VerifyPanel(planId)
+  ```
+  Restore mutation clears all local drafts (Bank04-wide state change). Stale /
+  used / mismatched / not-approved restore errors display safely with zero
+  retry and `Re-plan restore`; apply never auto-restores.
+
+- **Preset library location & cleanup:** Desktop uses Tauri
+  `app_data_dir()/presets/` (on Linux this honors `XDG_DATA_HOME`; QA used a
+  scratch `XDG_DATA_HOME=/tmp/.../data` and `ZAC_STUDIO_PRESET_DIR=/tmp/...`
+  and removed them afterward). `ZAC_STUDIO_PRESET_DIR` is the service fallback/
+  test override (`default_preset_dir`), not the desktop path when
+  `app_data_dir()` resolves. Preset files are immutable JSON written atomically;
+  no cloud sync/EEPROM/device persistence.
+
 ### Overview / Connection / Diagnostics
 
 - Connection: simulator identity (`0483:5750`), firmware `MLPH-EV1.03`, serial
@@ -639,19 +794,23 @@ No `LIVE` badge is rendered anywhere. Every editor screen shows:
 
 | Check | Command | Result |
 |---|---|---|
-| Frontend unit/contract/screen/math | `npm test -- --run` (in `apps/studio`) | 8 files, 70 tests passed (includes P3-05a TS contract tests) |
+| Frontend unit/contract/screen/math/staging/apply/restore | `npm test -- --run` (in `apps/studio`) | 10 files, 103 tests passed (includes P3-05a TS contract tests + P3-05b UI/staging tests) |
 | Frontend build + typecheck | `npm run build` | `tsc --noEmit` + Vite production build OK |
 | Backend tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --offline` (in `apps/studio/src-tauri`) | 53 passed (1 unit, 13 service, 16 presets_ops, 18 contracts, 5 boundary) |
 | Backend lint | `cargo clippy --all-targets --offline -- -D warnings` | clean, no exceptions |
 | Backend format | `cargo fmt --all -- --check` | clean |
-| Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle` | historical P3-03/P3-04 binary; not rebuilt/re-captured in P3-05a (no new UI screens) |
-| Runtime smoke / screenshots | built binary under `xvfb-run` + `xdotool` + `import` | historical P3-03/P3-04 captures below; P3-05a verified by backend/contract/unit tests |
-| Layout DOM checks (mocked IPC preview) | Chromium headless + DevTools Protocol against `dist` with mock `__TAURI_INTERNALS__.invoke` serving contract goldens | no horizontal page overflow at 390×844 and 1280×900; see screenshots section |
+| Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle` | rebuilt debug binary with P3-05b UI (Linux) |
+| Runtime smoke / screenshots | rebuilt debug binary under Xvfb + `xdotool` + `import` with scratch `XDG_DATA_HOME`/`ZAC_STUDIO_PRESET_DIR` | full capture → save preset → stage PEQ → plan → typed confirmation → apply → verify → restore plan/confirmation/execute driven through the real Tauri UI; screenshots below; scratch dirs removed |
+| Layout DOM checks (mocked IPC preview) | local Playwright `chromium` headless against `dist` with mock `__TAURI_INTERNALS__.invoke` serving contract goldens; 7 Presets/Apply/Restore states per viewport | `pageHorizontalOverflow: false`, `clippedControls: 0`, 8/8 nav buttons unclipped, 0 page errors at both 1280×900 and 390×844 (scrollWidth 1280 / 390) |
 | Root offline CI | `scripts/ci.sh` (repo root) | unchanged by this app |
 
 Disk note: the host `/` volume is tight, so backend commands and the debug
 binary use `CARGO_TARGET_DIR=/tmp/zac-studio-target` (tmpfs). On a normal
 checkout the standard command writes `src-tauri/target/debug/zac-studio`.
+Frontend verification in this worktree temporarily symlinked the gitignored
+`apps/studio/node_modules` from a sibling worktree; it was removed before
+commit and is not tracked. Runtime/QA scratch directories under
+`/tmp/zac-studio-qa` were removed after capture.
 
 ### Runtime screenshots (built binary, Linux/Xvfb)
 
@@ -659,6 +818,30 @@ Existing scaffold/Overview captures remain under `screenshots/`:
 `desktop-connection-full.png`, `mobile-connection.png`,
 `desktop-overview.png`, `mobile-overview.png`,
 `diagnostics-runtime.png`, `channel-read-runtime.png`.
+
+P3-05b Presets/Apply/Restore captures (rebuilt Tauri binary, real runtime,
+scratch `XDG_DATA_HOME=/tmp/zac-studio-qa/data`,
+`ZAC_STUDIO_PRESET_DIR=/tmp/zac-studio-qa/presets`; no home pollution; scratch
+removed after capture):
+
+- `screenshots/desktop-presets.png` — full desktop Presets page with saved local
+  preset, staged H1 PEQ change and all four sections.
+- `screenshots/mobile-presets.png` — full 390px-wide Presets page (wrapped nav,
+  no horizontal overflow/clipping, saved preset + staged draft).
+- `screenshots/desktop-plan-review.png` — dry-run apply plan review with exact
+  before/after diff, evidence/risk, zero-write reminder and disabled
+  confirmation until the plan id is typed.
+- `screenshots/desktop-plan-confirm.png` — exact plan id typed, Apply button
+  enabled (confirmation never pre-filled).
+- `screenshots/desktop-apply-result.png` — truthful applied result accounting,
+  backup snapshot / separate restore path, post-execution readback verification
+  and verification button.
+- `screenshots/desktop-verify.png` — fresh read-only `studio_verify_state`
+  readback match, digests/counts, zero writes and separate verification classes.
+- `screenshots/desktop-restore-confirm.png` — separate restore dry-run plan,
+  metadata warning and independent typed restore confirmation.
+- `screenshots/desktop-restore-result.png` — separate restored result with
+  backup pre-restore snapshot and fresh verify control.
 
 P3-04 editor captures (built Tauri binary, simulator fixture data):
 
@@ -674,13 +857,20 @@ key controls (PEQ band detail/chart, Mixer matrix + lane editor, Crossover
 frequency draft + disabled controls, Time Alignment decode + draft + calculator
 results).
 
-Mocked-IPC Chromium preview layout measurements (clearly labeled visual/layout
-QA only, not runtime proof) for all four editor screens at 1280×900 and 390×844:
-`pageHorizontalOverflow: false`, `clippedControls: 0`, 8/8 nav buttons inside
-the viewport (`navClipped: 0`), draft banner present, no `LIVE` text; document
-`scrollWidth` 1265 ≤ 1280 at desktop and 375 ≤ 390 at mobile (scrollbar
-included). The real Tauri runtime was separately smoke-launched and captured for
-the same screens. Windows/macOS runtime behavior and packaging are untested.
+Mocked-IPC Chromium preview layout measurements (clearly labeled
+visual/layout QA only, not runtime proof) for all four editor screens at
+1280×900 and 390×844: `pageHorizontalOverflow: false`, `clippedControls: 0`,
+8/8 nav buttons inside the viewport (`navClipped: 0`), draft banner present, no
+`LIVE` text; document `scrollWidth` 1265 ≤ 1280 at desktop and 375 ≤ 390 at
+mobile (scrollbar included). P3-05b repeats the mocked-IPC Chromium check for
+seven Presets states (`presets-library`, `presets-staged`, `plan-review`,
+`apply-result`, `verify`, `restore-confirm`, `restore-result`) at both
+1280×900 and 390×844: all 14 measurements had `pageHorizontalOverflow: false`,
+`clippedControls: 0`, 8/8 nav buttons unclipped, `scrollWidth` equal to
+1280/390, no page errors; the local Playwright/Chromium harness existed only in
+`/tmp` and was not committed. The real Tauri runtime was separately driven and
+captured for the P3-05b screens above. Windows/macOS runtime behavior and
+packaging are untested.
 
 ## Deviations / limitations
 
@@ -693,9 +883,27 @@ the same screens. Windows/macOS runtime behavior and packaging are untested.
 - No Tauri bundle/installer is produced (`bundle.active = false`); no icon set
   beyond `icons/icon.png`, no signing, no store metadata.
 - P3-05a adds simulator-only snapshot/preset/compare/plan/apply/verify/restore
-  backend commands; no UI screen consumes them yet (P3-05b). No mode-change,
+  backend commands; P3-05b adds the Presets UI consuming them. No mode-change,
   EEPROM flush, logging export, measurement, mobile or Bluetooth functionality
   exists.
+- Backend gap: `PresetSummaryDto` list entries expose snapshot ids and bank
+  digests but no byte sizes; the UI therefore shows byte sizes in snapshot
+  capture and the read-only preset detail panel, not in the list summary row.
+- Restore targets must be in the current in-memory snapshot registry. A preset
+  saved in an earlier app session offers its `sourceSnapshotId` in the restore
+  selector with an explicit note; planning then returns structured
+  `snapshot_not_found` without writing. The preset file is not silently
+  re-imported into the snapshot registry.
+- After an apply/restore mutation the UI clears affected local drafts (target
+  channel after apply; all channels after restore) to avoid stale planning, and
+  editor/Overview screens re-read current simulator state on navigation.
+  `failed_before_write`/draft-preserving rejections keep drafts for a fresh
+  explicit plan.
+- Real-runtime QA drove capture/save/plan/confirm/apply/verify/restore success
+  paths and verified no horizontal overflow/clipping; partial/unknown/stale/
+  corrupt/error UI states are covered by frontend tests with mocked
+  `StudioWriteClient` (and backend fault tests), not by injecting faults into
+  the desktop runtime.
 - Local presets store simulator snapshots (raw blocks + typed summaries) under
   app-data `presets/`; they are not EEPROM persistence, not cloud-synced and
   reference the current simulator/export-01 provenance. Restore requires the
@@ -717,7 +925,9 @@ the same screens. Windows/macOS runtime behavior and packaging are untested.
   `{0, 5, 10, 20}` is H3-tested policy. The calculator and speed-of-sound
   formula are local models, not device values or calibrated measurements.
 - Local channel labels/roles live in browser `localStorage`; local drafts live
-  only in component memory and are lost on app reload/navigation reset.
+  only in the app-level React memory store and are lost on app reload.
+  Navigating between screens preserves the drafts in-session so they can be
+  staged on Presets; navigating does not stage or plan automatically.
 - The simulator session is guarded by a mutex (fine for in-memory simulator);
   a real USB transport must add the ADR-0002 worker boundary first.
 - On timeout/failure the read-only session latches faulted (no reopen command;
@@ -727,20 +937,19 @@ the same screens. Windows/macOS runtime behavior and packaging are untested.
 
 ## Suggested next Phase 3 slices (not implemented here)
 
-1. **P3-05b Presets + explicit apply UI:** wire the P3-05a commands through
-  `StudioWriteClient` — preset list/save/get/delete/compare screens, local
-  draft → dry-run plan diff → explicit confirmation/backup display → apply
-  accounting/failure (`partial`/`unknown_after_write`) → verification →
-  separate restore confirmation flow, with unmistakable simulator/local-library
-  vs device-write wording and no fake values.
-2. **P3-06 Simulator E2E + visual QA + review:** automate screen flows against
-  the simulator backend, extend layout checks to all new screens, independent
-  review of draft/apply boundaries and evidence labels, and packaging spike.
-3. **Sanitized diagnostic export:** path-free JSON of connection, diagnostics
-  and overview/editor summaries with explicit evidence labels (no host paths or
-  secrets).
-4. **ADR-0002 worker boundary:** move the session behind a typed worker thread
-  before any physical USB transport is introduced; keep no hardware path until
-  H1/H2 approval.
+1. **P3-06 Simulator E2E + visual QA + review:** automate the P3-05b UI flows
+   end-to-end against the real simulator backend (including fault injection
+   paths through the UI), review the draft/apply/verify/restore boundary and
+   evidence labels independently, and run a packaging spike.
+2. **Sanitized diagnostic export:** path-free JSON of connection, diagnostics
+   and overview/editor summaries with explicit evidence labels (no host paths or
+   secrets).
+3. **ADR-0002 worker boundary:** move the session behind a typed worker thread
+   before any physical USB transport is introduced; keep no hardware path until
+   H1/H2 approval.
+4. **Optional backend preset-summary sizes / snapshot import design:** add
+   summary byte sizes and an explicit, confirmed way to import a stored preset
+   snapshot into the registry only if later approved (not implemented here;
+   backend/contract scope).
 5. **Packaging spike:** icon set, Linux `.deb`/AppImage build in a separate
-  owner-approved slice; document untested Windows/macOS targets.
+   owner-approved slice; document untested Windows/macOS targets.

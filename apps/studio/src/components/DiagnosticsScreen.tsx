@@ -114,7 +114,9 @@ export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
             </div>
             <p className="muted">
               Reads one Bank04 block from the in-memory simulator and decodes raw
-              records plus typed fields with evidence classes. No write path exists.
+              records plus typed fields with evidence classes. This inspector is
+              read-only and performs no writes; explicit simulator-only
+              apply/restore live on the Presets screen.
             </p>
             <form className="channel-form" onSubmit={submitRead}>
               <label className="field-label" htmlFor="channel-select">

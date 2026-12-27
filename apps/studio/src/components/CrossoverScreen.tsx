@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import type { StudioClient } from "../api/client";
 import type { ChannelReadResponse } from "../api/types";
 import {
@@ -13,7 +13,11 @@ import {
   useChannelLabels,
   useChannelRead,
 } from "./EditorShared";
-import { useChannelDrafts } from "../draftHistory";
+import { useStudioDrafts } from "../studioDraftStore";
+import {
+  buildCrossoverContribution,
+  type StageContribution,
+} from "../presetStaging";
 import {
   CROSSOVER_PRESERVED_OFFSETS,
   initialCrossoverDraft,
@@ -26,7 +30,7 @@ export function CrossoverScreen({ client }: { client: StudioClient }) {
   const [channel, setChannel] = useState("H1");
   const labels = useChannelLabels();
   const { state, retry } = useChannelRead(client, channel);
-  const drafts = useChannelDrafts<CrossoverDraft>();
+  const { crossover: drafts, setContribution } = useStudioDrafts();
 
   return (
     <section className="page" aria-labelledby="crossover-heading">
@@ -83,6 +87,9 @@ export function CrossoverScreen({ client }: { client: StudioClient }) {
           }
           onUndo={() => drafts.undo(channel)}
           onReset={() => drafts.reset(channel)}
+          onStage={(contribution) =>
+            setContribution(channel, "crossover", contribution)
+          }
         />
       )}
     </section>
@@ -96,6 +103,7 @@ function CrossoverContent({
   onSetDraft,
   onUndo,
   onReset,
+  onStage,
 }: {
   data: ChannelReadResponse;
   channel: string;
@@ -107,6 +115,7 @@ function CrossoverContent({
   ) => void;
   onUndo: () => void;
   onReset: () => void;
+  onStage: (contribution: StageContribution) => void;
 }) {
   const { crossover } = data;
   const baseDraft = initialCrossoverDraft(crossover);
@@ -116,6 +125,13 @@ function CrossoverContent({
     (currentDraft.hpfHz !== baseDraft.hpfHz ||
       currentDraft.lpfHz !== baseDraft.lpfHz);
   const canUndo = draftEntry !== undefined && draftEntry.history.length > 0;
+  const stageContribution = useMemo(
+    () => buildCrossoverContribution(data, currentDraft, dirty),
+    [currentDraft, data, dirty],
+  );
+  useEffect(() => {
+    onStage(stageContribution);
+  }, [onStage, stageContribution]);
 
   const resolution = resolveCrossoverDraft(crossover.rawHex, {
     hpfRaw: crossover.hpfFreq.raw,
