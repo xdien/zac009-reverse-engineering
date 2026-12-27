@@ -2,11 +2,13 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 2 — USB HID adapter, CLI and stateful simulator.
-Phase 1 offline exit gate is **accepted** after independent re-review
-(`phase-1-review-r2.md` PASS): Rust 109 tests, Python 308 tests (skipped=7),
-fixtures 73 fixtures / 6 metadata / 26 protocol entries. Hardware gates H1/H2
-remain unauthorized and were not performed.
+**Current phase:** Phase 3 — ZAC Studio desktop application.
+Phase 2 offline exit gate is **accepted** after independent re-review
+(`phase-2-review-r2.md` PASS): Rust 186 tests (187 with `--all-features`),
+Python 308 tests (skipped=7), fixtures 73 fixtures / 6 metadata / 26 protocol
+entries. Phase 1 offline gate was accepted at `phase-1-review-r2.md`.
+Native OS HID backend remains unimplemented (fail-closed boundary only);
+hardware gates H1/H2 remain unauthorized and were not performed.
 
 - Phase 1 coverage matrix: [`phase-1-coverage.md`](phase-1-coverage.md).
 
@@ -29,6 +31,21 @@ remain unauthorized and were not performed.
   (verdict: CHANGES REQUIRED for B1/H1/H2/M1/M2; remediation applied).
 - [`phase-1-review-r2.md`](phase-1-review-r2.md) — independent Phase 1
   re-review (verdict: PASS; Phase 1 offline exit gate accepted).
+- [`phase-2-review.md`](phase-2-review.md) — independent Phase 2 review
+  (verdict: CHANGES REQUIRED for F1–F5; remediation applied in `0ff5b64`).
+- [`phase-2-review-r2.md`](phase-2-review-r2.md) — independent Phase 2
+  re-review (verdict: PASS; Phase 2 offline exit gate accepted).
+
+## Phase 2 artifacts
+
+- [`phase-2-usb-adapter.md`](phase-2-usb-adapter.md) — offline USB HID
+  boundary, OS permission guidance and unresolved H1 verification checklist.
+- `crates/zac009-simulator` — pure-Rust stateful simulator, fault queue,
+  deterministic JSONL logs and nominal-unmeasured PEQ response model.
+- `crates/zac009-cli` — headless `zac009` CLI (JSON, exit codes 0–5,
+  simulator-only, explicit confirmation apply).
+- `crates/zac009-usb` — fail-closed HID adapter boundary with mock backend;
+  native OS backend deliberately deferred pending H1/dependency availability.
 
 ## Phase 1 artifacts
 

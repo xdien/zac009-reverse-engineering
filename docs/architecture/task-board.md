@@ -38,14 +38,25 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P2-01 | Stateful pure-Rust simulator ported from reference mock semantics with faults | Simulator engineer | DONE | `c6219c4`; 38 simulator tests, 147 Rust tests total; fixtures/faults/PEQ/log/session integration |
 | P2-02 | Headless CLI: devices/info/read/snapshot/diff/validate/plan/simulator/diagnostics | CLI engineer | DONE | `0d371b4`; 17 CLI tests, 164 Rust tests total; JSON + exit codes 0–5; zero A1 dry-run; explicit confirmation apply |
 | P2-03 | USB HID transport adapter boundary and OS instructions | Platform engineer | DONE | `945b691`/`af6e03c`; 18 tests (19 with hidapi feature); mock backend only, no native OS backend/H1 access |
-| P2-04 | CLI/simulator roundtrip QA, missed-ACK/partial-error tests, review, docs | QA / reviewer | IN_PROGRESS | `7b8eb3e` review CHANGES REQUIRED; remediation `0ff5b64`; re-review r2 pending |
+| P2-04 | CLI/simulator roundtrip QA, missed-ACK/partial-error tests, review, docs | QA / reviewer | DONE | `7b8eb3e` review CHANGES REQUIRED; remediation `0ff5b64`; re-review r2 `2aa0d51` PASS (`phase-2-review-r2.md`); gate accepted |
 | P2-05 | Phase 2 review remediation (CLI scenario summary, fixture flags, error labels) | CLI engineer | DONE | `0ff5b64`; F1–F5 fixed; 186 Rust tests (187 all-features); Python 308 OK skipped=7 |
+
+## Phase 3 — ZAC Studio desktop application
+
+| ID | Task | Owner | Status | Depends on |
+|---|---|---|---|---|
+| P3-01 | Offline toolchain/dependency feasibility audit (Tauri 2, React/TS/Vite, UI test tooling) | Platform/FE engineer | IN_PROGRESS | Phase 2 offline gate accepted; no network downloads |
+| P3-02 | Tauri command boundary + typed DTOs over simulator/core session (no unrestricted shell/raw bridge) | Desktop backend engineer | READY | P3-01 |
+| P3-03 | Studio shell: connection status/offline demo, overview H1–H10, diagnostics | Frontend engineer | READY | P3-01/P3-02 |
+| P3-04 | PEQ, mixer/routing, crossover and time-alignment editors with evidence labels | Frontend engineer | READY | P3-03 |
+| P3-05 | Presets save/load/compare, explicit apply/verify/restore UI and failure states | Frontend engineer | READY | P3-04 |
+| P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | NOT_STARTED | P3-02..P3-05 |
 
 ## Later phases (not started)
 
 | Phase | Scope | Gate |
 |---|---|---|
-| P2 | USB HID adapter, CLI, pure-Rust stateful simulator | P1 review; H1 hardware read-only gate only if owner approves |
+| P2 | USB HID adapter, CLI, pure-Rust stateful simulator | **DONE — offline gate accepted (`phase-2-review-r2.md`)** |
 | P3 | Tauri 2 + React/TS Studio UI against simulator | P2 offline; visual/UI QA |
 | P4 | Measurement, Auto EQ, Auto Time Alignment, characterization | P3; H2 per-operation owner approval for real writes |
 | P5 | Mobile readiness and separate Bluetooth control discovery | P4; no protocol assumption |
