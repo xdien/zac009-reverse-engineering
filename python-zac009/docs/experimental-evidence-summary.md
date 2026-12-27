@@ -284,14 +284,16 @@ evidence.
   conditional negative** within tested conditions; r35 word0 semantics/
   activation remain `UNKNOWN`, threshold field **not universally disproven**,
   no claim beyond 80%, one frequency/record/channel, or EEPROM persistence.
-- TEST-015 runtime (in progress; **final restore pending**): H3 r35 word0
+- TEST-015 closed (**baseline restored**): H3 r35 word0
   raw420→100 (`64 00 38 00 F4 01 00 01`) W1 write/ACK/readback/SHA/H1/diff
   verified (`0x118 A4→64`, `0x119 01→00`); operator reports **no observable
   difference at 40/60/80% source volume** (qualitative only; no numeric mVpp
   fabricated, no normalized table claimed). Combined TEST-014/015 do not
   support expected DCP680 threshold behavior under current conditions;
-  scope-limited conditional negative, semantics still `UNKNOWN`. Bench remains
-  A1 raw100 because W2 restore phrase has not been sent; closure awaits W2.
+  scope-limited conditional negative, semantics still `UNKNOWN`. W2 restored
+  byte-exact S0 (`a4013800f4010001`, SHA `b5bd743a...a9165f`, r31
+  `0100580200000006`, H1 unchanged, `persisted_verified=false`); no W3/W4
+  repeat performed.
 - TEST-015 static follow-up (`test-015-limiter-enable-investigation.md`):
   no DCP680 Limiter Enable/Disable control, getter/setter/offset, or
   serialized enable byte found in dialog 108/r34/r35 paths; DLG136

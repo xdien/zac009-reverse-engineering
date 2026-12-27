@@ -40,21 +40,21 @@ word0 was changed; all other bytes/enable flags untouched.
   difference. Because no numeric mVpp were captured, no residual/attenuation
   number is reported.
 
-## 3. Restore status — **PENDING**
+## 3. Restore status — **VERIFIED / RESTORED_BASELINE**
 
-- **Final W2 restore has NOT been executed.** No `CONFIRM TEST-015 W2 ...`
-  phrase was sent and the task instructed stop before hardware writes.
-- Read-only check after the user's closure message still shows live bench at
-  A1: block SHA `3a67d72c70fe89f28eb3392251cfa64bf98013fba85cac2293ca66d674654930`,
-  r35 `64003800f4010001`.
-- Dry-run W2 (no bytes sent) shows restore target:
-  payload `a4013800f4010001`, SHA
-  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`,
-  frame `77 77 77 EE A1 01 00 04 02 23 00 00 08 00 A4 01 38 00 F4 01 00 01 E4 AA`.
-  Phrase required: `CONFIRM TEST-015 W2 block=2 record=0x23 r35_w0=420`.
-- W2 completion/readback/H1-integrity audit remains unverified until an
-  authorized W2 write is executed. Therefore TEST-015 is **runtime-observed
-  but NOT fully closed**; pending restore phrase.
+- **W2 restore executed and verified** with operator phrase
+  `CONFIRM TEST-015 W2 block=2 record=0x23 r35_w0=420`.
+- TX `77 77 77 EE A1 01 00 04 02 23 00 00 08 00 A4 01 38 00 F4 01 00 01 E4 AA`;
+  ACK type `81`, address 1, group 4, opcode 2, block 2, record 35, echo
+  `0000`; `ack_ok=true`.
+- Readback r35 `a4013800f4010001`, r31 `0100580200000006`, full-block SHA
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`;
+  diffs `0x118 64→A4`, `0x119 00→01`; `readback_verified=true`,
+  `writes_sent=1`, `h1_unchanged=true`, `persisted_verified=false`.
+- Independent audit of `post-t015-w2-b02-20261227T014147Z`: byte-identical to
+  S0 (`diff=[]`), H1 block SHA unchanged
+  `df8fc0fdccdec5e3887fafd8f49664c718e9ca1be6747562296397a255df9afa`.
+  TEST-015 is closed with baseline restored.
 
 ## 4. Next investigation
 

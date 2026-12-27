@@ -159,8 +159,10 @@ r35 tail bytes or a documented DCP menu/command enable handler.
   numeric values fabricated).
 - Combined TEST-014 (raw200) and TEST-015 (raw100) conditionally negative for
   expected DCP680 threshold behavior; scope-limited, not universal disproof.
-- **Test is NOT fully closed yet:** bench remains A1 raw100 (SHA `3a67d72c...654930`).
-  W2 restore has not been executed because its separate confirmation phrase
-  `CONFIRM TEST-015 W2 block=2 record=0x23 r35_w0=420` has not been supplied.
-  Read-only dry-run confirms it would restore baseline SHA
-  `b5bd743a...a9165f`; no bytes sent.
+- **TEST-015 closed — baseline restored:** W2 executed with phrase
+  `CONFIRM TEST-015 W2 block=2 record=0x23 r35_w0=420`; readback r35
+  `a4013800f4010001`, full-block SHA
+  `b5bd743a1b51eeee37882720c7eadf09408260ee5f02069a5e6b008bb8a9165f`,
+  `readback_verified=true`, `h1_unchanged=true`; independent post-write
+  backup byte-identical to S0 (`diff=[]`), H1 unchanged; `persisted_verified=false`.
+  No W3/W4 repeat executed.
