@@ -1024,3 +1024,143 @@ npm run tauri -- build --debug --bundles deb
   String audit of both built and extracted binaries found zero home-directory,
   username, worktree or personal path strings. Windows/macOS packaging is
   untested.
+
+## Offline measurement, Auto EQ and Auto TA bridge (P4-04a)
+
+Backend-only slice wrapping `crates/zac009-analysis` as a typed Tauri command
+surface. **No UI screens/components/nav/styles are added here** (P4-04b next).
+Every new command is offline and zero-device: no simulator reads/writes, no A1/
+A2 frames, no filesystem/network/audio capture/playback/hardware path, no new
+Tauri capability/plugin (capabilities remain `core:default`), and no apply/save
+of proposals to presets or device. All responses include explicit accounting
+(`writesAttempted: 0`, `a1Frames: 0`, `a2Frames: 0`, `hardwareAccess: false`,
+`networkAccess: false`, `hardwareValidated: false`); proposal responses also
+carry `proposalOnly: true`, `autoApply: false`, `requiresUserReview: true`,
+`hardwareGateRequired: true` plus library-mirrored flags.
+
+### Commands and requests (strict `deny_unknown_fields`, camelCase)
+
+- `studio_measurement_import_csv({ content, sourceName?, channelLabel? })`
+  — bounded ≤2 MiB CSV text; calls `parse_measurement_csv`; returns
+  `{ measurement: MeasurementSummaryDto, ... }` (id `m1`, `m2`, ... sequential
+  per session, never reused).
+- `studio_measurement_import_wav({ contentBase64, recordingKind, sourceName?,
+  channelLabel? })` — strict standard base64 decoder in the backend, encoded
+  cap ≤4 MiB (decoded ~3 MiB), then `parse_wav` (library caps 16 MiB/8M frames/
+  64 channels). `recordingKind` is `impulse_response` or `measurement_block`.
+  App-side convention for `measurement_block`: **stereo WAV, channel 0 = test
+  input, channel 1 = measured output**; `impulse_response` must be mono for
+  Auto TA use. Rejected inputs return `measurement_import_rejected` with a
+  stable `details.reason` and no partial registration.
+- `studio_measurement_list()` — summaries in import order plus store limits.
+- `studio_measurement_preview({ measurementId })` — bounded ≤256 points:
+  log-frequency bins (nearest to bin centre) for CSV `{frequencyHz,
+  magnitudeDb}` (non-finite linear→dB values become `null`), or evenly spaced
+  frames of channel 0 for WAV `{timeSeconds, amplitude}` (includes first/last).
+- `studio_measurement_delete({ measurementId })` — removes one in-memory item;
+  unknown id → `measurement_not_found`; malformed/path-like id →
+  `invalid_measurement_id`.
+- `studio_auto_eq_propose({ channelLabel, sampleRateHz, measurementIds,
+  positionAveraging?, measurementFlags?, target, gridHz, weights?, constraints?,
+  regularization? })` — CSV response positions only; empty ids, WAV ids,
+  malformed ids/unknown fields are structured errors; linear units, mixed
+  grids, declared sample-rate conflicts, calibration claims and other
+  library validation return a typed refusal outcome (`status: "refused"`).
+  Target `curve` is `per_grid` (no `frequenciesHz`) or `control_points`
+  (requires `frequenciesHz`); `source` is `global` or `user_edited`; the
+  library reports `targetOverridesGlobal`. Caller flags default all false
+  (uncalibrated); calibration is never auto-claimed from CSV metadata.
+  `positionAveraging` defaults to `arithmetic_db`. Constraints/regularization
+  are partial objects over library defaults.
+- `studio_auto_ta_manual({ channels: [{channel, distance?}], distanceUnit,
+  displayUnit?, temperatureC?, reference?, encodingModel?, rounding? })` —
+  `distanceUnit` `cm`/`in`; `reference` is `auto_farthest` (default) or a
+  channel label; `temperatureC` defaults 20.0; `encodingModel` `core48k`
+  (default) or `dcp680`; invalid inputs/units are typed refusals. Values are
+  never clamped: out-of-policy raw candidates remain visible with
+  `applyPolicyValid: false` and `issues`.
+- `studio_auto_ta_acoustic({ referenceMeasurementId, channels: [{label,
+  measurementIds, declaredSnrDb?}], calibration, validation, config? })` —
+  `referenceMeasurementId` must belong to one channel (that channel label is
+  the library reference); common sample rate is derived from the reference WAV.
+  Each measurement id is a repeat; ids must be unique across the request.
+  Measurements must be imported WAVs (CSV rejected with
+  `incompatible_measurement`); calibration/validation flags are explicit
+  booleans (numeric bounds optional), and config fields are partial overrides
+  of `AutoTaConfig::default()` (`encodingModel` strings `core48k`/`dcp680`).
+  Missing/invalid calibration gates return typed refusals via the library.
+
+### Proposal outcomes, exports and summary
+
+Auto EQ/Manual/Acoustic responses always return `status` (`proposal` or
+`refused`) with deterministic strings:
+`proposalJson`/`refusalJson` (library JSON), `exportJson` (same as the active
+JSON export), `exportCsv` (bands / manual proposal-or-refusal / acoustic
+proposal-or-refusal CSV), plus Auto EQ `diagnosticsCsv` and acoustic
+`repeatDiagnosticsCsv` (proposal only; `null` on refusal). Compact `summary`
+objects expose the fields needed for review (target override, bands
+freq/gain/oct/Q/direction, metrics, residual issues, uncertainty, stop reason;
+manual per-channel delay/display/raw candidate/policy issues/reference/speed;
+acoustic per-channel delay/confidence/ambiguity/drift/raw mapping plus
+calibration), and `refusal` mirrors the library refusal booleans/reasons.
+Exports and envelope strings are capped at 4 MiB; input bounds are grid ≤2048
+points, target control points ≤512, Auto EQ total measurement points ≤200k,
+manual/acoustic channels ≤64, acoustic repeats ≤64/channel and ≤1024 total.
+Exceeded bounds return structured path-free errors.
+
+### In-memory storage, privacy and non-persistence
+
+- Imported measurements live only in `StudioService` process memory (bounded
+  to 32 entries and ~32 MiB estimated stored bytes per session). Nothing is
+  persisted to disk; exiting the app discards all imports (documented in every
+  measurement response `limitations`).
+- Requests never carry file paths. `sourceName` is reduced to its basename
+  (both `/`/`\` and drive prefix neutralized), control characters are
+  stripped and length is bounded (128 chars); `channelLabel` is bounded plain
+  text (64 chars). CSV metadata strings are not echoed into responses; raw
+  payloads are not logged. Error details contain bounded structured fields
+  (reason, line/column/size/limits) and sanitized/truncated column/key text,
+  never host paths or raw numeric field values.
+
+### Contracts and TypeScript client
+
+Contract goldens added under `apps/studio/contracts/` and pinned by Rust
+(`tests/contracts.rs`) and TS (`src/test/analysisContract.test.ts`):
+`measurement_import_csv/wav`, `measurement_list`,
+`measurement_preview_csv/wav`, `measurement_delete`,
+`auto_eq_proposal/refusal`, `auto_ta_manual_proposal/refusal`,
+`auto_ta_acoustic_proposal/refusal`, and structured errors
+(`error_measurement_not_found`, `error_invalid_measurement_id`,
+`error_measurement_import_rejected_csv/wav`, `error_incompatible_measurement`,
+`error_invalid_analysis_request`). Rust contract tests normalize only top-level
+JSON float noise to 1e-9 for goldens; embedded library export strings stay
+byte-exact/deterministic.
+
+`src/api/client.ts` adds typed methods to `StudioBackendClient` (existing
+methods unchanged): `measurementImportCsv`, `measurementImportWav`,
+`measurementList`, `measurementPreview`, `measurementDelete`, `autoEqPropose`,
+`autoTaManual`, `autoTaAcoustic`. Baseline test mocks gained matching `vi.fn()`
+plugs; no existing screen behavior changed.
+
+### UI handoff notes for P4-04b
+
+- Measurement panel: CSV text/WAV base64 file picker (read file client-side as
+  base64/text; no path command), source/channel fields, list with kind/units/
+  ranges/flags, bounded preview chart (frequency-response or waveform), delete,
+  clear "session-only, not persisted" messaging.
+- Auto EQ workspace: CSV measurement multi-select, explicit channel label and
+  sample-rate inputs, target editor (global label or user-edited control
+  points), grid generation/validation (≤2048), optional weights/constraints/
+  regularization advanced controls, flag toggles defaulting off, proposal
+  preview (bands table freq/gain/oct/Q/direction, baseline-vs-proposed metrics,
+  residual issues, warnings), refusal reasons, JSON/CSV export copy/download
+  triggered from returned strings (no new backend file commands), and visible
+  "proposal only / no apply / hardware gate required" state.
+- Auto TA workspace: manual distance calculator form (channels, cm/in,
+  temperature, reference auto/farthest or explicit, display unit/rounding,
+  encoding model), per-channel delay/display/raw-candidate/policy-issue table
+  with out-of-policy badges (never clamped); acoustic flow with WAV imports
+  marked impulse-response vs stereo measurement-block, channel/repeat grouping,
+  reference measurement selector, explicit calibration/validation checkboxes
+  (unvalidated defaults refuse), confidence/ambiguity/drift/repeat CSV
+  display, JSON/CSV export strings, and clear policy/no-write labels.
