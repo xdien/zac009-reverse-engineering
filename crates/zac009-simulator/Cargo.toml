@@ -1,0 +1,15 @@
+[package]
+name = "zac009-simulator"
+description = "Pure in-memory ZAC-009 protocol/state simulator, fault injection and nominal PEQ response model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zac009-protocol = { path = "../zac009-protocol" }
+zac009-transport = { path = "../zac009-transport" }
+zac009-core = { path = "../zac009-core" }

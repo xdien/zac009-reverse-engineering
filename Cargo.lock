@@ -15,5 +15,14 @@ name = "zac009-protocol"
 version = "0.1.0"
 
 [[package]]
+name = "zac009-simulator"
+version = "0.1.0"
+dependencies = [
+ "zac009-core",
+ "zac009-protocol",
+ "zac009-transport",
+]
+
+[[package]]
 name = "zac009-transport"
 version = "0.1.0"
