@@ -49,8 +49,8 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P3-02 | Tauri command boundary + typed DTOs over simulator/core session (no unrestricted shell/raw bridge) | Desktop backend engineer | DONE | `f523235`; read-only `studio_connection`/`studio_diagnostics`/`studio_read_channel`; contract goldens + boundary tests; capabilities only `core:default` |
 | P3-03 | Studio shell: connection status/offline demo, overview H1–H10, diagnostics | Frontend engineer | DONE | `7033c0d`; `studio_overview` + Overview UI + local labels; mobile nav/footer/contrast/LIVE fixes; 18 FE + 23 Rust tests; Xvfb screenshots |
 | P3-04 | PEQ, mixer/routing, crossover and time-alignment editors with evidence labels | Frontend engineer | DONE | `89ab945`; read-only PEQ/Mixer/Crossover/Time Alignment screens, local drafts, policy validation, nominal models; 57 FE + 23 Rust tests; 8 screenshots |
-| P3-05 | Presets save/load/compare, explicit apply/verify/restore UI and failure states | Backend/FE engineers | IN_PROGRESS | `e3fe407` backend (53 Rust, 70 FE): snapshots, versioned local presets, dry-run plans, confirmed apply/verify/restore, faults; P3-05b UI pending |
-| P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | NOT_STARTED | P3-02..P3-05 |
+| P3-05 | Presets save/load/compare, explicit apply/verify/restore UI and failure states | Backend/FE engineers | DONE | `89e22ae`; presets UI + staged drafts + confirmed apply/verify/separate restore; 103 FE + 53 Rust tests; 8 screenshots; real Xvfb apply→verify→restore smoke |
+| P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | IN_PROGRESS | `89e22ae`; Phase 3 independent QA/review |
 
 ## Later phases (not started)
 
