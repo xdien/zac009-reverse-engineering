@@ -1,6 +1,6 @@
 [package]
 name = "zac009-analysis"
-description = "Offline measurement analysis: nominal PEQ response model, FFT/windowing, transfer response, WAV/CSV import validation"
+description = "Offline measurement analysis: nominal PEQ response model, FFT/windowing, transfer response, WAV/CSV import validation, deterministic Auto EQ proposal optimizer"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

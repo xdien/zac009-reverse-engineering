@@ -37,6 +37,7 @@
     clippy::too_many_lines
 )]
 
+pub mod auto_eq;
 pub mod complex;
 pub mod fft;
 pub mod grid;
@@ -47,6 +48,19 @@ pub mod units;
 pub mod wav;
 pub mod window;
 
+pub use auto_eq::{
+    AUTO_EQ_CLASSIFICATION, AUTO_EQ_LABEL, AUTO_EQ_POLICY_NOTE, AUTO_EQ_PROPOSAL_VERSION,
+    AutoEqConstraints, AutoEqInput, AutoEqProposal, AutoEqRefusal, AutoEqResult, BandDirection,
+    ComparisonMetrics, EffectiveMeasurement, MAX_ABS_LEVEL_DB, MAX_BAND_SLOTS_LIMIT,
+    MAX_BOOST_DB_LIMIT, MAX_CUT_DB_LIMIT, MAX_FILTER_FREQ_HZ, MAX_ITERATIONS_LIMIT,
+    MAX_OCTAVE_BANDWIDTH, MAX_TOTAL_BOOST_BUDGET_DB_LIMIT, MIN_ANALYSIS_POINTS, MIN_FILTER_FREQ_HZ,
+    MIN_OCTAVE_BANDWIDTH, MeasurementFlags, MeasurementInput, MeasurementPosition,
+    MeasurementUnits, OptimizerRegularization, OptimizerSummary, PositionAveraging, ProposalFlags,
+    ProposalStatus, ProposalWarning, ProposedPeqBand, RefusalReason, RegionResidual,
+    ResidualConfidence, ResidualIssue, ResidualReason, ResidualUncertaintySummary, ResponseMetrics,
+    StopReason, TargetCurve, TargetSource, TargetSpec, TargetUsed, optimize_auto_eq,
+    proposal_bands_to_csv, proposal_diagnostics_to_csv, proposal_to_json, refusal_to_json,
+};
 pub use complex::Complex;
 pub use fft::{
     FftLengthPolicy, FftOutput, MAX_FFT_LENGTH, SignalError, fft_complex, fft_radix2, fft_real,
