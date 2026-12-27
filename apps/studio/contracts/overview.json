@@ -1,0 +1,1625 @@
+{
+  "appVersion": "0.1.0",
+  "channels": [
+    {
+      "blockIndex": 0,
+      "blockSha256": "2c590c298830931aff31383c67e23409a0abd55de76fb33262e3dcc26b1abe1f",
+      "channel": "H1",
+      "channelNumber": 1,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "14000001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": false,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "OFF",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0000580200000106",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x01",
+          "eqOnRaw": 1,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0106",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 7.1,
+        "minGainDb": -0.4,
+        "nonFlatGainBandCount": 12,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "output": 0,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000064646464",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "01003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 1,
+      "blockSha256": "2f669f6b698e47995e2c324aa3cc25d65ce8ad47830fd57cd54fa7ef9eb59eda",
+      "channel": "H2",
+      "channelNumber": 2,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "14000001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": false,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "OFF",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0000580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 7.9,
+        "minGainDb": 0.0,
+        "nonFlatGainBandCount": 13,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "output": 1,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000064646464",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "02003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 2,
+      "blockSha256": "dc33441bc3e890a6356c394368cd8641b917c5616ad99cc9bd2d2a8e937ff0f0",
+      "channel": "H3",
+      "channelNumber": 3,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "14000001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": true,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "On",
+          "raw": 1,
+          "rawHex": "0x01",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0100580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 7.5,
+        "minGainDb": 0.0,
+        "nonFlatGainBandCount": 12,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 1,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "output": 2,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000064646464",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "03003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 3,
+      "blockSha256": "de102f94ccee8e0d2034e45453b412300b9734c333059516e00cca02cc4dfec9",
+      "channel": "H4",
+      "channelNumber": 4,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "14000001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": false,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "OFF",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0000580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 7.9,
+        "minGainDb": 0.0,
+        "nonFlatGainBandCount": 14,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "output": 3,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000064646464",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "04003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 4,
+      "blockSha256": "4346213e0bd47f14db33a98adadee2ba8101af516607016d35ba54fff1e17dad",
+      "channel": "H5",
+      "channelNumber": 5,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 100,
+          "freqRaw": 100,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "1400000164000001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": true,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "On",
+          "raw": 1,
+          "rawHex": "0x01",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0100580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 0.0,
+        "minGainDb": 0.0,
+        "nonFlatGainBandCount": 0,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "output": 4,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000000000000",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "01003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 5,
+      "blockSha256": "5fb9ad523f33ec46698d82b27ad35b086884edd68a02658c4840132daa80cfc7",
+      "channel": "H6",
+      "channelNumber": 6,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 1000,
+          "freqRaw": 1000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "e8030001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": false,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "OFF",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0000580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 7.1,
+        "minGainDb": -8.2,
+        "nonFlatGainBandCount": 13,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [
+          2,
+          3
+        ],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          4,
+          5,
+          6,
+          7
+        ],
+        "output": 5,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000646400000000",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "02003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 6,
+      "blockSha256": "45c33c3b872d4df04c38963e40a1445aff53ad72b30c9b55ae3efbc4ffa78234",
+      "channel": "H7",
+      "channelNumber": 7,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 60,
+          "freqRaw": 60,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "3c000001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": true,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "On",
+          "raw": 1,
+          "rawHex": "0x01",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0100580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 12.0,
+        "minGainDb": 0.0,
+        "nonFlatGainBandCount": 9,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "output": 6,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000000000000",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "03003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 7,
+      "blockSha256": "a1ae223bcd52904bcd4a4027511a55130a3b285cd1bdc5398a1d05593ea9c0aa",
+      "channel": "H8",
+      "channelNumber": 8,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 60,
+          "freqRaw": 60,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 16000,
+          "freqRaw": 16000,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "3c000001803e0001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": true,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "On",
+          "raw": 1,
+          "rawHex": "0x01",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0100580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 12.0,
+        "minGainDb": 0.0,
+        "nonFlatGainBandCount": 9,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "output": 7,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000000000000",
+        "record": 33,
+        "runtimeVerifiedScope": true
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "04003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "a4013800f4010000",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 8,
+      "blockSha256": "0dc2217247a0083249997ae14485dd46e0e0fd073cbd5558a1045197d02515fa",
+      "channel": "H9",
+      "channelNumber": 9,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 100,
+          "freqRaw": 100,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "1400000164000001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": true,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "On",
+          "raw": 1,
+          "rawHex": "0x01",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0100580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 9.6,
+        "minGainDb": -11.5,
+        "nonFlatGainBandCount": 21,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "output": 8,
+        "outsideVerifiedValues": [],
+        "rawHex": "0000000000000000",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "06003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000010000000001",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    },
+    {
+      "blockIndex": 9,
+      "blockSha256": "cee5d203fec90665cf7d9a5d855b3306f9e0f8d4ece43357fe9d2092bde14369",
+      "channel": "H10",
+      "channelNumber": 10,
+      "crossover": {
+        "hpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 20,
+          "freqRaw": 20,
+          "freqRuntimeVerifiedValue": false,
+          "slopeEvidenceClass": "INFERRED",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "lpf": {
+          "freqEvidenceClass": "VERIFIED_RUNTIME",
+          "freqHz": 100,
+          "freqRaw": 100,
+          "freqRuntimeVerifiedValue": true,
+          "slopeEvidenceClass": "UNKNOWN",
+          "slopeRawHex": "0x01",
+          "typeEvidenceClass": "UNKNOWN",
+          "typeRawHex": "0x00"
+        },
+        "note": "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported.",
+        "rawHex": "1400000164000001",
+        "record": 32,
+        "togglesSupported": false
+      },
+      "output": {
+        "enable": {
+          "enabled": false,
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "legacyDisplay": "OFF",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "gain": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "gainDb": 0.0,
+          "inVerifiedWindow": true,
+          "panelLevel": 60.0,
+          "raw": 600,
+          "verifiedWindowMax": 600,
+          "verifiedWindowMin": 480
+        },
+        "polarity": {
+          "evidenceClass": "VERIFIED_RUNTIME",
+          "inverted": false,
+          "label": "Normal",
+          "legacySdkLabel": "Pol+",
+          "raw": 0,
+          "rawHex": "0x00",
+          "withinVerifiedValues": true
+        },
+        "rawHex": "0000580200000006",
+        "record": 31,
+        "time": {
+          "dcp680Display": "0.0 ms",
+          "dcp680EvidenceClass": "INFERRED",
+          "dcp680HypothesisMs": 0.0,
+          "encodingEvidenceClass": "INFERRED",
+          "functionalEvidenceClass": "VERIFIED_RUNTIME",
+          "inferredDelayMs": 0.0,
+          "maxDelayEvidenceClass": "UNKNOWN",
+          "persistenceEvidenceClass": "UNKNOWN",
+          "raw": 0,
+          "runtimeVerifiedValue": true,
+          "testedSafeRawValues": [
+            0,
+            5,
+            10,
+            20
+          ]
+        },
+        "unknownBytes": {
+          "eqOnEvidenceClass": "UNKNOWN",
+          "eqOnHex": "0x00",
+          "eqOnRaw": 0,
+          "eqPresetEvidenceClass": "UNKNOWN",
+          "eqPresetHex": "0x06",
+          "eqPresetRaw": 6,
+          "hex": "0006",
+          "note": "UNKNOWN for ZAC-009; preserved byte-for-byte by RMW and never exposed as EQ controls."
+        }
+      },
+      "peq": {
+        "decodedBandCount": 31,
+        "encodingEvidenceClass": "INFERRED",
+        "functionalEvidenceClass": "VERIFIED_RUNTIME",
+        "maxGainDb": 9.6,
+        "minGainDb": -11.5,
+        "nonFlatGainBandCount": 21,
+        "note": "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope.",
+        "padEvidenceClass": "UNKNOWN",
+        "runtimeVerifiedScopeBandCount": 0,
+        "slotCount": 31,
+        "verifiedScope": {
+          "block": 2,
+          "channel": "H3",
+          "note": "H3 Bank04 block2 record r17 only; all 310 banks/channels are NOT independently verified; persisted_verified=false",
+          "record": 17
+        }
+      },
+      "routing": {
+        "activeLanes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "hypothesis": "lane bytes observed 0x00/0x64; 0x64=100% weight candidate; Left=even lanes 0,2,4,6 / Right=odd lanes 1,3,5,7 is an unverified hypothesis",
+        "laneEvidenceClass": "VERIFIED_RUNTIME",
+        "laneSemanticsEvidenceClass": "INFERRED",
+        "offLanes": [],
+        "output": 9,
+        "outsideVerifiedValues": [],
+        "rawHex": "6464646464646464",
+        "record": 33,
+        "runtimeVerifiedScope": false
+      },
+      "unknown": {
+        "limiterSupported": false,
+        "note": "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false.",
+        "records": [
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "05003800f4010100",
+            "readOnly": true,
+            "record": 34
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000010000000001",
+            "readOnly": true,
+            "record": 35
+          },
+          {
+            "evidenceClass": "UNKNOWN",
+            "rawHex": "0000000000000000",
+            "readOnly": true,
+            "record": 36
+          }
+        ]
+      }
+    }
+  ],
+  "contractVersion": 1,
+  "deviceMode": null,
+  "deviceModeStatus": "unknown",
+  "fixtureModeNote": "Fixture manifest export mode 2 is capture metadata, not a device/preset mode; device mode remains unknown (mode: null).",
+  "fixtureSource": "default-export-01",
+  "globals": {
+    "g0": {
+      "flags": {
+        "bootReadyBit0": true,
+        "evidenceClass": "VERIFIED_STATIC",
+        "peerStatusBit1": false,
+        "raw": 1,
+        "rawHex": "0x01"
+      },
+      "mode": {
+        "evidenceClass": "UNKNOWN",
+        "label": "UNKNOWN",
+        "raw": 4,
+        "rawHex": "0x04"
+      },
+      "rawHex": "0400010000000000",
+      "unknownBytesHex": "000000000000"
+    },
+    "g1": {
+      "gate": {
+        "evidenceClass": "VERIFIED_STATIC",
+        "open": true,
+        "raw": 1,
+        "rawHex": "0x01"
+      },
+      "level": {
+        "evidenceClass": "VERIFIED_RUNTIME",
+        "gainDbApproximation": -6,
+        "inRuntimeVerifiedWindow": true,
+        "panelLevel": 60.0,
+        "raw": 60,
+        "rawHex": "0x003c"
+      },
+      "rawHex": "3c00190000320100",
+      "unknownBytesHex": "1900003200"
+    },
+    "g2": {
+      "evidenceClass": "UNKNOWN",
+      "note": "G2 has no MCU consumer; 8 bytes are opaque UNKNOWN read-only data.",
+      "rawHex": "060c0f1216170000"
+    },
+    "notDeviceCapture": true,
+    "note": "G0/G1/G2 read from the in-memory simulator session defaults; not a captured device global read.",
+    "rawHex": "04000100000000003c00190000320100060c0f1216170000",
+    "sha256": "c7d9be0e45768bcbaf7a07511103345985d644cf4873ecec1fac88433ac9fd6a",
+    "size": 24,
+    "source": "simulator-default"
+  },
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Studio backend is read-only in this scaffold: no apply, restore, reset, mode-change, save or persistence command is exposed.",
+    "Fixture manifest export mode 2 is capture metadata, not a device/preset mode; device mode remains unknown (mode: null).",
+    "Overview shows concise per-channel summaries: PEQ numeric encodings are INFERRED, PEQ pad bytes and r31 bytes 6..7 and r34..r36 are UNKNOWN, and only H3 block 2 r17 is within the PEQ runtime-verified scope."
+  ],
+  "limiterSupported": false,
+  "ok": true,
+  "readOnly": true,
+  "simulated": true,
+  "transport": "simulator",
+  "unsupported": [
+    "r31 bytes 6..7 are UNKNOWN; not EQ bypass/preset controls and preserved by RMW.",
+    "r34..r36 (including limiter-associated candidates) are opaque/unsupported and read-only; LIMITER_SUPPORTED=false.",
+    "r32 type/slope/filter-code bytes are UNKNOWN or INFERRED and not exposed as writable controls.",
+    "r33 even/odd lane side mapping is an unverified hypothesis; only 0x00/0x64 are conservative verified values.",
+    "PEQ numeric encodings are INFERRED; runtime PEQ scope is H3 block 2 r17 only; all 310 bands/channels are not independently verified.",
+    "Overview is read-only summary data; no apply, restore, reset, mode-change, save or persistence action exists."
+  ],
+  "verification": {
+    "dspEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  },
+  "warnings": [
+    "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.",
+    "This build exposes only read-only simulator commands; no hardware transport path exists.",
+    "Overview values are decoded from tracked fixture bytes and simulator session defaults; they are not live device measurements, and VERIFIED_RUNTIME labels describe prior documented bench scope rather than a measurement taken by this app."
+  ]
+}

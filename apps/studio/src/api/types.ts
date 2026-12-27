@@ -369,3 +369,182 @@ export interface ChannelReadResponse {
   limitations: string[];
   verification: VerificationFlags;
 }
+
+export interface GlobalsG0ModeDto {
+  raw: number;
+  rawHex: string;
+  label: "UNKNOWN";
+  evidenceClass: "UNKNOWN";
+}
+
+export interface GlobalsG0FlagsDto {
+  raw: number;
+  rawHex: string;
+  bootReadyBit0: boolean;
+  peerStatusBit1: boolean;
+  evidenceClass: EvidenceClass;
+}
+
+export interface GlobalsG0Dto {
+  rawHex: string;
+  mode: GlobalsG0ModeDto;
+  flags: GlobalsG0FlagsDto;
+  unknownBytesHex: string;
+}
+
+export interface GlobalsG1LevelDto {
+  raw: number;
+  rawHex: string;
+  panelLevel: number;
+  gainDbApproximation: number;
+  inRuntimeVerifiedWindow: boolean;
+  evidenceClass: EvidenceClass;
+}
+
+export interface GlobalsG1GateDto {
+  raw: number;
+  rawHex: string;
+  open: boolean;
+  evidenceClass: EvidenceClass;
+}
+
+export interface GlobalsG1Dto {
+  rawHex: string;
+  level: GlobalsG1LevelDto;
+  gate: GlobalsG1GateDto;
+  unknownBytesHex: string;
+}
+
+export interface GlobalsG2Dto {
+  rawHex: string;
+  evidenceClass: "UNKNOWN";
+  note: string;
+}
+
+export interface OverviewGlobalsDto {
+  source: string;
+  notDeviceCapture: true;
+  rawHex: string;
+  size: number;
+  sha256: string;
+  g0: GlobalsG0Dto;
+  g1: GlobalsG1Dto;
+  g2: GlobalsG2Dto;
+  note: string;
+}
+
+export interface OutputTimeSummaryDto {
+  raw: number;
+  runtimeVerifiedValue: boolean;
+  inferredDelayMs: number;
+  dcp680HypothesisMs: number;
+  dcp680Display: string;
+  functionalEvidenceClass: EvidenceClass;
+  encodingEvidenceClass: EvidenceClass;
+  dcp680EvidenceClass: EvidenceClass;
+  maxDelayEvidenceClass: EvidenceClass;
+  persistenceEvidenceClass: EvidenceClass;
+  testedSafeRawValues: number[];
+}
+
+export interface ChannelOutputSummaryDto {
+  record: number;
+  rawHex: string;
+  enable: OutputEnableDto;
+  polarity: OutputPolarityDto;
+  gain: OutputGainDto;
+  time: OutputTimeSummaryDto;
+  unknownBytes: OutputUnknownBytesDto;
+}
+
+export interface PeqSummaryDto {
+  slotCount: number;
+  decodedBandCount: number;
+  runtimeVerifiedScopeBandCount: number;
+  nonFlatGainBandCount: number;
+  minGainDb: number;
+  maxGainDb: number;
+  functionalEvidenceClass: EvidenceClass;
+  encodingEvidenceClass: EvidenceClass;
+  padEvidenceClass: EvidenceClass;
+  verifiedScope: PeqVerifiedScopeDto;
+  note: string;
+}
+
+export interface CrossoverSideSummaryDto {
+  freqHz: number;
+  freqRaw: number;
+  freqRuntimeVerifiedValue: boolean;
+  freqEvidenceClass: EvidenceClass;
+  typeRawHex: string;
+  typeEvidenceClass: EvidenceClass;
+  slopeRawHex: string;
+  slopeEvidenceClass: EvidenceClass;
+}
+
+export interface CrossoverSummaryDto {
+  record: number;
+  rawHex: string;
+  hpf: CrossoverSideSummaryDto;
+  lpf: CrossoverSideSummaryDto;
+  togglesSupported: false;
+  note: string;
+}
+
+export interface RoutingSummaryDto {
+  record: number;
+  rawHex: string;
+  output: number | null;
+  activeLanes: number[];
+  offLanes: number[];
+  outsideVerifiedValues: RoutingOutsideDto[];
+  laneEvidenceClass: EvidenceClass;
+  laneSemanticsEvidenceClass: EvidenceClass;
+  runtimeVerifiedScope: boolean;
+  hypothesis: string;
+}
+
+export interface UnknownRecordSummaryDto {
+  record: number;
+  rawHex: string;
+  evidenceClass: "UNKNOWN";
+  readOnly: true;
+}
+
+export interface ChannelUnknownSummaryDto {
+  records: UnknownRecordSummaryDto[];
+  limiterSupported: false;
+  note: string;
+}
+
+export interface ChannelSummaryDto {
+  channel: string;
+  channelNumber: number;
+  blockIndex: number;
+  blockSha256: string;
+  output: ChannelOutputSummaryDto;
+  peq: PeqSummaryDto;
+  crossover: CrossoverSummaryDto;
+  routing: RoutingSummaryDto;
+  unknown: ChannelUnknownSummaryDto;
+}
+
+export interface OverviewResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  readOnly: true;
+  appVersion: string;
+  contractVersion: number;
+  fixtureSource: string;
+  deviceMode: null;
+  deviceModeStatus: "unknown";
+  fixtureModeNote: string;
+  globals: OverviewGlobalsDto;
+  channels: ChannelSummaryDto[];
+  limiterSupported: false;
+  unsupported: string[];
+  warnings: string[];
+  limitations: string[];
+  verification: VerificationFlags;
+}

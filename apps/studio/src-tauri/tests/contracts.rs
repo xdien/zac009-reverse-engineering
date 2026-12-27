@@ -86,3 +86,10 @@ fn invalid_channel_error_contract_matches_golden() {
     let error = service.read_channel("H0").expect_err("H0 must be rejected");
     check_contract("error_invalid_channel", &to_value(&error));
 }
+
+#[test]
+fn overview_contract_matches_golden() {
+    let service = StudioService::new();
+    let overview = service.overview().expect("overview response");
+    check_contract("overview", &to_value(&overview));
+}

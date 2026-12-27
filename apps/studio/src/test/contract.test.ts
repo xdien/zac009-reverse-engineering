@@ -3,40 +3,59 @@ import { describe, expect, it } from "vitest";
 import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
 import errorGolden from "../../contracts/error_invalid_channel.json";
+import overviewGolden from "../../contracts/overview.json";
 import channelGolden from "../../contracts/read_channel_h1.json";
 import type {
+  ChannelOutputSummaryDto,
   ChannelReadResponse,
+  ChannelSummaryDto,
+  ChannelUnknownSummaryDto,
   ConnectionResponse,
   CrossoverCodeDto,
   CrossoverDto,
   CrossoverFreqDto,
+  CrossoverSideSummaryDto,
+  CrossoverSummaryDto,
   DeviceInfo,
   DiagnosticsResponse,
   EvidenceEntryDto,
   EvidenceSummary,
   FixtureInfo,
+  GlobalsG0Dto,
+  GlobalsG0FlagsDto,
+  GlobalsG0ModeDto,
+  GlobalsG1Dto,
+  GlobalsG1GateDto,
+  GlobalsG1LevelDto,
+  GlobalsG2Dto,
   GlobalsInfo,
   OutputEnableDto,
   OutputGainDto,
   OutputPolarityDto,
   OutputRecordDto,
   OutputTimeDto,
+  OutputTimeSummaryDto,
   OutputUnknownBytesDto,
+  OverviewGlobalsDto,
+  OverviewResponse,
   PeqBandDto,
   PeqBandwidthDto,
   PeqDto,
   PeqFreqDto,
   PeqGainDto,
   PeqPadDto,
+  PeqSummaryDto,
   PeqVerifiedScopeDto,
   ProtocolInfo,
   RawRecordDto,
   RoutingDto,
   RoutingLaneDto,
   RoutingOutsideDto,
+  RoutingSummaryDto,
   SessionInfo,
   StudioError,
   UnknownRecordDto,
+  UnknownRecordSummaryDto,
   VerificationFlags,
 } from "../api/types";
 
@@ -400,11 +419,173 @@ const CHANNEL_KEYS = exactKeys<ChannelReadResponse>()([
   "limitations",
   "verification",
 ]);
+const GLOBALS_G0_MODE_KEYS = exactKeys<GlobalsG0ModeDto>()([
+  "raw",
+  "rawHex",
+  "label",
+  "evidenceClass",
+]);
+const GLOBALS_G0_FLAGS_KEYS = exactKeys<GlobalsG0FlagsDto>()([
+  "raw",
+  "rawHex",
+  "bootReadyBit0",
+  "peerStatusBit1",
+  "evidenceClass",
+]);
+const GLOBALS_G0_KEYS = exactKeys<GlobalsG0Dto>()([
+  "rawHex",
+  "mode",
+  "flags",
+  "unknownBytesHex",
+]);
+const GLOBALS_G1_LEVEL_KEYS = exactKeys<GlobalsG1LevelDto>()([
+  "raw",
+  "rawHex",
+  "panelLevel",
+  "gainDbApproximation",
+  "inRuntimeVerifiedWindow",
+  "evidenceClass",
+]);
+const GLOBALS_G1_GATE_KEYS = exactKeys<GlobalsG1GateDto>()([
+  "raw",
+  "rawHex",
+  "open",
+  "evidenceClass",
+]);
+const GLOBALS_G1_KEYS = exactKeys<GlobalsG1Dto>()([
+  "rawHex",
+  "level",
+  "gate",
+  "unknownBytesHex",
+]);
+const GLOBALS_G2_KEYS = exactKeys<GlobalsG2Dto>()([
+  "rawHex",
+  "evidenceClass",
+  "note",
+]);
+const OVERVIEW_GLOBALS_KEYS = exactKeys<OverviewGlobalsDto>()([
+  "source",
+  "notDeviceCapture",
+  "rawHex",
+  "size",
+  "sha256",
+  "g0",
+  "g1",
+  "g2",
+  "note",
+]);
+const OUTPUT_TIME_SUMMARY_KEYS = exactKeys<OutputTimeSummaryDto>()([
+  "raw",
+  "runtimeVerifiedValue",
+  "inferredDelayMs",
+  "dcp680HypothesisMs",
+  "dcp680Display",
+  "functionalEvidenceClass",
+  "encodingEvidenceClass",
+  "dcp680EvidenceClass",
+  "maxDelayEvidenceClass",
+  "persistenceEvidenceClass",
+  "testedSafeRawValues",
+]);
+const CHANNEL_OUTPUT_SUMMARY_KEYS = exactKeys<ChannelOutputSummaryDto>()([
+  "record",
+  "rawHex",
+  "enable",
+  "polarity",
+  "gain",
+  "time",
+  "unknownBytes",
+]);
+const PEQ_SUMMARY_KEYS = exactKeys<PeqSummaryDto>()([
+  "slotCount",
+  "decodedBandCount",
+  "runtimeVerifiedScopeBandCount",
+  "nonFlatGainBandCount",
+  "minGainDb",
+  "maxGainDb",
+  "functionalEvidenceClass",
+  "encodingEvidenceClass",
+  "padEvidenceClass",
+  "verifiedScope",
+  "note",
+]);
+const CROSSOVER_SIDE_SUMMARY_KEYS = exactKeys<CrossoverSideSummaryDto>()([
+  "freqHz",
+  "freqRaw",
+  "freqRuntimeVerifiedValue",
+  "freqEvidenceClass",
+  "typeRawHex",
+  "typeEvidenceClass",
+  "slopeRawHex",
+  "slopeEvidenceClass",
+]);
+const CROSSOVER_SUMMARY_KEYS = exactKeys<CrossoverSummaryDto>()([
+  "record",
+  "rawHex",
+  "hpf",
+  "lpf",
+  "togglesSupported",
+  "note",
+]);
+const ROUTING_SUMMARY_KEYS = exactKeys<RoutingSummaryDto>()([
+  "record",
+  "rawHex",
+  "output",
+  "activeLanes",
+  "offLanes",
+  "outsideVerifiedValues",
+  "laneEvidenceClass",
+  "laneSemanticsEvidenceClass",
+  "runtimeVerifiedScope",
+  "hypothesis",
+]);
+const UNKNOWN_RECORD_SUMMARY_KEYS = exactKeys<UnknownRecordSummaryDto>()([
+  "record",
+  "rawHex",
+  "evidenceClass",
+  "readOnly",
+]);
+const CHANNEL_UNKNOWN_SUMMARY_KEYS = exactKeys<ChannelUnknownSummaryDto>()([
+  "records",
+  "limiterSupported",
+  "note",
+]);
+const CHANNEL_SUMMARY_KEYS = exactKeys<ChannelSummaryDto>()([
+  "channel",
+  "channelNumber",
+  "blockIndex",
+  "blockSha256",
+  "output",
+  "peq",
+  "crossover",
+  "routing",
+  "unknown",
+]);
+const OVERVIEW_KEYS = exactKeys<OverviewResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "readOnly",
+  "appVersion",
+  "contractVersion",
+  "fixtureSource",
+  "deviceMode",
+  "deviceModeStatus",
+  "fixtureModeNote",
+  "globals",
+  "channels",
+  "limiterSupported",
+  "unsupported",
+  "warnings",
+  "limitations",
+  "verification",
+]);
 const ERROR_KEYS = exactKeys<StudioError>()(["code", "message", "details"]);
 
 const connection = connectionGolden as unknown as ConnectionResponse;
 const diagnostics = diagnosticsGolden as unknown as DiagnosticsResponse;
 const error = errorGolden as unknown as StudioError;
+const overview = overviewGolden as unknown as OverviewResponse;
 const channel = channelGolden as unknown as ChannelReadResponse;
 
 const FORBIDDEN_TRUE_KEYS = [
@@ -711,12 +892,290 @@ describe("shared JSON contract goldens (Rust -> TS drift protection)", () => {
     expect(channel.limitations.length).toBeGreaterThan(0);
   });
 
+  it("overview golden matches TS interfaces, all channels and safety invariants", () => {
+    const golden = assertKeys(overviewGolden, OVERVIEW_KEYS, "overview");
+    expect(overview.ok).toBe(true);
+    expect(overview.simulated).toBe(true);
+    expect(overview.transport).toBe("simulator");
+    expect(overview.readOnly).toBe(true);
+    expect(overview.appVersion).toBe("0.1.0");
+    expect(overview.contractVersion).toBe(1);
+    expect(overview.fixtureSource).toBe("default-export-01");
+    expect(overview.deviceMode).toBeNull();
+    expect(overview.deviceModeStatus).toBe("unknown");
+    expect(overview.fixtureModeNote).toContain("export mode 2");
+    expect(overview.fixtureModeNote).toContain("not a device/preset mode");
+    expect(overview.limiterSupported).toBe(false);
+    expect(overview.verification).toEqual({
+      persistedVerified: false,
+      dspEffectVerified: false,
+      hardwareValidated: false,
+    });
+    assertKeys(
+      golden.verification,
+      VERIFICATION_KEYS,
+      "overview.verification",
+    );
+    expect(overview.unsupported.length).toBeGreaterThan(0);
+    expect(overview.warnings.length).toBeGreaterThan(0);
+    expect(overview.limitations.length).toBeGreaterThan(0);
+    expect(
+      overview.unsupported.some((note) => note.includes("LIMITER_SUPPORTED=false")),
+    ).toBe(true);
+
+    const globals = assertKeys(
+      golden.globals,
+      OVERVIEW_GLOBALS_KEYS,
+      "overview.globals",
+    );
+    expect(overview.globals.source).toBe("simulator-default");
+    expect(overview.globals.notDeviceCapture).toBe(true);
+    expect(overview.globals.size).toBe(24);
+    expect(overview.globals.rawHex).toBe(
+      "04000100000000003c00190000320100060c0f1216170000",
+    );
+    expect(overview.globals.g0.mode.raw).toBe(4);
+    expect(overview.globals.g0.mode.rawHex).toBe("0x04");
+    expect(overview.globals.g0.mode.label).toBe("UNKNOWN");
+    expect(overview.globals.g0.mode.evidenceClass).toBe("UNKNOWN");
+    expect(overview.globals.g0.flags.raw).toBe(1);
+    expect(overview.globals.g0.flags.bootReadyBit0).toBe(true);
+    expect(overview.globals.g0.flags.peerStatusBit1).toBe(false);
+    expect(overview.globals.g0.flags.evidenceClass).toBe("VERIFIED_STATIC");
+    expect(overview.globals.g0.unknownBytesHex).toBe("000000000000");
+    expect(overview.globals.g1.level.raw).toBe(60);
+    expect(overview.globals.g1.level.rawHex).toBe("0x003c");
+    expect(overview.globals.g1.level.panelLevel).toBe(60);
+    expect(overview.globals.g1.level.gainDbApproximation).toBe(-6);
+    expect(overview.globals.g1.level.inRuntimeVerifiedWindow).toBe(true);
+    expect(overview.globals.g1.level.evidenceClass).toBe("VERIFIED_RUNTIME");
+    expect(overview.globals.g1.gate.raw).toBe(1);
+    expect(overview.globals.g1.gate.open).toBe(true);
+    expect(overview.globals.g1.gate.evidenceClass).toBe("VERIFIED_STATIC");
+    expect(overview.globals.g1.unknownBytesHex).toBe("1900003200");
+    expect(overview.globals.g2.rawHex).toBe("060c0f1216170000");
+    expect(overview.globals.g2.evidenceClass).toBe("UNKNOWN");
+    assertKeys(globals.g0, GLOBALS_G0_KEYS, "overview.globals.g0");
+    assertKeys(
+      overview.globals.g0.mode,
+      GLOBALS_G0_MODE_KEYS,
+      "overview.globals.g0.mode",
+    );
+    assertKeys(
+      overview.globals.g0.flags,
+      GLOBALS_G0_FLAGS_KEYS,
+      "overview.globals.g0.flags",
+    );
+    assertKeys(globals.g1, GLOBALS_G1_KEYS, "overview.globals.g1");
+    assertKeys(
+      overview.globals.g1.level,
+      GLOBALS_G1_LEVEL_KEYS,
+      "overview.globals.g1.level",
+    );
+    assertKeys(
+      overview.globals.g1.gate,
+      GLOBALS_G1_GATE_KEYS,
+      "overview.globals.g1.gate",
+    );
+    assertKeys(globals.g2, GLOBALS_G2_KEYS, "overview.globals.g2");
+
+    const channels = assertArray(golden.channels, "overview.channels");
+    expect(channels).toHaveLength(10);
+    expect(overview.channels.map((item) => item.channel)).toEqual([
+      "H1",
+      "H2",
+      "H3",
+      "H4",
+      "H5",
+      "H6",
+      "H7",
+      "H8",
+      "H9",
+      "H10",
+    ]);
+    for (const [index, entry] of channels.entries()) {
+      const parsed = assertKeys(
+        entry,
+        CHANNEL_SUMMARY_KEYS,
+        `overview.channels[${index}]`,
+      );
+      const item = overview.channels[index];
+      expect(item.channelNumber).toBe(index + 1);
+      expect(item.blockIndex).toBe(index);
+      expect(item.blockSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(item.peq.slotCount).toBe(31);
+      expect(item.peq.decodedBandCount).toBe(31);
+      expect(item.peq.functionalEvidenceClass).toBe("VERIFIED_RUNTIME");
+      expect(item.peq.encodingEvidenceClass).toBe("INFERRED");
+      expect(item.peq.padEvidenceClass).toBe("UNKNOWN");
+      expect(item.peq.runtimeVerifiedScopeBandCount).toBe(index === 2 ? 1 : 0);
+      expect(item.crossover.togglesSupported).toBe(false);
+      expect(item.crossover.record).toBe(32);
+      expect(item.routing.record).toBe(33);
+      expect(item.routing.runtimeVerifiedScope).toBe(index === 7);
+      expect(item.unknown.limiterSupported).toBe(false);
+      expect(item.output.record).toBe(31);
+
+      const output = assertKeys(
+        parsed.output,
+        CHANNEL_OUTPUT_SUMMARY_KEYS,
+        `overview.channels[${index}].output`,
+      );
+      assertKeys(
+        output.enable,
+        OUTPUT_ENABLE_KEYS,
+        `overview.channels[${index}].output.enable`,
+      );
+      assertKeys(
+        output.polarity,
+        OUTPUT_POLARITY_KEYS,
+        `overview.channels[${index}].output.polarity`,
+      );
+      assertKeys(
+        output.gain,
+        OUTPUT_GAIN_KEYS,
+        `overview.channels[${index}].output.gain`,
+      );
+      assertKeys(
+        output.time,
+        OUTPUT_TIME_SUMMARY_KEYS,
+        `overview.channels[${index}].output.time`,
+      );
+      assertKeys(
+        output.unknownBytes,
+        OUTPUT_UNKNOWN_BYTES_KEYS,
+        `overview.channels[${index}].output.unknownBytes`,
+      );
+
+      const peq = assertKeys(
+        parsed.peq,
+        PEQ_SUMMARY_KEYS,
+        `overview.channels[${index}].peq`,
+      );
+      assertKeys(
+        peq.verifiedScope,
+        PEQ_VERIFIED_SCOPE_KEYS,
+        `overview.channels[${index}].peq.verifiedScope`,
+      );
+
+      const crossover = assertKeys(
+        parsed.crossover,
+        CROSSOVER_SUMMARY_KEYS,
+        `overview.channels[${index}].crossover`,
+      );
+      for (const side of ["hpf", "lpf"] as const) {
+        assertKeys(
+          crossover[side],
+          CROSSOVER_SIDE_SUMMARY_KEYS,
+          `overview.channels[${index}].crossover.${side}`,
+        );
+      }
+
+      const routing = assertKeys(
+        parsed.routing,
+        ROUTING_SUMMARY_KEYS,
+        `overview.channels[${index}].routing`,
+      );
+      const outside = assertArray(
+        routing.outsideVerifiedValues,
+        `overview.channels[${index}].routing.outsideVerifiedValues`,
+      );
+      for (const [outsideIndex, item] of outside.entries()) {
+        assertKeys(
+          item,
+          ROUTING_OUTSIDE_KEYS,
+          `overview.channels[${index}].routing.outsideVerifiedValues[${outsideIndex}]`,
+        );
+      }
+
+      const unknown = assertKeys(
+        parsed.unknown,
+        CHANNEL_UNKNOWN_SUMMARY_KEYS,
+        `overview.channels[${index}].unknown`,
+      );
+      const records = assertArray(
+        unknown.records,
+        `overview.channels[${index}].unknown.records`,
+      );
+      expect(records).toHaveLength(3);
+      for (const [recordIndex, record] of records.entries()) {
+        const parsedRecord = assertKeys(
+          record,
+          UNKNOWN_RECORD_SUMMARY_KEYS,
+          `overview.channels[${index}].unknown.records[${recordIndex}]`,
+        );
+        expect(parsedRecord.record).toBe(34 + recordIndex);
+        expect(parsedRecord.evidenceClass).toBe("UNKNOWN");
+        expect(parsedRecord.readOnly).toBe(true);
+      }
+    }
+
+    const h1 = overview.channels[0];
+    expect(h1.output.rawHex).toBe("0000580200000106");
+    expect(h1.output.enable.raw).toBe(0);
+    expect(h1.output.enable.rawHex).toBe("0x00");
+    expect(h1.output.enable.enabled).toBe(false);
+    expect(h1.output.polarity.label).toBe("Normal");
+    expect(h1.output.polarity.inverted).toBe(false);
+    expect(h1.output.gain.raw).toBe(600);
+    expect(h1.output.gain.gainDb).toBe(0);
+    expect(h1.output.gain.inVerifiedWindow).toBe(true);
+    expect(h1.output.time.raw).toBe(0);
+    expect(h1.output.time.runtimeVerifiedValue).toBe(true);
+    expect(h1.output.time.functionalEvidenceClass).toBe("VERIFIED_RUNTIME");
+    expect(h1.output.time.encodingEvidenceClass).toBe("INFERRED");
+    expect(h1.output.time.dcp680EvidenceClass).toBe("INFERRED");
+    expect(h1.output.time.maxDelayEvidenceClass).toBe("UNKNOWN");
+    expect(h1.output.time.persistenceEvidenceClass).toBe("UNKNOWN");
+    expect(h1.output.time.testedSafeRawValues).toEqual([0, 5, 10, 20]);
+    expect(h1.output.unknownBytes.hex).toBe("0106");
+    expect(h1.output.unknownBytes.eqOnEvidenceClass).toBe("UNKNOWN");
+    expect(h1.output.unknownBytes.eqPresetEvidenceClass).toBe("UNKNOWN");
+    expect(h1.peq.nonFlatGainBandCount).toBe(12);
+    expect(h1.peq.minGainDb).toBeCloseTo(-0.4);
+    expect(h1.peq.maxGainDb).toBeCloseTo(7.1);
+    expect(h1.crossover.hpf.freqHz).toBe(20);
+    expect(h1.crossover.hpf.freqRuntimeVerifiedValue).toBe(false);
+    expect(h1.crossover.hpf.typeEvidenceClass).toBe("UNKNOWN");
+    expect(h1.crossover.hpf.slopeEvidenceClass).toBe("INFERRED");
+    expect(h1.crossover.lpf.freqHz).toBe(16000);
+    expect(h1.crossover.lpf.freqRuntimeVerifiedValue).toBe(true);
+    expect(h1.crossover.lpf.slopeEvidenceClass).toBe("UNKNOWN");
+    expect(h1.routing.activeLanes).toEqual([4, 5, 6, 7]);
+    expect(h1.routing.offLanes).toEqual([0, 1, 2, 3]);
+    expect(h1.routing.outsideVerifiedValues).toEqual([]);
+    expect(h1.routing.laneEvidenceClass).toBe("VERIFIED_RUNTIME");
+    expect(h1.routing.laneSemanticsEvidenceClass).toBe("INFERRED");
+    expect(h1.unknown.records.map((record) => record.rawHex)).toEqual([
+      "01003800f4010100",
+      "a4013800f4010000",
+      "0000000000000000",
+    ]);
+
+    expect(overview.channels[2].output.enable.enabled).toBe(true);
+    expect(overview.channels[2].output.enable.rawHex).toBe("0x01");
+    expect(overview.channels[2].peq.runtimeVerifiedScopeBandCount).toBe(1);
+    expect(overview.channels[4].peq.nonFlatGainBandCount).toBe(0);
+    expect(overview.channels[4].routing.activeLanes).toEqual([]);
+    expect(overview.channels[5].crossover.hpf.freqHz).toBe(1000);
+    expect(overview.channels[5].routing.activeLanes).toEqual([2, 3]);
+    expect(overview.channels[7].routing.runtimeVerifiedScope).toBe(true);
+    expect(overview.channels[8].peq.nonFlatGainBandCount).toBe(21);
+    expect(overview.channels[9].routing.activeLanes).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ]);
+
+    expect(JSON.stringify(overviewGolden)).not.toContain('"bands"');
+    expect(JSON.stringify(overviewGolden)).not.toContain('"writable":true');
+  });
+
   it("never claims hardware, persistence or DSP proof and never leaks host paths", () => {
     const goldens: Array<[string, unknown]> = [
       ["connection", connectionGolden],
       ["diagnostics", diagnosticsGolden],
       ["error", errorGolden],
       ["read_channel_h1", channelGolden],
+      ["overview", overviewGolden],
     ];
     for (const [label, value] of goldens) {
       const serialized = JSON.stringify(value);

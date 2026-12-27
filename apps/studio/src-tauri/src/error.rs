@@ -130,6 +130,16 @@ impl StudioError {
         )
         .with_details(json!({ "channel": channel, "reason": "decode_error" }))
     }
+
+    /// Error for an overview decode failure outside a channel scope (globals).
+    #[must_use]
+    pub fn overview_decode_failed(scope: &str, error: &CoreError) -> Self {
+        Self::new(
+            "decode_failed",
+            format!("Decoded overview {scope} failed: {error}"),
+        )
+        .with_details(json!({ "scope": scope, "reason": "decode_error" }))
+    }
 }
 
 impl fmt::Display for StudioError {

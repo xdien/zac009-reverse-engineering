@@ -8,18 +8,23 @@ export type ViewId =
   | "presets"
   | "diagnostics";
 
-export type PlaceholderViewId = Exclude<ViewId, "connection" | "diagnostics">;
+export type PlaceholderViewId = Exclude<
+  ViewId,
+  "connection" | "overview" | "diagnostics"
+>;
+
+export type NavItemKind = "active" | "ready" | "scaffold" | "planned";
 
 export interface NavItem {
   id: ViewId;
   code: string;
   label: string;
-  kind: "live" | "scaffold" | "planned";
+  kind: NavItemKind;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: "connection", code: "01", label: "Connection", kind: "live" },
-  { id: "overview", code: "02", label: "Overview", kind: "planned" },
+  { id: "connection", code: "01", label: "Connection", kind: "active" },
+  { id: "overview", code: "02", label: "Overview", kind: "ready" },
   { id: "mixer", code: "03", label: "Mixer", kind: "planned" },
   { id: "peq", code: "04", label: "PEQ", kind: "planned" },
   { id: "crossover", code: "05", label: "Crossover", kind: "planned" },
@@ -27,6 +32,13 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "presets", code: "07", label: "Presets", kind: "planned" },
   { id: "diagnostics", code: "08", label: "Diagnostics", kind: "scaffold" },
 ];
+
+export const NAV_TAG_LABELS: Record<NavItemKind, string> = {
+  active: "Active",
+  ready: "Ready",
+  scaffold: "Scaffold",
+  planned: "Planned",
+};
 
 export interface PlaceholderCopy {
   title: string;
@@ -36,17 +48,6 @@ export interface PlaceholderCopy {
 }
 
 export const PLACEHOLDER_COPY: Record<PlaceholderViewId, PlaceholderCopy> = {
-  overview: {
-    title: "Overview",
-    phase: "Roadmap Phase 3 · feature slice 2",
-    description:
-      "Planned read-only overview of outputs H1–H10 using typed backend reads with explicit evidence classes.",
-    bullets: [
-      "Per-output gain, mute/enable evidence, polarity and delay values from typed reads.",
-      "User-defined names/roles as local metadata only, never written to the device implicitly.",
-      "Unknown and unsupported fields shown as raw/read-only rather than guessed controls.",
-    ],
-  },
   mixer: {
     title: "Mixer",
     phase: "Roadmap Phase 3 · feature slice 3",

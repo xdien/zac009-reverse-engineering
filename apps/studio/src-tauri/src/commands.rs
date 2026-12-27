@@ -3,7 +3,9 @@
 
 use tauri::State;
 
-use crate::dto::{ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, StudioError};
+use crate::dto::{
+    ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, OverviewResponse, StudioError,
+};
 use crate::service::StudioService;
 
 /// Return read-only simulator connection and fixture provenance information.
@@ -37,4 +39,15 @@ pub fn studio_read_channel(
     channel: String,
 ) -> Result<ChannelReadResponse, StudioError> {
     service.read_channel(&channel)
+}
+
+/// Read a concise read-only overview of globals G0/G1/G2 and channels H1..H10.
+///
+/// # Errors
+///
+/// Returns the stored structured fixture/session error when the simulator
+/// service is not ready, or a structured read/decode error. Never panics.
+#[tauri::command]
+pub fn studio_overview(service: State<'_, StudioService>) -> Result<OverviewResponse, StudioError> {
+    service.overview()
 }

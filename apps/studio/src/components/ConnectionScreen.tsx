@@ -149,7 +149,9 @@ function ConnectionDetails({
               <span className="flag-unknown">unknown</span>{" "}
               <code>mode: null</code>{" "}
               <span className="muted">
-                (mode mapping is not decoded; no value is invented)
+                (mode mapping is not decoded; no value is invented. The fixture
+                &ldquo;export mode&rdquo; label below is capture metadata, not device
+                or preset mode.)
               </span>
             </dd>
             <dt>Access</dt>
@@ -238,7 +240,7 @@ function ConnectionDetails({
                   >
                     {fixture.evidenceClass}
                   </span>
-                  <span className="tag">mode {fixture.mode}</span>
+                  <span className="tag">export mode {fixture.mode}</span>
                   <span className="tag">{fixture.size} B</span>
                   <span className="tag">fw {fixture.firmwareVersion}</span>
                 </div>

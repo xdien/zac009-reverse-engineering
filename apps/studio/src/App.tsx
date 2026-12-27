@@ -9,9 +9,11 @@ import type { ConnectionResponse } from "./api/types";
 import { BrandMark } from "./components/BrandMark";
 import { ConnectionScreen } from "./components/ConnectionScreen";
 import { DiagnosticsScreen } from "./components/DiagnosticsScreen";
+import { OverviewScreen } from "./components/OverviewScreen";
 import { PlaceholderScreen } from "./components/PlaceholderScreen";
 import {
   NAV_ITEMS,
+  NAV_TAG_LABELS,
   PLACEHOLDER_COPY,
   type PlaceholderViewId,
   type ViewId,
@@ -49,6 +51,8 @@ export function App({ client = tauriStudioClient }: AppProps) {
         onOpenDiagnostics={() => setActiveView("diagnostics")}
       />
     );
+  } else if (activeView === "overview") {
+    content = <OverviewScreen client={client} />;
   } else if (activeView === "diagnostics") {
     content = <DiagnosticsScreen client={client} />;
   } else {
@@ -117,11 +121,7 @@ export function App({ client = tauriStudioClient }: AppProps) {
                 <span className="nav-code">{item.code}</span>
                 <span className="nav-label">{item.label}</span>
                 <span className={`nav-tag nav-tag--${item.kind}`}>
-                  {item.kind === "live"
-                    ? "Live"
-                    : item.kind === "scaffold"
-                      ? "Scaffold"
-                      : "Planned"}
+                  {NAV_TAG_LABELS[item.kind]}
                 </span>
               </button>
             </li>

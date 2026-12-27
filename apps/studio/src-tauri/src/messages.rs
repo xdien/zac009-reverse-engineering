@@ -50,3 +50,40 @@ pub fn channel_unsupported() -> Vec<String> {
         "PEQ numeric encodings are INFERRED; runtime PEQ scope is H3 block 2 r17 only; all 310 bands/channels are not independently verified.".to_owned(),
     ]
 }
+
+/// Warnings attached to the overview response.
+#[must_use]
+pub fn overview_warnings() -> Vec<String> {
+    let mut warnings = connection_warnings();
+    warnings.push(
+        "Overview values are decoded from tracked fixture bytes and simulator session defaults; they are not live device measurements, and VERIFIED_RUNTIME labels describe prior documented bench scope rather than a measurement taken by this app."
+            .to_owned(),
+    );
+    warnings
+}
+
+/// Limitations attached to the overview response.
+#[must_use]
+pub fn overview_limitations() -> Vec<String> {
+    let mut limitations = standard_limitations();
+    limitations.push(
+        "Fixture manifest export mode 2 is capture metadata, not a device/preset mode; device mode remains unknown (mode: null)."
+            .to_owned(),
+    );
+    limitations.push(
+        "Overview shows concise per-channel summaries: PEQ numeric encodings are INFERRED, PEQ pad bytes and r31 bytes 6..7 and r34..r36 are UNKNOWN, and only H3 block 2 r17 is within the PEQ runtime-verified scope."
+            .to_owned(),
+    );
+    limitations
+}
+
+/// Unsupported/read-only notes reported by the overview endpoint.
+#[must_use]
+pub fn overview_unsupported() -> Vec<String> {
+    let mut unsupported = channel_unsupported();
+    unsupported.push(
+        "Overview is read-only summary data; no apply, restore, reset, mode-change, save or persistence action exists."
+            .to_owned(),
+    );
+    unsupported
+}

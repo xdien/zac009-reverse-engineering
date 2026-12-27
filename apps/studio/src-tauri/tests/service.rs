@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use zac_studio_lib::dto::{
     ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, StudioError,
 };
@@ -805,4 +805,466 @@ fn error_serialization_omits_none_details_and_has_stable_keys() {
     let error = StudioError::new("internal_error", "example");
     let value = serde_json::to_value(&error).expect("serialize");
     assert_eq!(json_keys(&value), key_set(&["code", "message"]));
+}
+
+#[test]
+fn overview_returns_all_ten_channels_with_deterministic_export_values() {
+    let service = StudioService::new();
+    let before = service.diagnostics().session.expect("session").read_calls;
+    let overview = service.overview().expect("overview");
+    assert!(overview.ok);
+    assert!(overview.simulated);
+    assert_eq!(overview.transport, "simulator");
+    assert!(overview.read_only);
+    assert_eq!(overview.app_version, "0.1.0");
+    assert_eq!(overview.contract_version, 1);
+    assert_eq!(overview.fixture_source, "default-export-01");
+    assert_eq!(overview.device_mode, None);
+    assert_eq!(overview.device_mode_status, "unknown");
+    assert!(overview.fixture_mode_note.contains("export mode 2"));
+    assert!(
+        overview
+            .fixture_mode_note
+            .contains("not a device/preset mode")
+    );
+    assert!(!overview.limiter_supported);
+    assert!(!overview.verification.persisted_verified);
+    assert!(!overview.verification.dsp_effect_verified);
+    assert!(!overview.verification.hardware_validated);
+    assert!(!overview.warnings.is_empty());
+    assert!(!overview.limitations.is_empty());
+    assert!(
+        overview
+            .unsupported
+            .iter()
+            .any(|note| note.contains("LIMITER_SUPPORTED=false"))
+    );
+
+    assert_eq!(overview.globals.source, "simulator-default");
+    assert!(overview.globals.not_device_capture);
+    assert_eq!(
+        overview.globals.raw_hex,
+        "04000100000000003c00190000320100060c0f1216170000"
+    );
+    assert_eq!(overview.globals.size, 24);
+    assert_eq!(overview.globals.sha256, sha256_hex(&DEFAULT_GLOBALS));
+    assert_eq!(overview.globals.g0.raw_hex, "0400010000000000");
+    assert_eq!(overview.globals.g0.mode.raw, 4);
+    assert_eq!(overview.globals.g0.mode.raw_hex, "0x04");
+    assert_eq!(overview.globals.g0.mode.label, "UNKNOWN");
+    assert_eq!(overview.globals.g0.mode.evidence_class, "UNKNOWN");
+    assert_eq!(overview.globals.g0.flags.raw, 1);
+    assert_eq!(overview.globals.g0.flags.raw_hex, "0x01");
+    assert!(overview.globals.g0.flags.boot_ready_bit0);
+    assert!(!overview.globals.g0.flags.peer_status_bit1);
+    assert_eq!(overview.globals.g0.flags.evidence_class, "VERIFIED_STATIC");
+    assert_eq!(overview.globals.g0.unknown_bytes_hex, "000000000000");
+    assert_eq!(overview.globals.g1.raw_hex, "3c00190000320100");
+    assert_eq!(overview.globals.g1.level.raw, 60);
+    assert_eq!(overview.globals.g1.level.raw_hex, "0x003c");
+    assert!((overview.globals.g1.level.panel_level - 60.0).abs() < f64::EPSILON);
+    assert_eq!(overview.globals.g1.level.gain_db_approximation, -6);
+    assert!(overview.globals.g1.level.in_runtime_verified_window);
+    assert_eq!(overview.globals.g1.level.evidence_class, "VERIFIED_RUNTIME");
+    assert_eq!(overview.globals.g1.gate.raw, 1);
+    assert_eq!(overview.globals.g1.gate.raw_hex, "0x01");
+    assert!(overview.globals.g1.gate.open);
+    assert_eq!(overview.globals.g1.gate.evidence_class, "VERIFIED_STATIC");
+    assert_eq!(overview.globals.g1.unknown_bytes_hex, "1900003200");
+    assert_eq!(overview.globals.g2.raw_hex, "060c0f1216170000");
+    assert_eq!(overview.globals.g2.evidence_class, "UNKNOWN");
+
+    assert_eq!(overview.channels.len(), 10);
+    for (index, channel) in overview.channels.iter().enumerate() {
+        let number = u8::try_from(index + 1).expect("channel number");
+        assert_eq!(channel.channel, format!("H{number}"));
+        assert_eq!(channel.channel_number, number);
+        assert_eq!(channel.block_index, number - 1);
+        assert_eq!(channel.block_sha256.len(), 64);
+        assert_eq!(channel.peq.slot_count, 31);
+        assert_eq!(channel.peq.decoded_band_count, 31);
+        assert_eq!(channel.peq.functional_evidence_class, "VERIFIED_RUNTIME");
+        assert_eq!(channel.peq.encoding_evidence_class, "INFERRED");
+        assert_eq!(channel.peq.pad_evidence_class, "UNKNOWN");
+        assert_eq!(channel.peq.verified_scope.channel, "H3");
+        assert_eq!(channel.peq.verified_scope.block, 2);
+        assert_eq!(channel.peq.verified_scope.record, 17);
+        assert_eq!(
+            channel.peq.runtime_verified_scope_band_count,
+            u8::from(number == 3)
+        );
+        assert!(!channel.unknown.limiter_supported);
+        assert_eq!(channel.unknown.records.len(), 3);
+        for (offset, record) in channel.unknown.records.iter().enumerate() {
+            assert_eq!(
+                record.record,
+                34 + u8::try_from(offset).expect("record offset")
+            );
+            assert_eq!(record.raw_hex.len(), 16);
+            assert_eq!(record.evidence_class, "UNKNOWN");
+            assert!(record.read_only);
+        }
+        assert_eq!(channel.crossover.record, 32);
+        assert!(!channel.crossover.toggles_supported);
+        assert_eq!(channel.routing.record, 33);
+        assert_eq!(channel.routing.runtime_verified_scope, number == 8);
+        assert_eq!(channel.output.record, 31);
+        assert!(channel.output.enable.within_verified_values);
+        assert!(channel.output.polarity.within_verified_values);
+        assert!(channel.output.gain.in_verified_window);
+    }
+
+    let h1 = &overview.channels[0];
+    assert_eq!(h1.output.raw_hex, "0000580200000106");
+    assert_eq!(h1.output.enable.raw, 0);
+    assert_eq!(h1.output.enable.raw_hex, "0x00");
+    assert_eq!(h1.output.enable.enabled, Some(false));
+    assert_eq!(h1.output.enable.evidence_class, "VERIFIED_RUNTIME");
+    assert_eq!(h1.output.polarity.raw, 0);
+    assert_eq!(h1.output.polarity.label, "Normal");
+    assert_eq!(h1.output.polarity.inverted, Some(false));
+    assert_eq!(h1.output.gain.raw, 600);
+    assert!(h1.output.gain.gain_db.abs() < f64::EPSILON);
+    assert_eq!(h1.output.gain.evidence_class, "VERIFIED_RUNTIME");
+    assert_eq!(h1.output.gain.verified_window_min, 480);
+    assert_eq!(h1.output.gain.verified_window_max, 600);
+    assert_eq!(h1.output.time.raw, 0);
+    assert!(h1.output.time.runtime_verified_value);
+    assert_eq!(h1.output.time.functional_evidence_class, "VERIFIED_RUNTIME");
+    assert_eq!(h1.output.time.encoding_evidence_class, "INFERRED");
+    assert_eq!(h1.output.time.dcp680_evidence_class, "INFERRED");
+    assert_eq!(h1.output.time.max_delay_evidence_class, "UNKNOWN");
+    assert_eq!(h1.output.time.persistence_evidence_class, "UNKNOWN");
+    assert_eq!(h1.output.time.tested_safe_raw_values, vec![0, 5, 10, 20]);
+    assert_eq!(h1.output.unknown_bytes.hex, "0106");
+    assert_eq!(h1.output.unknown_bytes.eq_on_hex, "0x01");
+    assert_eq!(h1.output.unknown_bytes.eq_preset_hex, "0x06");
+    assert_eq!(h1.output.unknown_bytes.eq_on_evidence_class, "UNKNOWN");
+    assert_eq!(h1.output.unknown_bytes.eq_preset_evidence_class, "UNKNOWN");
+    assert_eq!(h1.peq.non_flat_gain_band_count, 12);
+    assert!((h1.peq.min_gain_db + 0.4).abs() < 1e-9);
+    assert!((h1.peq.max_gain_db - 7.1).abs() < 1e-9);
+    assert_eq!(h1.crossover.hpf.freq_hz, 20);
+    assert_eq!(h1.crossover.hpf.freq_raw, 20);
+    assert!(!h1.crossover.hpf.freq_runtime_verified_value);
+    assert_eq!(h1.crossover.hpf.freq_evidence_class, "VERIFIED_RUNTIME");
+    assert_eq!(h1.crossover.hpf.type_raw_hex, "0x00");
+    assert_eq!(h1.crossover.hpf.type_evidence_class, "UNKNOWN");
+    assert_eq!(h1.crossover.hpf.slope_raw_hex, "0x01");
+    assert_eq!(h1.crossover.hpf.slope_evidence_class, "INFERRED");
+    assert_eq!(h1.crossover.lpf.freq_hz, 16000);
+    assert!(h1.crossover.lpf.freq_runtime_verified_value);
+    assert_eq!(h1.crossover.lpf.type_evidence_class, "UNKNOWN");
+    assert_eq!(h1.crossover.lpf.slope_evidence_class, "UNKNOWN");
+    assert_eq!(h1.routing.output, Some(0));
+    assert_eq!(h1.routing.active_lanes, vec![4, 5, 6, 7]);
+    assert_eq!(h1.routing.off_lanes, vec![0, 1, 2, 3]);
+    assert!(h1.routing.outside_verified_values.is_empty());
+    assert_eq!(h1.routing.lane_evidence_class, "VERIFIED_RUNTIME");
+    assert_eq!(h1.routing.lane_semantics_evidence_class, "INFERRED");
+    assert!(!h1.routing.runtime_verified_scope);
+    assert!(h1.routing.hypothesis.contains("unverified hypothesis"));
+    assert_eq!(h1.unknown.records[0].raw_hex, "01003800f4010100");
+    assert_eq!(h1.unknown.records[1].raw_hex, "a4013800f4010000");
+    assert_eq!(h1.unknown.records[2].raw_hex, "0000000000000000");
+
+    assert_eq!(overview.channels[2].output.enable.enabled, Some(true));
+    assert_eq!(overview.channels[2].output.enable.raw_hex, "0x01");
+    assert_eq!(
+        overview.channels[2].peq.runtime_verified_scope_band_count,
+        1
+    );
+    assert_eq!(overview.channels[4].peq.non_flat_gain_band_count, 0);
+    assert!(overview.channels[4].peq.min_gain_db.abs() < 1e-9);
+    assert!(overview.channels[4].peq.max_gain_db.abs() < 1e-9);
+    assert!(overview.channels[4].routing.active_lanes.is_empty());
+    assert_eq!(overview.channels[4].routing.off_lanes.len(), 8);
+    assert_eq!(overview.channels[5].crossover.hpf.freq_hz, 1000);
+    assert!(
+        overview.channels[5]
+            .crossover
+            .hpf
+            .freq_runtime_verified_value
+    );
+    assert_eq!(overview.channels[5].routing.active_lanes, vec![2, 3]);
+    assert!(overview.channels[7].routing.runtime_verified_scope);
+    assert_eq!(overview.channels[8].peq.non_flat_gain_band_count, 21);
+    assert_eq!(
+        overview.channels[9].routing.active_lanes,
+        vec![0, 1, 2, 3, 4, 5, 6, 7]
+    );
+    assert!(
+        overview.channels[9]
+            .routing
+            .outside_verified_values
+            .is_empty()
+    );
+
+    let after = service.diagnostics().session.expect("session").read_calls;
+    assert_eq!(after - before, 13, "3 globals + 10 channel block reads");
+
+    let first = serde_json::to_value(&overview).expect("serialize overview");
+    let repeat = service.overview().expect("repeat overview");
+    assert_eq!(
+        first,
+        serde_json::to_value(&repeat).expect("serialize repeated overview"),
+        "overview output is deterministic"
+    );
+}
+
+#[test]
+fn overview_json_has_exact_contract_keys() {
+    let service = StudioService::new();
+    let overview = service.overview().expect("overview");
+    let value = serialized_no_proof_claims("overview", &overview);
+    assert_eq!(
+        json_keys(&value),
+        key_set(&[
+            "appVersion",
+            "channels",
+            "contractVersion",
+            "deviceMode",
+            "deviceModeStatus",
+            "fixtureModeNote",
+            "fixtureSource",
+            "globals",
+            "limitations",
+            "limiterSupported",
+            "ok",
+            "readOnly",
+            "simulated",
+            "transport",
+            "unsupported",
+            "verification",
+            "warnings",
+        ])
+    );
+    assert!(value["deviceMode"].is_null());
+    assert_eq!(value["deviceModeStatus"], "unknown");
+    assert_eq!(value["simulated"], true);
+    assert_eq!(value["transport"], "simulator");
+    assert_eq!(value["readOnly"], true);
+    assert_eq!(value["limiterSupported"], false);
+    assert_eq!(
+        value["verification"],
+        json!({
+            "persistedVerified": false,
+            "dspEffectVerified": false,
+            "hardwareValidated": false,
+        })
+    );
+    assert_eq!(
+        json_keys(&value["globals"]),
+        key_set(&[
+            "g0",
+            "g1",
+            "g2",
+            "notDeviceCapture",
+            "note",
+            "rawHex",
+            "sha256",
+            "size",
+            "source",
+        ])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g0"]),
+        key_set(&["flags", "mode", "rawHex", "unknownBytesHex"])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g0"]["mode"]),
+        key_set(&["evidenceClass", "label", "raw", "rawHex"])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g0"]["flags"]),
+        key_set(&[
+            "bootReadyBit0",
+            "evidenceClass",
+            "peerStatusBit1",
+            "raw",
+            "rawHex",
+        ])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g1"]),
+        key_set(&["gate", "level", "rawHex", "unknownBytesHex"])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g1"]["level"]),
+        key_set(&[
+            "evidenceClass",
+            "gainDbApproximation",
+            "inRuntimeVerifiedWindow",
+            "panelLevel",
+            "raw",
+            "rawHex",
+        ])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g1"]["gate"]),
+        key_set(&["evidenceClass", "open", "raw", "rawHex"])
+    );
+    assert_eq!(
+        json_keys(&value["globals"]["g2"]),
+        key_set(&["evidenceClass", "note", "rawHex"])
+    );
+
+    let channels = value["channels"].as_array().expect("channels array");
+    assert_eq!(channels.len(), 10);
+    for (index, channel) in channels.iter().enumerate() {
+        assert_eq!(
+            json_keys(channel),
+            key_set(&[
+                "blockIndex",
+                "blockSha256",
+                "channel",
+                "channelNumber",
+                "crossover",
+                "output",
+                "peq",
+                "routing",
+                "unknown",
+            ]),
+            "channel[{index}] keys"
+        );
+        assert_eq!(
+            json_keys(&channel["output"]),
+            key_set(&[
+                "enable",
+                "gain",
+                "polarity",
+                "rawHex",
+                "record",
+                "time",
+                "unknownBytes",
+            ])
+        );
+        assert_eq!(
+            json_keys(&channel["output"]["time"]),
+            key_set(&[
+                "dcp680Display",
+                "dcp680EvidenceClass",
+                "dcp680HypothesisMs",
+                "encodingEvidenceClass",
+                "functionalEvidenceClass",
+                "inferredDelayMs",
+                "maxDelayEvidenceClass",
+                "persistenceEvidenceClass",
+                "raw",
+                "runtimeVerifiedValue",
+                "testedSafeRawValues",
+            ])
+        );
+        assert_eq!(
+            json_keys(&channel["peq"]),
+            key_set(&[
+                "decodedBandCount",
+                "encodingEvidenceClass",
+                "functionalEvidenceClass",
+                "maxGainDb",
+                "minGainDb",
+                "nonFlatGainBandCount",
+                "note",
+                "padEvidenceClass",
+                "runtimeVerifiedScopeBandCount",
+                "slotCount",
+                "verifiedScope",
+            ])
+        );
+        assert_eq!(
+            json_keys(&channel["peq"]["verifiedScope"]),
+            key_set(&["block", "channel", "note", "record"])
+        );
+        assert_eq!(
+            json_keys(&channel["crossover"]),
+            key_set(&["hpf", "lpf", "note", "rawHex", "record", "togglesSupported"])
+        );
+        for side in ["hpf", "lpf"] {
+            assert_eq!(
+                json_keys(&channel["crossover"][side]),
+                key_set(&[
+                    "freqEvidenceClass",
+                    "freqHz",
+                    "freqRaw",
+                    "freqRuntimeVerifiedValue",
+                    "slopeEvidenceClass",
+                    "slopeRawHex",
+                    "typeEvidenceClass",
+                    "typeRawHex",
+                ]),
+                "crossover.{side} keys"
+            );
+        }
+        assert_eq!(
+            json_keys(&channel["routing"]),
+            key_set(&[
+                "activeLanes",
+                "hypothesis",
+                "laneEvidenceClass",
+                "laneSemanticsEvidenceClass",
+                "offLanes",
+                "output",
+                "outsideVerifiedValues",
+                "rawHex",
+                "record",
+                "runtimeVerifiedScope",
+            ])
+        );
+        assert_eq!(
+            json_keys(&channel["unknown"]),
+            key_set(&["limiterSupported", "note", "records"])
+        );
+        let records = channel["unknown"]["records"]
+            .as_array()
+            .expect("unknown records");
+        assert_eq!(records.len(), 3);
+        for record in records {
+            assert_eq!(
+                json_keys(record),
+                key_set(&["evidenceClass", "rawHex", "readOnly", "record"])
+            );
+        }
+    }
+
+    let text = serde_json::to_string(&overview).expect("stringify overview");
+    assert!(
+        !text.contains("\"bands\""),
+        "overview must not duplicate full PEQ band arrays"
+    );
+    assert!(
+        text.len() < 40_000,
+        "overview payload stays bounded, got {} bytes",
+        text.len()
+    );
+}
+
+#[test]
+fn overview_failure_path_is_structured_and_path_free() {
+    let missing_dir = unique_temp_dir("overview-missing-fixtures");
+    let service = StudioService::with_fixture_dir(&missing_dir);
+    let error = service.overview().expect_err("missing fixtures must fail");
+    assert_eq!(error.code, "fixture_load_failed");
+    let value = serialized_no_proof_claims("overview failure", &error);
+    assert_eq!(json_keys(&value), key_set(&["code", "details", "message"]));
+    let text = serde_json::to_string(&value).expect("stringify");
+    assert!(!text.contains(missing_dir.to_string_lossy().as_ref()));
+    assert!(!text.contains("/home/"));
+
+    let bad_dir = unique_temp_dir("overview-bad-fixtures");
+    fs::create_dir_all(&bad_dir).expect("create temp fixture dir");
+    fs::write(bad_dir.join("bank-03.bin"), b"bad").expect("write bad bank-03");
+    let bad_service = StudioService::with_fixture_dir(&bad_dir);
+    let bad_error = bad_service
+        .overview()
+        .expect_err("invalid fixture must fail");
+    assert_eq!(bad_error.code, "fixture_load_failed");
+    let details = bad_error.details.as_ref().expect("details");
+    assert_eq!(details["reason"], Value::from("size_mismatch"));
+    assert_eq!(
+        details["fixture"],
+        Value::from("python-zac009/export-01/bank-03.bin")
+    );
+    let bad_text = serde_json::to_string(&bad_error).expect("stringify");
+    assert!(!bad_text.contains(bad_dir.to_string_lossy().as_ref()));
+    let _ = fs::remove_dir_all(&bad_dir);
 }

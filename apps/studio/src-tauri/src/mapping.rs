@@ -11,12 +11,14 @@ use zac009_core::fields::crossover::{
     CROSSOVER_TOGGLES_SUPPORTED, CrossoverCodeState, CrossoverFreqState,
     HYPOTHESIS as R32_HYPOTHESIS, R32_OFFSET, R32_RECORD, decode_r32,
 };
+use zac009_core::fields::globals::{GlobalsState, decode_globals};
 use zac009_core::fields::output::{
     R31_GAIN_RAW_MAX, R31_GAIN_RAW_MIN, R31_OFFSET, R31_RECORD, decode_output,
 };
 use zac009_core::fields::peq::{
+    NUM_BANDS, PEQ_ENCODING_CLASSIFICATION, PEQ_FUNCTIONAL_CLASSIFICATION,
     PEQ_RUNTIME_VERIFIED_SCOPE, PEQ_VERIFIED_BLOCK, PEQ_VERIFIED_CHANNEL, PEQ_VERIFIED_RECORD,
-    PeqBand, decode_block,
+    PeqBand, PeqBlockDecoded, decode_block,
 };
 use zac009_core::fields::routing::{
     HYPOTHESIS as R33_HYPOTHESIS, R33_OFFSET, R33_RECORD, decode_r33_block,
@@ -32,20 +34,28 @@ use zac009_simulator::{
 };
 
 use crate::dto::{
-    ChannelReadResponse, ConnectionResponse, CrossoverCodeDto, CrossoverDto, CrossoverFreqDto,
-    DeviceInfo, EvidenceEntryDto, EvidenceSummary, FixtureInfo, GlobalsInfo, OutputEnableDto,
-    OutputGainDto, OutputPolarityDto, OutputRecordDto, OutputTimeDto, OutputUnknownBytesDto,
-    PeqBandDto, PeqBandwidthDto, PeqDto, PeqFreqDto, PeqGainDto, PeqPadDto, PeqVerifiedScopeDto,
-    ProtocolInfo, RawRecordDto, RoutingDto, RoutingLaneDto, RoutingOutsideDto, STUDIO_APP_VERSION,
-    STUDIO_CONTRACT_VERSION, SessionInfo, UnknownRecordDto, VerificationFlags,
+    ChannelOutputSummaryDto, ChannelReadResponse, ChannelSummaryDto, ChannelUnknownSummaryDto,
+    ConnectionResponse, CrossoverCodeDto, CrossoverDto, CrossoverFreqDto, CrossoverSideSummaryDto,
+    CrossoverSummaryDto, DeviceInfo, EvidenceEntryDto, EvidenceSummary, FixtureInfo, GlobalsG0Dto,
+    GlobalsG0FlagsDto, GlobalsG0ModeDto, GlobalsG1Dto, GlobalsG1GateDto, GlobalsG1LevelDto,
+    GlobalsG2Dto, GlobalsInfo, OutputEnableDto, OutputGainDto, OutputPolarityDto, OutputRecordDto,
+    OutputTimeDto, OutputTimeSummaryDto, OutputUnknownBytesDto, OverviewGlobalsDto,
+    OverviewResponse, PeqBandDto, PeqBandwidthDto, PeqDto, PeqFreqDto, PeqGainDto, PeqPadDto,
+    PeqSummaryDto, PeqVerifiedScopeDto, ProtocolInfo, RawRecordDto, RoutingDto, RoutingLaneDto,
+    RoutingOutsideDto, RoutingSummaryDto, STUDIO_APP_VERSION, STUDIO_CONTRACT_VERSION, SessionInfo,
+    UnknownRecordDto, UnknownRecordSummaryDto, VerificationFlags,
 };
 use crate::error::StudioError;
-use crate::messages::{channel_unsupported, connection_warnings, standard_limitations};
+use crate::messages::{
+    channel_unsupported, connection_warnings, overview_limitations, overview_unsupported,
+    overview_warnings, standard_limitations,
+};
 
 const R34_RECORD: u8 = 34;
 const R35_RECORD: u8 = 35;
 const R36_RECORD: u8 = 36;
 const ROUTING_VERIFIED_BLOCK: u8 = 7;
+const GAIN_EPSILON: f64 = 1e-9;
 
 /// Lowercase hex encoding without external dependencies.
 #[must_use]
@@ -247,6 +257,26 @@ fn record_kind(record: usize) -> &'static str {
     }
 }
 
+fn check_block_length(channel: ChannelId, bytes: &[u8]) -> Result<(), StudioError> {
+    if bytes.len() == BLOCK_SIZE {
+        return Ok(());
+    }
+    Err(StudioError::new(
+        "decode_failed",
+        format!(
+            "Channel {} block must be exactly {BLOCK_SIZE} bytes, got {} bytes.",
+            channel.label(),
+            bytes.len()
+        ),
+    )
+    .with_details(json!({
+        "channel": channel.label(),
+        "reason": "unexpected_block_length",
+        "expectedSize": BLOCK_SIZE,
+        "actualSize": bytes.len(),
+    })))
+}
+
 /// Decode a 296-byte Bank04 block into the typed read-only channel DTO.
 ///
 /// # Errors
@@ -257,22 +287,7 @@ pub fn build_channel_response(
     channel: ChannelId,
     bytes: &[u8],
 ) -> Result<ChannelReadResponse, StudioError> {
-    if bytes.len() != BLOCK_SIZE {
-        return Err(StudioError::new(
-            "decode_failed",
-            format!(
-                "Channel {} block must be exactly {BLOCK_SIZE} bytes, got {} bytes.",
-                channel.label(),
-                bytes.len()
-            ),
-        )
-        .with_details(json!({
-            "channel": channel.label(),
-            "reason": "unexpected_block_length",
-            "expectedSize": BLOCK_SIZE,
-            "actualSize": bytes.len(),
-        })));
-    }
+    check_block_length(channel, bytes)?;
     let block_index = channel.block_index();
     let output = decode_output(bytes)
         .map_err(|error| StudioError::decode_failed(channel.label(), &error))?;
@@ -406,6 +421,15 @@ fn output_record_dto(output: &zac009_core::fields::output::OutputState) -> Outpu
     }
 }
 
+fn peq_verified_scope_dto() -> PeqVerifiedScopeDto {
+    PeqVerifiedScopeDto {
+        channel: PEQ_VERIFIED_CHANNEL.to_owned(),
+        block: PEQ_VERIFIED_BLOCK,
+        record: PEQ_VERIFIED_RECORD,
+        note: PEQ_RUNTIME_VERIFIED_SCOPE.to_owned(),
+    }
+}
+
 fn peq_dto(peq: &zac009_core::fields::peq::PeqBlockDecoded, block_index: u8) -> PeqDto {
     let bands = peq
         .bands
@@ -417,12 +441,7 @@ fn peq_dto(peq: &zac009_core::fields::peq::PeqBlockDecoded, block_index: u8) -> 
         bands,
         tail_hex: hex(&peq.tail),
         band_count: u8::try_from(peq.bands.len()).unwrap_or(u8::MAX),
-        verified_scope: PeqVerifiedScopeDto {
-            channel: PEQ_VERIFIED_CHANNEL.to_owned(),
-            block: PEQ_VERIFIED_BLOCK,
-            record: PEQ_VERIFIED_RECORD,
-            note: PEQ_RUNTIME_VERIFIED_SCOPE.to_owned(),
-        },
+        verified_scope: peq_verified_scope_dto(),
     }
 }
 
@@ -590,6 +609,280 @@ fn evidence_entries() -> Vec<EvidenceEntryDto> {
 #[must_use]
 pub fn bank04_group_byte() -> u8 {
     BankGroup::Bank4.wire_byte()
+}
+
+fn output_summary_dto(output: &OutputRecordDto) -> ChannelOutputSummaryDto {
+    ChannelOutputSummaryDto {
+        record: output.record,
+        raw_hex: output.raw_hex.clone(),
+        enable: output.enable.clone(),
+        polarity: output.polarity.clone(),
+        gain: output.gain.clone(),
+        time: OutputTimeSummaryDto {
+            raw: output.time.raw,
+            runtime_verified_value: output.time.runtime_verified_value,
+            inferred_delay_ms: output.time.inferred_delay_ms,
+            dcp680_hypothesis_ms: output.time.dcp680_hypothesis_ms,
+            dcp680_display: output.time.dcp680_display.clone(),
+            functional_evidence_class: output.time.functional_evidence_class.clone(),
+            encoding_evidence_class: output.time.encoding_evidence_class.clone(),
+            dcp680_evidence_class: output.time.dcp680_evidence_class.clone(),
+            max_delay_evidence_class: output.time.max_delay_evidence_class.clone(),
+            persistence_evidence_class: output.time.persistence_evidence_class.clone(),
+            tested_safe_raw_values: output.time.tested_safe_raw_values.clone(),
+        },
+        unknown_bytes: output.unknown_bytes.clone(),
+    }
+}
+
+fn peq_summary_dto(peq: &PeqBlockDecoded, block_index: u8) -> PeqSummaryDto {
+    let mut runtime_verified_scope_band_count: u8 = 0;
+    let mut non_flat_gain_band_count: u8 = 0;
+    let mut min_gain_db = f64::INFINITY;
+    let mut max_gain_db = f64::NEG_INFINITY;
+    for band in &peq.bands {
+        if band.runtime_verified_scope(block_index) {
+            runtime_verified_scope_band_count = runtime_verified_scope_band_count.saturating_add(1);
+        }
+        if band.gain.db.abs() > GAIN_EPSILON {
+            non_flat_gain_band_count = non_flat_gain_band_count.saturating_add(1);
+        }
+        if band.gain.db < min_gain_db {
+            min_gain_db = band.gain.db;
+        }
+        if band.gain.db > max_gain_db {
+            max_gain_db = band.gain.db;
+        }
+    }
+    if peq.bands.is_empty() {
+        min_gain_db = 0.0;
+        max_gain_db = 0.0;
+    }
+    let pad_evidence_class = field_evidence("eq.unknown_pad").map_or_else(
+        || "UNKNOWN".to_owned(),
+        |evidence| evidence.class.as_str().to_owned(),
+    );
+    PeqSummaryDto {
+        slot_count: u8::try_from(NUM_BANDS).unwrap_or(u8::MAX),
+        decoded_band_count: u8::try_from(peq.bands.len()).unwrap_or(u8::MAX),
+        runtime_verified_scope_band_count,
+        non_flat_gain_band_count,
+        min_gain_db,
+        max_gain_db,
+        functional_evidence_class: PEQ_FUNCTIONAL_CLASSIFICATION.as_str().to_owned(),
+        encoding_evidence_class: PEQ_ENCODING_CLASSIFICATION.as_str().to_owned(),
+        pad_evidence_class,
+        verified_scope: peq_verified_scope_dto(),
+        note: "Concise summary only: 31 PEQ slots are decoded with INFERRED numerical encodings; pad bytes are UNKNOWN; only H3 block 2 r17 is within the runtime-verified scope."
+            .to_owned(),
+    }
+}
+
+fn crossover_summary_dto(
+    crossover: &zac009_core::fields::crossover::CrossoverState,
+) -> CrossoverSummaryDto {
+    let side = |freq: &CrossoverFreqState,
+                type_code: &CrossoverCodeState,
+                slope_code: &CrossoverCodeState| CrossoverSideSummaryDto {
+        freq_hz: freq.hz,
+        freq_raw: freq.raw,
+        freq_runtime_verified_value: freq.runtime_verified_value,
+        freq_evidence_class: evidence_class(freq.evidence),
+        type_raw_hex: format!("0x{:02x}", type_code.raw),
+        type_evidence_class: evidence_class(type_code.evidence),
+        slope_raw_hex: format!("0x{:02x}", slope_code.raw),
+        slope_evidence_class: evidence_class(slope_code.evidence),
+    };
+    CrossoverSummaryDto {
+        record: R32_RECORD,
+        raw_hex: hex(&crossover.record),
+        hpf: side(&crossover.hpf_freq, &crossover.hpf_type, &crossover.hpf_slope),
+        lpf: side(&crossover.lpf_freq, &crossover.lpf_type, &crossover.lpf_slope),
+        toggles_supported: CROSSOVER_TOGGLES_SUPPORTED && crossover.toggles_supported,
+        note: "HPF/LPF frequency words decoded; type/slope code bytes are UNKNOWN or INFERRED and never writable controls; toggles unsupported."
+            .to_owned(),
+    }
+}
+
+fn routing_summary_dto(
+    routing: &zac009_core::fields::routing::RoutingRow,
+    block_index: u8,
+) -> RoutingSummaryDto {
+    let (lane_evidence_class, lane_semantics_evidence_class) = routing.lanes.first().map_or_else(
+        || ("UNKNOWN".to_owned(), "UNKNOWN".to_owned()),
+        |lane| {
+            (
+                evidence_class(lane.evidence),
+                evidence_class(lane.semantics_evidence),
+            )
+        },
+    );
+    let outside_verified_values = routing
+        .outside_verified_values
+        .iter()
+        .map(|(lane, raw)| RoutingOutsideDto {
+            lane: *lane,
+            raw: *raw,
+            raw_hex: format!("0x{raw:02x}"),
+        })
+        .collect();
+    RoutingSummaryDto {
+        record: R33_RECORD,
+        raw_hex: hex(&routing.record),
+        output: routing.output,
+        active_lanes: routing.active_lanes.clone(),
+        off_lanes: routing.off_lanes.clone(),
+        outside_verified_values,
+        lane_evidence_class,
+        lane_semantics_evidence_class,
+        runtime_verified_scope: block_index == ROUTING_VERIFIED_BLOCK,
+        hypothesis: R33_HYPOTHESIS.to_owned(),
+    }
+}
+
+fn unknown_summary(block: &[u8]) -> ChannelUnknownSummaryDto {
+    let records = [R34_RECORD, R35_RECORD, R36_RECORD]
+        .into_iter()
+        .map(|record| UnknownRecordSummaryDto {
+            record,
+            raw_hex: record_hex(block, usize::from(record)),
+            evidence_class: "UNKNOWN".to_owned(),
+            read_only: true,
+        })
+        .collect();
+    ChannelUnknownSummaryDto {
+        records,
+        limiter_supported: false,
+        note: "r34..r36 are opaque/read-only UNKNOWN records (limiter-associated candidates); LIMITER_SUPPORTED=false."
+            .to_owned(),
+    }
+}
+
+/// Decode a 296-byte Bank04 block into a concise overview channel summary.
+///
+/// # Errors
+///
+/// Returns a structured `decode_failed` error if the block length or any core
+/// field decoder rejects the bytes. Never panics on malformed data.
+pub fn build_channel_summary(
+    channel: ChannelId,
+    bytes: &[u8],
+) -> Result<ChannelSummaryDto, StudioError> {
+    check_block_length(channel, bytes)?;
+    let block_index = channel.block_index();
+    let output = decode_output(bytes)
+        .map_err(|error| StudioError::decode_failed(channel.label(), &error))?;
+    let peq = decode_block(bytes, Some(block_index))
+        .map_err(|error| StudioError::decode_failed(channel.label(), &error))?;
+    let crossover =
+        decode_r32(bytes).map_err(|error| StudioError::decode_failed(channel.label(), &error))?;
+    let routing = decode_r33_block(bytes, Some(block_index))
+        .map_err(|error| StudioError::decode_failed(channel.label(), &error))?;
+    Ok(ChannelSummaryDto {
+        channel: channel.label().to_owned(),
+        channel_number: channel.number(),
+        block_index,
+        block_sha256: sha256_hex(bytes),
+        output: output_summary_dto(&output_record_dto(&output)),
+        peq: peq_summary_dto(&peq, block_index),
+        crossover: crossover_summary_dto(&crossover),
+        routing: routing_summary_dto(&routing, block_index),
+        unknown: unknown_summary(bytes),
+    })
+}
+
+fn overview_globals_dto(raw: &[u8; 24]) -> Result<OverviewGlobalsDto, StudioError> {
+    let GlobalsState { g0, g1, g2, .. } = decode_globals(raw)
+        .map_err(|error| StudioError::overview_decode_failed("globals", &error))?;
+    Ok(OverviewGlobalsDto {
+        source: "simulator-default".to_owned(),
+        not_device_capture: true,
+        raw_hex: hex(raw),
+        size: raw.len(),
+        sha256: sha256_hex(raw),
+        g0: GlobalsG0Dto {
+            raw_hex: hex(&g0.raw),
+            mode: GlobalsG0ModeDto {
+                raw: g0.mode.raw,
+                raw_hex: format!("0x{:02x}", g0.mode.raw),
+                label: g0.mode.label.to_owned(),
+                evidence_class: g0.mode.evidence.class.as_str().to_owned(),
+            },
+            flags: GlobalsG0FlagsDto {
+                raw: g0.flags.raw,
+                raw_hex: format!("0x{:02x}", g0.flags.raw),
+                boot_ready_bit0: g0.flags.boot_ready_bit0,
+                peer_status_bit1: g0.flags.peer_status_bit1,
+                evidence_class: g0.flags.evidence.class.as_str().to_owned(),
+            },
+            unknown_bytes_hex: hex(&[
+                g0.raw[1], g0.raw[3], g0.raw[4], g0.raw[5], g0.raw[6], g0.raw[7],
+            ]),
+        },
+        g1: GlobalsG1Dto {
+            raw_hex: hex(&g1.raw),
+            level: GlobalsG1LevelDto {
+                raw: g1.level.raw,
+                raw_hex: format!("0x{:04x}", g1.level.raw),
+                panel_level: g1.level.panel_level,
+                gain_db_approximation: g1.level.gain_db_approximation,
+                in_runtime_verified_window: g1.level.in_runtime_verified_window,
+                evidence_class: g1.level.evidence.class.as_str().to_owned(),
+            },
+            gate: GlobalsG1GateDto {
+                raw: g1.gate.raw,
+                raw_hex: format!("0x{:02x}", g1.gate.raw),
+                open: g1.gate.open,
+                evidence_class: g1.gate.evidence.class.as_str().to_owned(),
+            },
+            unknown_bytes_hex: hex(&[g1.raw[2], g1.raw[3], g1.raw[4], g1.raw[5], g1.raw[7]]),
+        },
+        g2: GlobalsG2Dto {
+            raw_hex: hex(&g2.raw),
+            evidence_class: g2.evidence.class.as_str().to_owned(),
+            note: "G2 has no MCU consumer; 8 bytes are opaque UNKNOWN read-only data.".to_owned(),
+        },
+        note: "G0/G1/G2 read from the in-memory simulator session defaults; not a captured device global read."
+            .to_owned(),
+    })
+}
+
+/// Build the overview response from simulator globals and all ten channel blocks.
+///
+/// # Errors
+///
+/// Returns a structured `decode_failed` error if the globals blob or any
+/// channel block cannot be decoded. Never panics on malformed data.
+pub fn build_overview(
+    globals_raw: &[u8; 24],
+    channel_blocks: &[(ChannelId, Vec<u8>)],
+    fixture_source: &str,
+) -> Result<OverviewResponse, StudioError> {
+    let globals = overview_globals_dto(globals_raw)?;
+    let mut channels = Vec::with_capacity(channel_blocks.len());
+    for (channel, bytes) in channel_blocks {
+        channels.push(build_channel_summary(*channel, bytes)?);
+    }
+    Ok(OverviewResponse {
+        ok: true,
+        simulated: true,
+        transport: "simulator".to_owned(),
+        read_only: true,
+        app_version: STUDIO_APP_VERSION.to_owned(),
+        contract_version: STUDIO_CONTRACT_VERSION,
+        fixture_source: fixture_source.to_owned(),
+        device_mode: None,
+        device_mode_status: "unknown".to_owned(),
+        fixture_mode_note: "Fixture manifest export mode 2 is capture metadata, not a device/preset mode; device mode remains unknown (mode: null)."
+            .to_owned(),
+        globals,
+        channels,
+        limiter_supported: false,
+        unsupported: overview_unsupported(),
+        warnings: overview_warnings(),
+        limitations: overview_limitations(),
+        verification: VerificationFlags::none(),
+    })
 }
 
 #[cfg(test)]

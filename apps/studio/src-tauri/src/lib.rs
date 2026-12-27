@@ -1,7 +1,8 @@
 //! ZAC Studio Tauri backend — read-only simulator command boundary.
 //!
-//! Commands: `studio_connection`, `studio_diagnostics`, `studio_read_channel`.
-//! No hardware, HID, USB, UART, shell, filesystem or network API is used.
+//! Commands: `studio_connection`, `studio_diagnostics`, `studio_read_channel`,
+//! `studio_overview`. No hardware, HID, USB, UART, shell, filesystem or network
+//! API is used.
 
 #![forbid(unsafe_code)]
 
@@ -12,7 +13,7 @@ pub mod mapping;
 pub mod messages;
 pub mod service;
 
-use commands::{studio_connection, studio_diagnostics, studio_read_channel};
+use commands::{studio_connection, studio_diagnostics, studio_overview, studio_read_channel};
 use service::StudioService;
 
 /// Run the Tauri desktop application.
@@ -23,7 +24,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             studio_connection,
             studio_diagnostics,
-            studio_read_channel
+            studio_read_channel,
+            studio_overview
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

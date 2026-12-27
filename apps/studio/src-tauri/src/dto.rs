@@ -732,3 +732,361 @@ pub struct ChannelReadResponse {
     /// Explicit non-proof flags (all false).
     pub verification: VerificationFlags,
 }
+
+/// G0 byte-0 mode/source candidate summary (`label` is always `UNKNOWN`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG0ModeDto {
+    /// Raw byte.
+    pub raw: u8,
+    /// Hex byte (`0x04` style).
+    pub raw_hex: String,
+    /// Conservative label (`UNKNOWN`; no source name is invented).
+    pub label: String,
+    /// Evidence class label.
+    pub evidence_class: String,
+}
+
+/// G0 byte-2 flags summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG0FlagsDto {
+    /// Raw byte.
+    pub raw: u8,
+    /// Hex byte.
+    pub raw_hex: String,
+    /// Bit 0 boot/ready flag.
+    pub boot_ready_bit0: bool,
+    /// Bit 1 peer status mirror.
+    pub peer_status_bit1: bool,
+    /// Evidence class label (`VERIFIED_STATIC`).
+    pub evidence_class: String,
+}
+
+/// Concise G0 summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG0Dto {
+    /// Full 8-byte raw hex.
+    pub raw_hex: String,
+    /// Byte-0 mode/source candidate (label UNKNOWN).
+    pub mode: GlobalsG0ModeDto,
+    /// Byte-2 flags.
+    pub flags: GlobalsG0FlagsDto,
+    /// Unknown bytes `[1, 3, 4, 5, 6, 7]` hex (read-only UNKNOWN).
+    pub unknown_bytes_hex: String,
+}
+
+/// G1 master-volume word summary.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG1LevelDto {
+    /// Raw u16 LE.
+    pub raw: u16,
+    /// Hex word (`0x003c` style).
+    pub raw_hex: String,
+    /// Panel level candidate (`raw` as float).
+    pub panel_level: f64,
+    /// `raw - 66` dB approximation.
+    pub gain_db_approximation: i32,
+    /// True only inside the TEST-009 verified window `48..=66`.
+    pub in_runtime_verified_window: bool,
+    /// Evidence class label.
+    pub evidence_class: String,
+}
+
+/// G1 gate byte summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG1GateDto {
+    /// Raw byte.
+    pub raw: u8,
+    /// Hex byte.
+    pub raw_hex: String,
+    /// True when nonzero.
+    pub open: bool,
+    /// Evidence class label (`VERIFIED_STATIC`).
+    pub evidence_class: String,
+}
+
+/// Concise G1 summary.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG1Dto {
+    /// Full 8-byte raw hex.
+    pub raw_hex: String,
+    /// Bytes `0..=1` master-volume word.
+    pub level: GlobalsG1LevelDto,
+    /// Byte 6 gate.
+    pub gate: GlobalsG1GateDto,
+    /// Unknown bytes `[2, 3, 4, 5, 7]` hex (read-only UNKNOWN).
+    pub unknown_bytes_hex: String,
+}
+
+/// Concise G2 summary (opaque UNKNOWN block).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalsG2Dto {
+    /// Full 8-byte raw hex.
+    pub raw_hex: String,
+    /// Evidence class label (`UNKNOWN`).
+    pub evidence_class: String,
+    /// Explanatory note.
+    pub note: String,
+}
+
+/// G0/G1/G2 summary in the overview response.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewGlobalsDto {
+    /// `simulator-default`.
+    pub source: String,
+    /// Always `true`: defaults, not a captured device read.
+    pub not_device_capture: bool,
+    /// Full 24-byte raw hex.
+    pub raw_hex: String,
+    /// Byte size (24).
+    pub size: usize,
+    /// SHA-256 of the raw globals bytes.
+    pub sha256: String,
+    /// Decoded G0 summary.
+    pub g0: GlobalsG0Dto,
+    /// Decoded G1 summary.
+    pub g1: GlobalsG1Dto,
+    /// Decoded G2 summary.
+    pub g2: GlobalsG2Dto,
+    /// Explanatory note.
+    pub note: String,
+}
+
+/// Concise r31 time-alignment summary with separate hypotheses preserved.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutputTimeSummaryDto {
+    /// Raw u16.
+    pub raw: u16,
+    /// True only for the H3-tested raw values `0/5/10/20`.
+    pub runtime_verified_value: bool,
+    /// Provisional 48 kHz inferred delay in ms.
+    pub inferred_delay_ms: f64,
+    /// DCP680 formatter hypothesis ms.
+    pub dcp680_hypothesis_ms: f64,
+    /// DCP680 formatter display string.
+    pub dcp680_display: String,
+    /// Functional evidence class.
+    pub functional_evidence_class: String,
+    /// Encoding evidence class (`INFERRED`).
+    pub encoding_evidence_class: String,
+    /// DCP680 hypothesis evidence class (`INFERRED`).
+    pub dcp680_evidence_class: String,
+    /// Max-delay evidence class (`UNKNOWN`).
+    pub max_delay_evidence_class: String,
+    /// Persistence evidence class (`UNKNOWN`).
+    pub persistence_evidence_class: String,
+    /// Runtime-tested raw values.
+    pub tested_safe_raw_values: Vec<u32>,
+}
+
+/// Concise r31 output summary for one channel.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelOutputSummaryDto {
+    /// Record index 31.
+    pub record: u8,
+    /// Raw r31 hex.
+    pub raw_hex: String,
+    /// Enable decode with evidence.
+    pub enable: OutputEnableDto,
+    /// Polarity decode with evidence.
+    pub polarity: OutputPolarityDto,
+    /// Gain decode with evidence.
+    pub gain: OutputGainDto,
+    /// Time-alignment summary with separated hypotheses.
+    pub time: OutputTimeSummaryDto,
+    /// Preserved UNKNOWN bytes 6..7.
+    pub unknown_bytes: OutputUnknownBytesDto,
+}
+
+/// Concise PEQ area summary (no duplicate band arrays).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeqSummaryDto {
+    /// Total PEQ slots (`r00..r30`, 31).
+    pub slot_count: u8,
+    /// Bands decoded with inferred numerical encodings (31).
+    pub decoded_band_count: u8,
+    /// Bands inside the runtime-verified scope (H3 block 2 r17 only).
+    pub runtime_verified_scope_band_count: u8,
+    /// Bands whose decoded gain is not flat (0.0 dB reference).
+    pub non_flat_gain_band_count: u8,
+    /// Minimum decoded band gain in dB.
+    pub min_gain_db: f64,
+    /// Maximum decoded band gain in dB.
+    pub max_gain_db: f64,
+    /// Functional evidence class (`VERIFIED_RUNTIME` scope only, not all bands).
+    pub functional_evidence_class: String,
+    /// Encoding evidence class (`INFERRED`).
+    pub encoding_evidence_class: String,
+    /// Pad bytes evidence class (`UNKNOWN`).
+    pub pad_evidence_class: String,
+    /// Narrow runtime-verified scope note.
+    pub verified_scope: PeqVerifiedScopeDto,
+    /// Explanatory note.
+    pub note: String,
+}
+
+/// Concise crossover side (HPF or LPF) summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossoverSideSummaryDto {
+    /// Frequency in Hz (raw word).
+    pub freq_hz: u16,
+    /// Raw frequency word.
+    pub freq_raw: u16,
+    /// True only for runtime-tested values on this side.
+    pub freq_runtime_verified_value: bool,
+    /// Frequency evidence class.
+    pub freq_evidence_class: String,
+    /// Type code byte hex.
+    pub type_raw_hex: String,
+    /// Type code evidence class.
+    pub type_evidence_class: String,
+    /// Slope/filter code byte hex.
+    pub slope_raw_hex: String,
+    /// Slope/filter code evidence class.
+    pub slope_evidence_class: String,
+}
+
+/// Concise r32 crossover summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossoverSummaryDto {
+    /// Record index 32.
+    pub record: u8,
+    /// Raw r32 hex.
+    pub raw_hex: String,
+    /// HPF summary.
+    pub hpf: CrossoverSideSummaryDto,
+    /// LPF summary.
+    pub lpf: CrossoverSideSummaryDto,
+    /// Always `false`: crossover toggles are unsupported.
+    pub toggles_supported: bool,
+    /// Explanatory note.
+    pub note: String,
+}
+
+/// Concise r33 routing summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoutingSummaryDto {
+    /// Record index 33.
+    pub record: u8,
+    /// Raw r33 hex.
+    pub raw_hex: String,
+    /// Optional output/block index.
+    pub output: Option<u8>,
+    /// Lanes with raw `0x64`.
+    pub active_lanes: Vec<usize>,
+    /// Lanes with raw `0x00`.
+    pub off_lanes: Vec<usize>,
+    /// Lanes outside conservative verified values.
+    pub outside_verified_values: Vec<RoutingOutsideDto>,
+    /// Lane evidence class (`VERIFIED_RUNTIME` on H8 scope only).
+    pub lane_evidence_class: String,
+    /// Lane semantics evidence class (`INFERRED` hypothesis).
+    pub lane_semantics_evidence_class: String,
+    /// Whether this block is the runtime-verified routing scope (block 7/H8).
+    pub runtime_verified_scope: bool,
+    /// Unverified lane-side hypothesis text.
+    pub hypothesis: String,
+}
+
+/// One opaque unknown record summary (`r34..r36`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnknownRecordSummaryDto {
+    /// Record index.
+    pub record: u8,
+    /// Raw 8-byte record hex.
+    pub raw_hex: String,
+    /// Always `UNKNOWN`.
+    pub evidence_class: String,
+    /// Always `true`.
+    pub read_only: bool,
+}
+
+/// Explicit unknown/unsupported fields for one channel summary.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelUnknownSummaryDto {
+    /// Opaque `r34..r36` records.
+    pub records: Vec<UnknownRecordSummaryDto>,
+    /// Always `false`; limiter controls are unsupported.
+    pub limiter_supported: bool,
+    /// Explanatory note.
+    pub note: String,
+}
+
+/// Concise H1..H10 channel summary for the overview screen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelSummaryDto {
+    /// Canonical channel label (`H1`..`H10`).
+    pub channel: String,
+    /// Public channel number `1..=10`.
+    pub channel_number: u8,
+    /// Internal Bank04 block index `0..=9`.
+    pub block_index: u8,
+    /// SHA-256 of the raw 296-byte block.
+    pub block_sha256: String,
+    /// Concise output r31 summary.
+    pub output: ChannelOutputSummaryDto,
+    /// Concise PEQ summary.
+    pub peq: PeqSummaryDto,
+    /// Concise crossover r32 summary.
+    pub crossover: CrossoverSummaryDto,
+    /// Concise routing r33 summary.
+    pub routing: RoutingSummaryDto,
+    /// Explicit unknown/unsupported fields.
+    pub unknown: ChannelUnknownSummaryDto,
+}
+
+/// Response of `studio_overview`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewResponse {
+    /// Always `true` on success.
+    pub ok: bool,
+    /// Explicit simulator discriminator.
+    pub simulated: bool,
+    /// Transport label (`simulator`).
+    pub transport: String,
+    /// Backend read-only status.
+    pub read_only: bool,
+    /// Backend/application version.
+    pub app_version: String,
+    /// Command contract version.
+    pub contract_version: u32,
+    /// Fixture bundle source label.
+    pub fixture_source: String,
+    /// Device/preset mode; always `null` because it is unknown.
+    pub device_mode: Option<u8>,
+    /// Literal status label for the unknown device mode (`unknown`).
+    pub device_mode_status: String,
+    /// Clarifies fixture export mode metadata versus unknown device mode.
+    pub fixture_mode_note: String,
+    /// G0/G1/G2 summary from the simulator session defaults.
+    pub globals: OverviewGlobalsDto,
+    /// All ten channel summaries in H1..H10 order.
+    pub channels: Vec<ChannelSummaryDto>,
+    /// Always `false`: limiter controls are unsupported.
+    pub limiter_supported: bool,
+    /// Unsupported/read-only notes.
+    pub unsupported: Vec<String>,
+    /// Operator-facing warnings.
+    pub warnings: Vec<String>,
+    /// Scope limitations.
+    pub limitations: Vec<String>,
+    /// Explicit non-proof flags (all false).
+    pub verification: VerificationFlags,
+}

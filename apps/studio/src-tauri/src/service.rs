@@ -13,18 +13,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use zac009_core::fields::GLOBALS_SIZE;
 use zac009_core::{ChannelId, Session, SessionConfig};
-use zac009_protocol::{BankGroup, DEFAULT_ADDRESS};
+use zac009_protocol::{BankGroup, DEFAULT_ADDRESS, GlobalIndex};
 use zac009_simulator::{FixtureData, FixtureKind, SimulatorDevice, SimulatorTransport};
 
 use crate::dto::{
-    ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, FixtureInfo, STUDIO_APP_VERSION,
-    STUDIO_CONTRACT_VERSION, VerificationFlags,
+    ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, FixtureInfo, OverviewResponse,
+    STUDIO_APP_VERSION, STUDIO_CONTRACT_VERSION, VerificationFlags,
 };
 use crate::error::StudioError;
 use crate::mapping::{
-    build_channel_response, build_connection, device_info, evidence_summary, fixture_info,
-    globals_info, session_info,
+    build_channel_response, build_connection, build_overview, device_info, evidence_summary,
+    fixture_info, globals_info, session_info,
 };
 use crate::messages::{connection_warnings, diagnostics_unsupported, standard_limitations};
 
@@ -208,6 +209,64 @@ impl StudioService {
                     .map_err(|error| StudioError::session_error("channel_read_failed", &error))?;
                 state.read_calls = state.read_calls.saturating_add(1);
                 build_channel_response(channel_id, &block.bytes)
+            }
+            Inner::Failed(state) => Err(state.failure.clone()),
+        }
+    }
+
+    /// Read simulator globals G0/G1/G2 and all ten Bank04 channel blocks
+    /// read-only and return the concise overview summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns the stored structured fixture/session failure when the service
+    /// is not ready, or a structured `overview_read_failed` / `decode_failed`
+    /// error. Messages never contain absolute host paths and never panic.
+    pub fn overview(&self) -> Result<OverviewResponse, StudioError> {
+        let mut inner = self.lock_inner();
+        match &mut *inner {
+            Inner::Ready(state) => {
+                let mut globals_raw = [0_u8; GLOBALS_SIZE];
+                for (index, global_index) in [GlobalIndex::G0, GlobalIndex::G1, GlobalIndex::G2]
+                    .into_iter()
+                    .enumerate()
+                {
+                    let global = state.session.read_global(global_index).map_err(|error| {
+                        StudioError::session_error("overview_read_failed", &error)
+                    })?;
+                    let start = index.saturating_mul(8);
+                    let end = start.saturating_add(8);
+                    if end > globals_raw.len() {
+                        return Err(StudioError::new(
+                            "decode_failed",
+                            "Overview globals buffer exceeded expected 24-byte size.",
+                        )
+                        .with_details(serde_json::json!({
+                            "scope": "globals",
+                            "reason": "unexpected_globals_length",
+                        })));
+                    }
+                    globals_raw[start..end].copy_from_slice(&global.bytes);
+                    state.read_calls = state.read_calls.saturating_add(1);
+                }
+                let mut channel_blocks = Vec::with_capacity(10);
+                for number in 1..=10_u8 {
+                    let channel = ChannelId::new(number).map_err(|_error| {
+                        StudioError::new(
+                            "decode_failed",
+                            format!("Overview channel index {number} is outside H1..H10."),
+                        )
+                    })?;
+                    let block = state
+                        .session
+                        .read_block(BankGroup::Bank4, channel.block_index())
+                        .map_err(|error| {
+                            StudioError::session_error("overview_read_failed", &error)
+                        })?;
+                    state.read_calls = state.read_calls.saturating_add(1);
+                    channel_blocks.push((channel, block.bytes));
+                }
+                build_overview(&globals_raw, &channel_blocks, &state.fixture_source)
             }
             Inner::Failed(state) => Err(state.failure.clone()),
         }

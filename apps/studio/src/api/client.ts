@@ -3,6 +3,7 @@ import type {
   ChannelReadResponse,
   ConnectionResponse,
   DiagnosticsResponse,
+  OverviewResponse,
   StudioError,
 } from "./types";
 
@@ -11,14 +12,16 @@ export interface StudioClient {
   connection(): Promise<ConnectionResponse>;
   diagnostics(): Promise<DiagnosticsResponse>;
   readChannel(channel: string): Promise<ChannelReadResponse>;
+  overview(): Promise<OverviewResponse>;
 }
 
-/** Tauri-backed client using only the three narrow app commands. */
+/** Tauri-backed client using only the four narrow app commands. */
 export const tauriStudioClient: StudioClient = {
   connection: () => invoke<ConnectionResponse>("studio_connection"),
   diagnostics: () => invoke<DiagnosticsResponse>("studio_diagnostics"),
   readChannel: (channel: string) =>
     invoke<ChannelReadResponse>("studio_read_channel", { channel }),
+  overview: () => invoke<OverviewResponse>("studio_overview"),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
