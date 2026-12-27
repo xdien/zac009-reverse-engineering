@@ -284,6 +284,14 @@ evidence.
   conditional negative** within tested conditions; r35 word0 semantics/
   activation remain `UNKNOWN`, threshold field **not universally disproven**,
   no claim beyond 80%, one frequency/record/channel, or EEPROM persistence.
+- TEST-015 runtime (in progress; **final restore pending**): H3 r35 word0
+  raw420→100 (`64 00 38 00 F4 01 00 01`) W1 write/ACK/readback/SHA/H1/diff
+  verified (`0x118 A4→64`, `0x119 01→00`); operator reports **no observable
+  difference at 40/60/80% source volume** (qualitative only; no numeric mVpp
+  fabricated, no normalized table claimed). Combined TEST-014/015 do not
+  support expected DCP680 threshold behavior under current conditions;
+  scope-limited conditional negative, semantics still `UNKNOWN`. Bench remains
+  A1 raw100 because W2 restore phrase has not been sent; closure awaits W2.
 
 ---
 

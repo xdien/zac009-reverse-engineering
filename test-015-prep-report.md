@@ -1,8 +1,10 @@
 # TEST-015 — Aggressive low-threshold limiter validation (W1 executed)
 
-Status: **W1_A1_ACTIVE** (r35 word0 raw100 written and readback-verified;
-awaiting 40/60/80% measurements and separate restore phrase W2). No hardware
-write occurs without explicit phrase. Firmware `MLPH-EV1.03`. Bench: Optical Left only, 1 kHz sine, CH1 H1
+Status: **RUNTIME_OBSERVED — RESTORE PENDING (W2 not executed)**. W1 raw100
+was written/readback-verified; operator reports no observable difference at
+40/60/80% (qualitative only, no fabricated voltages). Bench remains **A1
+raw100**; final baseline restore requires explicit W2 phrase. No automatic
+write/retry/rollback. Firmware `MLPH-EV1.03`. Bench: Optical Left only, 1 kHz sine, CH1 H1
 reference RCA, CH2 H3 target RCA, Time Alignment = 0, Polarity = Normal,
 speaker power outputs disconnected. Source volume remains **<= 80%**.
 
