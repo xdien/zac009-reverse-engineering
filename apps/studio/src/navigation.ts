@@ -25,7 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "crossover", code: "05", label: "Crossover", kind: "ready" },
   { id: "time-alignment", code: "06", label: "Time Alignment", kind: "ready" },
   { id: "presets", code: "07", label: "Presets", kind: "ready" },
-  { id: "diagnostics", code: "08", label: "Diagnostics", kind: "scaffold" },
+  { id: "diagnostics", code: "08", label: "Diagnostics", kind: "ready" },
 ];
 
 export const NAV_TAG_LABELS: Record<NavItemKind, string> = {

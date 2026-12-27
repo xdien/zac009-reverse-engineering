@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeStudioError, type StudioWriteClient } from "../api/client";
 import type {
   ChangeSetRequest,
@@ -68,19 +68,40 @@ export function ApplyFlow({
   });
   const [confirmText, setConfirmText] = useState("");
   const [attempted, setAttempted] = useState(false);
+  const planRequestRef = useRef(0);
 
   const selectedSummary = summaries.find(
     (summary) => summary.channel === selectedChannel && summary.canPlan,
   );
 
   const resetPlanState = () => {
+    planRequestRef.current += 1;
     setPlanState({ status: "idle" });
     setExecuteState({ status: "idle" });
     setConfirmText("");
     setAttempted(false);
   };
 
+  useEffect(
+    () => () => {
+      planRequestRef.current += 1;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (
+      planState.status === "planning" &&
+      !summaries.some(
+        (summary) => summary.channel === selectedChannel && summary.canPlan,
+      )
+    ) {
+      resetPlanState();
+    }
+  }, [planState.status, selectedChannel, summaries]);
+
   const selectChannel = (channel: string) => {
+    planRequestRef.current += 1;
     setSelectedChannel(channel);
     resetPlanState();
   };
@@ -90,14 +111,25 @@ export function ApplyFlow({
       return;
     }
     const { channel, changes } = selectedSummary;
+    const requestId = planRequestRef.current + 1;
+    planRequestRef.current = requestId;
     setPlanState({ status: "planning" });
     setExecuteState({ status: "idle" });
     setConfirmText("");
     setAttempted(false);
     void client.planApply({ channel, changes }).then(
-      (plan) => setPlanState({ status: "ready", plan }),
-      (error: unknown) =>
-        setPlanState({ status: "error", error: normalizeStudioError(error) }),
+      (plan) => {
+        if (requestId !== planRequestRef.current) {
+          return;
+        }
+        setPlanState({ status: "ready", plan });
+      },
+      (error: unknown) => {
+        if (requestId !== planRequestRef.current) {
+          return;
+        }
+        setPlanState({ status: "error", error: normalizeStudioError(error) });
+      },
     );
   };
 
@@ -198,7 +230,9 @@ export function ApplyFlow({
                         name="staged-apply-channel"
                         value={summary.channel}
                         checked={selectedChannel === summary.channel}
-                        disabled={!summary.canPlan}
+                        disabled={
+                          !summary.canPlan || planState.status === "planning"
+                        }
                         aria-describedby={
                           summary.invalid
                             ? `${radioId}-errors`

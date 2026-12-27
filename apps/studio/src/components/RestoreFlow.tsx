@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { normalizeStudioError, type StudioWriteClient } from "../api/client";
 import type {
   ExecutePlanResponse,
@@ -49,15 +49,33 @@ export function RestoreFlow({
   });
   const [confirmText, setConfirmText] = useState("");
   const [attempted, setAttempted] = useState(false);
+  const planRequestRef = useRef(0);
+  const snapshotIdRef = useRef(snapshotId);
 
   const resetRestorePlan = () => {
+    planRequestRef.current += 1;
     setPlanState({ status: "idle" });
     setExecuteState({ status: "idle" });
     setConfirmText("");
     setAttempted(false);
   };
 
+  useEffect(
+    () => () => {
+      planRequestRef.current += 1;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (snapshotIdRef.current !== snapshotId) {
+      snapshotIdRef.current = snapshotId;
+      resetRestorePlan();
+    }
+  }, [snapshotId]);
+
   const changeSnapshot = (nextId: string) => {
+    planRequestRef.current += 1;
     onSnapshotChange(nextId);
     resetRestorePlan();
   };
@@ -66,14 +84,26 @@ export function RestoreFlow({
     if (snapshotId.length === 0) {
       return;
     }
+    const requestId = planRequestRef.current + 1;
+    planRequestRef.current = requestId;
+    const requestedSnapshotId = snapshotId;
     setPlanState({ status: "planning" });
     setExecuteState({ status: "idle" });
     setConfirmText("");
     setAttempted(false);
-    void client.planRestore({ snapshotId }).then(
-      (plan) => setPlanState({ status: "ready", plan }),
-      (error: unknown) =>
-        setPlanState({ status: "error", error: normalizeStudioError(error) }),
+    void client.planRestore({ snapshotId: requestedSnapshotId }).then(
+      (plan) => {
+        if (requestId !== planRequestRef.current) {
+          return;
+        }
+        setPlanState({ status: "ready", plan });
+      },
+      (error: unknown) => {
+        if (requestId !== planRequestRef.current) {
+          return;
+        }
+        setPlanState({ status: "error", error: normalizeStudioError(error) });
+      },
     );
   };
 
@@ -150,10 +180,12 @@ export function RestoreFlow({
         input, and the separate{" "}
         <code>studio_execute_restore</code> command. Restore targets must exist
         in this simulator session&apos;s in-memory snapshot registry (captured
-        snapshots, execution backup snapshots, or source snapshots saved this
-        session). Bank03/globals differences are rejected by the backend
-        (<code>restore_not_supported</code>). All mutations remain ephemeral
-        simulator RAM only.
+        snapshots, execution backup snapshots, or snapshots loaded from local
+        presets via the zero-write &ldquo;Load source snapshot for restore&rdquo;
+        action). Loading a preset snapshot registers it only; it never plans,
+        applies or restores automatically. Bank03/globals differences are
+        rejected by the backend (<code>restore_not_supported</code>). All
+        mutations remain ephemeral simulator RAM only.
       </p>
 
       <label className="field-label" htmlFor="restore-snapshot-select">
@@ -162,12 +194,19 @@ export function RestoreFlow({
           id="restore-snapshot-select"
           className="select restore-snapshot-select"
           value={snapshotId}
+          disabled={planState.status === "planning"}
+          aria-describedby="restore-snapshot-help"
           onChange={(event) => changeSnapshot(event.target.value)}
         >
           <option value="">Select snapshot…</option>
           {optionsWithSelection.map((option) => (
-            <option key={option.id} value={option.id}>
+            <option
+              key={option.id}
+              value={option.id}
+              disabled={option.available === false}
+            >
               {option.label} · {option.id} · {option.origin}
+              {option.available === false ? " — unavailable until loaded" : ""}
             </option>
           ))}
         </select>
@@ -179,10 +218,13 @@ export function RestoreFlow({
           {selectedOption ? ` — ${selectedOption.label} (${selectedOption.origin})` : ""}
         </p>
       )}
-      <p className="muted small">
-        Snapshots from earlier app sessions are not in the in-memory registry;
-        selecting one returns a structured <code>snapshot_not_found</code> error
-        without writing.
+      <p id="restore-snapshot-help" className="muted small">
+        Preset source snapshots saved in an earlier app session are not in this
+        session&apos;s in-memory registry and appear disabled here until loaded
+        with &ldquo;Load source snapshot for restore (zero writes)&rdquo; on the
+        Presets screen. Selecting an unavailable snapshot is prevented before
+        planning; the backend still rejects unknown snapshot ids with a
+        structured <code>snapshot_not_found</code> error without writing.
       </p>
 
       <div className="actions">

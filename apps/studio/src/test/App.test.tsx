@@ -1,26 +1,38 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
+import diagnosticsExportGolden from "../../contracts/diagnostics_export.json";
+import diagnosticsTraceGolden from "../../contracts/diagnostics_trace.json";
 import overviewGolden from "../../contracts/overview.json";
 import channelGolden from "../../contracts/read_channel_h1.json";
 import presetListGolden from "../../contracts/preset_list.json";
+import presetLoadSnapshotGolden from "../../contracts/preset_load_snapshot.json";
 import { App } from "../App";
-import type { StudioClient, StudioWriteClient } from "../api/client";
+import type { StudioBackendClient, StudioClient } from "../api/client";
 import type {
   ChannelReadResponse,
   ConnectionResponse,
+  DiagnosticsExportResponse,
   DiagnosticsResponse,
+  DiagnosticsTraceResponse,
   OverviewResponse,
   PresetListResponse,
+  PresetLoadSnapshotResponse,
   StudioError,
 } from "../api/types";
 import { CHANNEL_LABELS_STORAGE_KEY } from "../channelLabels";
 
 const connectionData = connectionGolden as unknown as ConnectionResponse;
 const diagnosticsData = diagnosticsGolden as unknown as DiagnosticsResponse;
+const diagnosticsTraceData =
+  diagnosticsTraceGolden as unknown as DiagnosticsTraceResponse;
+const diagnosticsExportData =
+  diagnosticsExportGolden as unknown as DiagnosticsExportResponse;
+const presetLoadSnapshotData =
+  presetLoadSnapshotGolden as unknown as PresetLoadSnapshotResponse;
 const overviewData = overviewGolden as unknown as OverviewResponse;
 const channelData = channelGolden as unknown as ChannelReadResponse;
 const presetListData = presetListGolden as unknown as PresetListResponse;
@@ -48,17 +60,22 @@ function channelResponseFor(channel: string): ChannelReadResponse {
   };
 }
 
-function mockClient(overrides: Partial<StudioWriteClient> = {}) {
+function mockClient(overrides: Partial<StudioBackendClient> = {}) {
   const connection = vi.fn(async () => connectionData);
   const diagnostics = vi.fn(async () => diagnosticsData);
+  const diagnosticsTrace = vi.fn(async () => diagnosticsTraceData);
+  const diagnosticsExport = vi.fn(async () => diagnosticsExportData);
   const readChannel = vi.fn(async (channel: string) =>
     channelResponseFor(channel),
   );
   const overview = vi.fn(async () => overviewData);
   const presetsList = vi.fn(async () => presetListData);
-  const client: StudioWriteClient = {
+  const presetLoadSnapshot = vi.fn(async () => presetLoadSnapshotData);
+  const client: StudioBackendClient = {
     connection,
     diagnostics,
+    diagnosticsTrace,
+    diagnosticsExport,
     readChannel,
     overview,
     snapshotCapture: vi.fn(),
@@ -66,6 +83,7 @@ function mockClient(overrides: Partial<StudioWriteClient> = {}) {
     presetSave: vi.fn(),
     presetGet: vi.fn(),
     presetDelete: vi.fn(),
+    presetLoadSnapshot,
     compare: vi.fn(),
     planApply: vi.fn(),
     executePlan: vi.fn(),
@@ -78,9 +96,12 @@ function mockClient(overrides: Partial<StudioWriteClient> = {}) {
     client,
     connection: client.connection as typeof connection,
     diagnostics: client.diagnostics as typeof diagnostics,
+    diagnosticsTrace: client.diagnosticsTrace as typeof diagnosticsTrace,
+    diagnosticsExport: client.diagnosticsExport as typeof diagnosticsExport,
     readChannel: client.readChannel as typeof readChannel,
     overview: client.overview as typeof overview,
     presetsList: client.presetsList as typeof presetsList,
+    presetLoadSnapshot: client.presetLoadSnapshot as typeof presetLoadSnapshot,
   };
 }
 
@@ -131,9 +152,13 @@ describe("ZAC Studio connection shell", () => {
 
     // Explicit simulated + read-only labelling in header and banner.
     expect(screen.getByText("Offline Demo · Simulator")).toBeInTheDocument();
+    expect(screen.getByText("Device reads: read-only")).toBeInTheDocument();
     expect(screen.getByText("Simulated device")).toBeInTheDocument();
     expect(screen.getByText(/This is not real hardware/i)).toBeInTheDocument();
     expect(screen.getAllByText("Read-only").length).toBeGreaterThan(1);
+    expect(
+      screen.queryByText("Simulator writes: explicit confirm"),
+    ).toBeNull();
     expect(screen.queryByText(/Connected to real hardware/i)).toBeNull();
 
     const deviceRegion = screen.getByRole("region", {
@@ -401,8 +426,8 @@ describe("ZAC Studio connection shell", () => {
       screen.queryByRole("button", { name: /apply|write|save|restore/i }),
     ).toBeNull();
     expect(
-      screen.getByText(/persistedVerified: false/),
-    ).toBeInTheDocument();
+      screen.getAllByText(/persistedVerified: false/).length,
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it("shows structured channel-read errors without losing diagnostics", async () => {
@@ -500,7 +525,7 @@ describe("ZAC Studio connection shell", () => {
     ).toHaveTextContent("Ready");
     expect(
       within(nav).getByRole("button", { name: /Diagnostics/ }),
-    ).toHaveTextContent("Scaffold");
+    ).toHaveTextContent("Ready");
     expect(within(nav).queryByText(/live/i)).toBeNull();
     expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByText(/\bLIVE\b/)).toBeNull();
@@ -776,5 +801,131 @@ describe("ZAC Studio connection shell", () => {
     expect(screen.getByRole("heading", { level: 3, name: "H4" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 3, name: "H5" })).toBeNull();
     expect(overview).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Copy truthfulness, scoped header badge and keyboard focus (M1/M2/M6)", () => {
+  it("states the current simulator-only write boundary on Connection without stale no-command claims", async () => {
+    const { client } = mockClient();
+    render(<App client={client} />);
+    await screen.findByRole("region", { name: /device identity/i });
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveTextContent(/Device reads are read-only/i);
+    expect(main).toHaveTextContent(
+      /snapshot and save presets locally, dry-run a zero-write plan, explicitly confirm simulator-only apply\/verify, and run a separate explicit restore/i,
+    );
+    expect(main).toHaveTextContent(
+      /No hardware\/HID write, device reset, mode-change, EEPROM flush or persistence command exists/i,
+    );
+    expect(main).toHaveTextContent(
+      /writes affect only the in-memory simulator and prove no DSP audio effect, hardware validation or EEPROM persistence/i,
+    );
+    expect(main).not.toHaveTextContent(/this scaffold exposes no write/i);
+    expect(main).not.toHaveTextContent(
+      /no write, apply, restore, reset, mode or save command/i,
+    );
+    expect(
+      screen.getByRole("heading", {
+        level: 2,
+        name: /Read-only source · simulator-only explicit writes/i,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("scopes the header status badge: device reads always read-only, simulator writes only on Presets", async () => {
+    const user = userEvent.setup();
+    const { client } = mockClient();
+    render(<App client={client} />);
+    await screen.findByRole("region", { name: /device identity/i });
+
+    const banner = screen.getByRole("banner");
+    expect(
+      within(banner).getByText("Device reads: read-only"),
+    ).toBeInTheDocument();
+    expect(
+      within(banner).queryByText("Simulator writes: explicit confirm"),
+    ).toBeNull();
+    expect(within(banner).queryByText("Read-only")).toBeNull();
+
+    const nav = screen.getByRole("navigation", { name: /studio sections/i });
+    await user.click(within(nav).getByRole("button", { name: /Presets/ }));
+    await screen.findByRole("heading", { level: 1, name: "Presets" });
+    expect(
+      within(banner).getByText("Device reads: read-only"),
+    ).toBeInTheDocument();
+    expect(
+      within(banner).getByText("Simulator writes: explicit confirm"),
+    ).toBeInTheDocument();
+
+    await user.click(within(nav).getByRole("button", { name: /Overview/ }));
+    await screen.findByRole("heading", { level: 1, name: "Overview" });
+    expect(
+      within(banner).getByText("Device reads: read-only"),
+    ).toBeInTheDocument();
+    expect(
+      within(banner).queryByText("Simulator writes: explicit confirm"),
+    ).toBeNull();
+  });
+
+  it("supports skip link, sequential tab through nav buttons and keyboard activation with focus/announcement", async () => {
+    const user = userEvent.setup();
+    const { client } = mockClient();
+    render(<App client={client} />);
+    await screen.findByRole("region", { name: /device identity/i });
+
+    const skip = screen.getByRole("link", { name: /skip to main content/i });
+    await user.tab();
+    expect(skip).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("main")).toHaveFocus();
+
+    // From a fresh focus on body, skip link then all 8 nav buttons are in the
+    // keyboard tab order.
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.tab();
+    expect(skip).toHaveFocus();
+    const navLabels = [
+      "Connection",
+      "Overview",
+      "Mixer",
+      "PEQ",
+      "Crossover",
+      "Time Alignment",
+      "Presets",
+      "Diagnostics",
+    ];
+    for (const label of navLabels) {
+      await user.tab();
+      expect(document.activeElement).toHaveTextContent(label);
+    }
+
+    // Activate Presets via keyboard; focus moves to main and the live region
+    // announces the view change with the scoped write boundary.
+    const nav = screen.getByRole("navigation", { name: /studio sections/i });
+    const presetsButton = within(nav).getByRole("button", { name: /Presets/ });
+    presetsButton.focus();
+    await user.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Presets" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+    const announcement = document.getElementById("view-announcement");
+    expect(announcement).toHaveAttribute("aria-live", "polite");
+    expect(announcement).toHaveTextContent(
+      /Navigated to Presets\. Device reads stay read-only; simulator writes require explicit confirmation\./i,
+    );
+
+    // Space also activates a focused nav button (read-only screen).
+    const overviewButton = within(nav).getByRole("button", { name: /Overview/ });
+    overviewButton.focus();
+    await user.keyboard(" ");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Overview" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
+    expect(document.getElementById("view-announcement")).toHaveTextContent(
+      /Navigated to Overview\. Device reads remain read-only; no write command runs on this screen\./i,
+    );
   });
 });

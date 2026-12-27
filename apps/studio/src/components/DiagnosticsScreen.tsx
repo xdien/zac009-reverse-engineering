@@ -3,13 +3,18 @@ import type { FormEvent } from "react";
 import {
   normalizeStudioError,
   type LoadState,
-  type StudioClient,
+  type StudioBackendClient,
 } from "../api/client";
 import type {
   ChannelReadResponse,
+  DiagnosticsExportResponse,
   DiagnosticsResponse,
+  DiagnosticsTraceResponse,
+  OperationHistoryDto,
+  RawLogEntryDto,
   StudioError,
 } from "../api/types";
+import { StudioErrorPanel } from "./PresetShared";
 
 const CHANNELS = ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10"];
 
@@ -19,14 +24,70 @@ type ReadState =
   | { status: "ready"; data: ChannelReadResponse }
   | { status: "error"; error: StudioError };
 
+type ExportState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; data: DiagnosticsExportResponse }
+  | { status: "error"; error: StudioError };
+
 interface DiagnosticsScreenProps {
-  client: StudioClient;
+  client: StudioBackendClient;
+}
+
+function formatOptionalNumber(value: number | null): string {
+  return value === null ? "—" : String(value);
+}
+
+function formatOptionalBool(value: boolean | null): string {
+  return value === null ? "—" : value ? "true" : "false";
+}
+
+function formatKind(value: number | null): string {
+  if (value === null) {
+    return "—";
+  }
+  const hex = value.toString(16).padStart(2, "0").toUpperCase();
+  return `${value} (0x${hex})`;
+}
+
+function legacyCopyText(text: string): boolean {
+  if (typeof document === "undefined" || !document.body) {
+    return false;
+  }
+  if (typeof document.execCommand !== "function") {
+    return false;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.top = "-1000px";
+  textarea.style.left = "-1000px";
+  document.body.appendChild(textarea);
+  let copied = false;
+  try {
+    textarea.select();
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  document.body.removeChild(textarea);
+  return copied;
+}
+
+function safeExportFilename(filenameHint: string): string {
+  const cleaned = filenameHint.replace(/[\\/]/g, "_").trim();
+  return cleaned.length > 0 ? cleaned : "zac-studio-diagnostics.json";
 }
 
 export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
   const [diagnostics, setDiagnostics] = useState<LoadState<DiagnosticsResponse>>({
     status: "loading",
   });
+  const [trace, setTrace] = useState<LoadState<DiagnosticsTraceResponse>>({
+    status: "loading",
+  });
+  const [traceCounter, setTraceCounter] = useState(0);
   const [channel, setChannel] = useState("H1");
   const [readState, setReadState] = useState<ReadState>({ status: "idle" });
 
@@ -42,6 +103,23 @@ export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
   useEffect(() => {
     loadDiagnostics();
   }, [loadDiagnostics]);
+
+  const loadTrace = useCallback(() => {
+    setTrace({ status: "loading" });
+    void client.diagnosticsTrace().then(
+      (data) => setTrace({ status: "ready", data }),
+      (error: unknown) =>
+        setTrace({ status: "error", error: normalizeStudioError(error) }),
+    );
+  }, [client]);
+
+  useEffect(() => {
+    loadTrace();
+  }, [loadTrace, traceCounter]);
+
+  const refreshTrace = () => {
+    setTraceCounter((value) => value + 1);
+  };
 
   const submitRead = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,9 +137,12 @@ export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
         <p className="eyebrow">Safe diagnostics · evidence status · raw frames</p>
         <h1 id="diagnostics-heading">Diagnostics</h1>
         <p className="lede">
-          Host-path-free scaffold diagnostics plus a read-only channel read console.
-          Everything here comes from the in-memory simulator command boundary; no
-          hardware device, device node, network or personal data is accessed.
+          Host-path-free simulator diagnostics, bounded raw simulator protocol
+          log and operation history, sanitized in-memory export, plus a
+          read-only channel read console. Everything here comes from the
+          in-memory simulator command boundary; raw frames are simulator-only
+          and no hardware device, device node, network or personal data is
+          accessed.
         </p>
       </div>
 
@@ -104,7 +185,14 @@ export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
         <div className="stack">
           <DiagnosticsSummary data={diagnostics.data} onRefresh={loadDiagnostics} />
 
-          <section className="card" aria-labelledby="channel-reader-heading">
+          <TraceSection
+            state={trace}
+            onRefresh={refreshTrace}
+          />
+
+          <ExportSection client={client} />
+
+          <section className="card" aria-labelledby="channel-reader-heading" id="channel-reader">
             <div className="card-header">
               <div>
                 <p className="card-kicker">studio_read_channel · H1..H10</p>
@@ -160,6 +248,598 @@ export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
               <ChannelResult data={readState.data} />
             )}
           </section>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function directionClass(direction: string): string {
+  if (direction === "wire_tx" || direction === "request") {
+    return "trace-dir trace-dir--tx";
+  }
+  if (direction === "wire_rx" || direction === "reply") {
+    return "trace-dir trace-dir--rx";
+  }
+  if (direction === "fault" || direction === "error") {
+    return "trace-dir trace-dir--fault";
+  }
+  return "trace-dir";
+}
+
+function RawLogTable({ entries }: { entries: readonly RawLogEntryDto[] }) {
+  if (entries.length === 0) {
+    return (
+      <p className="muted" role="status">
+        No raw simulator log entries recorded yet.
+      </p>
+    );
+  }
+  return (
+    <div
+      className="table-scroll table-scroll--trace"
+      role="region"
+      aria-label="Raw simulator log entries"
+      tabIndex={0}
+    >
+      <table className="data-table trace-table">
+        <caption>
+          Bounded raw simulator protocol log ({entries.length} entries shown).
+          Raw frames are simulator-only, never hardware traffic.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Seq</th>
+            <th scope="col">Direction</th>
+            <th scope="col">Kind</th>
+            <th scope="col">Address / slot / group</th>
+            <th scope="col">Index / selector</th>
+            <th scope="col">Echo</th>
+            <th scope="col">Payload</th>
+            <th scope="col">Length</th>
+            <th scope="col">Hex</th>
+            <th scope="col">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((entry) => (
+            <tr key={`raw-${entry.seq}`}>
+              <td>{entry.seq}</td>
+              <td>
+                <span className={directionClass(entry.direction)}>
+                  {entry.direction}
+                </span>
+              </td>
+              <td>{formatKind(entry.kind)}</td>
+              <td>
+                {formatOptionalNumber(entry.address)} /{" "}
+                {formatOptionalNumber(entry.slot)} /{" "}
+                {formatOptionalNumber(entry.group)}
+              </td>
+              <td>
+                {formatOptionalNumber(entry.index)} /{" "}
+                {formatOptionalNumber(entry.selector)}
+              </td>
+              <td>{entry.echo ?? "—"}</td>
+              <td>{formatOptionalNumber(entry.payloadLen)}</td>
+              <td>{entry.length}</td>
+              <td>
+                <code className="trace-hex">{entry.hex}</code>
+              </td>
+              <td>{entry.note || "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OperationHistoryTable({
+  entries,
+}: {
+  entries: readonly OperationHistoryDto[];
+}) {
+  if (entries.length === 0) {
+    return (
+      <p className="muted" role="status">
+        No operation history entries recorded yet.
+      </p>
+    );
+  }
+  return (
+    <div
+      className="table-scroll table-scroll--trace"
+      role="region"
+      aria-label="Simulator operation history"
+      tabIndex={0}
+    >
+      <table className="data-table trace-table">
+        <caption>
+          Bounded simulator operation history ({entries.length} entries shown).
+          ACK, readback and state mutation are distinct classes.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Seq</th>
+            <th scope="col">Action</th>
+            <th scope="col">Summary</th>
+            <th scope="col">Channel / plan</th>
+            <th scope="col">Result / error</th>
+            <th scope="col">A1 / A2 frames</th>
+            <th scope="col">Writes</th>
+            <th scope="col">ACK / readback</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((entry) => (
+            <tr key={`history-${entry.seq}`}>
+              <td>{entry.seq}</td>
+              <td>
+                <code>{entry.action}</code>
+              </td>
+              <td>{entry.summary}</td>
+              <td>
+                {entry.channel ?? "—"}
+                {entry.planKind ? ` · ${entry.planKind}` : ""}
+              </td>
+              <td>
+                {entry.result ?? "—"}
+                {entry.errorCode ? (
+                  <>
+                    {" "}
+                    · <code>{entry.errorCode}</code>
+                  </>
+                ) : null}
+              </td>
+              <td>
+                {entry.a1Frames} / {entry.a2Frames}
+              </td>
+              <td>
+                attempted {entry.writesAttempted} · performed{" "}
+                {formatOptionalBool(entry.writesPerformed)}
+              </td>
+              <td>
+                ack {formatOptionalBool(entry.ackReceived)} · readback{" "}
+                {formatOptionalBool(entry.readbackPerformed)} (matches{" "}
+                {formatOptionalBool(entry.readbackMatches)})
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function TraceSection({
+  state,
+  onRefresh,
+}: {
+  state: LoadState<DiagnosticsTraceResponse>;
+  onRefresh: () => void;
+}) {
+  return (
+    <section
+      className="card"
+      aria-labelledby="diag-trace-heading"
+      id="diagnostics-trace"
+    >
+      <div className="card-header">
+        <div>
+          <p className="card-kicker">
+            studio_diagnostics_trace · read-only simulator log · zero writes
+          </p>
+          <h2 id="diag-trace-heading">
+            Raw simulator trace &amp; operation history
+          </h2>
+        </div>
+        <div className="tag-row">
+          <span className="badge badge-sim">Simulator-only raw frames</span>
+          <button
+            type="button"
+            className="button"
+            onClick={onRefresh}
+            disabled={state.status === "loading"}
+          >
+            {state.status === "loading"
+              ? "Refreshing trace…"
+              : "Refresh trace (read-only)"}
+          </button>
+        </div>
+      </div>
+      <p className="muted small">
+        Bounded raw simulator protocol log entries and bounded operation
+        history from this in-memory simulator session only. Reading the trace is
+        read-only (zero A1 frames, zero mutations); entries are sanitized and
+        truncated, contain no host paths or secrets, and are not hardware
+        traffic, EEPROM evidence or audio proof.
+      </p>
+
+      {state.status === "loading" && (
+        <div className="status-card" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <div>
+            <p>
+              <strong>Loading raw simulator trace…</strong>
+            </p>
+            <p className="muted small">
+              Reading simulator log entries and operation history read-only.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {state.status === "error" && (
+        <StudioErrorPanel
+          title="Diagnostics trace unavailable"
+          error={state.error}
+          note="Trace reads are read-only and performed zero writes; no simulator state was modified. Retry is safe."
+        >
+          <div className="actions">
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={onRefresh}
+            >
+              Retry trace (read-only)
+            </button>
+          </div>
+        </StudioErrorPanel>
+      )}
+
+      {state.status === "ready" && (
+        <div className="stack">
+          <section
+            className="card trace-counts"
+            aria-labelledby="diag-trace-counts-heading"
+          >
+            <div className="card-header">
+              <div>
+                <p className="card-kicker">
+                  Bounds · totals · truncation indicators
+                </p>
+                <h3 id="diag-trace-counts-heading">Trace counts</h3>
+              </div>
+              <span
+                className={
+                  state.data.logTruncated || state.data.historyTruncated
+                    ? "badge badge-sim"
+                    : "badge badge-readonly"
+                }
+              >
+                {state.data.logTruncated || state.data.historyTruncated
+                  ? "Bounded — older entries omitted"
+                  : "Complete within limits"}
+              </span>
+            </div>
+            <dl className="kv-list kv-list--compact">
+              <dt>Raw log entries</dt>
+              <dd>
+                showing {state.data.rawLog.length} of {state.data.logTotal} ·
+                limit {state.data.logLimit} · truncated:{" "}
+                {String(state.data.logTruncated)}
+              </dd>
+              <dt>Operation history</dt>
+              <dd>
+                showing {state.data.operationHistory.length} of{" "}
+                {state.data.historyTotal} · limit {state.data.historyLimit} ·
+                truncated: {String(state.data.historyTruncated)}
+              </dd>
+              <dt>Frame totals</dt>
+              <dd>
+                A1 write requests: {state.data.a1FramesTotal} · A2 read
+                requests: {state.data.a2FramesTotal}
+              </dd>
+              <dt>Scope flags</dt>
+              <dd>
+                simulated: {String(state.data.simulated)} · readOnly:{" "}
+                {String(state.data.readOnly)} · hardwareAccess:{" "}
+                {String(state.data.hardwareAccess)} · networkAccess:{" "}
+                {String(state.data.networkAccess)} · persistenceEnabled:{" "}
+                {String(state.data.persistenceEnabled)}
+              </dd>
+              <dt>Proof flags</dt>
+              <dd>
+                persistedVerified:{" "}
+                {String(state.data.verification.persistedVerified)} ·
+                dspEffectVerified:{" "}
+                {String(state.data.verification.dspEffectVerified)} ·
+                hardwareValidated:{" "}
+                {String(state.data.verification.hardwareValidated)}
+              </dd>
+            </dl>
+            <details className="disclosure">
+              <summary>Trace warnings &amp; limitations</summary>
+              <h4>Warnings</h4>
+              <ul className="bullet-list">
+                {state.data.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+              <h4>Limitations</h4>
+              <ul className="bullet-list">
+                {state.data.limitations.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </details>
+          </section>
+
+          <div>
+            <h3>Raw simulator log ({state.data.rawLog.length})</h3>
+            <RawLogTable entries={state.data.rawLog} />
+          </div>
+
+          <div>
+            <h3>Operation history ({state.data.operationHistory.length})</h3>
+            <OperationHistoryTable entries={state.data.operationHistory} />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ExportSection({ client }: { client: StudioBackendClient }) {
+  const [exportState, setExportState] = useState<ExportState>({
+    status: "idle",
+  });
+  const [copyStatus, setCopyStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
+
+  const generateExport = () => {
+    setExportState({ status: "loading" });
+    setCopyStatus(null);
+    setDownloadStatus(null);
+    void client.diagnosticsExport().then(
+      (data) => setExportState({ status: "ready", data }),
+      (error: unknown) =>
+        setExportState({
+          status: "error",
+          error: normalizeStudioError(error),
+        }),
+    );
+  };
+
+  const copyExport = async () => {
+    if (exportState.status !== "ready") {
+      return;
+    }
+    const data = exportState.data;
+    let copied = false;
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.clipboard?.writeText === "function"
+    ) {
+      try {
+        await navigator.clipboard.writeText(data.content);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      copied = legacyCopyText(data.content);
+    }
+    setCopyStatus(
+      copied
+        ? {
+            ok: true,
+            message: `Copied ${data.contentBytes} bytes of sanitized diagnostics JSON to the clipboard.`,
+          }
+        : {
+            ok: false,
+            message:
+              "Clipboard unavailable — select the bundle preview and copy it manually.",
+          },
+    );
+  };
+
+  const downloadExport = () => {
+    if (exportState.status !== "ready") {
+      return;
+    }
+    const data = exportState.data;
+    const filename = safeExportFilename(data.filenameHint);
+    if (
+      typeof URL === "undefined" ||
+      typeof URL.createObjectURL !== "function" ||
+      typeof Blob === "undefined"
+    ) {
+      setDownloadStatus(
+        "Browser download unavailable in this environment — use Copy and save the sanitized JSON manually.",
+      );
+      return;
+    }
+    const blob = new Blob([data.content], { type: data.mimeType });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    if (typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(url);
+    }
+    setDownloadStatus(
+      `Download prepared: ${filename} (${data.contentBytes} bytes).`,
+    );
+  };
+
+  const data = exportState.status === "ready" ? exportState.data : null;
+
+  return (
+    <section
+      className="card"
+      aria-labelledby="diag-export-heading"
+      id="diagnostics-export"
+    >
+      <div className="card-header">
+        <div>
+          <p className="card-kicker">
+            studio_diagnostics_export · in-memory sanitized bundle · no app
+            file write
+          </p>
+          <h2 id="diag-export-heading">Sanitized diagnostics export</h2>
+        </div>
+        <div className="tag-row">
+          <span className="badge badge-readonly">Path-free JSON</span>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={generateExport}
+            disabled={exportState.status === "loading"}
+          >
+            {exportState.status === "loading"
+              ? "Generating sanitized export…"
+              : data
+                ? "Regenerate sanitized export (in-memory)"
+                : "Generate sanitized export (in-memory)"}
+          </button>
+        </div>
+      </div>
+      <p className="muted small">
+        Generates a deterministic, sanitized, path-free JSON bundle in memory
+        (no file is written by the app and no filesystem plugin is used).
+        Copy or browser download transfers only the returned string; the bundle
+        is simulator-only and is not hardware, EEPROM or audio proof.
+      </p>
+
+      {exportState.status === "loading" && (
+        <div className="status-card" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <div>
+            <p>
+              <strong>Generating sanitized diagnostics bundle…</strong>
+            </p>
+            <p className="muted small">
+              Read-only (zero A1 frames); no file is written by the app.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {exportState.status === "error" && (
+        <StudioErrorPanel
+          title="Sanitized diagnostics export failed"
+          error={exportState.error}
+          note="Export generation is read-only and performed zero writes; no file was created. Retry is safe."
+        >
+          <div className="actions">
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={generateExport}
+            >
+              Retry sanitized export
+            </button>
+          </div>
+        </StudioErrorPanel>
+      )}
+
+      {data && (
+        <div className="export-result">
+          <dl className="kv-list kv-list--compact">
+            <dt>Schema</dt>
+            <dd className="value-mono">{data.exportSchema}</dd>
+            <dt>MIME type</dt>
+            <dd className="value-mono">{data.mimeType}</dd>
+            <dt>Filename hint</dt>
+            <dd className="value-mono">{data.filenameHint}</dd>
+            <dt>Byte length</dt>
+            <dd>{data.contentBytes} bytes</dd>
+            <dt>SHA-256</dt>
+            <dd className="value-mono">{data.contentSha256}</dd>
+            <dt>Versions</dt>
+            <dd>
+              app v{data.appVersion} · contract v{data.contractVersion} ·
+              protocol v{data.protocolVersion}
+            </dd>
+            <dt>Safety flags</dt>
+            <dd>
+              simulated: {String(data.simulated)} · readOnly:{" "}
+              {String(data.readOnly)} · hardwareAccess:{" "}
+              {String(data.hardwareAccess)} · networkAccess:{" "}
+              {String(data.networkAccess)} · persistenceEnabled:{" "}
+              {String(data.persistenceEnabled)} · persistedVerified:{" "}
+              {String(data.verification.persistedVerified)} ·
+              dspEffectVerified:{" "}
+              {String(data.verification.dspEffectVerified)} ·
+              hardwareValidated:{" "}
+              {String(data.verification.hardwareValidated)}
+            </dd>
+          </dl>
+
+          <div className="actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() => void copyExport()}
+              disabled={data.content.length === 0}
+            >
+              Copy sanitized JSON
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={downloadExport}
+              disabled={data.content.length === 0}
+            >
+              Download sanitized JSON ({safeExportFilename(data.filenameHint)})
+            </button>
+          </div>
+          {copyStatus && (
+            <p
+              className={
+                copyStatus.ok ? "muted small" : "field-error"
+              }
+              role="status"
+              aria-live="polite"
+            >
+              {copyStatus.message}
+            </p>
+          )}
+          {downloadStatus && (
+            <p className="muted small" role="status" aria-live="polite">
+              {downloadStatus}
+            </p>
+          )}
+
+          <details className="disclosure">
+            <summary>Export warnings &amp; limitations</summary>
+            <h4>Warnings</h4>
+            <ul className="bullet-list">
+              {data.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+            <h4>Limitations</h4>
+            <ul className="bullet-list">
+              {data.limitations.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </details>
+
+          <h3>Sanitized bundle preview</h3>
+          {data.content.length === 0 ? (
+            <p className="muted" role="status">
+              Export bundle content is empty.
+            </p>
+          ) : (
+            <pre
+              className="hex-block export-preview"
+              aria-label="Sanitized diagnostic bundle preview"
+              tabIndex={0}
+            >
+              {data.content}
+            </pre>
+          )}
         </div>
       )}
     </section>

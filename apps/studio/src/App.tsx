@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   normalizeStudioError,
   tauriStudioClient,
   type LoadState,
-  type StudioWriteClient,
+  type StudioBackendClient,
 } from "./api/client";
 import type { ConnectionResponse } from "./api/types";
 import { BrandMark } from "./components/BrandMark";
@@ -23,7 +23,7 @@ import {
 import { StudioDraftProvider } from "./studioDraftStore";
 
 export interface AppProps {
-  client?: StudioWriteClient;
+  client?: StudioBackendClient;
 }
 
 export function App({ client = tauriStudioClient }: AppProps) {
@@ -31,6 +31,9 @@ export function App({ client = tauriStudioClient }: AppProps) {
   const [connection, setConnection] = useState<LoadState<ConnectionResponse>>({
     status: "loading",
   });
+  const [announcement, setAnnouncement] = useState("");
+  const mainRef = useRef<HTMLElement | null>(null);
+  const firstViewRef = useRef(true);
 
   const loadConnection = useCallback(() => {
     setConnection({ status: "loading" });
@@ -44,6 +47,21 @@ export function App({ client = tauriStudioClient }: AppProps) {
   useEffect(() => {
     loadConnection();
   }, [loadConnection]);
+
+  useEffect(() => {
+    if (firstViewRef.current) {
+      firstViewRef.current = false;
+      return;
+    }
+    const item = NAV_ITEMS.find((navItem) => navItem.id === activeView);
+    const label = item?.label ?? activeView;
+    setAnnouncement(
+      activeView === "presets"
+        ? `Navigated to ${label}. Device reads stay read-only; simulator writes require explicit confirmation.`
+        : `Navigated to ${label}. Device reads remain read-only; no write command runs on this screen.`,
+    );
+    mainRef.current?.focus();
+  }, [activeView]);
 
   let content;
   if (activeView === "connection") {
@@ -75,7 +93,14 @@ export function App({ client = tauriStudioClient }: AppProps) {
   return (
     <StudioDraftProvider>
       <div className="app-shell">
-        <a className="skip-link" href="#main-content">
+        <a
+          className="skip-link"
+          href="#main-content"
+          onClick={(event) => {
+            event.preventDefault();
+            mainRef.current?.focus();
+          }}
+        >
           Skip to main content
         </a>
         <header className="app-header">
@@ -90,7 +115,14 @@ export function App({ client = tauriStudioClient }: AppProps) {
             {connection.status === "ready" && (
               <>
                 <span className="badge badge-sim">Offline Demo · Simulator</span>
-                <span className="badge badge-readonly">Read-only</span>
+                <span className="badge badge-readonly">
+                  Device reads: read-only
+                </span>
+                {activeView === "presets" && (
+                  <span className="badge badge-neutral">
+                    Simulator writes: explicit confirm
+                  </span>
+                )}
               </>
             )}
             {connection.status === "loading" && (
@@ -131,7 +163,16 @@ export function App({ client = tauriStudioClient }: AppProps) {
           </div>
         </nav>
 
-        <main id="main-content" className="main" tabIndex={-1}>
+        <p
+          id="view-announcement"
+          className="visually-hidden"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {announcement}
+        </p>
+
+        <main id="main-content" className="main" tabIndex={-1} ref={mainRef}>
           {content}
         </main>
       </div>

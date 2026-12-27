@@ -2,7 +2,7 @@
   "name": "zac-studio",
   "private": true,
   "version": "0.1.0",
-  "description": "ZAC Studio — offline-first desktop tuning UI scaffold for ZAC-009 (simulator only)",
+  "description": "ZAC Studio — offline-first ZAC-009 desktop tuning UI (in-memory simulator; local presets, explicit simulator-only apply/verify/restore; no hardware access)",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,6 +26,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
+    "axe-core": "4.14.1",
     "jsdom": "26.1.0",
     "typescript": "5.9.3",
     "vite": "7.3.8",

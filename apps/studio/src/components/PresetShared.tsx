@@ -5,6 +5,12 @@ export interface KnownSnapshot {
   id: string;
   label: string;
   origin: string;
+  /**
+   * False for prior-session preset source snapshots that are not yet in this
+   * session's in-memory registry; they must be loaded explicitly with
+   * `studio_preset_load_snapshot` (zero writes) before selection.
+   */
+  available?: boolean;
 }
 
 export function formatTimestamp(ms: number | null | undefined): string {

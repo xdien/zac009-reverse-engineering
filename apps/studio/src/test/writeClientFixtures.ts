@@ -3,27 +3,33 @@ import { expect, vi } from "vitest";
 import compareGolden from "../../contracts/compare.json";
 import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
+import diagnosticsExportGolden from "../../contracts/diagnostics_export.json";
+import diagnosticsTraceGolden from "../../contracts/diagnostics_trace.json";
 import executePlanGolden from "../../contracts/execute_plan.json";
 import overviewGolden from "../../contracts/overview.json";
 import planApplyGolden from "../../contracts/plan_apply.json";
 import planRestoreGolden from "../../contracts/plan_restore.json";
 import presetDeleteGolden from "../../contracts/preset_delete.json";
 import presetListGolden from "../../contracts/preset_list.json";
+import presetLoadSnapshotGolden from "../../contracts/preset_load_snapshot.json";
 import presetSaveGolden from "../../contracts/preset_save.json";
 import channelGolden from "../../contracts/read_channel_h1.json";
 import snapshotGolden from "../../contracts/snapshot.json";
 import verifyStateGolden from "../../contracts/verify_state.json";
-import type { StudioWriteClient } from "../api/client";
+import type { StudioBackendClient } from "../api/client";
 import type {
   ChannelReadResponse,
   CompareResponse,
   ConnectionResponse,
+  DiagnosticsExportResponse,
   DiagnosticsResponse,
+  DiagnosticsTraceResponse,
   ExecutePlanResponse,
   OverviewResponse,
   PlanResponse,
   PresetDeleteResponse,
   PresetListResponse,
+  PresetLoadSnapshotResponse,
   PresetResponse,
   SnapshotDto,
   StudioError,
@@ -97,10 +103,39 @@ export function makePresetSaved(
   return base;
 }
 
+export function makePresetLoadedSnapshot(
+  overrides: Partial<PresetLoadSnapshotResponse> = {},
+): PresetLoadSnapshotResponse {
+  return {
+    ...(clone(presetLoadSnapshotGolden) as unknown as PresetLoadSnapshotResponse),
+    ...overrides,
+  };
+}
+
+export function makeDiagnosticsTrace(
+  overrides: Partial<DiagnosticsTraceResponse> = {},
+): DiagnosticsTraceResponse {
+  return {
+    ...(clone(diagnosticsTraceGolden) as unknown as DiagnosticsTraceResponse),
+    ...overrides,
+  };
+}
+
+export function makeDiagnosticsExport(
+  overrides: Partial<DiagnosticsExportResponse> = {},
+): DiagnosticsExportResponse {
+  return {
+    ...(clone(diagnosticsExportGolden) as unknown as DiagnosticsExportResponse),
+    ...overrides,
+  };
+}
+
 export interface WriteClientMocks {
-  client: StudioWriteClient;
+  client: StudioBackendClient;
   connection: ReturnType<typeof vi.fn>;
   diagnostics: ReturnType<typeof vi.fn>;
+  diagnosticsTrace: ReturnType<typeof vi.fn>;
+  diagnosticsExport: ReturnType<typeof vi.fn>;
   overview: ReturnType<typeof vi.fn>;
   readChannel: ReturnType<typeof vi.fn>;
   snapshotCapture: ReturnType<typeof vi.fn>;
@@ -108,6 +143,7 @@ export interface WriteClientMocks {
   presetSave: ReturnType<typeof vi.fn>;
   presetGet: ReturnType<typeof vi.fn>;
   presetDelete: ReturnType<typeof vi.fn>;
+  presetLoadSnapshot: ReturnType<typeof vi.fn>;
   compare: ReturnType<typeof vi.fn>;
   planApply: ReturnType<typeof vi.fn>;
   executePlan: ReturnType<typeof vi.fn>;
@@ -118,7 +154,7 @@ export interface WriteClientMocks {
 
 /** Build a complete typed mock client with golden defaults. */
 export function makeWriteClient(
-  overrides: Partial<StudioWriteClient> = {},
+  overrides: Partial<StudioBackendClient> = {},
   readChannelImpl: (channel: string) => ChannelReadResponse = (channel) =>
     makeChannelForTest(channel),
 ): WriteClientMocks {
@@ -127,6 +163,12 @@ export function makeWriteClient(
   );
   const diagnostics = vi.fn(async () =>
     clone(diagnosticsGolden) as unknown as DiagnosticsResponse,
+  );
+  const diagnosticsTrace = vi.fn(async () =>
+    clone(diagnosticsTraceGolden) as unknown as DiagnosticsTraceResponse,
+  );
+  const diagnosticsExport = vi.fn(async () =>
+    clone(diagnosticsExportGolden) as unknown as DiagnosticsExportResponse,
   );
   const overview = vi.fn(async () =>
     clone(overviewGolden) as unknown as OverviewResponse,
@@ -146,6 +188,7 @@ export function makeWriteClient(
     ...(clone(presetDeleteGolden) as unknown as PresetDeleteResponse),
     deletedPresetId: request.presetId,
   }));
+  const presetLoadSnapshot = vi.fn(async () => makePresetLoadedSnapshot());
   const compare = vi.fn(
     async () => clone(compareGolden) as unknown as CompareResponse,
   );
@@ -159,9 +202,11 @@ export function makeWriteClient(
   const planRestore = vi.fn(async () => makePlanRestore());
   const executeRestore = vi.fn(async () => makeExecuteRestore());
 
-  const client: StudioWriteClient = {
+  const client: StudioBackendClient = {
     connection,
     diagnostics,
+    diagnosticsTrace,
+    diagnosticsExport,
     readChannel,
     overview,
     snapshotCapture,
@@ -169,6 +214,7 @@ export function makeWriteClient(
     presetSave,
     presetGet,
     presetDelete,
+    presetLoadSnapshot,
     compare,
     planApply,
     executePlan,
@@ -182,6 +228,8 @@ export function makeWriteClient(
     client,
     connection,
     diagnostics,
+    diagnosticsTrace,
+    diagnosticsExport,
     overview,
     readChannel,
     snapshotCapture,
@@ -189,6 +237,7 @@ export function makeWriteClient(
     presetSave,
     presetGet,
     presetDelete,
+    presetLoadSnapshot,
     compare,
     planApply,
     executePlan,

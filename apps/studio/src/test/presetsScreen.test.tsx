@@ -10,6 +10,7 @@ import verifyStateGolden from "../../contracts/verify_state.json";
 import { App } from "../App";
 import type {
   CompareResponse,
+  PlanResponse,
   PresetListResponse,
   SnapshotDto,
   VerifyStateResponse,
@@ -26,6 +27,7 @@ import {
   makeExecuteRestore,
   makePlanApply,
   makePlanRestore,
+  makePresetLoadedSnapshot,
   makePresetSaved,
   makeWriteClient,
   structuredError,
@@ -456,7 +458,8 @@ describe("Presets library, save, detail, delete and compare", () => {
     ).toBeInTheDocument();
     expect(mocks.presetsList).toHaveBeenCalledTimes(2);
 
-    // Refresh brings a preset whose source snapshot is offered for restore.
+    // Refresh brings a prior-session preset whose source snapshot must be
+    // loaded explicitly (zero writes) before it can be selected for restore.
     await user.click(
       screen.getByRole("button", { name: /Refresh preset library/i }),
     );
@@ -464,15 +467,35 @@ describe("Presets library, save, detail, delete and compare", () => {
     const restoreSelect = screen.getByLabelText(
       /Restore target snapshot \(in-memory registry\)/i,
     );
+    const unavailableOption = within(restoreSelect).getByRole("option", {
+      name: /Preset "Listed Preset" v1 source snapshot \(not loaded this session\).*unavailable until loaded/i,
+    });
+    expect(unavailableOption).toBeDisabled();
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Load source snapshot for restore \(zero writes\)/i,
+      }),
+    );
+    expect(mocks.presetLoadSnapshot).toHaveBeenCalledWith({
+      presetId: "preset-normalized",
+    });
     expect(
-      within(restoreSelect).getByRole("option", {
-        name: /Preset "Listed Preset" v1 source snapshot/,
+      await screen.findByRole("heading", {
+        level: 4,
+        name: /Snapshot loaded for restore \(not applied\)/i,
       }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/The preset is /)).toBeInTheDocument();
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+
     await user.selectOptions(
       restoreSelect,
       "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
     );
+    expect(mocks.planRestore).not.toHaveBeenCalled();
     await user.click(
       screen.getByRole("button", {
         name: /Prepare restore \(dry run — no writes\)/i,
@@ -1355,6 +1378,15 @@ describe("Cross-flow integration: apply backup, separate restore and state refre
     await openPresetsInAppWithStagedPeq(user, mocks, "100");
     expect(await screen.findByRole("radio", { name: "H1" })).toBeEnabled();
 
+    await user.click(
+      await screen.findByRole("button", {
+        name: /Load source snapshot for restore \(zero writes\)/i,
+      }),
+    );
+    await screen.findByRole("heading", {
+      level: 4,
+      name: /Snapshot loaded for restore \(not applied\)/i,
+    });
     const restoreSelect = screen.getByLabelText(
       /Restore target snapshot \(in-memory registry\)/i,
     );
@@ -1460,7 +1492,7 @@ describe("Presets screen smoke", () => {
     }
   });
 
-  it("navigates the shell on a narrow viewport with Presets Ready and Diagnostics Scaffold", async () => {
+  it("navigates the shell on a narrow viewport with Presets Ready and Diagnostics Ready", async () => {
     const user = userEvent.setup();
     const mocks = makeWriteClient();
     const originalWidth = window.innerWidth;
@@ -1478,7 +1510,7 @@ describe("Presets screen smoke", () => {
       ).toHaveTextContent("Ready");
       expect(
         within(nav).getByRole("button", { name: /Diagnostics/ }),
-      ).toHaveTextContent("Scaffold");
+      ).toHaveTextContent("Ready");
       expect(within(nav).queryByText(/LIVE/i)).toBeNull();
       await user.click(within(nav).getByRole("button", { name: /Presets/ }));
       expect(
@@ -1509,3 +1541,423 @@ async function openPresetsInAppWithStagedPeq(
   await user.click(within(nav).getByRole("button", { name: /Presets/ }));
   await screen.findByRole("heading", { level: 1, name: "Presets" });
 }
+
+describe("Persisted preset load→restore across app sessions (M5)", () => {
+  it("offers explicit zero-write load, registers the snapshot, then plans and confirms restore separately", async () => {
+    const user = userEvent.setup();
+    const mocks = makeWriteClient();
+    const golden = makePresetLoadedSnapshot();
+    const loaded = makePresetLoadedSnapshot({
+      presetId: "preset-normalized",
+      snapshotId:
+        "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+      metadata: {
+        ...golden.metadata,
+        name: "Listed Preset",
+        presetId: "preset-normalized",
+        seriesId: "series-normalized",
+        version: 1,
+      },
+    });
+    mocks.presetLoadSnapshot.mockResolvedValueOnce(loaded);
+
+    renderPresets(mocks);
+    await waitForListedPreset();
+
+    // Simulated fresh app session: the persisted preset is listed, but its
+    // source snapshot is not yet in the in-memory registry.
+    const restoreSelect = screen.getByLabelText(
+      /Restore target snapshot \(in-memory registry\)/i,
+    );
+    const unavailable = within(restoreSelect).getByRole("option", {
+      name: /Preset "Listed Preset" v1 source snapshot \(not loaded this session\)/i,
+    });
+    expect(unavailable).toBeDisabled();
+    expect(restoreSelect).toHaveValue("");
+    expect(
+      screen.getByRole("button", {
+        name: /Prepare restore \(dry run — no writes\)/i,
+      }),
+    ).toBeDisabled();
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+    expect(mocks.executePlan).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Load source snapshot for restore \(zero writes\)/i,
+      }),
+    );
+    expect(mocks.presetLoadSnapshot).toHaveBeenCalledWith({
+      presetId: "preset-normalized",
+    });
+
+    const loadedPanel = await screen.findByRole("status", {
+      name: /Loaded snapshot for preset Listed Preset/i,
+    });
+    expect(
+      within(loadedPanel).getByRole("heading", {
+        level: 4,
+        name: /Snapshot loaded for restore \(not applied\)/i,
+      }),
+    ).toBeInTheDocument();
+    expect(loadedPanel).toHaveTextContent(/Zero writes/i);
+    expect(loadedPanel).toHaveTextContent(/not applied/i);
+    expect(loadedPanel).toHaveTextContent(
+      /Listed Preset · preset preset-normalized · series series-normalized · v1/,
+    );
+    expect(loadedPanel).toHaveTextContent(
+      /Snapshot was loaded from a local preset file into this session's in-memory snapshot registry; zero A1 frames were sent/i,
+    );
+    expect(loadedPanel).toHaveTextContent(/persistedVerified: false/);
+    expect(
+      within(loadedPanel).getByText(
+        /loadedFromPreset: true · deviceWrite: false|deviceWrite: false · loadedFromPreset: true/,
+      ),
+    ).toBeInTheDocument();
+    // Loading alone never plans or restores.
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+    expect(mocks.planApply).not.toHaveBeenCalled();
+
+    // Now the loaded snapshot is available for explicit selection.
+    const loadedOption = within(restoreSelect).getByRole("option", {
+      name: /Loaded preset "Listed Preset" v1 source snapshot/,
+    });
+    expect(loadedOption).not.toBeDisabled();
+    await user.click(
+      screen.getByRole("button", {
+        name: /Select loaded snapshot for restore flow/i,
+      }),
+    );
+    expect(restoreSelect).toHaveValue(
+      "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    );
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Prepare restore \(dry run — no writes\)/i,
+      }),
+    );
+    expect(mocks.planRestore).toHaveBeenCalledWith({
+      snapshotId:
+        "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    });
+    await screen.findByRole("heading", {
+      level: 3,
+      name: "Plan restore_plan_1",
+    });
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+
+    await user.type(
+      screen.getByLabelText(/Type restore plan id to confirm restore/i),
+      "restore_plan_1",
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: "Execute restore on simulator (ephemeral)",
+      }),
+    );
+    expect(mocks.executeRestore).toHaveBeenCalledWith({
+      planId: "restore_plan_1",
+      confirmPlanId: "restore_plan_1",
+    });
+    expectNoEmptyConfirmation(mocks.executeRestore);
+    expect(mocks.executePlan).not.toHaveBeenCalled();
+    expect(mocks.planApply).not.toHaveBeenCalled();
+  });
+
+  it("reports corrupt, missing and traversal preset load errors safely with zero writes", async () => {
+    const user = userEvent.setup();
+    const mocks = makeWriteClient();
+    mocks.presetLoadSnapshot
+      .mockRejectedValueOnce(
+        structuredError(
+          "preset_corrupted",
+          "Preset file failed integrity validation or could not be parsed.",
+        ),
+      )
+      .mockRejectedValueOnce(
+        structuredError("preset_not_found", "Preset file does not exist."),
+      )
+      .mockRejectedValueOnce(
+        structuredError(
+          "invalid_preset_id",
+          "Preset id must match [A-Za-z0-9_-]+; path separators and traversal are rejected.",
+        ),
+      );
+    renderPresets(mocks);
+    await waitForListedPreset();
+
+    const loadButton = () =>
+      screen.getByRole("button", {
+        name: /Load source snapshot for restore \(zero writes\)/i,
+      });
+
+    await user.click(loadButton());
+    expect(
+      await screen.findByText("Preset snapshot load failed"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("preset_corrupted")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Preset file failed integrity validation or could not be parsed/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Zero writes were performed and the preset was not applied/),
+    ).toBeInTheDocument();
+
+    await user.click(loadButton());
+    expect(await screen.findByText("preset_not_found")).toBeInTheDocument();
+
+    await user.click(loadButton());
+    expect(
+      await screen.findByText("invalid_preset_id"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/path separators and traversal are rejected/),
+    ).toBeInTheDocument();
+
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+    expect(mocks.executePlan).not.toHaveBeenCalled();
+    expect(mocks.planApply).not.toHaveBeenCalled();
+  });
+});
+
+describe("Plan request race guards and disabled selectors (L3)", () => {
+  it("disables apply channel selectors while planning and ignores stale plan responses", async () => {
+    const user = userEvent.setup();
+    const mocks = makeWriteClient();
+    let resolvePlan: (plan: PlanResponse) => void = () => undefined;
+    const pendingPlan = new Promise<PlanResponse>((resolve) => {
+      resolvePlan = resolve;
+    });
+    mocks.planApply.mockReturnValueOnce(pendingPlan);
+
+    function DraftSeeder({
+      contribution,
+    }: {
+      contribution: StageContribution | null;
+    }) {
+      const { setContribution, clearChannel } = useStudioDrafts();
+      useEffect(() => {
+        if (contribution) {
+          setContribution("H1", contribution.kind, contribution);
+        } else {
+          clearChannel("H1");
+        }
+      }, [contribution, setContribution, clearChannel]);
+      return null;
+    }
+
+    const { rerender } = render(
+      <StudioDraftProvider>
+        <DraftSeeder contribution={PEQ_STAGE} />
+        <ApplyFlow
+          client={mocks.client}
+          onBackupSnapshot={vi.fn()}
+          onUseRestoreSnapshot={vi.fn()}
+        />
+      </StudioDraftProvider>,
+    );
+
+    await user.click(await screen.findByRole("radio", { name: "H1" }));
+    await user.click(
+      screen.getByRole("button", { name: /Review plan \(dry run — no writes\)/i }),
+    );
+    expect(
+      screen.getByText(/Building dry-run plan for H1/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "H1" })).toBeDisabled();
+    expect(mocks.planApply).toHaveBeenCalledTimes(1);
+
+    // Staged draft/channel disappears while the request is still pending.
+    rerender(
+      <StudioDraftProvider>
+        <DraftSeeder contribution={null} />
+        <ApplyFlow
+          client={mocks.client}
+          onBackupSnapshot={vi.fn()}
+          onUseRestoreSnapshot={vi.fn()}
+        />
+      </StudioDraftProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/Building dry-run plan for H1/)).toBeNull(),
+    );
+
+    resolvePlan(makePlanApply({ channel: "H1" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { level: 3, name: "Plan apply_plan_1" }),
+      ).toBeNull();
+    });
+    expect(mocks.executePlan).not.toHaveBeenCalled();
+  });
+
+  it("disables restore snapshot selection while planning and ignores stale plan responses on snapshot change", async () => {
+    const user = userEvent.setup();
+    const mocks = makeWriteClient();
+    let resolveFirst: (plan: PlanResponse) => void = () => undefined;
+    const firstPlan = new Promise<PlanResponse>((resolve) => {
+      resolveFirst = resolve;
+    });
+    mocks.planRestore
+      .mockReturnValueOnce(firstPlan)
+      .mockResolvedValueOnce(
+        makePlanRestore({
+          planId: "restore_plan_b",
+          sourceSnapshotId: "snap_b",
+        }),
+      );
+
+    function RaceHarness() {
+      const [snapshotId, setSnapshotId] = useState("snap_a");
+      return (
+        <div>
+          <button
+            type="button"
+            onClick={() => setSnapshotId("snap_b")}
+          >
+            Parent change to snap_b
+          </button>
+          <RestoreFlow
+            client={mocks.client}
+            snapshotOptions={[
+              { id: "snap_a", label: "Snap A", origin: "test" },
+              { id: "snap_b", label: "Snap B", origin: "test" },
+            ]}
+            snapshotId={snapshotId}
+            onSnapshotChange={setSnapshotId}
+            onBackupSnapshot={vi.fn()}
+          />
+        </div>
+      );
+    }
+
+    render(
+      <StudioDraftProvider>
+        <RaceHarness />
+      </StudioDraftProvider>,
+    );
+
+    const select = screen.getByLabelText(
+      /Restore target snapshot \(in-memory registry\)/i,
+    );
+    await user.selectOptions(select, "snap_a");
+    expect(select).not.toBeDisabled();
+    await user.click(
+      screen.getByRole("button", {
+        name: /Prepare restore \(dry run — no writes\)/i,
+      }),
+    );
+    expect(mocks.planRestore).toHaveBeenCalledWith({ snapshotId: "snap_a" });
+    expect(select).toBeDisabled();
+
+    // Parent-driven snapshot change while planning cancels the stale request.
+    await user.click(
+      screen.getByRole("button", { name: "Parent change to snap_b" }),
+    );
+    await waitFor(() => expect(select).not.toBeDisabled());
+    expect(select).toHaveValue("snap_b");
+
+    resolveFirst(
+      makePlanRestore({
+        planId: "restore_plan_stale_a",
+        sourceSnapshotId: "snap_a",
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", {
+          level: 3,
+          name: "Plan restore_plan_stale_a",
+        }),
+      ).toBeNull();
+    });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Prepare restore \(dry run — no writes\)/i,
+      }),
+    );
+    expect(mocks.planRestore).toHaveBeenLastCalledWith({
+      snapshotId: "snap_b",
+    });
+    expect(
+      await screen.findByRole("heading", {
+        level: 3,
+        name: "Plan restore_plan_b",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", {
+        level: 3,
+        name: "Plan restore_plan_stale_a",
+      }),
+    ).toBeNull();
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+  });
+});
+
+describe("Failure UI: failed_before_write and unknown/partial reachability (M6)", () => {
+  it("renders failed_before_write as danger, keeps the staged draft and never auto-retries or restores", async () => {
+    const user = userEvent.setup();
+    const mocks = makeWriteClient();
+    mocks.executePlan.mockResolvedValueOnce(
+      makeExecutePlan({
+        ok: false,
+        result: "failed_before_write",
+        writesAttempted: 0,
+        writesPerformed: false,
+        a1Frames: 0,
+        a2Frames: 0,
+        stateMutated: false,
+        stateMutatedObserved: false,
+        backupSnapshotId: "snap_backup_failed",
+        failure: {
+          code: "policy_rejected",
+          message: "Record mutation was rejected before any write frame was sent.",
+          block: 0,
+          record: 0,
+          stage: "precondition",
+          writeStateUnknown: false,
+          ackReceived: false,
+          readbackMatches: false,
+        },
+        verification: {
+          ackReceived: false,
+          readbackPerformed: false,
+          readbackMatches: false,
+          persistedVerified: false,
+          dspAudioEffectVerified: false,
+          hardwareValidated: false,
+        },
+      }),
+    );
+    renderApplyFlow(mocks);
+    await planAndConfirmApply(user);
+    await user.click(
+      screen.getByRole("button", { name: "Apply to simulator (ephemeral)" }),
+    );
+
+    const resultPanel = await screen.findByRole("region", {
+      name: /Failed before any write/i,
+    });
+    expect(resultPanel).toHaveAttribute("data-result", "failed_before_write");
+    expect(resultPanel).toHaveClass("result-panel--danger");
+    expect(resultPanel).not.toHaveClass("result-panel--ok");
+    expect(resultPanel).toHaveTextContent(/policy_rejected/);
+    expect(resultPanel).toHaveTextContent(/snap_backup_failed/);
+    expect(resultPanel).toHaveTextContent(/persistedVerified: false/);
+    // Failed before any write: the staged draft remains selectable for a fresh
+    // explicit dry-run plan.
+    expect(screen.getByRole("radio", { name: "H1" })).toBeEnabled();
+    expect(mocks.executePlan).toHaveBeenCalledTimes(1);
+    expect(mocks.planRestore).not.toHaveBeenCalled();
+    expect(mocks.executeRestore).not.toHaveBeenCalled();
+  });
+});

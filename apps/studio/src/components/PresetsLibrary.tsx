@@ -2,10 +2,11 @@ import { useState, type FormEvent } from "react";
 import {
   normalizeStudioError,
   type LoadState,
-  type StudioWriteClient,
+  type StudioBackendClient,
 } from "../api/client";
 import type {
   PresetListResponse,
+  PresetLoadSnapshotResponse,
   PresetResponse,
   PresetSaveRequest,
   PresetSummaryDto,
@@ -34,7 +35,7 @@ export type CaptureState =
   | { status: "error"; error: StudioError };
 
 interface PresetsLibraryProps {
-  client: StudioWriteClient;
+  client: StudioBackendClient;
   listState: LoadState<PresetListResponse>;
   onRefresh: () => void;
   captured: SnapshotDto | null;
@@ -43,6 +44,7 @@ interface PresetsLibraryProps {
   onSaved: (response: PresetResponse) => void;
   onDeleted: (presetId: string) => void;
   onInspect: (presetId: string) => void;
+  onSnapshotLoaded: (response: PresetLoadSnapshotResponse) => void;
   selectedPreset: PresetDetailState;
   onSelectRestoreSnapshot: (snapshotId: string) => void;
   deleteNotice: string | null;
@@ -58,6 +60,7 @@ export function PresetsLibrary({
   onSaved,
   onDeleted,
   onInspect,
+  onSnapshotLoaded,
   selectedPreset,
   onSelectRestoreSnapshot,
   deleteNotice,
@@ -259,6 +262,7 @@ export function PresetsLibrary({
                         client={client}
                         onDeleted={onDeleted}
                         onInspect={onInspect}
+                        onSnapshotLoaded={onSnapshotLoaded}
                         onSelectRestoreSnapshot={onSelectRestoreSnapshot}
                       />
                     </li>
@@ -294,7 +298,7 @@ function SavePresetForm({
   captured,
   onSaved,
 }: {
-  client: StudioWriteClient;
+  client: StudioBackendClient;
   captured: SnapshotDto | null;
   onSaved: (response: PresetResponse) => void;
 }) {
@@ -464,17 +468,25 @@ function PresetRow({
   client,
   onDeleted,
   onInspect,
+  onSnapshotLoaded,
   onSelectRestoreSnapshot,
 }: {
   preset: PresetSummaryDto;
-  client: StudioWriteClient;
+  client: StudioBackendClient;
   onDeleted: (presetId: string) => void;
   onInspect: (presetId: string) => void;
+  onSnapshotLoaded: (response: PresetLoadSnapshotResponse) => void;
   onSelectRestoreSnapshot: (snapshotId: string) => void;
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteState, setDeleteState] = useState<
     { status: "idle" } | { status: "deleting" } | { status: "error"; error: StudioError }
+  >({ status: "idle" });
+  const [loadState, setLoadState] = useState<
+    | { status: "idle" }
+    | { status: "loading" }
+    | { status: "ready"; data: PresetLoadSnapshotResponse }
+    | { status: "error"; error: StudioError }
   >({ status: "idle" });
 
   const confirmDelete = () => {
@@ -487,6 +499,21 @@ function PresetRow({
       },
       (error: unknown) =>
         setDeleteState({
+          status: "error",
+          error: normalizeStudioError(error),
+        }),
+    );
+  };
+
+  const loadSnapshotForRestore = () => {
+    setLoadState({ status: "loading" });
+    void client.presetLoadSnapshot({ presetId: preset.presetId }).then(
+      (response) => {
+        setLoadState({ status: "ready", data: response });
+        onSnapshotLoaded(response);
+      },
+      (error: unknown) =>
+        setLoadState({
           status: "error",
           error: normalizeStudioError(error),
         }),
@@ -512,36 +539,39 @@ function PresetRow({
         </div>
         <span className="badge badge-neutral">v{preset.version}</span>
       </div>
-      <dl className="kv-list kv-list--compact">
-        <dt>Preset id</dt>
-        <dd>
-          <HashValue value={preset.presetId} />
-        </dd>
-        <dt>Created at</dt>
-        <dd>{formatTimestamp(preset.createdAt)}</dd>
-        <dt>Source snapshot</dt>
-        <dd>
-          <HashValue value={preset.sourceSnapshotId} />
-        </dd>
-        <dt>Identity / firmware / mode</dt>
-        <dd>
-          {preset.deviceIdentity} · {preset.firmware} · mode{" "}
-          {preset.mode === null ? "unknown (null)" : String(preset.mode)} (
-          {preset.modeStatus})
-        </dd>
-        <dt>Bank03 digest</dt>
-        <dd>
-          <HashValue value={preset.bank03Sha256} />
-        </dd>
-        <dt>Bank04 digest</dt>
-        <dd>
-          <HashValue value={preset.bank04Sha256} />
-        </dd>
-        <dt>Globals digest</dt>
-        <dd>
-          <HashValue value={preset.globalsSha256} />
-        </dd>
-      </dl>
+      <details className="disclosure">
+        <summary>Preset provenance, identity &amp; digests</summary>
+        <dl className="kv-list kv-list--compact">
+          <dt>Preset id</dt>
+          <dd>
+            <HashValue value={preset.presetId} />
+          </dd>
+          <dt>Created at</dt>
+          <dd>{formatTimestamp(preset.createdAt)}</dd>
+          <dt>Source snapshot</dt>
+          <dd>
+            <HashValue value={preset.sourceSnapshotId} />
+          </dd>
+          <dt>Identity / firmware / mode</dt>
+          <dd>
+            {preset.deviceIdentity} · {preset.firmware} · mode{" "}
+            {preset.mode === null ? "unknown (null)" : String(preset.mode)} (
+            {preset.modeStatus})
+          </dd>
+          <dt>Bank03 digest</dt>
+          <dd>
+            <HashValue value={preset.bank03Sha256} />
+          </dd>
+          <dt>Bank04 digest</dt>
+          <dd>
+            <HashValue value={preset.bank04Sha256} />
+          </dd>
+          <dt>Globals digest</dt>
+          <dd>
+            <HashValue value={preset.globalsSha256} />
+          </dd>
+        </dl>
+      </details>
       <p className="muted small">
         Local library only — no EEPROM/device persistence or DSP effect claim.
       </p>
@@ -557,10 +587,24 @@ function PresetRow({
         <button
           type="button"
           className="button"
-          onClick={() => onSelectRestoreSnapshot(preset.sourceSnapshotId)}
+          onClick={loadSnapshotForRestore}
+          disabled={loadState.status === "loading"}
         >
-          Select source snapshot for restore flow
+          {loadState.status === "loading"
+            ? "Loading source snapshot (zero writes)…"
+            : "Load source snapshot for restore (zero writes)"}
         </button>
+        {loadState.status === "ready" && (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() =>
+              onSelectRestoreSnapshot(loadState.data.snapshotId)
+            }
+          >
+            Select loaded snapshot for restore flow
+          </button>
+        )}
         <button
           type="button"
           className="button"
@@ -570,6 +614,104 @@ function PresetRow({
           Delete preset
         </button>
       </div>
+
+      {loadState.status === "ready" && (
+        <div
+          className="result-panel result-panel--ok"
+          role="status"
+          aria-label={`Loaded snapshot for preset ${preset.name}`}
+        >
+          <h4>Snapshot loaded for restore (not applied)</h4>
+          <p className="muted small">
+            <strong>Zero writes.</strong> The local preset was re-validated by
+            SHA-256 and its source snapshot registered in this session&apos;s
+            in-memory registry. The preset is <strong>not applied</strong>, no
+            simulator state was modified, and nothing is planned or restored
+            until you explicitly prepare a separate dry-run restore plan and
+            type its exact plan id.
+          </p>
+          <dl className="kv-list kv-list--compact">
+            <dt>Snapshot id</dt>
+            <dd>
+              <HashValue value={loadState.data.snapshotId} />
+            </dd>
+            <dt>Source preset</dt>
+            <dd>
+              {loadState.data.metadata.name} · preset{" "}
+              <HashValue value={loadState.data.metadata.presetId} /> · series{" "}
+              <HashValue value={loadState.data.metadata.seriesId} /> · v
+              {loadState.data.metadata.version}
+            </dd>
+            <dt>Created / source</dt>
+            <dd>
+              {formatTimestamp(loadState.data.metadata.createdAt)} ·{" "}
+              {loadState.data.metadata.source} · fixture{" "}
+              {loadState.data.metadata.fixtureSource}
+            </dd>
+            <dt>Source snapshot</dt>
+            <dd>
+              <HashValue value={loadState.data.metadata.sourceSnapshotId} /> ·
+              captured{" "}
+              {formatTimestamp(loadState.data.metadata.sourceCapturedAt)}
+            </dd>
+            <dt>Identity / firmware / mode</dt>
+            <dd>
+              {loadState.data.metadata.identity.identity} ·{" "}
+              {loadState.data.metadata.identity.firmware} ·{" "}
+              {loadState.data.metadata.identity.serial} · mode{" "}
+              {loadState.data.metadata.identity.mode === null
+                ? "unknown (null)"
+                : String(loadState.data.metadata.identity.mode)}{" "}
+              ({loadState.data.metadata.identity.modeStatus})
+            </dd>
+            <dt>Schema / protocol</dt>
+            <dd>
+              schemaVersion {loadState.data.metadata.schemaVersion} ·
+              protocolVersion {loadState.data.metadata.protocolVersion}
+            </dd>
+            <dt>Integrity digests</dt>
+            <dd>
+              Bank03 <HashValue value={loadState.data.metadata.bank03Sha256} /> ·
+              Bank04 <HashValue value={loadState.data.metadata.bank04Sha256} /> ·
+              Globals{" "}
+              <HashValue value={loadState.data.metadata.globalsSha256} /> ·
+              snapshot digest{" "}
+              <HashValue value={loadState.data.metadata.snapshotDigest} />
+            </dd>
+            <dt>Local library operation</dt>
+            <dd>
+              localLibraryOperation:{" "}
+              {String(loadState.data.localLibraryOperation)} · deviceWrite:{" "}
+              {String(loadState.data.deviceWrite)} · loadedFromPreset:{" "}
+              {String(loadState.data.loadedFromPreset)}
+            </dd>
+          </dl>
+          {loadState.data.warnings.length > 0 && (
+            <ul className="bullet-list" aria-label="Snapshot load warnings">
+              {loadState.data.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+          <SafetyFlagsList flags={loadState.data.verification} />
+          <details className="disclosure">
+            <summary>Snapshot load limitations</summary>
+            <ul className="bullet-list">
+              {loadState.data.limitations.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
+
+      {loadState.status === "error" && (
+        <StudioErrorPanel
+          title="Preset snapshot load failed"
+          error={loadState.error}
+          note="Zero writes were performed and the preset was not applied. Missing, corrupt or invalid local preset files are reported safely without host paths."
+        />
+      )}
 
       {confirmingDelete && (
         <div

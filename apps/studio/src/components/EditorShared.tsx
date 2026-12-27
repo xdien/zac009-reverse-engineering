@@ -244,12 +244,13 @@ export function LocalDraftBanner({
         <span className={stateBadgeClass}>{stateLabel}</span>
       </div>
       <p className="muted small">
-        Edits on this screen stay in memory for this app session only (no disk
-        persistence). There is no device reset, apply, write, save, restore or
-        persistence command for these drafts; Undo last change and Reset draft
-        only affect this in-memory local draft. Explicit simulator-only
-        staging/apply is a separate flow on the Presets screen — never EEPROM or
-        hardware.
+        Edits on this screen stay in this app session&apos;s memory only and are
+        never written directly. Use the Presets screen to stage valid drafts as
+        narrow typed changes, review a zero-write dry-run plan, and explicitly
+        confirm simulator-only apply/verify or a separate explicit restore. No
+        hardware write, device reset, mode-change, EEPROM flush or persistence
+        path exists; Undo last change and Reset draft affect only this in-memory
+        local draft.
       </p>
       {extraNotes && extraNotes.length > 0 && (
         <ul className="bullet-list">

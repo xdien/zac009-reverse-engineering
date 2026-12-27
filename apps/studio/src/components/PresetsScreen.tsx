@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   normalizeStudioError,
   type LoadState,
-  type StudioWriteClient,
+  type StudioBackendClient,
 } from "../api/client";
 import type {
   PresetListResponse,
+  PresetLoadSnapshotResponse,
   PresetResponse,
   SnapshotDto,
 } from "../api/types";
@@ -20,7 +21,7 @@ import {
 import { type KnownSnapshot } from "./PresetShared";
 import { RestoreFlow } from "./RestoreFlow";
 
-export function PresetsScreen({ client }: { client: StudioWriteClient }) {
+export function PresetsScreen({ client }: { client: StudioBackendClient }) {
   const [listState, setListState] = useState<LoadState<PresetListResponse>>({
     status: "loading",
   });
@@ -148,6 +149,17 @@ export function PresetsScreen({ client }: { client: StudioWriteClient }) {
     [addKnownSnapshot],
   );
 
+  const handleSnapshotLoaded = useCallback(
+    (response: PresetLoadSnapshotResponse) => {
+      addKnownSnapshot(
+        response.snapshotId,
+        `Loaded preset "${response.metadata.name}" v${response.metadata.version} source snapshot`,
+        "loaded from local preset (zero writes)",
+      );
+    },
+    [addKnownSnapshot],
+  );
+
   const handleUseRestoreSnapshot = useCallback(
     (snapshotId: string) => {
       addKnownSnapshot(
@@ -170,8 +182,10 @@ export function PresetsScreen({ client }: { client: StudioWriteClient }) {
       if (!map.has(preset.sourceSnapshotId)) {
         map.set(preset.sourceSnapshotId, {
           id: preset.sourceSnapshotId,
-          label: `Preset "${preset.name}" v${preset.version} source snapshot`,
-          origin: "local preset (requires in-memory registry)",
+          label: `Preset "${preset.name}" v${preset.version} source snapshot (not loaded this session)`,
+          origin:
+            "local preset — use 'Load source snapshot for restore (zero writes)' first",
+          available: false,
         });
       }
     }
@@ -221,6 +235,22 @@ export function PresetsScreen({ client }: { client: StudioWriteClient }) {
         />
       </section>
 
+      <nav className="section-jump" aria-label="Presets sections">
+        <span className="section-jump-label">Jump to</span>
+        <a className="jump-link" href="#preset-library">
+          Preset library
+        </a>
+        <a className="jump-link" href="#staged-apply">
+          Staged changes &amp; apply
+        </a>
+        <a className="jump-link" href="#restore-flow">
+          Restore
+        </a>
+        <a className="jump-link" href="#compare">
+          Compare
+        </a>
+      </nav>
+
       <PresetsLibrary
         client={client}
         listState={listState}
@@ -234,11 +264,12 @@ export function PresetsScreen({ client }: { client: StudioWriteClient }) {
         onSaved={handleSaved}
         onDeleted={handleDeleted}
         onInspect={inspectPreset}
+        onSnapshotLoaded={handleSnapshotLoaded}
         selectedPreset={selectedPreset}
         onSelectRestoreSnapshot={(snapshotId) => {
           addKnownSnapshot(
             snapshotId,
-            "Preset source snapshot",
+            "Loaded preset source snapshot",
             "selected from preset library",
           );
           setRestoreSnapshotId(snapshotId);

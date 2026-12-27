@@ -19,8 +19,13 @@ export function ConnectionScreen({
         <h1 id="connection-heading">Connection</h1>
         <p className="lede">
           Offline Demo runs an in-memory simulator over tracked export-01 fixtures.
-          It never opens USB, HID, UART or a device node, and this scaffold exposes no
-          write, apply, restore, reset, mode or save command.
+          It never opens USB, HID, UART or a device node. Device reads are
+          read-only. On the Presets screen you can snapshot and save presets
+          locally, dry-run a zero-write plan, explicitly confirm simulator-only
+          apply/verify, and run a separate explicit restore. No hardware/HID
+          write, device reset, mode-change, EEPROM flush or persistence command
+          exists; writes affect only the in-memory simulator and prove no DSP
+          audio effect, hardware validation or EEPROM persistence.
         </p>
       </div>
 
