@@ -24,7 +24,7 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 
 | ID | Task | Owner | Status | Depends on |
 |---|---|---|---|---|
-| P1-01 | Protocol codecs, ACK/error parsing, golden vectors | Protocol engineer | IN_PROGRESS | P0-08 |
+| P1-01 | Protocol codecs, ACK/error parsing, golden vectors | Protocol engineer | DONE | `6f93190`; 16 new tests, 23 protocol + 1 transport tests pass |
 | P1-02 | Typed fields/evidence codecs and Python parity | Field-codec engineer | IN_PROGRESS | P0-08 (parallel branch; integrate with P1-01) |
 | P1-03 | Session lifecycle, serialized transactions, timeouts | Core engineer | READY | P1-01 |
 | P1-04 | Dry-run plans, RMW, safety gates, snapshot schema | Safety engineer | READY | P1-02, P1-03 |
