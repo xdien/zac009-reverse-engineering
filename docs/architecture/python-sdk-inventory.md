@@ -9,6 +9,15 @@ planning. No hardware, HID/USB/UART, firmware write, network, package
 publication, source/doc/test edit, or commit of `.scratch/` was performed.
 The existing Python SDK is the reference implementation and remains unchanged.
 
+> **Integration resolution (lead, 2026-12-27):** the audit worktree initially
+> lacked four gitignored runtime export fixtures and therefore could not
+> reproduce the 308-test baseline. The lead added narrow `.gitignore`
+> exceptions and tracked `python-zac009/export-01/{bank-03.bin,bank-04.bin,
+> all-banks.bin}` plus `preset-mode4/bank-04.bin`; their hashes/sizes were
+> verified and added to `fixtures/manifest.json`. The audit results below
+> describe the initial worktree state; a fresh clean-worktree baseline is
+> recorded by the lead after that fixture fix. No Python source/tests changed.
+
 ## 0. Verified facts and corrections to the brief
 
 - **Firmware identity confirmed:** `verified-run/input/flash_64k.bin` is 65,536

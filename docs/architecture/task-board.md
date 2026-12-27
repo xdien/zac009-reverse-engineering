@@ -1,0 +1,53 @@
+# ZAC Studio — Task Board
+
+Updated: 2026-12-27
+Integration owner: lead (Hermes)
+Branch: `feat/zac-studio` (from `origin/main` `d61eac2`)
+
+Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
+`BLOCKED`.
+
+## Phase 0 — Audit and foundations
+
+| ID | Task | Owner | Status | Evidence |
+|---|---|---|---|---|
+| P0-01 | Desktop/host environment and repository audit | Lead / Python auditor | DONE | `phase-0-audit.md`, `python-sdk-inventory.md` |
+| P0-02 | Python SDK API/evidence inventory | Python auditor (worktree) | DONE | `python-sdk-inventory.md` |
+| P0-03 | Architecture ADRs (layering, transport/session, safety, fixtures, app stack, integration) | Lead | DONE | `ADR-0001`..`ADR-0006` |
+| P0-04 | Rust workspace skeleton, protocol + transport crates | Lead | DONE | `Cargo.toml`, `crates/`; 7 tests, fmt/clippy pass |
+| P0-05 | Fixture manifest and provenance | Python auditor / Lead | DONE | `fixtures/manifest.json` (73 fixtures; 0 missing) |
+| P0-06 | Track gitignored runtime fixtures and restore clean-worktree baseline | Lead | IN_REVIEW | `.gitignore`, four tracked evidence fixtures; verify in fresh worktree |
+| P0-07 | Local offline CI equivalent | Lead | DONE | `scripts/ci.sh` |
+| P0-08 | Independent review of architecture/safety model | Independent reviewer | NOT_STARTED | Required before Phase 0 sign-off |
+
+## Phase 1 — Rust protocol and typed DSP core SDK
+
+| ID | Task | Owner | Status | Depends on |
+|---|---|---|---|---|
+| P1-01 | Protocol codecs, ACK/error parsing, golden vectors | Protocol engineer | READY | P0-08 |
+| P1-02 | Typed fields/evidence codecs and Python parity | Field-codec engineer | READY | P1-01 |
+| P1-03 | Session lifecycle, serialized transactions, timeouts | Core engineer | READY | P1-01 |
+| P1-04 | Dry-run plans, RMW, safety gates, snapshot schema | Safety engineer | READY | P1-02, P1-03 |
+| P1-05 | Differential/fuzz/negative tests and review | QA / reviewer | NOT_STARTED | P1-01..P1-04 |
+
+## Later phases (not started)
+
+| Phase | Scope | Gate |
+|---|---|---|
+| P2 | USB HID adapter, CLI, pure-Rust stateful simulator | P1 review; H1 hardware read-only gate only if owner approves |
+| P3 | Tauri 2 + React/TS Studio UI against simulator | P2 offline; visual/UI QA |
+| P4 | Measurement, Auto EQ, Auto Time Alignment, characterization | P3; H2 per-operation owner approval for real writes |
+| P5 | Mobile readiness and separate Bluetooth control discovery | P4; no protocol assumption |
+| P6 | Stabilization, packaging/docs/release candidate | All gates; no publish without owner approval |
+
+## Hardware gates
+
+- **H1 (read-only real-device comparison):** NOT_REQUESTED.
+- **H2 (minimal write/readback/restore):** NOT_REQUESTED.
+- **Hardware operations performed in Phase 0:** NONE.
+
+## Decisions needed from owner later
+
+- License choice before any public release (no license file currently).
+- Optional real-device read-only gate H1 after CLI/simulator complete.
+- Any Bluetooth control research scope after ATS2825 evidence review.

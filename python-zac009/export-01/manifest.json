@@ -1,0 +1,241 @@
+{
+  "address": 1,
+  "aggregate": {
+    "complete": true,
+    "expected_size": 4400,
+    "file": "all-banks.bin",
+    "sha256": "0940f06e59757228889357bb89641b063c5b6c6a75c035b05641d53df9299d6c",
+    "size": 4400
+  },
+  "banks": {
+    "03": {
+      "blocks": [
+        {
+          "actual_size": 288,
+          "bank_offset": 0,
+          "expected_size": 288,
+          "index": 0,
+          "live_ram_address": 536872966,
+          "logical_offset": 0,
+          "packed_aggregate_offset": 0,
+          "packed_bank_offset": 0,
+          "sha256": "2d5565fb483d8ea4525a7a9229677d1038ad34b6e22c8d5152e1d7f7b9817597",
+          "status": "ok"
+        },
+        {
+          "actual_size": 288,
+          "bank_offset": 288,
+          "expected_size": 288,
+          "index": 1,
+          "live_ram_address": 536873254,
+          "logical_offset": 288,
+          "packed_aggregate_offset": 288,
+          "packed_bank_offset": 288,
+          "sha256": "2d5565fb483d8ea4525a7a9229677d1038ad34b6e22c8d5152e1d7f7b9817597",
+          "status": "ok"
+        },
+        {
+          "actual_size": 288,
+          "bank_offset": 576,
+          "expected_size": 288,
+          "index": 2,
+          "live_ram_address": 536873542,
+          "logical_offset": 576,
+          "packed_aggregate_offset": 576,
+          "packed_bank_offset": 576,
+          "sha256": "2d5565fb483d8ea4525a7a9229677d1038ad34b6e22c8d5152e1d7f7b9817597",
+          "status": "ok"
+        },
+        {
+          "actual_size": 288,
+          "bank_offset": 864,
+          "expected_size": 288,
+          "index": 3,
+          "live_ram_address": 536873830,
+          "logical_offset": 864,
+          "packed_aggregate_offset": 864,
+          "packed_bank_offset": 864,
+          "sha256": "2d5565fb483d8ea4525a7a9229677d1038ad34b6e22c8d5152e1d7f7b9817597",
+          "status": "ok"
+        },
+        {
+          "actual_size": 288,
+          "bank_offset": 1152,
+          "expected_size": 288,
+          "index": 4,
+          "live_ram_address": 536874118,
+          "logical_offset": 1152,
+          "packed_aggregate_offset": 1152,
+          "packed_bank_offset": 1152,
+          "sha256": "2d5565fb483d8ea4525a7a9229677d1038ad34b6e22c8d5152e1d7f7b9817597",
+          "status": "ok"
+        }
+      ],
+      "complete": true,
+      "expected_size": 1440,
+      "file": "bank-03.bin",
+      "sha256": "52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517",
+      "size": 1440,
+      "static_read_evidence": "0x08008082–0x0800812C; literals 0x08008438/0x08008450"
+    },
+    "04": {
+      "blocks": [
+        {
+          "actual_size": 296,
+          "bank_offset": 0,
+          "expected_size": 296,
+          "index": 0,
+          "live_ram_address": 536874406,
+          "logical_offset": 1440,
+          "packed_aggregate_offset": 1440,
+          "packed_bank_offset": 0,
+          "sha256": "2c590c298830931aff31383c67e23409a0abd55de76fb33262e3dcc26b1abe1f",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 296,
+          "expected_size": 296,
+          "index": 1,
+          "live_ram_address": 536874702,
+          "logical_offset": 1736,
+          "packed_aggregate_offset": 1736,
+          "packed_bank_offset": 296,
+          "sha256": "2f669f6b698e47995e2c324aa3cc25d65ce8ad47830fd57cd54fa7ef9eb59eda",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 592,
+          "expected_size": 296,
+          "index": 2,
+          "live_ram_address": 536874998,
+          "logical_offset": 2032,
+          "packed_aggregate_offset": 2032,
+          "packed_bank_offset": 592,
+          "sha256": "dc33441bc3e890a6356c394368cd8641b917c5616ad99cc9bd2d2a8e937ff0f0",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 888,
+          "expected_size": 296,
+          "index": 3,
+          "live_ram_address": 536875294,
+          "logical_offset": 2328,
+          "packed_aggregate_offset": 2328,
+          "packed_bank_offset": 888,
+          "sha256": "de102f94ccee8e0d2034e45453b412300b9734c333059516e00cca02cc4dfec9",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 1184,
+          "expected_size": 296,
+          "index": 4,
+          "live_ram_address": 536875590,
+          "logical_offset": 2624,
+          "packed_aggregate_offset": 2624,
+          "packed_bank_offset": 1184,
+          "sha256": "4346213e0bd47f14db33a98adadee2ba8101af516607016d35ba54fff1e17dad",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 1480,
+          "expected_size": 296,
+          "index": 5,
+          "live_ram_address": 536875886,
+          "logical_offset": 2920,
+          "packed_aggregate_offset": 2920,
+          "packed_bank_offset": 1480,
+          "sha256": "5fb9ad523f33ec46698d82b27ad35b086884edd68a02658c4840132daa80cfc7",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 1776,
+          "expected_size": 296,
+          "index": 6,
+          "live_ram_address": 536876182,
+          "logical_offset": 3216,
+          "packed_aggregate_offset": 3216,
+          "packed_bank_offset": 1776,
+          "sha256": "45c33c3b872d4df04c38963e40a1445aff53ad72b30c9b55ae3efbc4ffa78234",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 2072,
+          "expected_size": 296,
+          "index": 7,
+          "live_ram_address": 536876478,
+          "logical_offset": 3512,
+          "packed_aggregate_offset": 3512,
+          "packed_bank_offset": 2072,
+          "sha256": "a1ae223bcd52904bcd4a4027511a55130a3b285cd1bdc5398a1d05593ea9c0aa",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 2368,
+          "expected_size": 296,
+          "index": 8,
+          "live_ram_address": 536876774,
+          "logical_offset": 3808,
+          "packed_aggregate_offset": 3808,
+          "packed_bank_offset": 2368,
+          "sha256": "0dc2217247a0083249997ae14485dd46e0e0fd073cbd5558a1045197d02515fa",
+          "status": "ok"
+        },
+        {
+          "actual_size": 296,
+          "bank_offset": 2664,
+          "expected_size": 296,
+          "index": 9,
+          "live_ram_address": 536877070,
+          "logical_offset": 4104,
+          "packed_aggregate_offset": 4104,
+          "packed_bank_offset": 2664,
+          "sha256": "cee5d203fec90665cf7d9a5d855b3306f9e0f8d4ece43357fe9d2092bde14369",
+          "status": "ok"
+        }
+      ],
+      "complete": true,
+      "expected_size": 2960,
+      "file": "bank-04.bin",
+      "sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+      "size": 2960,
+      "static_read_evidence": "0x080081E8–0x08008244, 0x08008320–0x08008328; 0x08008A1A–0x08008A3C"
+    }
+  },
+  "complete": true,
+  "device": {
+    "bcdDevice": "0200",
+    "node_at_open": "/dev/hidraw4",
+    "pid": "5750",
+    "product": "Audio_Equipment",
+    "report_descriptor_hex": "058c0901a101090315002600ff750895408102090415002600ff750895409102c0",
+    "serial": "497521743638",
+    "usb_descriptors_hex": "12010002000000408304505700020102030109022900010100c0320904000002030000000921100100012221000705820340000107050103400001",
+    "usb_sysfs_at_open": "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-6",
+    "vid": "0483"
+  },
+  "firmware_evidence": {
+    "dispatch_echo": "0x080097DA–0x0800980E",
+    "flash_64k_sha256": "97a5085c2266c5662e2079731440930fd150f8213fad218578b5ded06b4b2386",
+    "hid_tx": "0x080098A0–0x080098AC, 0x08009FDC–0x0800A0B0",
+    "listing": "verified-run/evidence/listing.tsv",
+    "listing_sha256": "1deaab52a0a4216a66aa8f60d0e21c4063084e680429b2758cc53d6fd53a6819",
+    "version": "0x08008068, 0x0800825E, 0x080085E8–0x080085FC, 0x08008000"
+  },
+  "schema": "zac009-banks-v1",
+  "slot": 0,
+  "source": "Linux hidraw live read",
+  "utc_started": "2026-12-22T12:17:44.257830+00:00",
+  "version": {
+    "ascii": "MLPH-EV1.03",
+    "hex": "4d4c50482d4556312e3033",
+    "status": "ok"
+  }
+}

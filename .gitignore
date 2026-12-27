@@ -7,10 +7,14 @@ __pycache__/
 # Logs
 *.log
 
-# Backups and exports
+# Backups and exports (volatile outputs; track only approved evidence fixtures)
 backup-*/
 export-*/
 preset-mode*/
+!python-zac009/export-01/
+!python-zac009/export-01/**
+!preset-mode4/
+!preset-mode4/**
 
 # Tools (binaries)
 tool/
@@ -35,3 +39,9 @@ Thumbs.db
 
 # Handoff docs (internal use only)
 *-handoff.md
+
+# Rust / Node / local scratch
+/target/
+**/target/
+node_modules/
+.scratch/
