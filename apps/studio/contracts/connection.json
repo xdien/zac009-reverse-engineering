@@ -51,7 +51,7 @@
     "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
     "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
     "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
-    "Studio backend is read-only in this scaffold: no apply, restore, reset, mode-change, save or persistence command is exposed."
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists."
   ],
   "ok": true,
   "protocol": {
@@ -74,6 +74,6 @@
   },
   "warnings": [
     "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.",
-    "This build exposes only read-only simulator commands; no hardware transport path exists."
+    "This build exposes read-only simulator commands plus explicit simulator-only dry-run plan/apply/verify/restore commands; no hardware transport path exists."
   ]
 }

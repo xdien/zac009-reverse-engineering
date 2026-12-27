@@ -1,0 +1,92 @@
+{
+  "a1Frames": 0,
+  "a2Frames": 10,
+  "blocks": [
+    {
+      "block": 0,
+      "matches": true,
+      "sha256": "2c590c298830931aff31383c67e23409a0abd55de76fb33262e3dcc26b1abe1f"
+    },
+    {
+      "block": 1,
+      "matches": true,
+      "sha256": "2f669f6b698e47995e2c324aa3cc25d65ce8ad47830fd57cd54fa7ef9eb59eda"
+    },
+    {
+      "block": 2,
+      "matches": true,
+      "sha256": "dc33441bc3e890a6356c394368cd8641b917c5616ad99cc9bd2d2a8e937ff0f0"
+    },
+    {
+      "block": 3,
+      "matches": true,
+      "sha256": "de102f94ccee8e0d2034e45453b412300b9734c333059516e00cca02cc4dfec9"
+    },
+    {
+      "block": 4,
+      "matches": true,
+      "sha256": "4346213e0bd47f14db33a98adadee2ba8101af516607016d35ba54fff1e17dad"
+    },
+    {
+      "block": 5,
+      "matches": true,
+      "sha256": "5fb9ad523f33ec46698d82b27ad35b086884edd68a02658c4840132daa80cfc7"
+    },
+    {
+      "block": 6,
+      "matches": true,
+      "sha256": "45c33c3b872d4df04c38963e40a1445aff53ad72b30c9b55ae3efbc4ffa78234"
+    },
+    {
+      "block": 7,
+      "matches": true,
+      "sha256": "a1ae223bcd52904bcd4a4027511a55130a3b285cd1bdc5398a1d05593ea9c0aa"
+    },
+    {
+      "block": 8,
+      "matches": true,
+      "sha256": "0dc2217247a0083249997ae14485dd46e0e0fd073cbd5558a1045197d02515fa"
+    },
+    {
+      "block": 9,
+      "matches": true,
+      "sha256": "cee5d203fec90665cf7d9a5d855b3306f9e0f8d4ece43357fe9d2092bde14369"
+    }
+  ],
+  "diffs": [],
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists.",
+    "Verification compares fresh simulator Bank04 bytes against the intended plan target or snapshot; it does not inspect EEPROM or audio output."
+  ],
+  "matched": true,
+  "matchedRecords": 370,
+  "mismatchedRecords": 0,
+  "ok": true,
+  "readbackBank04Sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+  "simulated": true,
+  "stateMutated": false,
+  "target": {
+    "bank04Sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+    "id": "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    "kind": "snapshot"
+  },
+  "transport": "simulator",
+  "verification": {
+    "ackReceived": false,
+    "dspAudioEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false,
+    "readbackMatches": true,
+    "readbackPerformed": true
+  },
+  "warnings": [
+    "Verification performs read-only simulator readback only; it sends zero A1 write frames and mutates nothing.",
+    "Readback matching simulator RAM is not EEPROM persistence, DSP audio effect or hardware validation."
+  ],
+  "writesAttempted": 0,
+  "writesPerformed": false
+}

@@ -1,15 +1,19 @@
-//! Read-only simulator service owned by the Tauri managed state.
+//! Simulator service owned by the Tauri managed state.
 //!
 //! Each app start builds a fresh in-memory `SimulatorDevice` from the tracked
-//! export-01 fixtures and opens one `Session<SimulatorTransport>` under the
-//! `ReadOnly` write policy. No persistence, auto-write, reset, mode selection,
-//! USB/HID access or device-node access exists here.
+//! export-01 fixtures. Two `Session<SimulatorTransport>` instances share that
+//! device: a permanent **read-only** session used by all read commands,
+//! snapshots and compare, and a separate write-enabled simulator session used
+//! only by explicit confirmed apply/restore execution after all validation.
 //!
-//! A future real USB transport must use a dedicated I/O worker thread per
-//! ADR-0002; this scaffold's in-memory simulator operations are nonblocking
-//! and guarded by a `Mutex`.
+//! The service also owns the local immutable preset library root (app-data
+//! `presets/` in the desktop app; an injected temp directory in tests) and
+//! in-memory snapshot/plan registries. No hardware, HID, USB, UART or network
+//! path exists.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -28,52 +32,88 @@ use crate::mapping::{
     fixture_info, globals_info, session_info,
 };
 use crate::messages::{connection_warnings, diagnostics_unsupported, standard_limitations};
+use crate::operations::StoredPlan;
+use crate::preset_store::PresetStore;
+use crate::snapshots::CapturedSnapshot;
 
 /// Optional environment override for the fixture directory (scaffold/dev use).
 pub const FIXTURE_DIR_ENV: &str = "ZAC_STUDIO_FIXTURE_DIR";
+/// Optional environment override for the local preset library directory.
+pub const PRESET_DIR_ENV: &str = "ZAC_STUDIO_PRESET_DIR";
 /// Label for the tracked export-01 fixture bundle.
 pub const FIXTURE_SOURCE: &str = "default-export-01";
-/// Per-transaction timeout for the in-memory simulator session.
+/// Per-transaction timeout for the in-memory simulator sessions.
 pub const SIMULATOR_TIMEOUT_MS: u64 = 500;
+/// Default dry-run plan lifetime (seconds).
+pub const DEFAULT_PLAN_TTL_SECS: u64 = 600;
+/// Tauri app identifier used for fallback app-data path resolution.
+const APP_IDENTIFIER: &str = "com.zac009.studio";
 
 /// Application state managed by Tauri and wrapped in a mutex.
 pub struct StudioService {
-    inner: Mutex<Inner>,
+    pub(crate) inner: Mutex<Inner>,
+    pub(crate) preset_dir: PathBuf,
+    pub(crate) plan_ttl: Duration,
+    next_id: AtomicU64,
 }
 
-enum Inner {
+pub(crate) enum Inner {
     Ready(Box<ReadyState>),
     Failed(FailedState),
 }
 
-struct ReadyState {
-    session: Session<SimulatorTransport>,
-    fixtures: Vec<FixtureInfo>,
-    fixture_source: String,
-    read_calls: u64,
+pub(crate) struct ReadyState {
+    /// Read-only session used by connection/diagnostics/channel/overview/
+    /// snapshot/compare/verify reads.
+    pub(crate) session: Session<SimulatorTransport>,
+    /// Separate write-enabled simulator session used only by explicit
+    /// confirmed apply/restore execution.
+    pub(crate) write_session: Session<SimulatorTransport>,
+    /// Shared simulator device handle (same in-memory live/EEPROM state).
+    pub(crate) device: SimulatorDevice,
+    pub(crate) fixtures: Vec<FixtureInfo>,
+    pub(crate) fixture_source: String,
+    pub(crate) read_calls: u64,
+    pub(crate) snapshots: HashMap<String, CapturedSnapshot>,
+    pub(crate) plans: HashMap<String, StoredPlan>,
 }
 
-struct FailedState {
-    failure: StudioError,
-    fixtures: Vec<FixtureInfo>,
-    fixture_source: String,
+pub(crate) struct FailedState {
+    pub(crate) failure: StudioError,
+    pub(crate) fixtures: Vec<FixtureInfo>,
+    pub(crate) fixture_source: String,
 }
 
 impl StudioService {
-    /// Build the service from the default tracked export-01 fixture directory.
+    /// Build the service from the default tracked export-01 fixture directory
+    /// and the default local preset directory.
     ///
     /// A fixture or session failure is stored (never panics); subsequent
     /// `connection()` calls return the structured error and `diagnostics()`
     /// reports `serviceReady: false` with the safe failure details.
     #[must_use]
     pub fn new() -> Self {
-        Self::with_fixture_dir(&default_fixture_dir())
+        Self::with_fixture_dir_and_preset_dir(&default_fixture_dir(), &default_preset_dir())
     }
 
-    /// Build the service from an explicit fixture directory (tests/dev).
+    /// Build the service from an explicit fixture directory and default preset
+    /// directory (tests/dev).
     #[must_use]
     pub fn with_fixture_dir(dir: &Path) -> Self {
-        let inner = match load_fixture_bundle(dir) {
+        Self::with_fixture_dir_and_preset_dir(dir, &default_preset_dir())
+    }
+
+    /// Build the service from the default fixture directory and an explicit
+    /// preset library root (desktop app setup and tests).
+    #[must_use]
+    pub fn with_preset_dir(dir: &Path) -> Self {
+        Self::with_fixture_dir_and_preset_dir(&default_fixture_dir(), dir)
+    }
+
+    /// Build the service from explicit fixture and preset library directories.
+    #[must_use]
+    pub fn with_fixture_dir_and_preset_dir(fixture_dir: &Path, preset_dir: &Path) -> Self {
+        let inner = match load_fixture_bundle(fixture_dir) {
             Err(failure) => Inner::Failed(FailedState {
                 failure,
                 fixtures: Vec::new(),
@@ -96,13 +136,37 @@ impl StudioService {
                             Duration::from_millis(SIMULATOR_TIMEOUT_MS),
                         )
                         .read_only();
-                        match Session::open(SimulatorTransport::new(device), config) {
-                            Ok(session) => Inner::Ready(Box::new(ReadyState {
-                                session,
-                                fixtures,
-                                fixture_source: FIXTURE_SOURCE.to_owned(),
-                                read_calls: 0,
-                            })),
+                        match Session::open(SimulatorTransport::new(device.clone()), config) {
+                            Ok(session) => {
+                                let write_config = SessionConfig::new(
+                                    DEFAULT_ADDRESS,
+                                    Duration::from_millis(SIMULATOR_TIMEOUT_MS),
+                                )
+                                .allow_writes();
+                                match Session::open(
+                                    SimulatorTransport::new(device.clone()),
+                                    write_config,
+                                ) {
+                                    Ok(write_session) => Inner::Ready(Box::new(ReadyState {
+                                        session,
+                                        write_session,
+                                        device,
+                                        fixtures,
+                                        fixture_source: FIXTURE_SOURCE.to_owned(),
+                                        read_calls: 0,
+                                        snapshots: HashMap::new(),
+                                        plans: HashMap::new(),
+                                    })),
+                                    Err(error) => Inner::Failed(FailedState {
+                                        failure: StudioError::session_error(
+                                            "session_init_failed",
+                                            &error,
+                                        ),
+                                        fixtures,
+                                        fixture_source: FIXTURE_SOURCE.to_owned(),
+                                    }),
+                                }
+                            }
                             Err(error) => Inner::Failed(FailedState {
                                 failure: StudioError::session_error("session_init_failed", &error),
                                 fixtures,
@@ -115,11 +179,33 @@ impl StudioService {
         };
         Self {
             inner: Mutex::new(inner),
+            preset_dir: preset_dir.to_path_buf(),
+            plan_ttl: Duration::from_secs(DEFAULT_PLAN_TTL_SECS),
+            next_id: AtomicU64::new(1),
         }
     }
 
-    fn lock_inner(&self) -> MutexGuard<'_, Inner> {
+    /// Override the dry-run plan lifetime (tests/dev).
+    #[must_use]
+    pub fn with_plan_ttl(mut self, ttl: Duration) -> Self {
+        self.plan_ttl = ttl;
+        self
+    }
+
+    pub(crate) fn lock_inner(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn allocate_id(&self) -> u64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed)
+    }
+
+    pub(crate) fn preset_store(&self) -> PresetStore {
+        PresetStore::new(self.preset_dir.clone())
+    }
+
+    pub(crate) fn plan_ttl(&self) -> Duration {
+        self.plan_ttl
     }
 
     /// Return the read-only simulator connection summary.
@@ -294,6 +380,30 @@ pub fn default_fixture_dir() -> PathBuf {
         .join("..")
         .join("python-zac009")
         .join("export-01")
+}
+
+/// Resolve the default local preset directory (`.../presets`).
+///
+/// The desktop app overrides this with Tauri `app_data_dir()/presets`; this
+/// fallback keeps library/tests deterministic without exposing any path in
+/// DTOs or errors.
+#[must_use]
+pub fn default_preset_dir() -> PathBuf {
+    if let Some(value) = std::env::var_os(PRESET_DIR_ENV)
+        && !value.is_empty()
+    {
+        return PathBuf::from(value);
+    }
+    let base = std::env::var_os("XDG_DATA_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .filter(|value| !value.is_empty())
+                .map(|home| PathBuf::from(home).join(".local").join("share"))
+        })
+        .unwrap_or_else(|| std::env::temp_dir().join("zac-studio-data"));
+    base.join(APP_IDENTIFIER).join("presets")
 }
 
 fn fixture_file_name(relative_path: &str) -> &str {

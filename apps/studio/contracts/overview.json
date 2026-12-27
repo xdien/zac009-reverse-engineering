@@ -1595,7 +1595,7 @@
     "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
     "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
     "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
-    "Studio backend is read-only in this scaffold: no apply, restore, reset, mode-change, save or persistence command is exposed.",
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists.",
     "Fixture manifest export mode 2 is capture metadata, not a device/preset mode; device mode remains unknown (mode: null).",
     "Overview shows concise per-channel summaries: PEQ numeric encodings are INFERRED, PEQ pad bytes and r31 bytes 6..7 and r34..r36 are UNKNOWN, and only H3 block 2 r17 is within the PEQ runtime-verified scope."
   ],
@@ -1619,7 +1619,7 @@
   },
   "warnings": [
     "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.",
-    "This build exposes only read-only simulator commands; no hardware transport path exists.",
+    "This build exposes read-only simulator commands plus explicit simulator-only dry-run plan/apply/verify/restore commands; no hardware transport path exists.",
     "Overview values are decoded from tracked fixture bytes and simulator session defaults; they are not live device measurements, and VERIFIED_RUNTIME labels describe prior documented bench scope rather than a measurement taken by this app."
   ]
 }

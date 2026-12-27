@@ -66,7 +66,7 @@
     "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
     "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
     "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
-    "Studio backend is read-only in this scaffold: no apply, restore, reset, mode-change, save or persistence command is exposed."
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists."
   ],
   "networkAccess": false,
   "ok": true,
@@ -89,7 +89,7 @@
   "unsupported": [
     "USB/HID transport: not implemented in this scaffold; no OS HID or device-node access exists.",
     "Bluetooth/mobile transport: not implemented; no control protocol is assumed.",
-    "Writes, apply, restore, reset, mode-change, save and persistence: disabled; the session uses the ReadOnly write policy.",
+    "Hardware writes/apply/restore/reset/mode-change/EEPROM flush: disabled; simulator-only writes require an explicit dry-run plan and matching confirmation.",
     "Limiter and unknown records r34..r36: opaque/read-only; LIMITER_SUPPORTED=false.",
     "r31 bytes 6..7: UNKNOWN; not EQ bypass/preset controls; preserved by RMW and never exposed as writable controls.",
     "r32 crossover type/slope/filter-code bytes: UNKNOWN or INFERRED; not exposed as writable controls; toggles unsupported.",
@@ -103,6 +103,6 @@
   },
   "warnings": [
     "Simulated device data comes from tracked export-01 fixtures plus simulator default globals; it is not a live device capture.",
-    "This build exposes only read-only simulator commands; no hardware transport path exists."
+    "This build exposes read-only simulator commands plus explicit simulator-only dry-run plan/apply/verify/restore commands; no hardware transport path exists."
   ]
 }

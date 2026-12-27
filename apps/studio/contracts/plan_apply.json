@@ -1,0 +1,67 @@
+{
+  "a1Frames": 0,
+  "a2Frames": 18,
+  "approvedToApply": true,
+  "blockIndex": 2,
+  "channel": "H3",
+  "channelNumber": 3,
+  "confirmationRequired": true,
+  "confirmationValue": "plan-normalized",
+  "digests": {
+    "predecessorDigest": "dc33441bc3e890a6356c394368cd8641b917c5616ad99cc9bd2d2a8e937ff0f0",
+    "sessionDigest": "session-digest-normalized",
+    "stateDigest": "a7a1cc7757315f570e06ccccdc3cf375757e06f24c76bbff529f4760c2996699",
+    "targetDigest": "43309d9496facbffd7a691ed8bcb262c1ed28437fa07189022f2afe12fb137e5",
+    "targetSnapshotDigest": "c278291c217f3fe91f3387e703fc123045d67bd7579aa556f4abf57955f56aca"
+  },
+  "expiresAt": 0,
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists.",
+    "Plan covers only narrow typed PEQ band / routing lane / crossover frequency / time-alignment changes on one explicitly requested channel (or explicit restore diffs); arbitrary byte, record or address edits are rejected."
+  ],
+  "metadataWarnings": [],
+  "ok": true,
+  "performsWrites": false,
+  "planId": "plan-normalized",
+  "planKind": "apply",
+  "simulated": true,
+  "sourceSnapshotId": null,
+  "transport": "simulator",
+  "verification": {
+    "dspAudioEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  },
+  "warnings": [
+    "Dry-run plan only: no A1 write frame is sent and no simulator state is modified while planning.",
+    "Plan is bound to the current simulator session and state digest; it expires and is single-use after execution.",
+    "Unknown/padding bytes outside the listed record diffs are preserved byte-for-byte; mutation policy evidence/risk is shown per record."
+  ],
+  "writeCount": 1,
+  "writes": [
+    {
+      "block": 2,
+      "byteDiffs": [
+        {
+          "blockOffset": 138,
+          "predecessor": 88,
+          "proposed": 81,
+          "recordOffset": 2
+        }
+      ],
+      "evidenceClass": "INFERRED",
+      "evidenceScope": "PEQ r00..r30 bytes 0..5 (frequency/gain/bandwidth); runtime-tested only on H3 Bank04 block 2 record r17; numerical encoding INFERRED; bytes 6..7 preserved; DSP effect and EEPROM persistence unverified",
+      "kind": "peq",
+      "predecessorHex": "e803580270000000",
+      "proposedHex": "e803510270000000",
+      "record": 17,
+      "risk": "experimental-unverified"
+    }
+  ],
+  "writesAttempted": 0,
+  "writesPerformed": false
+}

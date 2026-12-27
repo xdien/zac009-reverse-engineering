@@ -1,52 +1,102 @@
-# ZAC Studio — Phase 3 scaffold + Overview + read-only editor screens
+# ZAC Studio — simulator-only backend: local presets, dry-run plans, explicit apply/verify/restore
 
-Read-only, simulator-only desktop scaffold for the ZULEX ALFINE / CARDA ZAC-009
-(`MLPH-EV1.03`). It establishes the app shell and a narrow typed Tauri command
-boundary over the existing `zac009-simulator` + `zac009-core` session. No
-hardware path exists in this build.
+Simulator-only desktop scaffold for the ZULEX ALFINE / CARDA ZAC-009
+(`MLPH-EV1.03`). P3-05a adds the versioned local preset library, snapshot
+capture, read-only compare, narrow typed dry-run plan builders, explicit
+confirmed simulator apply, separate fresh readback verification and a separate
+explicit restore flow on top of the existing `zac009-simulator` +
+`zac009-core` session. No hardware path exists in this build.
 
-> **Status:** P3-01/P3-02 scaffold, P3-03 Overview slice and P3-04 read-only
-> PEQ / Mixer-Routing / Crossover / Time-Alignment screens are implemented
-> against the in-memory simulator. Every editor screen supports **local drafts
-> only** (explicit banner, field validation without clamping, Undo/Reset, no
-> apply/write path). Presets remains an explicit navigation placeholder (no fake
-> values or controls). Hardware gates H1/H2 remain unauthorized and no hardware
-> validation is claimed.
+> **Status:** P3-01/P3-02 scaffold, P3-03 Overview, P3-04 read-only editor
+> screens and **P3-05a backend** (presets/plans/apply/verify/restore) are
+> implemented against the in-memory simulator. Editor screens still expose
+> **local drafts only**; the Presets navigation item remains an explicit
+> placeholder until P3-05b wires UI screens to these backend commands. Hardware
+> gates H1/H2 remain unauthorized and no hardware validation is claimed.
 
 ## What is guaranteed / what is not
 
 - **Simulator only.** `StudioService` loads the tracked export-01 fixtures
   `python-zac009/export-01/bank-03.bin` and `bank-04.bin` (size + SHA-256
   verified by `zac009-simulator`), builds a fresh in-memory `SimulatorDevice`
-  per app start and opens one `Session<SimulatorTransport>` with
-  `WritePolicy::ReadOnly`. Globals are the simulator defaults and are labeled
-  `notDeviceCapture: true` / `source: "simulator-default"`.
-- **Read-only.** No apply, restore, reset, mode-change, save, flush or
-  persistence command is registered or exposed. The session never sends `A1`
-  write frames; the only session calls are open version read `A2/09/04`,
-  global reads (`G0`/`G1`/`G2`, used by Overview), and Bank04 block reads.
+  per app start and opens **two sessions over the same shared simulator
+  handle**: a permanent `WritePolicy::ReadOnly` session for all existing read
+  commands, snapshots, compare and verification reads, plus a separate
+  write-enabled simulator session used only by explicit confirmed apply/restore
+  execution. Globals are simulator defaults labeled `notDeviceCapture: true` /
+  `source: "simulator-default"`.
+- **Read-only source vs simulator-only writes.** The read-only session never
+  sends `A1` frames; existing connection/diagnostics/channel/overview envelopes
+  remain `readOnly: true` / `writePolicy: "read-only"` for that source.
+  Mutations are permitted **only** in the in-memory simulator through the
+  explicit plan → confirmation → execute flow, using core `WritePlan` /
+  `Session::apply` / `Session::apply_restore`. No hardware, HID, USB, UART,
+  reset, mode-change, EEPROM flush or persistence path exists. Simulator
+  mutation is ephemeral.
+- **Local presets are local library files, not device writes.** Presets are
+  immutable JSON records under the Tauri app-data `presets/` directory (one
+  file per generated `[A-Za-z0-9_-]+` id, injected temp dir in tests) with raw
+  Bank03/Bank04/globals bytes plus typed decoded channel summaries, identity
+  (mode unknown), provenance fixture hashes, schema/record version and
+  timestamps. Each save creates a new immutable version record (same name →
+  same `seriesId`, incremented `version`, new `presetId`/file; never
+  overwrites). Atomic temp+rename writes, 1 MiB file limit, symlink/traversal
+  rejection, corrupt-file reporting on list and structured errors on get.
+  No cloud sync; no secrets; no host paths in DTOs/errors.
+- **Dry-run plans are zero-write.** `studio_plan_apply` accepts only narrow
+  typed PEQ band fields (`freqHz`/`gainRaw`/`bandwidthRaw`), routing lanes
+  (`value` only 0/100), crossover frequency words and time-alignment raw
+  (`{0,5,10,20}`) for one explicitly requested channel. Arbitrary byte/record/
+  address edits, unknown records, out-of-policy values and duplicate targets
+  are rejected with structured errors (`deny_unknown_fields` + core safety).
+  Planning sends zero `A1` frames, performs no mutation, preserves unknown/
+  padding bytes and returns exact per-record diffs, evidence/risk, session/
+  state/predecessor/target digests, a unique `planId`, confirmation value
+  (`confirmPlanId == planId`), expiry and `approvedToApply` (false for no-op).
+- **Explicit apply/restore, separate flows.** Execution requires the plan id
+  plus `confirmPlanId` equal to it; missing → `confirmation_required`,
+  mismatch → `confirmation_mismatch`, wrong command/kind → `wrong_plan_kind`,
+  consumed → `plan_already_used`, not approved → `plan_not_approved`,
+  expired/changed state/session/predecessor → `stale_plan`; all with **zero
+  writes**. A valid plan is one-time consumed, captures and returns a backup
+  snapshot before the first write, then applies records through core
+  `Session::apply` / `apply_restore` with predecessor re-read. Restore is a
+  separate command (`studio_plan_restore` → `studio_execute_restore`) with its
+  own plan id/confirmation; apply never auto-restores.
+- **Truthful accounting; ACK != readback != persistence != audio effect.**
+  Execute/verify return `writesAttempted`, `writesPerformed == (a1Frames > 0)`,
+  `a1Frames`/`a2Frames`, `stateMutated`/`stateMutatedObserved` (observed live
+  state, not inferred), per-record `ackReceived`/`readbackPerformed`/
+  `readbackMatches`, and separate `readbackVerification` plus
+  `verification` classes. `persistedVerified`, `dspAudioEffectVerified` and
+  `hardwareValidated` are always `false`. On NACK/timeout/partial/readback
+  mismatch execution stops truthfully without blind retry or automatic
+  rollback, reports `partial` / `unknown_after_write` and leaves the backup
+  snapshot for an explicit restore.
 - **Local drafts are not device writes.** PEQ, Mixer, Crossover and Time
   Alignment drafts live only in React component memory for the current app
   session. They are never shown as applied, never sent to a backend command,
   never persisted to `localStorage`/disk and never written to a device. Each
   screen displays **“Local draft — not written to device; validation only”**,
   validates against Phase 1 policy **without clamping**, and offers Undo / Reset
-  draft. Switching channels keeps separate per-channel drafts where applicable;
-  Mixer/Crossover/PEQ/TA drafts are scoped to the selected channel only.
-- **No new DTO/contract changes in P3-04.** The four existing commands and
-  contract goldens are unchanged; the editor screens consume decoded
-  `studio_read_channel` data (`peq`, `output`, `crossover`, `r33`, raw hex,
-  evidence classes). No write fields were added.
+  draft. P3-05b will add the preset/apply UI on top of the P3-05a backend.
+- **P3-05a DTO/contract additions.** Existing four command envelopes remain
+  contract-compatible apart from updated simulator-only wording; new command
+  DTOs and contract goldens (`snapshot`, `preset_save`, `preset_list`,
+  `preset_delete`, `compare`, `plan_apply`, `plan_restore`, `execute_plan`,
+  `verify_state`, structured errors) are pinned by Rust and TS exact-key tests.
 - **No hardware/OS HID/network/shell access.** No `hidapi`, `zac009-usb`,
   shell/fs/http/process Tauri plugin, arbitrary command bridge, device-node path
   or network API is used or depended on. Tauri capabilities contain only
-  `core:default` for the single `main` window.
-- **No proof claims.** `persistedVerified`, `dspEffectVerified` and
-  `hardwareValidated` are always `false`; `mode`/`deviceMode` are always `null`
-  with `modeStatus`/`deviceModeStatus: "unknown"`; `hardwareAccess`,
-  `networkAccess` and `persistenceEnabled` are always `false`. Unknown records
-  `r34..r36` (limiter-associated candidates) are returned as opaque `UNKNOWN`
-  read-only data; `LIMITER_SUPPORTED=false` / `limiterSupported: false`.
+  `core:default` for the single `main` window. Filesystem access is isolated to
+  `src-tauri/src/preset_store.rs` for the local preset library only.
+- **No proof claims.** `persistedVerified`, `dspEffectVerified` /
+  `dspAudioEffectVerified` and `hardwareValidated` are always `false`;
+  `mode`/`deviceMode` are always `null` with `modeStatus`/
+  `deviceModeStatus: "unknown"`; `hardwareAccess`, `networkAccess` and
+  `persistenceEnabled` are always `false`. Unknown records `r34..r36`
+  (limiter-associated candidates) are returned as opaque `UNKNOWN` read-only
+  data; `LIMITER_SUPPORTED=false` / `limiterSupported: false`.
 - **Local channel labels are not device data.** The Overview screen allows
   renaming channels / assigning roles (`Front Left`, `Subwoofer`, …). Those
   strings are stored only in the local browser profile (`localStorage` key
@@ -185,19 +235,27 @@ apps/studio/
 │   ├── src/dto.rs                serde camelCase DTOs
 │   ├── src/error.rs              structured path-free StudioError + mapping
 │   ├── src/mapping.rs            core/simulator -> DTO mapping (hex, evidence)
-│   ├── src/service.rs            StudioService (fresh read-only session)
-│   ├── src/commands.rs           studio_connection / studio_diagnostics /
-│   │                             studio_read_channel / studio_overview
+│   ├── src/dto_ops.rs            P3-05a request/response DTOs (camelCase)
+│   ├── src/service.rs            StudioService (read-only + write sim sessions)
+│   ├── src/snapshots.rs          snapshot capture, digests, bank decode checks
+│   ├── src/operations.rs         plan/apply/verify/restore + fault accounting
+│   ├── src/preset_store.rs       isolated atomic immutable JSON preset store
+│   ├── src/presets.rs            preset save/list/get/delete + read-only compare
+│   ├── src/commands.rs           narrow typed Tauri commands (15 total)
 │   ├── src/messages.rs           shared warnings/limitations wording
 │   ├── src/lib.rs, main.rs       Tauri builder + no-panic startup
-│   └── tests/                    service, contracts, boundary scans
+│   └── tests/                    service, presets_ops, contracts, boundary scans
 └── README.md
 ```
 
 ### Command boundary
 
-Only four Tauri commands are registered (no generic invoke/eval/command bridge;
-unchanged in P3-04):
+15 narrow Tauri commands are registered (no generic invoke/eval/command bridge;
+no shell/fs/http/process plugins). The four read-only commands below are
+unchanged in shape; P3-05a adds 11 simulator-only snapshot/preset/plan/execute/
+verify/restore commands documented after them.
+
+#### Existing read-only commands
 
 1. `studio_connection() -> Result<ConnectionResponse, StudioError>`
    Returns `{ ok, simulated: true, transport: "simulator", readOnly: true,
@@ -228,29 +286,208 @@ unchanged in P3-04):
    Reads `G0`/`G1`/`G2` and all ten Bank04 blocks read-only and returns the
    bounded G0/G1/G2 + H1..H10 summary (see Overview UI below).
 
+#### P3-05a simulator-only preset/plan/apply/verify/restore commands
+
+Request-bearing commands take one strict JSON `request` argument deserialized
+into a `#[serde(deny_unknown_fields)]` typed request DTO; unknown fields or bad
+shapes return structured `invalid_request` (path-free). Every new response
+envelope has `simulated: true`, `transport: "simulator"` and explicit non-proof
+verification flags.
+
+5. `studio_snapshot_capture() -> Result<SnapshotDto, StudioError>`
+   Reads current simulator state through the **read-only** session (G0/G1/G2,
+   5 Bank03 blocks, 10 Bank04 blocks) and returns a content-addressed
+   `snapshotId` (`snap_<digest>`), `capturedAt` (Unix ms), `source:
+   "simulator"`, `schemaVersion`/`protocolVersion`, device identity/firmware
+   (`mode: null`, `modeStatus: "unknown"`), fixture provenance hashes, raw
+   block hex + per-block/bank SHA-256 digests, globals, warnings/limitations
+   and false safety flags. Snapshots reflect current live state after
+   apply/restore and are kept in a per-session in-memory registry.
+6. `studio_presets_list() -> Result<PresetListResponse, StudioError>`
+   Lists valid local presets as summaries (`presetId`, `seriesId`, `version`,
+   name/description, timestamps, identity/firmware/mode unknown, snapshot/bank
+   digests) and reports corrupt/invalid/symlink files in `errors[]` without
+   failing. `localLibraryOperation: true`, `deviceWrite: false`.
+7. `studio_preset_save(request: { name, description?, snapshotId? }) -> Result<PresetResponse, StudioError>`
+   Captures current state (if `snapshotId` absent) and writes a **new immutable
+   version record** under app-data `presets/`: same trimmed name → same
+   `seriesId`, next `version`, new generated `presetId`/file; never overwrites.
+   Record carries raw Bank03/Bank04/globals snapshot + digests, typed decoded
+   per-channel summaries (`typedFields.channels`), identity/firmware/mode
+   unknown, schema/record version, provenance fixture hashes, warnings/
+   limitations. No A1 frames; no simulator mutation.
+8. `studio_preset_get(request: { presetId }) -> Result<PresetResponse, StudioError>`
+   Reads and integrity-validates one stored preset; corrupt JSON/schema/hash
+   returns `preset_corrupted`; missing returns `preset_not_found`; invalid id
+   returns `invalid_preset_id`.
+9. `studio_preset_delete(request: { presetId }) -> Result<PresetDeleteResponse, StudioError>`
+   Deletes one local preset file (no overwrite; symlink rejected); not found →
+   `preset_not_found`.
+10. `studio_compare(request: { base, target }) -> Result<CompareResponse, StudioError>`
+    Each side is exactly one of `{ presetId }`, `{ snapshotId }` or
+    `{ current: true }` (current captured via read-only session). Returns
+    metadata warnings (identity/firmware/serial/vendor-product mismatches plus
+    a mode-unknown warning), bank/global equality and readback digests, totals
+    (`totalRecords: 370`, `unchangedRecords`, `changedRecords`), and per-channel
+    changed records with base/target raw hex, byte diffs and decoded field
+    diffs using core codecs. Unknown records/padding bytes are reported raw with
+    `UNKNOWN` evidence and never as writable. Zero writes/A1.
+11. `studio_plan_apply(request: { channel, changes }) -> Result<PlanResponse, StudioError>`
+    Narrow typed change set: `peqBands[{band, freqHz?/gainRaw?/bandwidthRaw?}]`,
+    `routingLanes[{lane, value}]`, `crossover{hpfFrequencyHz?, lpfFrequencyHz?}`,
+    `timeAlignment{timeRaw}`. Only the named channel block is targeted; only
+    changed records appear. Planning sends zero A1 frames and performs no
+    mutation; returns `planId`, `planKind: "apply"`, `approvedToApply`,
+    `confirmationRequired: true`, `confirmationValue` (== `planId`),
+    `expiresAt`, channel/block, session/state/predecessor/target/targetSnapshot
+    digests, exact record diffs (`predecessorHex`, `proposedHex`,
+    `byteDiffs`), per-record evidence/risk, `writesAttempted: 0`,
+    `writesPerformed: false`, `a1Frames: 0`, `a2Frames`, warnings/limitations.
+    No-op changes return `approvedToApply: false` with `writeCount: 0`.
+12. `studio_execute_plan(request: { planId, confirmPlanId }) -> Result<ExecutePlanResponse, StudioError>`
+    Explicit apply: requires `confirmPlanId == planId`; validates one-time
+    consumption, approval, expiry, write-session binding, live state digest and
+    predecessor records before any write. Missing/mismatched confirmation,
+    wrong kind, consumed or stale plans return structured zero-write errors.
+    Captures/returns a backup snapshot (`backupSnapshotId`), executes each
+    record via core `Session::apply` (predecessor re-read, ACK, full-block
+    readback) and returns truthful accounting: `result` (`applied`, `partial`,
+    `unknown_after_write`, `failed_before_write`), `writesAttempted`,
+    `writesPerformed == (a1Frames > 0)`, `a1Frames`/`a2Frames`,
+    `stateMutated`/`stateMutatedObserved`, per-record `status`/`ackReceived`/
+    `readbackPerformed`/`readbackMatches`, `readbackVerification` against the
+    intended target (with mismatches), `failure`, and `verification` classes
+    (`ackReceived`, `readbackPerformed`, `readbackMatches`,
+    `persistedVerified: false`, `dspAudioEffectVerified: false`,
+    `hardwareValidated: false`). On faults it stops (no blind retry, no automatic
+    rollback; backup remains for explicit restore).
+13. `studio_verify_state(request: { snapshotId? | planId? }) -> Result<VerifyStateResponse, StudioError>`
+    Fresh read-only Bank04 readback compared to snapshot bytes or a plan's
+    stored target; returns `matched`, target/readback digests, per-block
+    digests, record/byte diffs and counts, `a1Frames: 0`,
+    `writesPerformed: false`, `stateMutated: false`, and explicit ACK vs
+    readback vs persistence vs audio-effect classes. Integrity checks prevent
+    mutation; zero writes.
+14. `studio_plan_restore(request: { snapshotId }) -> Result<PlanResponse, StudioError>`
+    Dry-run restore diff from current state to the snapshot (all Bank04 records
+    that differ, validated by core restore policy); emits metadata warnings
+    (mode unknown; identity/firmware/serial mismatch makes the plan unapproved).
+    Bank03/globals differences cannot be restored through Bank04 writes and are
+    rejected (`restore_not_supported`). Zero A1 frames; separate `restore_*`
+    plan id/confirmation.
+15. `studio_execute_restore(request: { planId, confirmPlanId }) -> Result<ExecutePlanResponse, StudioError>`
+    Separate explicit restore execution with its own plan kind/id/confirmation,
+    same one-time/stale/state-digest/backup validation, core
+    `Session::apply_restore` per record, truthful accounting and independent
+    readback verification. Apply never invokes restore automatically.
+
+### Preset storage location, format and immutability
+
+- **Location:** Tauri app-data directory + `/presets/` (`app.path()
+  .app_data_dir()` in `lib.rs`; tests inject a temp directory via
+  `StudioService::with_preset_dir`/`with_fixture_dir_and_preset_dir`;
+  `ZAC_STUDIO_PRESET_DIR` overrides the library/tests fallback).
+- **Layout:** one pretty JSON file per preset, filename `<presetId>.json`,
+  where ids match `[A-Za-z0-9_-]+` (max 128). Dot-prefixed temp files are
+  ignored. Records include `schemaVersion: 1`, `recordKind:
+  "zac009.preset.v1"`, `protocolVersion: 1`, `presetId`, `seriesId`, `version`,
+  `name`, `description`, `createdAt`, `source`, `identity` (mode null/unknown),
+  `provenance` (fixture source + hashes), `sourceSnapshotId`,
+  `sourceCapturedAt`, `snapshot` (`bank03`/`bank04` raw hex + block/bank
+  SHA-256 digests, `globals` raw hex + digest), `typedFields.channels` (decoded
+  core-codec summaries), warnings and limitations.
+- **Versioning/immutability:** saving never edits or overwrites an existing
+  file. A new unique `presetId` file is written atomically (same-directory
+  temp file, fsync, re-check target absence/symlink, rename) with a next
+  `version` in the same `seriesId` when the trimmed name matches. Deleting one
+  version leaves others intact.
+- **Validation:** ids are strict allowlisted; root/target symlinks and
+  non-regular files are rejected; files over 1 MiB are refused; reads verify
+  schema/record kind, filename↔`presetId` match, block geometry, hex and
+  SHA-256 digests. Corrupt files return `preset_corrupted` on get and are
+  skipped with a path-free report entry on list. IO errors map to stable reason
+  labels only (no host paths).
+
+### Plan, confirmation, expiry and one-time model
+
+- `studio_plan_apply` / `studio_plan_restore` return a unique plan id and a
+  `confirmationValue` equal to it; the plan is bound to the simulator session
+  id/digest, current state digest, predecessor bytes/digest and expected target
+  snapshot digest, with a default 600 s TTL (`with_plan_ttl` for tests).
+- Execution requires `confirmPlanId` to be present and exactly equal to the
+  plan id (`confirmation_required` / `confirmation_mismatch`), the right
+  command/kind (`wrong_plan_kind`), `approvedToApply: true`
+  (`plan_not_approved`), unconsumed (`plan_already_used`) and fresh
+  (`stale_plan` with `reason` `expired` / `state_changed` / `session_mismatch`
+  / `predecessor_changed`). All these rejections send zero A1 frames.
+- A plan is marked consumed before the first write attempt; it cannot be
+  replayed even if execution faults. Apply and restore plans are distinct
+  kinds/digests and cannot be cross-executed.
+- Dry-run planning never calls write transport (zero A1); state/digest reads
+  use the read-only session. Execution is single-flight under the service
+  mutex, re-reads predecessors inside core `Session::apply` and never blindly
+  retries. After a fault latches the write session's unknown state, a fresh
+  dry-run restore plan may explicitly recover by readback/reopen of the
+  in-memory simulator session before planning; the backup snapshot remains
+  available for explicit restore.
+
+### Truthful accounting vocabulary
+
+- `writesAttempted`: record write operations that reached the core apply call.
+- `writesPerformed`: exactly `a1Frames > 0` (observed simulator request log).
+- `a1Frames` / `a2Frames`: observed simulator log request frame counts for the
+  operation (`A1` write/control, `A2` query/read). Planning/verify report zero
+  `A1`.
+- `stateMutated` / `stateMutatedObserved`: live simulator Bank04 bytes compared
+  before vs after; never inferred from ACK or A1 count. `false` with
+  `stateMutatedObserved: false` means observation unavailable, not "unchanged".
+- `records[]`: per-record `status`, `ackReceived`, `readbackPerformed`,
+  `readbackMatches`; core apply timestamps/steps stay distinct.
+- `readbackVerification`: fresh full-Bank04 readback vs intended target
+  (`performed`, `matches`, expected/actual SHA-256, per-block digests,
+  mismatches).
+- `verification`: `ackReceived` (all planned records ACKed), `readbackPerformed`
+  / `readbackMatches`, and always-false `persistedVerified`,
+  `dspAudioEffectVerified`, `hardwareValidated`. Simulator mutation is
+  ephemeral in-memory live RAM; no EEPROM flush, power-cycle or persistence is
+  performed.
+
 All editor screens call `studio_read_channel` only: PEQ/Crossover/Time
 Alignment read the selected channel; Mixer reads all ten channels to build the
-H1–H10 matrix. No other command is invoked by editor screens.
+H1–H10 matrix. No editor screen invokes any P3-05a command yet (P3-05b).
 
 ### Structured errors
 
-`StudioError` serializes as `{ code, message, details? }`. Codes used:
+`StudioError` serializes as `{ code, message, details? }`. Existing codes:
 `invalid_channel`, `fixture_load_failed`, `session_init_failed`,
-`channel_read_failed`, `overview_read_failed`, `decode_failed`. Error
-messages/details are constructed from repository-relative fixture names and
-static diagnostics and are covered by tests that assert no host path is ever
-present.
+`channel_read_failed`, `overview_read_failed`, `decode_failed`. P3-05a codes:
+`invalid_request`, `invalid_preset_id`, `invalid_snapshot_id`,
+`invalid_plan_id`, `invalid_preset_metadata`, `invalid_change`,
+`policy_rejected`, `snapshot_capture_failed`, `snapshot_not_found`,
+`preset_not_found`, `preset_corrupted`, `preset_store_error`, `plan_rejected`,
+`plan_not_found`, `plan_already_used`, `plan_not_approved`,
+`confirmation_required`, `confirmation_mismatch`, `wrong_plan_kind`,
+`stale_plan`, `restore_not_supported`, `plan_read_failed`, `compare_failed`,
+`preset_save_failed`, `session_reopen_failed`. Error messages/details are
+constructed from repository-relative fixture names, allowlisted ids and static
+diagnostics; they never include host paths and are covered by tests.
 
 Production backend code contains no `unsafe` (`unsafe_code = "forbid"`), no
 `.unwrap()`/`.expect(` and no panicking paths on input/fixture/session errors.
 
 ### DTO drift protection
 
-Unchanged in P3-04: Rust DTOs + contract goldens (`contracts/*.json`) +
-exact-key Rust/TS tests remain in place and green. If a future slice
-intentionally changes the backend DTOs: update Rust DTOs + `src/api/types.ts`,
-run `UPDATE_STUDIO_CONTRACTS=1 cargo test --test contracts` in `src-tauri`,
-review the golden diff, and run both suites in the same commit.
+Rust DTOs + contract goldens (`contracts/*.json`) + exact-key Rust/TS tests
+cover the existing four commands and P3-05a additions (`snapshot`,
+`preset_save`, `preset_list`, `preset_delete`, `compare`, `plan_apply`,
+`plan_restore`, `execute_plan`, `verify_state`, `error_confirmation_required`,
+`error_confirmation_mismatch`, `error_stale_plan`, `error_policy_rejected`,
+`error_invalid_request`). Dynamic generated ids/timestamps/session digest are
+normalized in contract tests. `src/api/types.ts` mirrors all Rust DTOs and
+`src/api/client.ts` exposes `StudioWriteClient` (all 15 commands) for P3-05b.
+If a future slice intentionally changes backend DTOs: update Rust DTOs +
+`src/api/types.ts`, run `UPDATE_STUDIO_CONTRACTS=1 cargo test --test contracts`
+in `src-tauri`, review the golden diff, and run both suites in the same commit.
 
 ## Screens and local-draft semantics
 
@@ -402,13 +639,13 @@ No `LIVE` badge is rendered anywhere. Every editor screen shows:
 
 | Check | Command | Result |
 |---|---|---|
-| Frontend unit/contract/screen/math | `npm test -- --run` (in `apps/studio`) | 8 files, 57 tests passed |
+| Frontend unit/contract/screen/math | `npm test -- --run` (in `apps/studio`) | 8 files, 70 tests passed (includes P3-05a TS contract tests) |
 | Frontend build + typecheck | `npm run build` | `tsc --noEmit` + Vite production build OK |
-| Backend tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --offline` (in `apps/studio/src-tauri`) | 23 passed (1 unit, 13 service, 5 contract, 4 boundary) — unchanged by P3-04 |
+| Backend tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --offline` (in `apps/studio/src-tauri`) | 53 passed (1 unit, 13 service, 16 presets_ops, 18 contracts, 5 boundary) |
 | Backend lint | `cargo clippy --all-targets --offline -- -D warnings` | clean, no exceptions |
 | Backend format | `cargo fmt --all -- --check` | clean |
-| Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle` | built `/tmp/zac-studio-target/debug/zac-studio` |
-| Runtime smoke / screenshots | built binary under `xvfb-run` + `xdotool` + `import` | see screenshots below |
+| Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle` | historical P3-03/P3-04 binary; not rebuilt/re-captured in P3-05a (no new UI screens) |
+| Runtime smoke / screenshots | built binary under `xvfb-run` + `xdotool` + `import` | historical P3-03/P3-04 captures below; P3-05a verified by backend/contract/unit tests |
 | Layout DOM checks (mocked IPC preview) | Chromium headless + DevTools Protocol against `dist` with mock `__TAURI_INTERNALS__.invoke` serving contract goldens | no horizontal page overflow at 390×844 and 1280×900; see screenshots section |
 | Root offline CI | `scripts/ci.sh` (repo root) | unchanged by this app |
 
@@ -455,9 +692,21 @@ the same screens. Windows/macOS runtime behavior and packaging are untested.
   read-only fixtures). No absolute path is ever returned to the frontend.
 - No Tauri bundle/installer is produced (`bundle.active = false`); no icon set
   beyond `icons/icon.png`, no signing, no store metadata.
-- Only the four read-only commands exist. No draft persistence, presets, apply,
-  restore, mode-change, save/flush, logging export, measurement, mobile or
-  Bluetooth functionality exists.
+- P3-05a adds simulator-only snapshot/preset/compare/plan/apply/verify/restore
+  backend commands; no UI screen consumes them yet (P3-05b). No mode-change,
+  EEPROM flush, logging export, measurement, mobile or Bluetooth functionality
+  exists.
+- Local presets store simulator snapshots (raw blocks + typed summaries) under
+  app-data `presets/`; they are not EEPROM persistence, not cloud-synced and
+  reference the current simulator/export-01 provenance. Restore requires the
+  target snapshot to be present in the per-session in-memory snapshot registry
+  (backup snapshots from apply/restore and snapshot captures stay for the app
+  session).
+- Simulator writes mutate in-memory live RAM only (ephemeral); restarting the
+  app yields fresh fixture state. Presets are not a device persistence claim.
+- After a simulator write fault the write-enabled session latches unknown state;
+  explicit readback recovery/reopen is performed only when preparing a new
+  explicit restore plan, never as an automatic retry or rollback.
 - PEQ numerical encodings and the nominal RBJ curve are INFERRED/nominal and not
   a measurement or calibration. All fixture default pads are `0000`; nonzero
   pad preservation is verified with tests and local RMW previews. Only H3
@@ -471,16 +720,19 @@ the same screens. Windows/macOS runtime behavior and packaging are untested.
   only in component memory and are lost on app reload/navigation reset.
 - The simulator session is guarded by a mutex (fine for in-memory simulator);
   a real USB transport must add the ADR-0002 worker boundary first.
-- On timeout/failure the simulator session latches faulted; this scaffold
-  exposes no reopen/recovery command (app restart yields fresh state).
+- On timeout/failure the read-only session latches faulted (no reopen command;
+  app restart yields fresh state). The separate write-enabled simulator session
+  latches `write_unknown` on ambiguous writes and is only recovered by explicit
+  readback when preparing a new restore plan.
 
 ## Suggested next Phase 3 slices (not implemented here)
 
-1. **P3-05 Presets + explicit apply:** versioned local preset format, preview
-  compare, draft serialization of raw snapshots/typed fields, dry-run plans and
-  confirmation bound to session/plan/predecessor, failure/timeout UI (`UNKNOWN`
-  state) and restore as a separate flow — still simulator-only; keep write
-  commands policy-gated and absent until reviewed.
+1. **P3-05b Presets + explicit apply UI:** wire the P3-05a commands through
+  `StudioWriteClient` — preset list/save/get/delete/compare screens, local
+  draft → dry-run plan diff → explicit confirmation/backup display → apply
+  accounting/failure (`partial`/`unknown_after_write`) → verification →
+  separate restore confirmation flow, with unmistakable simulator/local-library
+  vs device-write wording and no fake values.
 2. **P3-06 Simulator E2E + visual QA + review:** automate screen flows against
   the simulator backend, extend layout checks to all new screens, independent
   review of draft/apply boundaries and evidence labels, and packaging spike.

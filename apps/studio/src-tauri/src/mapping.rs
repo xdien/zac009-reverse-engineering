@@ -45,6 +45,7 @@ use crate::dto::{
     RoutingOutsideDto, RoutingSummaryDto, STUDIO_APP_VERSION, STUDIO_CONTRACT_VERSION, SessionInfo,
     UnknownRecordDto, UnknownRecordSummaryDto, VerificationFlags,
 };
+use crate::dto_ops::SnapshotIdentityDto;
 use crate::error::StudioError;
 use crate::messages::{
     channel_unsupported, connection_warnings, overview_limitations, overview_unsupported,
@@ -69,6 +70,34 @@ pub fn hex(bytes: &[u8]) -> String {
         out.push(char::from(DIGITS[low]));
     }
     out
+}
+
+/// Decode an even-length ASCII hex string (case-insensitive) to bytes.
+///
+/// Returns `None` for odd length or any non-hex character; never panics.
+#[must_use]
+pub fn decode_hex(text: &str) -> Option<Vec<u8>> {
+    let bytes = text.as_bytes();
+    if !bytes.len().is_multiple_of(2) {
+        return None;
+    }
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in pairs {
+        let high = hex_nibble(pair[0])?;
+        let low = hex_nibble(pair[1])?;
+        out.push((high << 4) | low);
+    }
+    Some(out)
+}
+
+fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
 }
 
 fn evidence_class(evidence: &FieldEvidence) -> String {
@@ -163,6 +192,21 @@ pub fn device_info(session: &Session<SimulatorTransport>) -> DeviceInfo {
     }
 }
 
+/// Device identity/firmware metadata for snapshots and presets.
+#[must_use]
+pub fn snapshot_identity(session: &Session<SimulatorTransport>) -> SnapshotIdentityDto {
+    let device = device_info(session);
+    SnapshotIdentityDto {
+        identity: device.identity,
+        vendor_id: device.vendor_id,
+        product_id: device.product_id,
+        firmware: device.firmware,
+        serial: device.serial,
+        mode: device.mode,
+        mode_status: device.mode_status,
+    }
+}
+
 /// Protocol/version metadata for the session.
 #[must_use]
 pub fn protocol_info(session: &Session<SimulatorTransport>) -> ProtocolInfo {
@@ -240,14 +284,14 @@ pub fn build_connection(
     }
 }
 
-fn record_hex(bytes: &[u8], record: usize) -> String {
+pub(crate) fn record_hex(bytes: &[u8], record: usize) -> String {
     let start = record.saturating_mul(RECORD_SIZE);
     bytes
         .get(start..start.saturating_add(RECORD_SIZE))
         .map_or_else(String::new, hex)
 }
 
-fn record_kind(record: usize) -> &'static str {
+pub(crate) fn record_kind(record: usize) -> &'static str {
     match record {
         0..=30 => "peq",
         31 => "output",

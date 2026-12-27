@@ -1,0 +1,8 @@
+{
+  "code": "confirmation_required",
+  "details": {
+    "reason": "confirmation_required",
+    "requiredField": "confirmPlanId"
+  },
+  "message": "Explicit confirmation is required: pass confirmPlanId equal to planId."
+}

@@ -6,25 +6,32 @@
 
 use serde_json::Value;
 
-const SRC_FILES: [(&str, &str); 8] = [
+const SRC_FILES: [(&str, &str); 13] = [
     ("src/lib.rs", include_str!("../src/lib.rs")),
     ("src/main.rs", include_str!("../src/main.rs")),
     ("src/commands.rs", include_str!("../src/commands.rs")),
     ("src/service.rs", include_str!("../src/service.rs")),
     ("src/mapping.rs", include_str!("../src/mapping.rs")),
     ("src/dto.rs", include_str!("../src/dto.rs")),
+    ("src/dto_ops.rs", include_str!("../src/dto_ops.rs")),
     ("src/error.rs", include_str!("../src/error.rs")),
     ("src/messages.rs", include_str!("../src/messages.rs")),
+    ("src/snapshots.rs", include_str!("../src/snapshots.rs")),
+    ("src/operations.rs", include_str!("../src/operations.rs")),
+    ("src/presets.rs", include_str!("../src/presets.rs")),
+    (
+        "src/preset_store.rs",
+        include_str!("../src/preset_store.rs"),
+    ),
 ];
 
 #[test]
 fn rust_sources_have_no_unsafe_hardware_shell_or_panicking_calls() {
-    const FORBIDDEN: [&str; 13] = [
+    const FORBIDDEN: [&str; 12] = [
         "unsafe {",
         "unsafe fn",
         "Command::new",
         "std::process::Command",
-        "std::fs",
         "std::net",
         "TcpStream",
         "UdpSocket",
@@ -44,6 +51,54 @@ fn rust_sources_have_no_unsafe_hardware_shell_or_panicking_calls() {
         assert!(
             !source.contains(".expect("),
             "{name} contains .expect( in production code"
+        );
+        if name != "src/preset_store.rs" {
+            assert!(
+                !source.contains("std::fs") && !source.contains("fs::"),
+                "{name} touches the filesystem outside the isolated preset_store module"
+            );
+        }
+    }
+}
+
+#[test]
+fn registered_commands_stay_narrow_and_simulator_only() {
+    let lib = include_str!("../src/lib.rs");
+    for command in [
+        "studio_connection",
+        "studio_diagnostics",
+        "studio_read_channel",
+        "studio_overview",
+        "studio_snapshot_capture",
+        "studio_presets_list",
+        "studio_preset_save",
+        "studio_preset_get",
+        "studio_preset_delete",
+        "studio_compare",
+        "studio_plan_apply",
+        "studio_execute_plan",
+        "studio_verify_state",
+        "studio_plan_restore",
+        "studio_execute_restore",
+    ] {
+        assert!(
+            lib.contains(command),
+            "missing registered command {command}"
+        );
+    }
+    for forbidden in [
+        "tauri_plugin",
+        "plugin:",
+        "Command::new",
+        "std::fs",
+        "std::net",
+        "hidapi",
+        "fs:",
+        "http:",
+    ] {
+        assert!(
+            !lib.contains(forbidden),
+            "lib.rs unexpectedly contains forbidden token {forbidden:?}"
         );
     }
 }

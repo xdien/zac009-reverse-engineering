@@ -1,0 +1,8 @@
+{
+  "code": "invalid_request",
+  "details": {
+    "reason": "invalid_request",
+    "scope": "studio_plan_apply"
+  },
+  "message": "Request body for studio_plan_apply is invalid or contains unsupported fields."
+}

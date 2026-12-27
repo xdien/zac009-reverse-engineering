@@ -1,0 +1,25 @@
+{
+  "deletedPresetId": "preset-normalized",
+  "deviceWrite": false,
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists.",
+    "Presets store simulator snapshot raw blocks plus decoded typed summaries in local app-data JSON files; they are not cloud-synced, not device EEPROM, and carry mode unknown."
+  ],
+  "localLibraryOperation": true,
+  "ok": true,
+  "simulated": true,
+  "transport": "simulator",
+  "verification": {
+    "dspAudioEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  },
+  "warnings": [
+    "Local preset library operation only: saving/loading/deleting/comparing presets does not write to the simulator or device.",
+    "Preset records are immutable and versioned; each save creates a new file under the app-data presets directory and never overwrites an existing record."
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "code": "stale_plan",
+  "details": {
+    "reason": "state_changed"
+  },
+  "message": "Simulator state changed since the plan was prepared; create a new dry-run plan. No write was performed."
+}

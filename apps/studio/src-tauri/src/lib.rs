@@ -1,31 +1,66 @@
-//! ZAC Studio Tauri backend — read-only simulator command boundary.
+//! ZAC Studio Tauri backend — simulator-only command boundary.
 //!
 //! Commands: `studio_connection`, `studio_diagnostics`, `studio_read_channel`,
-//! `studio_overview`. No hardware, HID, USB, UART, shell, filesystem or network
-//! API is used.
+//! `studio_overview`, `studio_snapshot_capture`, `studio_presets_list`,
+//! `studio_preset_save`, `studio_preset_get`, `studio_preset_delete`,
+//! `studio_compare`, `studio_plan_apply`, `studio_execute_plan`,
+//! `studio_verify_state`, `studio_plan_restore`, `studio_execute_restore`.
+//!
+//! No hardware, HID, USB, UART, shell or network path exists. The only
+//! filesystem access is the local preset library module under the Tauri
+//! app-data `presets/` directory; no filesystem plugin is installed.
 
 #![forbid(unsafe_code)]
 
 pub mod commands;
 pub mod dto;
+pub mod dto_ops;
 pub mod error;
 pub mod mapping;
 pub mod messages;
+pub mod operations;
+pub mod preset_store;
+pub mod presets;
 pub mod service;
+pub mod snapshots;
 
-use commands::{studio_connection, studio_diagnostics, studio_overview, studio_read_channel};
+use tauri::Manager;
+
+use commands::{
+    studio_compare, studio_connection, studio_diagnostics, studio_execute_plan,
+    studio_execute_restore, studio_overview, studio_plan_apply, studio_plan_restore,
+    studio_preset_delete, studio_preset_get, studio_preset_save, studio_presets_list,
+    studio_read_channel, studio_snapshot_capture, studio_verify_state,
+};
 use service::StudioService;
 
 /// Run the Tauri desktop application.
 pub fn run() {
-    let service = StudioService::new();
     let result = tauri::Builder::default()
-        .manage(service)
+        .setup(|app| {
+            let service = match app.path().app_data_dir() {
+                Ok(dir) => StudioService::with_preset_dir(&dir.join("presets")),
+                Err(_) => StudioService::new(),
+            };
+            app.manage(service);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             studio_connection,
             studio_diagnostics,
             studio_read_channel,
-            studio_overview
+            studio_overview,
+            studio_snapshot_capture,
+            studio_presets_list,
+            studio_preset_save,
+            studio_preset_get,
+            studio_preset_delete,
+            studio_compare,
+            studio_plan_apply,
+            studio_execute_plan,
+            studio_verify_state,
+            studio_plan_restore,
+            studio_execute_restore
         ])
         .run(tauri::generate_context!());
     if let Err(error) = result {

@@ -1,13 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  ApplyPlanRequest,
   ChannelReadResponse,
+  CompareRequest,
+  CompareResponse,
   ConnectionResponse,
   DiagnosticsResponse,
+  ExecutePlanRequest,
+  ExecutePlanResponse,
   OverviewResponse,
+  PlanResponse,
+  PlanRestoreRequest,
+  PresetDeleteResponse,
+  PresetIdRequest,
+  PresetListResponse,
+  PresetResponse,
+  PresetSaveRequest,
+  SnapshotDto,
   StudioError,
+  VerifyStateRequest,
+  VerifyStateResponse,
 } from "./types";
 
-/** Narrow typed client interface consumed by the UI and injected in tests. */
+/** Narrow typed read-only client interface consumed by existing UI/tests. */
 export interface StudioClient {
   connection(): Promise<ConnectionResponse>;
   diagnostics(): Promise<DiagnosticsResponse>;
@@ -15,13 +30,52 @@ export interface StudioClient {
   overview(): Promise<OverviewResponse>;
 }
 
-/** Tauri-backed client using only the four narrow app commands. */
-export const tauriStudioClient: StudioClient = {
+/**
+ * Full typed simulator-only client surface for P3-05b screens (snapshots,
+ * local presets, dry-run plans, explicit apply/verify/restore). All write
+ * calls are simulator-only and require explicit plan confirmation values.
+ */
+export interface StudioWriteClient extends StudioClient {
+  snapshotCapture(): Promise<SnapshotDto>;
+  presetsList(): Promise<PresetListResponse>;
+  presetSave(request: PresetSaveRequest): Promise<PresetResponse>;
+  presetGet(request: PresetIdRequest): Promise<PresetResponse>;
+  presetDelete(request: PresetIdRequest): Promise<PresetDeleteResponse>;
+  compare(request: CompareRequest): Promise<CompareResponse>;
+  planApply(request: ApplyPlanRequest): Promise<PlanResponse>;
+  executePlan(request: ExecutePlanRequest): Promise<ExecutePlanResponse>;
+  verifyState(request: VerifyStateRequest): Promise<VerifyStateResponse>;
+  planRestore(request: PlanRestoreRequest): Promise<PlanResponse>;
+  executeRestore(request: ExecutePlanRequest): Promise<ExecutePlanResponse>;
+}
+
+/** Tauri-backed client using only the narrow typed app commands. */
+export const tauriStudioClient: StudioWriteClient = {
   connection: () => invoke<ConnectionResponse>("studio_connection"),
   diagnostics: () => invoke<DiagnosticsResponse>("studio_diagnostics"),
   readChannel: (channel: string) =>
     invoke<ChannelReadResponse>("studio_read_channel", { channel }),
   overview: () => invoke<OverviewResponse>("studio_overview"),
+  snapshotCapture: () => invoke<SnapshotDto>("studio_snapshot_capture"),
+  presetsList: () => invoke<PresetListResponse>("studio_presets_list"),
+  presetSave: (request: PresetSaveRequest) =>
+    invoke<PresetResponse>("studio_preset_save", { request }),
+  presetGet: (request: PresetIdRequest) =>
+    invoke<PresetResponse>("studio_preset_get", { request }),
+  presetDelete: (request: PresetIdRequest) =>
+    invoke<PresetDeleteResponse>("studio_preset_delete", { request }),
+  compare: (request: CompareRequest) =>
+    invoke<CompareResponse>("studio_compare", { request }),
+  planApply: (request: ApplyPlanRequest) =>
+    invoke<PlanResponse>("studio_plan_apply", { request }),
+  executePlan: (request: ExecutePlanRequest) =>
+    invoke<ExecutePlanResponse>("studio_execute_plan", { request }),
+  verifyState: (request: VerifyStateRequest) =>
+    invoke<VerifyStateResponse>("studio_verify_state", { request }),
+  planRestore: (request: PlanRestoreRequest) =>
+    invoke<PlanResponse>("studio_plan_restore", { request }),
+  executeRestore: (request: ExecutePlanRequest) =>
+    invoke<ExecutePlanResponse>("studio_execute_restore", { request }),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

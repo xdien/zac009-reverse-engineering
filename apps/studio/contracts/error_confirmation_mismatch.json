@@ -1,0 +1,8 @@
+{
+  "code": "confirmation_mismatch",
+  "details": {
+    "reason": "confirmation_mismatch",
+    "requiredField": "confirmPlanId"
+  },
+  "message": "Explicit confirmation value does not match this plan id; no write was performed."
+}

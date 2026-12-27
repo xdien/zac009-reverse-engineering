@@ -1,0 +1,170 @@
+{
+  "bank03Equal": true,
+  "base": {
+    "bank03Sha256": "52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517",
+    "bank04Sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+    "capturedAt": 0,
+    "deviceIdentity": "0483:5750",
+    "firmware": "MLPH-EV1.03",
+    "fixtureSource": "default-export-01",
+    "globalsSha256": "c7d9be0e45768bcbaf7a07511103345985d644cf4873ecec1fac88433ac9fd6a",
+    "id": "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    "kind": "current",
+    "mode": null,
+    "modeStatus": "unknown",
+    "name": null,
+    "productId": 22352,
+    "serial": "ZAC009-SIMULATOR",
+    "source": "simulator",
+    "vendorId": 1155
+  },
+  "changedRecords": 0,
+  "channels": [
+    {
+      "blockIndex": 0,
+      "blockSha256Base": "2c590c298830931aff31383c67e23409a0abd55de76fb33262e3dcc26b1abe1f",
+      "blockSha256Target": "2c590c298830931aff31383c67e23409a0abd55de76fb33262e3dcc26b1abe1f",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H1",
+      "channelNumber": 1,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 1,
+      "blockSha256Base": "2f669f6b698e47995e2c324aa3cc25d65ce8ad47830fd57cd54fa7ef9eb59eda",
+      "blockSha256Target": "2f669f6b698e47995e2c324aa3cc25d65ce8ad47830fd57cd54fa7ef9eb59eda",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H2",
+      "channelNumber": 2,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 2,
+      "blockSha256Base": "dc33441bc3e890a6356c394368cd8641b917c5616ad99cc9bd2d2a8e937ff0f0",
+      "blockSha256Target": "dc33441bc3e890a6356c394368cd8641b917c5616ad99cc9bd2d2a8e937ff0f0",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H3",
+      "channelNumber": 3,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 3,
+      "blockSha256Base": "de102f94ccee8e0d2034e45453b412300b9734c333059516e00cca02cc4dfec9",
+      "blockSha256Target": "de102f94ccee8e0d2034e45453b412300b9734c333059516e00cca02cc4dfec9",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H4",
+      "channelNumber": 4,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 4,
+      "blockSha256Base": "4346213e0bd47f14db33a98adadee2ba8101af516607016d35ba54fff1e17dad",
+      "blockSha256Target": "4346213e0bd47f14db33a98adadee2ba8101af516607016d35ba54fff1e17dad",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H5",
+      "channelNumber": 5,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 5,
+      "blockSha256Base": "5fb9ad523f33ec46698d82b27ad35b086884edd68a02658c4840132daa80cfc7",
+      "blockSha256Target": "5fb9ad523f33ec46698d82b27ad35b086884edd68a02658c4840132daa80cfc7",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H6",
+      "channelNumber": 6,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 6,
+      "blockSha256Base": "45c33c3b872d4df04c38963e40a1445aff53ad72b30c9b55ae3efbc4ffa78234",
+      "blockSha256Target": "45c33c3b872d4df04c38963e40a1445aff53ad72b30c9b55ae3efbc4ffa78234",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H7",
+      "channelNumber": 7,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 7,
+      "blockSha256Base": "a1ae223bcd52904bcd4a4027511a55130a3b285cd1bdc5398a1d05593ea9c0aa",
+      "blockSha256Target": "a1ae223bcd52904bcd4a4027511a55130a3b285cd1bdc5398a1d05593ea9c0aa",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H8",
+      "channelNumber": 8,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 8,
+      "blockSha256Base": "0dc2217247a0083249997ae14485dd46e0e0fd073cbd5558a1045197d02515fa",
+      "blockSha256Target": "0dc2217247a0083249997ae14485dd46e0e0fd073cbd5558a1045197d02515fa",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H9",
+      "channelNumber": 9,
+      "unchangedRecordCount": 37
+    },
+    {
+      "blockIndex": 9,
+      "blockSha256Base": "cee5d203fec90665cf7d9a5d855b3306f9e0f8d4ece43357fe9d2092bde14369",
+      "blockSha256Target": "cee5d203fec90665cf7d9a5d855b3306f9e0f8d4ece43357fe9d2092bde14369",
+      "changedRecordCount": 0,
+      "changedRecords": [],
+      "channel": "H10",
+      "channelNumber": 10,
+      "unchangedRecordCount": 37
+    }
+  ],
+  "globalsEqual": true,
+  "limitations": [
+    "Offline simulator only: no hardware, HID, USB, UART, network or device node was opened, enumerated or probed.",
+    "Device/preset mode is unknown (mode: null); no mode mapping is invented.",
+    "ACK, RAM readback, DSP audio effect and EEPROM persistence are distinct states; persistedVerified, dspEffectVerified and hardwareValidated are always false.",
+    "Hardware gates H1/H2 remain unauthorized; no hardware validation is claimed.",
+    "Writes are permitted only to the in-memory simulator through explicit confirmed plans; mutations are ephemeral and no hardware, reset, mode-change or EEPROM flush path exists.",
+    "Decoded field diffs use core codecs; numerical encodings remain INFERRED and unknown/padding bytes are reported verbatim without semantic claims."
+  ],
+  "metadataWarnings": [
+    "Device/preset mode is unknown (mode: null) for both references; mode equality cannot be assessed."
+  ],
+  "ok": true,
+  "readOnlyOperation": true,
+  "simulated": true,
+  "target": {
+    "bank03Sha256": "52dbd4365b026555e3382c056240376d3aa319c7e46c1aa7c38caa4883570517",
+    "bank04Sha256": "f11f8713d85faef971c1391476781f3b3a81c2d93cea28926f92a12c0b61ad72",
+    "capturedAt": 0,
+    "deviceIdentity": "0483:5750",
+    "firmware": "MLPH-EV1.03",
+    "fixtureSource": "default-export-01",
+    "globalsSha256": "c7d9be0e45768bcbaf7a07511103345985d644cf4873ecec1fac88433ac9fd6a",
+    "id": "snap_c7728ebe6b4ad5e26bb073bac29887f92e5084efe2633b85f13abba14dd0533b",
+    "kind": "current",
+    "mode": null,
+    "modeStatus": "unknown",
+    "name": null,
+    "productId": 22352,
+    "serial": "ZAC009-SIMULATOR",
+    "source": "simulator",
+    "vendorId": 1155
+  },
+  "totalRecords": 370,
+  "transport": "simulator",
+  "unchangedRecords": 370,
+  "verification": {
+    "dspAudioEffectVerified": false,
+    "hardwareValidated": false,
+    "persistedVerified": false
+  },
+  "warnings": [
+    "Compare is read-only: it captures current state through the read-only simulator session and performs zero writes.",
+    "Unknown/opaque records and padding bytes are reported raw with UNKNOWN evidence and are never presented as writable controls.",
+    "Device/preset mode is unknown (mode: null) for both references; mode equality cannot be assessed."
+  ]
+}

@@ -1,12 +1,36 @@
 //! Narrow typed Tauri commands. No shell, filesystem, HTTP, process, HID or
 //! arbitrary raw-command bridge is exposed.
+//!
+//! New request-bearing commands accept a JSON `request` object that is
+//! deserialized into a strict `#[serde(deny_unknown_fields)]` typed DTO so
+//! malformed/unknown fields return a structured, path-free `invalid_request`
+//! error instead of a bare IPC panic/string.
 
+use serde::de::DeserializeOwned;
 use tauri::State;
 
 use crate::dto::{
     ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, OverviewResponse, StudioError,
 };
+use crate::dto_ops::{
+    ApplyPlanRequest, CompareRequest, CompareResponse, ExecutePlanRequest, ExecutePlanResponse,
+    PlanResponse, PlanRestoreRequest, PresetDeleteResponse, PresetIdRequest, PresetListResponse,
+    PresetResponse, PresetSaveRequest, SnapshotDto, VerifyStateRequest, VerifyStateResponse,
+};
 use crate::service::StudioService;
+
+/// Deserialize a strict typed request body, mapping malformed/unknown-field
+/// input to a structured path-free `invalid_request` error.
+///
+/// # Errors
+///
+/// Returns `StudioError::invalid_request(scope)` for any shape/unknown field.
+pub fn parse_request<T: DeserializeOwned>(
+    scope: &str,
+    request: serde_json::Value,
+) -> Result<T, StudioError> {
+    serde_json::from_value(request).map_err(|_error| StudioError::invalid_request(scope))
+}
 
 /// Return read-only simulator connection and fixture provenance information.
 ///
@@ -50,4 +74,160 @@ pub fn studio_read_channel(
 #[tauri::command]
 pub fn studio_overview(service: State<'_, StudioService>) -> Result<OverviewResponse, StudioError> {
     service.overview()
+}
+
+/// Capture a raw simulator snapshot (Bank03/Bank04/globals + digests).
+///
+/// # Errors
+///
+/// Returns a structured path-free capture/session error.
+#[tauri::command]
+pub fn studio_snapshot_capture(
+    service: State<'_, StudioService>,
+) -> Result<SnapshotDto, StudioError> {
+    service.snapshot_capture()
+}
+
+/// List local immutable preset records; corrupt files are reported, not fatal.
+///
+/// # Errors
+///
+/// Returns a structured local preset store error only when the root is
+/// unusable. Never performs a device/simulator write.
+#[tauri::command]
+pub fn studio_presets_list(
+    service: State<'_, StudioService>,
+) -> Result<PresetListResponse, StudioError> {
+    service.presets_list()
+}
+
+/// Save current state (or a referenced snapshot) as a new immutable preset.
+///
+/// # Errors
+///
+/// Returns structured validation/snapshot/store errors; never overwrites an
+/// existing record and never writes to the simulator/device.
+#[tauri::command]
+pub fn studio_preset_save(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<PresetResponse, StudioError> {
+    let request: PresetSaveRequest = parse_request("studio_preset_save", request)?;
+    service.preset_save(request)
+}
+
+/// Read one local preset record by id.
+///
+/// # Errors
+///
+/// Returns structured not-found/corrupted/store errors.
+#[tauri::command]
+pub fn studio_preset_get(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<PresetResponse, StudioError> {
+    let request: PresetIdRequest = parse_request("studio_preset_get", request)?;
+    service.preset_get(request)
+}
+
+/// Delete one local preset record by id.
+///
+/// # Errors
+///
+/// Returns structured invalid-id/not-found/store errors.
+#[tauri::command]
+pub fn studio_preset_delete(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<PresetDeleteResponse, StudioError> {
+    let request: PresetIdRequest = parse_request("studio_preset_delete", request)?;
+    service.preset_delete(request)
+}
+
+/// Compare two local presets/snapshots/current simulator state read-only.
+///
+/// # Errors
+///
+/// Returns structured validation/not-found/decode errors; zero writes.
+#[tauri::command]
+pub fn studio_compare(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<CompareResponse, StudioError> {
+    let request: CompareRequest = parse_request("studio_compare", request)?;
+    service.compare(request)
+}
+
+/// Build a dry-run apply plan for one channel; sends zero A1 frames.
+///
+/// # Errors
+///
+/// Returns structured validation/policy/session errors.
+#[tauri::command]
+pub fn studio_plan_apply(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<PlanResponse, StudioError> {
+    let request: ApplyPlanRequest = parse_request("studio_plan_apply", request)?;
+    service.plan_apply(request)
+}
+
+/// Explicitly execute a confirmed apply plan on the in-memory simulator.
+///
+/// # Errors
+///
+/// Returns structured zero-write errors for missing/mismatched confirmation,
+/// wrong kind, consumed/not-approved or stale plans. Simulator write faults
+/// return a truthful `ExecutePlanResponse` with partial/unknown accounting.
+#[tauri::command]
+pub fn studio_execute_plan(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<ExecutePlanResponse, StudioError> {
+    let request: ExecutePlanRequest = parse_request("studio_execute_plan", request)?;
+    service.execute_plan(request)
+}
+
+/// Verify current simulator state read-only against a snapshot or plan target.
+///
+/// # Errors
+///
+/// Returns structured validation/not-found/session errors; zero writes.
+#[tauri::command]
+pub fn studio_verify_state(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<VerifyStateResponse, StudioError> {
+    let request: VerifyStateRequest = parse_request("studio_verify_state", request)?;
+    service.verify_state(request)
+}
+
+/// Prepare a dry-run restore plan toward an in-memory snapshot; zero A1.
+///
+/// # Errors
+///
+/// Returns structured validation/snapshot/policy/session errors.
+#[tauri::command]
+pub fn studio_plan_restore(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<PlanResponse, StudioError> {
+    let request: PlanRestoreRequest = parse_request("studio_plan_restore", request)?;
+    service.plan_restore(request)
+}
+
+/// Explicitly execute a confirmed restore plan (separate from apply).
+///
+/// # Errors
+///
+/// Returns structured zero-write errors for missing/mismatched confirmation,
+/// wrong kind, consumed/not-approved or stale plans. Simulator write faults
+/// return a truthful `ExecutePlanResponse` with partial/unknown accounting.
+#[tauri::command]
+pub fn studio_execute_restore(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<ExecutePlanResponse, StudioError> {
+    let request: ExecutePlanRequest = parse_request("studio_execute_restore", request)?;
+    service.execute_restore(request)
 }

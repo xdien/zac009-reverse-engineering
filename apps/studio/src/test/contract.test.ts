@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
 
+import compareGolden from "../../contracts/compare.json";
 import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
+import errorConfirmationGolden from "../../contracts/error_confirmation_required.json";
+import errorConfirmationMismatchGolden from "../../contracts/error_confirmation_mismatch.json";
+import errorInvalidRequestGolden from "../../contracts/error_invalid_request.json";
 import errorGolden from "../../contracts/error_invalid_channel.json";
+import errorPolicyRejectedGolden from "../../contracts/error_policy_rejected.json";
+import errorStaleGolden from "../../contracts/error_stale_plan.json";
+import executePlanGolden from "../../contracts/execute_plan.json";
 import overviewGolden from "../../contracts/overview.json";
+import planApplyGolden from "../../contracts/plan_apply.json";
+import planRestoreGolden from "../../contracts/plan_restore.json";
+import presetDeleteGolden from "../../contracts/preset_delete.json";
+import presetListGolden from "../../contracts/preset_list.json";
+import presetSaveGolden from "../../contracts/preset_save.json";
 import channelGolden from "../../contracts/read_channel_h1.json";
+import snapshotGolden from "../../contracts/snapshot.json";
+import verifyStateGolden from "../../contracts/verify_state.json";
 import type {
   ChannelOutputSummaryDto,
   ChannelReadResponse,
@@ -57,6 +71,44 @@ import type {
   UnknownRecordDto,
   UnknownRecordSummaryDto,
   VerificationFlags,
+} from "../api/types";
+import type {
+  BankSnapshotDto,
+  BlockDigestDto,
+  BlockSnapshotDto,
+  ByteDiffDto,
+  CompareByteDiffDto,
+  CompareChannelDto,
+  CompareRecordDto,
+  CompareReferenceDto,
+  CompareResponse,
+  DecodedFieldDiffDto,
+  ExecuteFailureDto,
+  ExecutePlanResponse,
+  GlobalsSnapshotDto,
+  OperationVerificationDto,
+  PlanDigestsDto,
+  PlanResponse,
+  PlannedWriteDto,
+  PresetDeleteResponse,
+  PresetFileErrorDto,
+  PresetListResponse,
+  PresetProvenanceDto,
+  PresetRecordDto,
+  PresetResponse,
+  PresetSnapshotDto,
+  PresetSummaryDto,
+  PresetTypedFieldsDto,
+  ReadbackVerificationDto,
+  RecordExecutionDto,
+  SafetyFlagsDto,
+  SnapshotDigestsDto,
+  SnapshotDto,
+  SnapshotIdentityDto,
+  VerifyByteDiffDto,
+  VerifyRecordDiffDto,
+  VerifyStateResponse,
+  VerifyTargetDto,
 } from "../api/types";
 
 /**
@@ -1188,5 +1240,957 @@ describe("shared JSON contract goldens (Rust -> TS drift protection)", () => {
     expect(JSON.stringify(diagnosticsGolden)).not.toContain(
       '"persistedVerified":true',
     );
+  });
+});
+
+const SAFETY_FLAGS_KEYS = exactKeys<SafetyFlagsDto>()([
+  "persistedVerified",
+  "dspAudioEffectVerified",
+  "hardwareValidated",
+]);
+const OPERATION_VERIFICATION_KEYS = exactKeys<OperationVerificationDto>()([
+  "ackReceived",
+  "readbackPerformed",
+  "readbackMatches",
+  "persistedVerified",
+  "dspAudioEffectVerified",
+  "hardwareValidated",
+]);
+const SNAPSHOT_IDENTITY_KEYS = exactKeys<SnapshotIdentityDto>()([
+  "identity",
+  "vendorId",
+  "productId",
+  "firmware",
+  "serial",
+  "mode",
+  "modeStatus",
+]);
+const BLOCK_SNAPSHOT_KEYS = exactKeys<BlockSnapshotDto>()([
+  "block",
+  "size",
+  "sha256",
+  "rawHex",
+]);
+const BANK_SNAPSHOT_KEYS = exactKeys<BankSnapshotDto>()([
+  "group",
+  "size",
+  "sha256",
+  "blocks",
+]);
+const GLOBALS_SNAPSHOT_KEYS = exactKeys<GlobalsSnapshotDto>()([
+  "source",
+  "notDeviceCapture",
+  "rawHex",
+  "size",
+  "sha256",
+]);
+const SNAPSHOT_DIGESTS_KEYS = exactKeys<SnapshotDigestsDto>()([
+  "bank03Sha256",
+  "bank04Sha256",
+  "globalsSha256",
+  "snapshotDigest",
+]);
+const SNAPSHOT_KEYS = exactKeys<SnapshotDto>()([
+  "ok",
+  "simulated",
+  "transport",
+  "snapshotId",
+  "capturedAt",
+  "source",
+  "schemaVersion",
+  "protocolVersion",
+  "fixtureSource",
+  "identity",
+  "fixtures",
+  "bank03",
+  "bank04",
+  "globals",
+  "digests",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+const PRESET_PROVENANCE_KEYS = exactKeys<PresetProvenanceDto>()([
+  "fixtureSource",
+  "fixtures",
+]);
+const PRESET_SNAPSHOT_KEYS = exactKeys<PresetSnapshotDto>()([
+  "bank03",
+  "bank04",
+  "globals",
+]);
+const PRESET_TYPED_FIELDS_KEYS = exactKeys<PresetTypedFieldsDto>()([
+  "channels",
+  "note",
+]);
+const PRESET_RECORD_KEYS = exactKeys<PresetRecordDto>()([
+  "schemaVersion",
+  "recordKind",
+  "protocolVersion",
+  "presetId",
+  "seriesId",
+  "version",
+  "name",
+  "description",
+  "createdAt",
+  "source",
+  "identity",
+  "provenance",
+  "sourceSnapshotId",
+  "sourceCapturedAt",
+  "snapshot",
+  "typedFields",
+  "warnings",
+  "limitations",
+]);
+const PRESET_RESPONSE_KEYS = exactKeys<PresetResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "localLibraryOperation",
+  "deviceWrite",
+  "preset",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+const PRESET_SUMMARY_KEYS = exactKeys<PresetSummaryDto>()([
+  "presetId",
+  "seriesId",
+  "version",
+  "name",
+  "description",
+  "createdAt",
+  "schemaVersion",
+  "recordKind",
+  "source",
+  "deviceIdentity",
+  "firmware",
+  "mode",
+  "modeStatus",
+  "sourceSnapshotId",
+  "bank03Sha256",
+  "bank04Sha256",
+  "globalsSha256",
+]);
+const PRESET_FILE_ERROR_KEYS = exactKeys<PresetFileErrorDto>()([
+  "file",
+  "reason",
+  "message",
+]);
+const PRESET_LIST_KEYS = exactKeys<PresetListResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "localLibraryOperation",
+  "deviceWrite",
+  "presets",
+  "errors",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+const PRESET_DELETE_KEYS = exactKeys<PresetDeleteResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "localLibraryOperation",
+  "deviceWrite",
+  "deletedPresetId",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+const COMPARE_REFERENCE_KEYS = exactKeys<CompareReferenceDto>()([
+  "kind",
+  "id",
+  "name",
+  "capturedAt",
+  "source",
+  "deviceIdentity",
+  "vendorId",
+  "productId",
+  "firmware",
+  "serial",
+  "mode",
+  "modeStatus",
+  "fixtureSource",
+  "bank03Sha256",
+  "bank04Sha256",
+  "globalsSha256",
+]);
+const COMPARE_BYTE_DIFF_KEYS = exactKeys<CompareByteDiffDto>()([
+  "recordOffset",
+  "blockOffset",
+  "base",
+  "target",
+]);
+const DECODED_FIELD_DIFF_KEYS = exactKeys<DecodedFieldDiffDto>()([
+  "field",
+  "evidenceClass",
+  "base",
+  "target",
+]);
+const COMPARE_RECORD_KEYS = exactKeys<CompareRecordDto>()([
+  "record",
+  "kind",
+  "baseRawHex",
+  "targetRawHex",
+  "byteDiffs",
+  "decodedDiff",
+]);
+const COMPARE_CHANNEL_KEYS = exactKeys<CompareChannelDto>()([
+  "channel",
+  "channelNumber",
+  "blockIndex",
+  "blockSha256Base",
+  "blockSha256Target",
+  "unchangedRecordCount",
+  "changedRecordCount",
+  "changedRecords",
+]);
+const COMPARE_RESPONSE_KEYS = exactKeys<CompareResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "readOnlyOperation",
+  "base",
+  "target",
+  "metadataWarnings",
+  "bank03Equal",
+  "globalsEqual",
+  "totalRecords",
+  "unchangedRecords",
+  "changedRecords",
+  "channels",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+const BYTE_DIFF_KEYS = exactKeys<ByteDiffDto>()([
+  "recordOffset",
+  "blockOffset",
+  "predecessor",
+  "proposed",
+]);
+const PLANNED_WRITE_KEYS = exactKeys<PlannedWriteDto>()([
+  "block",
+  "record",
+  "kind",
+  "predecessorHex",
+  "proposedHex",
+  "byteDiffs",
+  "evidenceClass",
+  "evidenceScope",
+  "risk",
+]);
+const PLAN_DIGESTS_KEYS = exactKeys<PlanDigestsDto>()([
+  "sessionDigest",
+  "stateDigest",
+  "predecessorDigest",
+  "targetDigest",
+  "targetSnapshotDigest",
+]);
+const PLAN_RESPONSE_KEYS = exactKeys<PlanResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "planId",
+  "planKind",
+  "approvedToApply",
+  "confirmationRequired",
+  "confirmationValue",
+  "expiresAt",
+  "channel",
+  "channelNumber",
+  "blockIndex",
+  "sourceSnapshotId",
+  "digests",
+  "writes",
+  "writeCount",
+  "writesAttempted",
+  "writesPerformed",
+  "a1Frames",
+  "a2Frames",
+  "performsWrites",
+  "metadataWarnings",
+  "warnings",
+  "limitations",
+  "verification",
+]);
+const RECORD_EXECUTION_KEYS = exactKeys<RecordExecutionDto>()([
+  "block",
+  "record",
+  "kind",
+  "status",
+  "ackReceived",
+  "readbackPerformed",
+  "readbackMatches",
+  "errorCode",
+  "message",
+]);
+const EXECUTE_FAILURE_KEYS = exactKeys<ExecuteFailureDto>()([
+  "code",
+  "message",
+  "block",
+  "record",
+  "stage",
+  "writeStateUnknown",
+  "ackReceived",
+  "readbackMatches",
+]);
+const BLOCK_DIGEST_KEYS = exactKeys<BlockDigestDto>()([
+  "block",
+  "sha256",
+  "matches",
+]);
+const VERIFY_BYTE_DIFF_KEYS = exactKeys<VerifyByteDiffDto>()([
+  "recordOffset",
+  "blockOffset",
+  "expected",
+  "actual",
+]);
+const VERIFY_RECORD_DIFF_KEYS = exactKeys<VerifyRecordDiffDto>()([
+  "block",
+  "record",
+  "kind",
+  "expectedHex",
+  "actualHex",
+  "byteDiffs",
+]);
+const READBACK_VERIFICATION_KEYS = exactKeys<ReadbackVerificationDto>()([
+  "performed",
+  "matches",
+  "expectedBank04Sha256",
+  "actualBank04Sha256",
+  "blocks",
+  "mismatches",
+]);
+const EXECUTE_PLAN_KEYS = exactKeys<ExecutePlanResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "planId",
+  "planKind",
+  "result",
+  "backupSnapshotId",
+  "backupBank04Sha256",
+  "targetBank04Sha256",
+  "writesAttempted",
+  "writesPerformed",
+  "a1Frames",
+  "a2Frames",
+  "stateMutated",
+  "stateMutatedObserved",
+  "records",
+  "readbackVerification",
+  "failure",
+  "verification",
+  "warnings",
+  "limitations",
+]);
+const VERIFY_TARGET_KEYS = exactKeys<VerifyTargetDto>()([
+  "kind",
+  "id",
+  "bank04Sha256",
+]);
+const VERIFY_STATE_KEYS = exactKeys<VerifyStateResponse>()([
+  "ok",
+  "simulated",
+  "transport",
+  "matched",
+  "target",
+  "readbackBank04Sha256",
+  "blocks",
+  "diffs",
+  "matchedRecords",
+  "mismatchedRecords",
+  "writesAttempted",
+  "writesPerformed",
+  "a1Frames",
+  "a2Frames",
+  "stateMutated",
+  "verification",
+  "warnings",
+  "limitations",
+]);
+
+const PROOF_FALSE_KEYS = [
+  "persistedVerified",
+  "dspEffectVerified",
+  "dspAudioEffectVerified",
+  "hardwareValidated",
+  "hardwareAccess",
+  "networkAccess",
+  "deviceWrite",
+];
+
+function assertNoProofTrue(value: unknown, path: string): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) =>
+      assertNoProofTrue(item, `${path}[${index}]`),
+    );
+    return;
+  }
+  if (value !== null && typeof value === "object") {
+    for (const [key, child] of Object.entries(value)) {
+      if (PROOF_FALSE_KEYS.includes(key)) {
+        expect(child, `${path}.${key} must not be true`).not.toBe(true);
+      }
+      assertNoProofTrue(child, `${path}.${key}`);
+    }
+  }
+}
+
+describe("P3-05a snapshot/preset/plan/execute/verify contract goldens", () => {
+  it("snapshot golden matches SnapshotDto keys and safety invariants", () => {
+    const snapshot = assertKeys(snapshotGolden, SNAPSHOT_KEYS, "snapshot");
+    expect(snapshot.simulated).toBe(true);
+    expect(snapshot.transport).toBe("simulator");
+    expect(snapshot.source).toBe("simulator");
+    expect(snapshot.schemaVersion).toBe(1);
+    expect(snapshot.protocolVersion).toBe(1);
+    assertKeys(snapshot.identity, SNAPSHOT_IDENTITY_KEYS, "snapshot.identity");
+    expect((snapshot.identity as Record<string, unknown>).mode).toBeNull();
+    expect((snapshot.identity as Record<string, unknown>).modeStatus).toBe(
+      "unknown",
+    );
+    const fixtures = assertArray(snapshot.fixtures, "snapshot.fixtures");
+    expect(fixtures).toHaveLength(2);
+    for (const [index, fixture] of fixtures.entries()) {
+      assertKeys(fixture, FIXTURE_KEYS, `snapshot.fixtures[${index}]`);
+    }
+    for (const bankName of ["bank03", "bank04"] as const) {
+      const bank = assertKeys(
+        snapshot[bankName],
+        BANK_SNAPSHOT_KEYS,
+        `snapshot.${bankName}`,
+      );
+      const blocks = assertArray(bank.blocks, `snapshot.${bankName}.blocks`);
+      for (const [index, block] of blocks.entries()) {
+        assertKeys(
+          block,
+          BLOCK_SNAPSHOT_KEYS,
+          `snapshot.${bankName}.blocks[${index}]`,
+        );
+      }
+    }
+    expect(assertArray(
+      (snapshot.bank03 as Record<string, unknown>).blocks,
+      "bank03 blocks",
+    )).toHaveLength(5);
+    expect(assertArray(
+      (snapshot.bank04 as Record<string, unknown>).blocks,
+      "bank04 blocks",
+    )).toHaveLength(10);
+    assertKeys(snapshot.globals, GLOBALS_SNAPSHOT_KEYS, "snapshot.globals");
+    expect((snapshot.globals as Record<string, unknown>).notDeviceCapture).toBe(
+      true,
+    );
+    assertKeys(snapshot.digests, SNAPSHOT_DIGESTS_KEYS, "snapshot.digests");
+    assertKeys(snapshot.verification, SAFETY_FLAGS_KEYS, "snapshot.verification");
+    expect(snapshot.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+    expect(snapshot.capturedAt).toBe(0);
+  });
+
+  it("preset_save golden matches PresetRecordDto keys and immutable metadata", () => {
+    const response = assertKeys(
+      presetSaveGolden,
+      PRESET_RESPONSE_KEYS,
+      "preset_save",
+    );
+    expect(response.simulated).toBe(true);
+    expect(response.transport).toBe("simulator");
+    expect(response.localLibraryOperation).toBe(true);
+    expect(response.deviceWrite).toBe(false);
+    const preset = assertKeys(
+      response.preset,
+      PRESET_RECORD_KEYS,
+      "preset_save.preset",
+    );
+    expect(preset.schemaVersion).toBe(1);
+    expect(preset.recordKind).toBe("zac009.preset.v1");
+    expect(preset.presetId).toBe("preset-normalized");
+    expect(preset.seriesId).toBe("series-normalized");
+    expect(preset.version).toBe(1);
+    expect(preset.createdAt).toBe(0);
+    expect(preset.sourceCapturedAt).toBe(0);
+    assertKeys(preset.identity, SNAPSHOT_IDENTITY_KEYS, "preset.identity");
+    assertKeys(
+      preset.provenance,
+      PRESET_PROVENANCE_KEYS,
+      "preset.provenance",
+    );
+    expect(assertArray(
+      (preset.provenance as Record<string, unknown>).fixtures,
+      "preset.provenance.fixtures",
+    )).toHaveLength(2);
+    const snapshot = assertKeys(
+      preset.snapshot,
+      PRESET_SNAPSHOT_KEYS,
+      "preset.snapshot",
+    );
+    for (const bankName of ["bank03", "bank04"] as const) {
+      const bank = assertKeys(
+        (snapshot as Record<string, unknown>)[bankName],
+        BANK_SNAPSHOT_KEYS,
+        `preset.snapshot.${bankName}`,
+      );
+      const blocks = assertArray(bank.blocks, `preset.snapshot.${bankName}.blocks`);
+      for (const [index, block] of blocks.entries()) {
+        assertKeys(
+          block,
+          BLOCK_SNAPSHOT_KEYS,
+          `preset.snapshot.${bankName}.blocks[${index}]`,
+        );
+      }
+    }
+    assertKeys(
+      (snapshot as Record<string, unknown>).globals,
+      GLOBALS_SNAPSHOT_KEYS,
+      "preset.snapshot.globals",
+    );
+    const typed = assertKeys(
+      preset.typedFields,
+      PRESET_TYPED_FIELDS_KEYS,
+      "preset.typedFields",
+    );
+    const channels = assertArray(typed.channels, "preset.typedFields.channels");
+    expect(channels).toHaveLength(10);
+    for (const [index, channel] of channels.entries()) {
+      assertKeys(
+        channel,
+        CHANNEL_SUMMARY_KEYS,
+        `preset.typedFields.channels[${index}]`,
+      );
+    }
+    assertKeys(response.verification, SAFETY_FLAGS_KEYS, "preset.verification");
+    expect(response.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+  });
+
+  it("compare golden matches CompareResponse keys and read-only invariants", () => {
+    const response = assertKeys(compareGolden, COMPARE_RESPONSE_KEYS, "compare");
+    expect(response.simulated).toBe(true);
+    expect(response.transport).toBe("simulator");
+    expect(response.readOnlyOperation).toBe(true);
+    expect(response.totalRecords).toBe(370);
+    expect(response.changedRecords).toBe(0);
+    expect(response.unchangedRecords).toBe(370);
+    for (const side of ["base", "target"] as const) {
+      const reference = assertKeys(
+        response[side],
+        COMPARE_REFERENCE_KEYS,
+        `compare.${side}`,
+      );
+      expect((reference as Record<string, unknown>).mode).toBeNull();
+      expect((reference as Record<string, unknown>).modeStatus).toBe("unknown");
+      expect((reference as Record<string, unknown>).capturedAt).toBe(0);
+    }
+    const metadataWarnings = assertArray(
+      response.metadataWarnings,
+      "compare.metadataWarnings",
+    );
+    expect(
+      metadataWarnings.some(
+        (warning) =>
+          typeof warning === "string" && warning.includes("mode"),
+      ),
+    ).toBe(true);
+    const channels = assertArray(response.channels, "compare.channels");
+    expect(channels).toHaveLength(10);
+    for (const [index, channel] of channels.entries()) {
+      const parsed = assertKeys(
+        channel,
+        COMPARE_CHANNEL_KEYS,
+        `compare.channels[${index}]`,
+      );
+      expect(parsed.changedRecords).toEqual([]);
+    }
+    assertKeys(response.verification, SAFETY_FLAGS_KEYS, "compare.verification");
+    expect(response.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+    // Key lists for diff entries are exercised with synthetic shapes.
+    assertKeys(
+      {
+        recordOffset: 2,
+        blockOffset: 138,
+        base: 1,
+        target: 2,
+      },
+      COMPARE_BYTE_DIFF_KEYS,
+      "compare.byteDiff",
+    );
+    assertKeys(
+      {
+        field: "eq.gain.raw",
+        evidenceClass: "INFERRED",
+        base: "600",
+        target: "593",
+      },
+      DECODED_FIELD_DIFF_KEYS,
+      "compare.decodedFieldDiff",
+    );
+    assertKeys(
+      {
+        record: 17,
+        kind: "peq",
+        baseRawHex: "00",
+        targetRawHex: "01",
+        byteDiffs: [],
+        decodedDiff: [],
+      },
+      COMPARE_RECORD_KEYS,
+      "compare.record",
+    );
+  });
+
+  it("plan_apply golden matches PlanResponse keys and zero-write reminder", () => {
+    const plan = assertKeys(planApplyGolden, PLAN_RESPONSE_KEYS, "plan_apply");
+    expect(plan.simulated).toBe(true);
+    expect(plan.transport).toBe("simulator");
+    expect(plan.planKind).toBe("apply");
+    expect(plan.planId).toBe("plan-normalized");
+    expect(plan.confirmationValue).toBe("plan-normalized");
+    expect(plan.confirmationRequired).toBe(true);
+    expect(plan.approvedToApply).toBe(true);
+    expect(plan.expiresAt).toBe(0);
+    expect(plan.writesAttempted).toBe(0);
+    expect(plan.writesPerformed).toBe(false);
+    expect(plan.a1Frames).toBe(0);
+    expect(plan.performsWrites).toBe(false);
+    expect(plan.writeCount).toBe(1);
+    assertKeys(plan.digests, PLAN_DIGESTS_KEYS, "plan.digests");
+    expect((plan.digests as Record<string, unknown>).sessionDigest).toBe(
+      "session-digest-normalized",
+    );
+    const writes = assertArray(plan.writes, "plan.writes");
+    expect(writes).toHaveLength(1);
+    for (const [index, write] of writes.entries()) {
+      const parsedWrite = assertKeys(
+        write,
+        PLANNED_WRITE_KEYS,
+        `plan.writes[${index}]`,
+      );
+      const diffs = assertArray(
+        parsedWrite.byteDiffs,
+        `plan.writes[${index}].byteDiffs`,
+      );
+      for (const [diffIndex, diff] of diffs.entries()) {
+        assertKeys(
+          diff,
+          BYTE_DIFF_KEYS,
+          `plan.writes[${index}].byteDiffs[${diffIndex}]`,
+        );
+      }
+    }
+    assertKeys(plan.verification, SAFETY_FLAGS_KEYS, "plan.verification");
+    expect(plan.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+  });
+
+  it("execute_plan golden matches ExecutePlanResponse keys and truthful accounting", () => {
+    const result = assertKeys(
+      executePlanGolden,
+      EXECUTE_PLAN_KEYS,
+      "execute_plan",
+    );
+    expect(result.simulated).toBe(true);
+    expect(result.transport).toBe("simulator");
+    expect(result.planId).toBe("plan-normalized");
+    expect(result.planKind).toBe("apply");
+    expect(result.result).toBe("applied");
+    expect(result.ok).toBe(true);
+    expect(result.writesAttempted).toBe(1);
+    expect(result.writesPerformed).toBe(true);
+    expect(result.a1Frames).toBe(1);
+    const a1Frames = result.a1Frames as number;
+    expect(result.writesPerformed).toBe(a1Frames > 0);
+    expect(result.stateMutated).toBe(true);
+    expect(result.stateMutatedObserved).toBe(true);
+    expect(result.failure).toBeNull();
+    const records = assertArray(result.records, "execute_plan.records");
+    expect(records).toHaveLength(1);
+    for (const [index, record] of records.entries()) {
+      const parsedRecord = assertKeys(
+        record,
+        RECORD_EXECUTION_KEYS,
+        `execute_plan.records[${index}]`,
+      );
+      expect(parsedRecord.ackReceived).toBe(true);
+      expect(parsedRecord.readbackMatches).toBe(true);
+      expect(parsedRecord.status).toBe("readback_matched");
+    }
+    const readback = assertKeys(
+      result.readbackVerification,
+      READBACK_VERIFICATION_KEYS,
+      "execute_plan.readbackVerification",
+    );
+    expect(readback.performed).toBe(true);
+    expect(readback.matches).toBe(true);
+    expect(readback.mismatches).toEqual([]);
+    const blocks = assertArray(readback.blocks, "readbackVerification.blocks");
+    expect(blocks).toHaveLength(10);
+    for (const [index, block] of blocks.entries()) {
+      assertKeys(
+        block,
+        BLOCK_DIGEST_KEYS,
+        `execute_plan.readbackVerification.blocks[${index}]`,
+      );
+    }
+    const verification = assertKeys(
+      result.verification,
+      OPERATION_VERIFICATION_KEYS,
+      "execute_plan.verification",
+    );
+    expect(verification).toEqual({
+      ackReceived: true,
+      readbackPerformed: true,
+      readbackMatches: true,
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+    // Failure/diff shapes validated via synthetic objects.
+    assertKeys(
+      {
+        code: "ack_rejected",
+        message: "example",
+        block: 2,
+        record: 17,
+        stage: "ack-receive",
+        writeStateUnknown: true,
+        ackReceived: false,
+        readbackMatches: false,
+      },
+      EXECUTE_FAILURE_KEYS,
+      "execute_plan.failureShape",
+    );
+    assertKeys(
+      {
+        block: 2,
+        record: 17,
+        kind: "peq",
+        expectedHex: "00",
+        actualHex: "01",
+        byteDiffs: [],
+      },
+      VERIFY_RECORD_DIFF_KEYS,
+      "execute_plan.verifyRecordDiffShape",
+    );
+    assertKeys(
+      {
+        recordOffset: 2,
+        blockOffset: 138,
+        expected: 0,
+        actual: 1,
+      },
+      VERIFY_BYTE_DIFF_KEYS,
+      "execute_plan.verifyByteDiffShape",
+    );
+  });
+
+  it("verify_state golden matches VerifyStateResponse keys and separates classes", () => {
+    const verified = assertKeys(
+      verifyStateGolden,
+      VERIFY_STATE_KEYS,
+      "verify_state",
+    );
+    expect(verified.simulated).toBe(true);
+    expect(verified.transport).toBe("simulator");
+    expect(verified.matched).toBe(true);
+    expect(verified.writesAttempted).toBe(0);
+    expect(verified.writesPerformed).toBe(false);
+    expect(verified.a1Frames).toBe(0);
+    expect(verified.stateMutated).toBe(false);
+    expect(verified.diffs).toEqual([]);
+    expect(verified.matchedRecords).toBe(370);
+    expect(verified.mismatchedRecords).toBe(0);
+    assertKeys(verified.target, VERIFY_TARGET_KEYS, "verify.target");
+    const blocks = assertArray(verified.blocks, "verify.blocks");
+    expect(blocks).toHaveLength(10);
+    for (const [index, block] of blocks.entries()) {
+      assertKeys(block, BLOCK_DIGEST_KEYS, `verify.blocks[${index}]`);
+    }
+    const verification = assertKeys(
+      verified.verification,
+      OPERATION_VERIFICATION_KEYS,
+      "verify.verification",
+    );
+    expect(verification).toEqual({
+      ackReceived: false,
+      readbackPerformed: true,
+      readbackMatches: true,
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+  });
+
+  it("new error goldens keep stable structured keys", () => {
+    for (const [label, golden] of [
+      ["error_confirmation_required", errorConfirmationGolden],
+      ["error_stale_plan", errorStaleGolden],
+    ] as const) {
+      const error = assertKeys(golden, ERROR_KEYS, label);
+      expect(error.code).toBe(
+        label === "error_confirmation_required"
+          ? "confirmation_required"
+          : "stale_plan",
+      );
+      expect(typeof error.message).toBe("string");
+    }
+  });
+
+  it("new goldens contain no proof-true claims or host paths", () => {
+    for (const [label, value] of [
+      ["snapshot", snapshotGolden],
+      ["preset_save", presetSaveGolden],
+      ["compare", compareGolden],
+      ["plan_apply", planApplyGolden],
+      ["execute_plan", executePlanGolden],
+      ["verify_state", verifyStateGolden],
+      ["error_confirmation_required", errorConfirmationGolden],
+      ["error_stale_plan", errorStaleGolden],
+    ] as const) {
+      assertNoProofTrue(value, label);
+      assertNoHostPaths(JSON.stringify(value), label);
+    }
+  });
+});
+
+describe("P3-05a preset list/delete, restore plan and error goldens", () => {
+  it("preset_list golden matches PresetListResponse keys", () => {
+    const list = assertKeys(presetListGolden, PRESET_LIST_KEYS, "preset_list");
+    expect(list.simulated).toBe(true);
+    expect(list.transport).toBe("simulator");
+    expect(list.localLibraryOperation).toBe(true);
+    expect(list.deviceWrite).toBe(false);
+    const presets = assertArray(list.presets, "preset_list.presets");
+    expect(presets).toHaveLength(1);
+    for (const [index, preset] of presets.entries()) {
+      const parsed = assertKeys(
+        preset,
+        PRESET_SUMMARY_KEYS,
+        `preset_list.presets[${index}]`,
+      );
+      expect(parsed.presetId).toBe("preset-normalized");
+      expect(parsed.seriesId).toBe("series-normalized");
+      expect(parsed.createdAt).toBe(0);
+      expect(parsed.mode).toBeNull();
+      expect(parsed.modeStatus).toBe("unknown");
+    }
+    const errors = assertArray(list.errors, "preset_list.errors");
+    for (const [index, error] of errors.entries()) {
+      assertKeys(error, PRESET_FILE_ERROR_KEYS, `preset_list.errors[${index}]`);
+    }
+    assertKeys(list.verification, SAFETY_FLAGS_KEYS, "preset_list.verification");
+    expect(list.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+    assertKeys(
+      { file: "bad.json", reason: "invalid_json", message: "static" },
+      PRESET_FILE_ERROR_KEYS,
+      "preset_file_error_shape",
+    );
+  });
+
+  it("preset_delete golden matches PresetDeleteResponse keys", () => {
+    const response = assertKeys(
+      presetDeleteGolden,
+      PRESET_DELETE_KEYS,
+      "preset_delete",
+    );
+    expect(response.simulated).toBe(true);
+    expect(response.transport).toBe("simulator");
+    expect(response.localLibraryOperation).toBe(true);
+    expect(response.deviceWrite).toBe(false);
+    expect(response.deletedPresetId).toBe("preset-normalized");
+    assertKeys(response.verification, SAFETY_FLAGS_KEYS, "preset_delete.verification");
+    expect(response.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+  });
+
+  it("plan_restore golden matches PlanResponse keys with restore metadata warnings", () => {
+    const plan = assertKeys(planRestoreGolden, PLAN_RESPONSE_KEYS, "plan_restore");
+    expect(plan.simulated).toBe(true);
+    expect(plan.transport).toBe("simulator");
+    expect(plan.planKind).toBe("restore");
+    expect(plan.planId).toBe("plan-normalized");
+    expect(plan.confirmationValue).toBe("plan-normalized");
+    expect(plan.channel).toBeNull();
+    expect(plan.channelNumber).toBeNull();
+    expect(plan.blockIndex).toBeNull();
+    expect(typeof plan.sourceSnapshotId).toBe("string");
+    expect(plan.writesAttempted).toBe(0);
+    expect(plan.writesPerformed).toBe(false);
+    expect(plan.a1Frames).toBe(0);
+    expect(plan.performsWrites).toBe(false);
+    assertKeys(plan.digests, PLAN_DIGESTS_KEYS, "plan_restore.digests");
+    const metadataWarnings = assertArray(
+      plan.metadataWarnings,
+      "plan_restore.metadataWarnings",
+    );
+    expect(
+      metadataWarnings.some(
+        (warning) =>
+          typeof warning === "string" && warning.includes("mode"),
+      ),
+    ).toBe(true);
+    const writes = assertArray(plan.writes, "plan_restore.writes");
+    expect(writes.length).toBeGreaterThan(0);
+    for (const [index, write] of writes.entries()) {
+      assertKeys(write, PLANNED_WRITE_KEYS, `plan_restore.writes[${index}]`);
+    }
+    assertKeys(plan.verification, SAFETY_FLAGS_KEYS, "plan_restore.verification");
+    expect(plan.verification).toEqual({
+      persistedVerified: false,
+      dspAudioEffectVerified: false,
+      hardwareValidated: false,
+    });
+  });
+
+  it("additional error goldens keep stable structured keys", () => {
+    for (const [label, golden, expectedCode] of [
+      ["error_confirmation_mismatch", errorConfirmationMismatchGolden, "confirmation_mismatch"],
+      ["error_policy_rejected", errorPolicyRejectedGolden, "policy_rejected"],
+      ["error_invalid_request", errorInvalidRequestGolden, "invalid_request"],
+    ] as const) {
+      const error = assertKeys(golden, ERROR_KEYS, label);
+      expect(error.code).toBe(expectedCode);
+      expect(typeof error.message).toBe("string");
+    }
+  });
+
+  it("additional goldens contain no proof-true claims or host paths", () => {
+    for (const [label, value] of [
+      ["preset_list", presetListGolden],
+      ["preset_delete", presetDeleteGolden],
+      ["plan_restore", planRestoreGolden],
+      ["error_confirmation_mismatch", errorConfirmationMismatchGolden],
+      ["error_policy_rejected", errorPolicyRejectedGolden],
+      ["error_invalid_request", errorInvalidRequestGolden],
+    ] as const) {
+      assertNoProofTrue(value, label);
+      assertNoHostPaths(JSON.stringify(value), label);
+    }
   });
 });

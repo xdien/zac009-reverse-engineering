@@ -548,3 +548,488 @@ export interface OverviewResponse {
   limitations: string[];
   verification: VerificationFlags;
 }
+
+/* ------------------------------------------------------------------ */
+/* P3-05a local presets, snapshots, dry-run plans, apply/verify/restore */
+/* ------------------------------------------------------------------ */
+
+export interface SafetyFlagsDto {
+  persistedVerified: false;
+  dspAudioEffectVerified: false;
+  hardwareValidated: false;
+}
+
+export interface OperationVerificationDto {
+  ackReceived: boolean;
+  readbackPerformed: boolean;
+  readbackMatches: boolean;
+  persistedVerified: false;
+  dspAudioEffectVerified: false;
+  hardwareValidated: false;
+}
+
+export interface BlockSnapshotDto {
+  block: number;
+  size: number;
+  sha256: string;
+  rawHex: string;
+}
+
+export interface BankSnapshotDto {
+  group: number;
+  size: number;
+  sha256: string;
+  blocks: BlockSnapshotDto[];
+}
+
+export interface GlobalsSnapshotDto {
+  source: string;
+  notDeviceCapture: true;
+  rawHex: string;
+  size: number;
+  sha256: string;
+}
+
+export interface SnapshotIdentityDto {
+  identity: string;
+  vendorId: number | null;
+  productId: number | null;
+  firmware: string;
+  serial: string;
+  mode: null;
+  modeStatus: "unknown";
+}
+
+export interface SnapshotDigestsDto {
+  bank03Sha256: string;
+  bank04Sha256: string;
+  globalsSha256: string;
+  snapshotDigest: string;
+}
+
+export interface SnapshotDto {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  snapshotId: string;
+  capturedAt: number;
+  source: "simulator";
+  schemaVersion: number;
+  protocolVersion: number;
+  fixtureSource: string;
+  identity: SnapshotIdentityDto;
+  fixtures: FixtureInfo[];
+  bank03: BankSnapshotDto;
+  bank04: BankSnapshotDto;
+  globals: GlobalsSnapshotDto;
+  digests: SnapshotDigestsDto;
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface PresetProvenanceDto {
+  fixtureSource: string;
+  fixtures: FixtureInfo[];
+}
+
+export interface PresetSnapshotDto {
+  bank03: BankSnapshotDto;
+  bank04: BankSnapshotDto;
+  globals: GlobalsSnapshotDto;
+}
+
+export interface PresetTypedFieldsDto {
+  channels: ChannelSummaryDto[];
+  note: string;
+}
+
+export interface PresetRecordDto {
+  schemaVersion: number;
+  recordKind: string;
+  protocolVersion: number;
+  presetId: string;
+  seriesId: string;
+  version: number;
+  name: string;
+  description: string | null;
+  createdAt: number;
+  source: string;
+  identity: SnapshotIdentityDto;
+  provenance: PresetProvenanceDto;
+  sourceSnapshotId: string;
+  sourceCapturedAt: number;
+  snapshot: PresetSnapshotDto;
+  typedFields: PresetTypedFieldsDto;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface PresetResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  localLibraryOperation: true;
+  deviceWrite: false;
+  preset: PresetRecordDto;
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface PresetSummaryDto {
+  presetId: string;
+  seriesId: string;
+  version: number;
+  name: string;
+  description: string | null;
+  createdAt: number;
+  schemaVersion: number;
+  recordKind: string;
+  source: string;
+  deviceIdentity: string;
+  firmware: string;
+  mode: null;
+  modeStatus: "unknown";
+  sourceSnapshotId: string;
+  bank03Sha256: string;
+  bank04Sha256: string;
+  globalsSha256: string;
+}
+
+export interface PresetFileErrorDto {
+  file: string;
+  reason: string;
+  message: string;
+}
+
+export interface PresetListResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  localLibraryOperation: true;
+  deviceWrite: false;
+  presets: PresetSummaryDto[];
+  errors: PresetFileErrorDto[];
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface PresetDeleteResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  localLibraryOperation: true;
+  deviceWrite: false;
+  deletedPresetId: string;
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface PresetSaveRequest {
+  name: string;
+  description?: string | null;
+  snapshotId?: string | null;
+}
+
+export interface PresetIdRequest {
+  presetId: string;
+}
+
+export interface CompareSourceRequest {
+  presetId?: string | null;
+  snapshotId?: string | null;
+  current?: boolean | null;
+}
+
+export interface CompareRequest {
+  base: CompareSourceRequest;
+  target: CompareSourceRequest;
+}
+
+export interface CompareReferenceDto {
+  kind: "preset" | "snapshot" | "current" | string;
+  id: string | null;
+  name: string | null;
+  capturedAt: number | null;
+  source: string;
+  deviceIdentity: string;
+  vendorId: number | null;
+  productId: number | null;
+  firmware: string;
+  serial: string;
+  mode: null;
+  modeStatus: "unknown";
+  fixtureSource: string;
+  bank03Sha256: string;
+  bank04Sha256: string;
+  globalsSha256: string;
+}
+
+export interface CompareByteDiffDto {
+  recordOffset: number;
+  blockOffset: number;
+  base: number;
+  target: number;
+}
+
+export interface DecodedFieldDiffDto {
+  field: string;
+  evidenceClass: EvidenceClass;
+  base: string;
+  target: string;
+}
+
+export interface CompareRecordDto {
+  record: number;
+  kind: string;
+  baseRawHex: string;
+  targetRawHex: string;
+  byteDiffs: CompareByteDiffDto[];
+  decodedDiff: DecodedFieldDiffDto[];
+}
+
+export interface CompareChannelDto {
+  channel: string;
+  channelNumber: number;
+  blockIndex: number;
+  blockSha256Base: string;
+  blockSha256Target: string;
+  unchangedRecordCount: number;
+  changedRecordCount: number;
+  changedRecords: CompareRecordDto[];
+}
+
+export interface CompareResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  readOnlyOperation: true;
+  base: CompareReferenceDto;
+  target: CompareReferenceDto;
+  metadataWarnings: string[];
+  bank03Equal: boolean;
+  globalsEqual: boolean;
+  totalRecords: number;
+  unchangedRecords: number;
+  changedRecords: number;
+  channels: CompareChannelDto[];
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface PeqBandChangeRequest {
+  band: number;
+  freqHz?: number | null;
+  gainRaw?: number | null;
+  bandwidthRaw?: number | null;
+}
+
+export interface RoutingLaneChangeRequest {
+  lane: number;
+  value: number;
+}
+
+export interface CrossoverChangeRequest {
+  hpfFrequencyHz?: number | null;
+  lpfFrequencyHz?: number | null;
+}
+
+export interface TimeAlignmentChangeRequest {
+  timeRaw: number;
+}
+
+export interface ChangeSetRequest {
+  peqBands?: PeqBandChangeRequest[] | null;
+  routingLanes?: RoutingLaneChangeRequest[] | null;
+  crossover?: CrossoverChangeRequest | null;
+  timeAlignment?: TimeAlignmentChangeRequest | null;
+}
+
+export interface ApplyPlanRequest {
+  channel: string;
+  changes: ChangeSetRequest;
+}
+
+export interface PlanRestoreRequest {
+  snapshotId: string;
+}
+
+export interface ExecutePlanRequest {
+  planId: string;
+  confirmPlanId?: string | null;
+}
+
+export interface VerifyStateRequest {
+  snapshotId?: string | null;
+  planId?: string | null;
+}
+
+export interface ByteDiffDto {
+  recordOffset: number;
+  blockOffset: number;
+  predecessor: number;
+  proposed: number;
+}
+
+export interface PlannedWriteDto {
+  block: number;
+  record: number;
+  kind: string;
+  predecessorHex: string;
+  proposedHex: string;
+  byteDiffs: ByteDiffDto[];
+  evidenceClass: EvidenceClass;
+  evidenceScope: string;
+  risk: string;
+}
+
+export interface PlanDigestsDto {
+  sessionDigest: string;
+  stateDigest: string;
+  predecessorDigest: string;
+  targetDigest: string;
+  targetSnapshotDigest: string;
+}
+
+export interface PlanResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  planId: string;
+  planKind: "apply" | "restore";
+  approvedToApply: boolean;
+  confirmationRequired: true;
+  confirmationValue: string;
+  expiresAt: number;
+  channel: string | null;
+  channelNumber: number | null;
+  blockIndex: number | null;
+  sourceSnapshotId: string | null;
+  digests: PlanDigestsDto;
+  writes: PlannedWriteDto[];
+  writeCount: number;
+  writesAttempted: 0;
+  writesPerformed: boolean;
+  a1Frames: number;
+  a2Frames: number;
+  performsWrites: false;
+  metadataWarnings: string[];
+  warnings: string[];
+  limitations: string[];
+  verification: SafetyFlagsDto;
+}
+
+export interface RecordExecutionDto {
+  block: number;
+  record: number;
+  kind: string;
+  status: string;
+  ackReceived: boolean;
+  readbackPerformed: boolean;
+  readbackMatches: boolean;
+  errorCode: string | null;
+  message: string | null;
+}
+
+export interface ExecuteFailureDto {
+  code: string;
+  message: string;
+  block: number;
+  record: number;
+  stage: string | null;
+  writeStateUnknown: boolean;
+  ackReceived: boolean;
+  readbackMatches: boolean;
+}
+
+export interface BlockDigestDto {
+  block: number;
+  sha256: string;
+  matches: boolean;
+}
+
+export interface VerifyByteDiffDto {
+  recordOffset: number;
+  blockOffset: number;
+  expected: number;
+  actual: number;
+}
+
+export interface VerifyRecordDiffDto {
+  block: number;
+  record: number;
+  kind: string;
+  expectedHex: string;
+  actualHex: string;
+  byteDiffs: VerifyByteDiffDto[];
+}
+
+export interface ReadbackVerificationDto {
+  performed: boolean;
+  matches: boolean;
+  expectedBank04Sha256: string;
+  actualBank04Sha256: string;
+  blocks: BlockDigestDto[];
+  mismatches: VerifyRecordDiffDto[];
+}
+
+export interface ExecutePlanResponse {
+  ok: boolean;
+  simulated: true;
+  transport: "simulator";
+  planId: string;
+  planKind: "apply" | "restore";
+  result:
+    | "applied"
+    | "restored"
+    | "partial"
+    | "unknown_after_write"
+    | "failed_before_write"
+    | string;
+  backupSnapshotId: string;
+  backupBank04Sha256: string;
+  targetBank04Sha256: string;
+  writesAttempted: number;
+  writesPerformed: boolean;
+  a1Frames: number;
+  a2Frames: number;
+  stateMutated: boolean;
+  stateMutatedObserved: boolean;
+  records: RecordExecutionDto[];
+  readbackVerification: ReadbackVerificationDto;
+  failure: ExecuteFailureDto | null;
+  verification: OperationVerificationDto;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface VerifyTargetDto {
+  kind: "snapshot" | "plan" | string;
+  id: string;
+  bank04Sha256: string;
+}
+
+export interface VerifyStateResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  matched: boolean;
+  target: VerifyTargetDto;
+  readbackBank04Sha256: string;
+  blocks: BlockDigestDto[];
+  diffs: VerifyRecordDiffDto[];
+  matchedRecords: number;
+  mismatchedRecords: number;
+  writesAttempted: 0;
+  writesPerformed: boolean;
+  a1Frames: number;
+  a2Frames: number;
+  stateMutated: false;
+  verification: OperationVerificationDto;
+  warnings: string[];
+  limitations: string[];
+}

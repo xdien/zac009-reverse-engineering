@@ -140,6 +140,187 @@ impl StudioError {
         )
         .with_details(json!({ "scope": scope, "reason": "decode_error" }))
     }
+
+    /// Error for malformed request DTOs (unknown fields, wrong shapes).
+    #[must_use]
+    pub fn invalid_request(scope: &str) -> Self {
+        Self::new(
+            "invalid_request",
+            format!("Request body for {scope} is invalid or contains unsupported fields."),
+        )
+        .with_details(json!({ "scope": scope, "reason": "invalid_request" }))
+    }
+
+    /// Error for an invalid preset identifier (strict `[A-Za-z0-9_-]+`).
+    #[must_use]
+    pub fn invalid_preset_id() -> Self {
+        Self::new(
+            "invalid_preset_id",
+            "Preset id must match [A-Za-z0-9_-]+ and be at most 128 characters; path separators and traversal are rejected.",
+        )
+        .with_details(json!({ "reason": "invalid_preset_id" }))
+    }
+
+    /// Error for an invalid snapshot identifier.
+    #[must_use]
+    pub fn invalid_snapshot_id() -> Self {
+        Self::new(
+            "invalid_snapshot_id",
+            "Snapshot id must match [A-Za-z0-9_-]+ and be at most 128 characters.",
+        )
+        .with_details(json!({ "reason": "invalid_snapshot_id" }))
+    }
+
+    /// Error for an invalid plan identifier.
+    #[must_use]
+    pub fn invalid_plan_id() -> Self {
+        Self::new(
+            "invalid_plan_id",
+            "Plan id must match [A-Za-z0-9_-]+ and be at most 128 characters.",
+        )
+        .with_details(json!({ "reason": "invalid_plan_id" }))
+    }
+
+    /// Error when a referenced preset does not exist.
+    #[must_use]
+    pub fn preset_not_found() -> Self {
+        Self::new(
+            "preset_not_found",
+            "Preset was not found in the local preset library.",
+        )
+        .with_details(json!({ "reason": "not_found" }))
+    }
+
+    /// Error when a referenced in-memory snapshot does not exist.
+    #[must_use]
+    pub fn snapshot_not_found() -> Self {
+        Self::new(
+            "snapshot_not_found",
+            "Snapshot id was not captured in this simulator session; capture a fresh snapshot.",
+        )
+        .with_details(json!({ "reason": "not_found" }))
+    }
+
+    /// Error when a referenced plan does not exist.
+    #[must_use]
+    pub fn plan_not_found() -> Self {
+        Self::new(
+            "plan_not_found",
+            "Plan id does not exist in this simulator session; prepare a new dry-run plan.",
+        )
+        .with_details(json!({ "reason": "not_found" }))
+    }
+
+    /// Error when a one-time plan was already consumed.
+    #[must_use]
+    pub fn plan_already_used() -> Self {
+        Self::new(
+            "plan_already_used",
+            "Plan was already consumed; create a new dry-run plan before executing again.",
+        )
+        .with_details(json!({ "reason": "already_used" }))
+    }
+
+    /// Error when a plan is not approved for execution.
+    #[must_use]
+    pub fn plan_not_approved() -> Self {
+        Self::new(
+            "plan_not_approved",
+            "Plan has no approved effective changes and cannot be executed.",
+        )
+        .with_details(json!({ "reason": "not_approved" }))
+    }
+
+    /// Error when explicit confirmation is missing.
+    #[must_use]
+    pub fn confirmation_required() -> Self {
+        Self::new(
+            "confirmation_required",
+            "Explicit confirmation is required: pass confirmPlanId equal to planId.",
+        )
+        .with_details(json!({
+            "requiredField": "confirmPlanId",
+            "reason": "confirmation_required",
+        }))
+    }
+
+    /// Error when explicit confirmation does not match the plan.
+    #[must_use]
+    pub fn confirmation_mismatch() -> Self {
+        Self::new(
+            "confirmation_mismatch",
+            "Explicit confirmation value does not match this plan id; no write was performed.",
+        )
+        .with_details(json!({
+            "requiredField": "confirmPlanId",
+            "reason": "confirmation_mismatch",
+        }))
+    }
+
+    /// Error when an apply/restore command receives the wrong plan kind.
+    #[must_use]
+    pub fn wrong_plan_kind(expected: &str, actual: &str) -> Self {
+        Self::new(
+            "wrong_plan_kind",
+            format!("Wrong plan kind: expected {expected} plan, got {actual} plan."),
+        )
+        .with_details(json!({ "expected": expected, "actual": actual }))
+    }
+
+    /// Error when a plan is stale, expired or bound to another session/state.
+    #[must_use]
+    pub fn stale_plan(reason: &'static str) -> Self {
+        let label = match reason {
+            "expired" => "expired",
+            "state_changed" => "state_changed",
+            "session_mismatch" => "session_mismatch",
+            "predecessor_changed" => "predecessor_changed",
+            _ => "stale",
+        };
+        let message = match reason {
+            "expired" => {
+                "Plan expired before execution; create a new dry-run plan. No write was performed."
+            }
+            "state_changed" => {
+                "Simulator state changed since the plan was prepared; create a new dry-run plan. No write was performed."
+            }
+            "session_mismatch" => {
+                "Plan belongs to a different simulator session binding; create a new dry-run plan. No write was performed."
+            }
+            "predecessor_changed" => {
+                "Plan predecessor bytes changed; create a new dry-run plan. No write was performed."
+            }
+            _ => "Plan is stale; create a new dry-run plan. No write was performed.",
+        };
+        Self::new("stale_plan", message).with_details(json!({ "reason": label }))
+    }
+
+    /// Error for invalid local preset metadata (name/description/snapshot).
+    #[must_use]
+    pub fn invalid_preset_metadata(reason: &'static str, message: impl Into<String>) -> Self {
+        Self::new("invalid_preset_metadata", message).with_details(json!({ "reason": reason }))
+    }
+
+    /// Error for an invalid typed change set.
+    #[must_use]
+    pub fn invalid_change(reason: &'static str, message: impl Into<String>) -> Self {
+        Self::new("invalid_change", message).with_details(json!({ "reason": reason }))
+    }
+
+    /// Error for a change rejected by the conservative mutation policy.
+    #[must_use]
+    pub fn policy_rejected(
+        message: impl Into<String>,
+        record: Option<u8>,
+        reason: &'static str,
+    ) -> Self {
+        let mut details = Map::new();
+        details.insert("reason".to_owned(), Value::from(reason));
+        if let Some(record) = record {
+            details.insert("record".to_owned(), Value::from(record));
+        }
+        Self::new("policy_rejected", message).with_details(Value::Object(details))
+    }
 }
 
 impl fmt::Display for StudioError {

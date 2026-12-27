@@ -1,0 +1,8 @@
+{
+  "code": "policy_rejected",
+  "details": {
+    "reason": "value_out_of_range",
+    "record": 17
+  },
+  "message": "Policy rejected change: record r17 field eq.gain value 1201 is outside policy range 0..=1200"
+}
