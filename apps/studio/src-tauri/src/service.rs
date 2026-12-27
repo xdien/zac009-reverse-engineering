@@ -35,6 +35,7 @@ use crate::mapping::{
     build_channel_response, build_connection, build_overview, device_info, evidence_summary,
     fixture_info, globals_info, session_info,
 };
+use crate::measurements::MeasurementStore;
 use crate::messages::{connection_warnings, diagnostics_unsupported, standard_limitations};
 use crate::operations::StoredPlan;
 use crate::preset_store::PresetStore;
@@ -63,6 +64,7 @@ pub struct StudioService {
     pub(crate) inner: Mutex<Inner>,
     pub(crate) preset_dir: PathBuf,
     pub(crate) plan_ttl: Duration,
+    pub(crate) measurements: Mutex<MeasurementStore>,
     next_id: AtomicU64,
 }
 
@@ -203,6 +205,7 @@ impl StudioService {
             inner: Mutex::new(inner),
             preset_dir,
             plan_ttl: Duration::from_secs(DEFAULT_PLAN_TTL_SECS),
+            measurements: Mutex::new(MeasurementStore::new()),
             next_id: AtomicU64::new(1),
         }
     }

@@ -221,6 +221,14 @@ export function makeWriteClient(
     verifyState,
     planRestore,
     executeRestore,
+    measurementImportCsv: vi.fn(),
+    measurementImportWav: vi.fn(),
+    measurementList: vi.fn(),
+    measurementPreview: vi.fn(),
+    measurementDelete: vi.fn(),
+    autoEqPropose: vi.fn(),
+    autoTaManual: vi.fn(),
+    autoTaAcoustic: vi.fn(),
     ...overrides,
   };
 

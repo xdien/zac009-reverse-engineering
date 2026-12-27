@@ -1,0 +1,7 @@
+{
+  "code": "invalid_analysis_request",
+  "details": {
+    "reason": "empty_measurement_ids"
+  },
+  "message": "measurementIds must contain at least one imported CSV response measurement."
+}

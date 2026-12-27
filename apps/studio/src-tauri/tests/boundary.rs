@@ -6,10 +6,15 @@
 
 use serde_json::Value;
 
-const SRC_FILES: [(&str, &str); 14] = [
+const SRC_FILES: [(&str, &str); 16] = [
     ("src/lib.rs", include_str!("../src/lib.rs")),
     ("src/main.rs", include_str!("../src/main.rs")),
     ("src/commands.rs", include_str!("../src/commands.rs")),
+    ("src/analysis.rs", include_str!("../src/analysis.rs")),
+    (
+        "src/measurements.rs",
+        include_str!("../src/measurements.rs"),
+    ),
     ("src/diagnostics.rs", include_str!("../src/diagnostics.rs")),
     ("src/service.rs", include_str!("../src/service.rs")),
     ("src/mapping.rs", include_str!("../src/mapping.rs")),
@@ -84,6 +89,14 @@ fn registered_commands_stay_narrow_and_simulator_only() {
         "studio_verify_state",
         "studio_plan_restore",
         "studio_execute_restore",
+        "studio_measurement_import_csv",
+        "studio_measurement_import_wav",
+        "studio_measurement_list",
+        "studio_measurement_preview",
+        "studio_measurement_delete",
+        "studio_auto_eq_propose",
+        "studio_auto_ta_manual",
+        "studio_auto_ta_acoustic",
     ] {
         assert!(
             lib.contains(command),

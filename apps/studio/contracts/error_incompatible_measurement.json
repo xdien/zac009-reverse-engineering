@@ -1,0 +1,7 @@
+{
+  "code": "incompatible_measurement",
+  "details": {
+    "reason": "wrong_measurement_kind"
+  },
+  "message": "Auto EQ accepts only imported CSV response measurements; measurement 'm2' is a WAV recording."
+}

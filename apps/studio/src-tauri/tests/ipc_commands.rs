@@ -661,3 +661,124 @@ fn ipc_preset_load_snapshot_rejects_corruption_and_unknown_preset() {
     );
     assert_eq!(extra["code"], json!("invalid_request"));
 }
+
+#[test]
+fn analysis_and_measurement_commands_cross_ipc_with_zero_device_effects() {
+    let harness = Harness::new("analysis-ipc");
+    let before = harness.service().diagnostics_trace();
+    let csv = "# source: synthetic-ipc\nfrequency_hz,magnitude_db\n100,0.5\n200,1.0\n400,2.0\n800,3.5\n1600,2.5\n3200,1.0\n6400,0.3\n10000,0.0\n";
+    let imported = harness.invoke_ok(
+        "studio_measurement_import_csv",
+        json!({"request": {"content": csv, "sourceName": "/home/someone/ipc.csv", "channelLabel": "H1"}}),
+    );
+    assert_eq!(imported["measurement"]["measurementId"], "m1");
+    assert_eq!(imported["measurement"]["sourceName"], "ipc.csv");
+    assert_eq!(imported["writesAttempted"], 0);
+    assert_eq!(imported["a1Frames"], 0);
+
+    let invalid_field = harness.invoke_err(
+        "studio_measurement_import_csv",
+        json!({"request": {"content": csv, "path": "/etc/passwd"}}),
+    );
+    assert_eq!(invalid_field["code"], "invalid_request");
+
+    let preview = harness.invoke_ok(
+        "studio_measurement_preview",
+        json!({"request": {"measurementId": "m1"}}),
+    );
+    assert_eq!(preview["preview"]["kind"], "frequency_response");
+
+    let list = harness.invoke_ok("studio_measurement_list", json!({}));
+    assert_eq!(list["count"], 1);
+
+    let wav_error = harness.invoke_err(
+        "studio_measurement_import_wav",
+        json!({"request": {
+            "contentBase64": "AAAA",
+            "recordingKind": "impulse_response",
+            "sourceName": "bad.wav"
+        }}),
+    );
+    assert_eq!(wav_error["code"], "measurement_import_rejected");
+
+    let auto_eq = harness.invoke_ok(
+        "studio_auto_eq_propose",
+        json!({"request": {
+            "channelLabel": "H1",
+            "sampleRateHz": 48000.0,
+            "measurementIds": ["m1"],
+            "target": {
+                "source": "global",
+                "label": "flat",
+                "curve": "per_grid",
+                "valuesDb": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            },
+            "gridHz": [100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0, 10000.0]
+        }}),
+    );
+    assert_eq!(auto_eq["status"], "proposal");
+    assert_eq!(auto_eq["autoApply"], false);
+    assert_eq!(auto_eq["writesAttempted"], 0);
+
+    let manual = harness.invoke_ok(
+        "studio_auto_ta_manual",
+        json!({"request": {
+            "channels": [
+                {"channel": "H1", "distance": 300.0},
+                {"channel": "H2", "distance": 100.0}
+            ],
+            "distanceUnit": "cm"
+        }}),
+    );
+    assert_eq!(manual["status"], "proposal");
+    assert_eq!(manual["a1Frames"], 0);
+
+    let acoustic_err = harness.invoke_err(
+        "studio_auto_ta_acoustic",
+        json!({"request": {
+            "referenceMeasurementId": "m1",
+            "channels": [{"label": "H1", "measurementIds": ["m1"]}],
+            "calibration": {
+                "loopbackCalibrated": false,
+                "referenceValidated": false,
+                "commonClockSession": false,
+                "sequentialCapture": false,
+                "bluetoothPath": false
+            },
+            "validation": {
+                "clippingDetected": false,
+                "lowSnrOrNoiseFloorFailure": false,
+                "referenceUnreliable": false,
+                "sampleRateMismatchFlagged": false
+            }
+        }}),
+    );
+    assert_eq!(acoustic_err["code"], "incompatible_measurement");
+
+    let not_found = harness.invoke_err(
+        "studio_measurement_preview",
+        json!({"request": {"measurementId": "m404"}}),
+    );
+    assert_eq!(not_found["code"], "measurement_not_found");
+
+    let deleted = harness.invoke_ok(
+        "studio_measurement_delete",
+        json!({"request": {"measurementId": "m1"}}),
+    );
+    assert_eq!(deleted["deletedMeasurementId"], "m1");
+    assert_eq!(deleted["remainingCount"], 0);
+
+    let after = harness.service().diagnostics_trace();
+    assert_eq!(before.a1_frames_total, after.a1_frames_total);
+    assert_eq!(before.a2_frames_total, after.a2_frames_total);
+    assert_eq!(before.history_total, after.history_total);
+    assert_eq!(before.log_total, after.log_total);
+    for value in [&imported, &preview, &list, &auto_eq, &manual, &deleted] {
+        let text = serde_json::to_string(value).expect("serialize IPC response");
+        assert!(!text.contains("/home/"), "IPC response leaked host path");
+        assert!(
+            !text.contains("\\Users\\"),
+            "IPC response leaked Windows path"
+        );
+    }
+}

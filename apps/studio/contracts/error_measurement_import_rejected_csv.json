@@ -1,0 +1,10 @@
+{
+  "code": "measurement_import_rejected",
+  "details": {
+    "column": 2,
+    "kind": "csv",
+    "line": 2,
+    "reason": "non_finite"
+  },
+  "message": "Measurement import rejected (csv: non_finite); no measurement was registered."
+}

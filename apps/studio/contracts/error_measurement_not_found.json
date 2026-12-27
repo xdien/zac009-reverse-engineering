@@ -1,0 +1,7 @@
+{
+  "code": "measurement_not_found",
+  "details": {
+    "reason": "not_found"
+  },
+  "message": "Measurement id was not found in this application session's in-memory store; import the measurement again."
+}

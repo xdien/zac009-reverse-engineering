@@ -90,6 +90,14 @@ function mockClient(overrides: Partial<StudioBackendClient> = {}) {
     verifyState: vi.fn(),
     planRestore: vi.fn(),
     executeRestore: vi.fn(),
+    measurementImportCsv: vi.fn(),
+    measurementImportWav: vi.fn(),
+    measurementList: vi.fn(),
+    measurementPreview: vi.fn(),
+    measurementDelete: vi.fn(),
+    autoEqPropose: vi.fn(),
+    autoTaManual: vi.fn(),
+    autoTaAcoustic: vi.fn(),
     ...overrides,
   };
   return {

@@ -1,0 +1,11 @@
+{
+  "code": "measurement_import_rejected",
+  "details": {
+    "available": 3,
+    "kind": "wav",
+    "needed": 12,
+    "offset": 0,
+    "reason": "truncated"
+  },
+  "message": "Measurement import rejected (wav: truncated); no measurement was registered."
+}

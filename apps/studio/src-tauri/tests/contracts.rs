@@ -71,6 +71,38 @@ fn normalize_dynamic(value: &mut Value) {
     }
 }
 
+fn normalize_analysis_floats(value: &mut Value) {
+    match value {
+        Value::Number(number) => {
+            if let Some(float) = number.as_f64()
+                && float.is_finite()
+            {
+                let rounded = (float * 1.0e9).round() / 1.0e9;
+                if let Some(number) = serde_json::Number::from_f64(rounded) {
+                    *value = Value::Number(number);
+                }
+            }
+        }
+        Value::Object(map) => {
+            for child in map.values_mut() {
+                normalize_analysis_floats(child);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                normalize_analysis_floats(item);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn check_analysis_contract(name: &str, actual: &Value) {
+    let mut normalized = actual.clone();
+    normalize_analysis_floats(&mut normalized);
+    check_contract(name, &normalized);
+}
+
 fn check_normalized_contract(name: &str, actual: &Value) {
     let mut normalized = actual.clone();
     normalize_dynamic(&mut normalized);
@@ -433,4 +465,373 @@ fn corrupted_preset_error_contract_matches_golden() {
         .expect_err("corrupt preset must be rejected");
     check_contract("error_preset_corrupted", &to_value(&error));
     let _ = fs::remove_dir_all(&preset_dir);
+}
+
+// ---------------------------------------------------------------------------
+// P4-04a analysis/measurement bridge contract goldens
+// ---------------------------------------------------------------------------
+
+const CSV_RESPONSE: &str = "# source: synthetic-contract\n# sample_rate_hz: 48000\nfrequency_hz,magnitude_db\n100,0.5\n200,1.0\n400,2.0\n800,3.5\n1600,2.5\n3200,1.0\n6400,0.3\n10000,0.0\n";
+
+fn encode_base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = chunk.get(1).copied().unwrap_or(0);
+        let b2 = chunk.get(2).copied().unwrap_or(0);
+        out.push(ALPHABET[(b0 >> 2) as usize] as char);
+        out.push(ALPHABET[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(ALPHABET[(((b1 & 0x0F) << 2) | (b2 >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(ALPHABET[(b2 & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
+}
+
+fn wav_chunk(id: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    out.extend_from_slice(id);
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out.extend_from_slice(payload);
+    if payload.len() % 2 == 1 {
+        out.push(0);
+    }
+    out
+}
+
+fn pcm16_mono_wav(sample_rate: u32, samples: &[i16]) -> Vec<u8> {
+    let data: Vec<u8> = samples
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    let channels: u16 = 1;
+    let bits: u16 = 16;
+    let block_align = channels * (bits / 8);
+    let byte_rate = sample_rate * u32::from(block_align);
+    let mut fmt = Vec::new();
+    fmt.extend_from_slice(&1_u16.to_le_bytes());
+    fmt.extend_from_slice(&channels.to_le_bytes());
+    fmt.extend_from_slice(&sample_rate.to_le_bytes());
+    fmt.extend_from_slice(&byte_rate.to_le_bytes());
+    fmt.extend_from_slice(&block_align.to_le_bytes());
+    fmt.extend_from_slice(&bits.to_le_bytes());
+    let mut body = Vec::new();
+    body.extend_from_slice(b"WAVE");
+    body.extend_from_slice(&wav_chunk(b"fmt ", &fmt));
+    body.extend_from_slice(&wav_chunk(b"data", &data));
+    let mut out = Vec::new();
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    out.extend_from_slice(&body);
+    out
+}
+
+fn delta_pcm16(len: usize, index: usize, amplitude: i16) -> Vec<i16> {
+    let mut out = vec![0_i16; len];
+    if index < len {
+        out[index] = amplitude;
+    }
+    out
+}
+
+fn import_csv_contract(service: &StudioService, source_name: &str) -> String {
+    let response = service
+        .measurement_import_csv(zac_studio_lib::measurements::MeasurementImportCsvRequest {
+            content: CSV_RESPONSE.to_owned(),
+            source_name: Some(source_name.to_owned()),
+            channel_label: Some("H1".to_owned()),
+        })
+        .expect("csv import");
+    response.measurement.measurement_id
+}
+
+fn import_wav_contract(service: &StudioService, samples: &[i16], source_name: &str) -> String {
+    let bytes = pcm16_mono_wav(48_000, samples);
+    let response = service
+        .measurement_import_wav(zac_studio_lib::measurements::MeasurementImportWavRequest {
+            content_base64: encode_base64(&bytes),
+            recording_kind: zac_studio_lib::measurements::RecordingKind::ImpulseResponse,
+            source_name: Some(source_name.to_owned()),
+            channel_label: Some("REF".to_owned()),
+        })
+        .expect("wav import");
+    response.measurement.measurement_id
+}
+
+fn auto_eq_contract_request(measurement_id: &str, clipping: bool) -> serde_json::Value {
+    serde_json::json!({
+        "channelLabel": "H1",
+        "sampleRateHz": 48000.0,
+        "measurementIds": [measurement_id],
+        "positionAveraging": "arithmetic_db",
+        "measurementFlags": {
+            "calibratedSpl": false,
+            "calibrationValidated": false,
+            "phoneMic": false,
+            "clippingDetected": clipping,
+            "lowSnrOrNoiseFloorFailure": false
+        },
+        "target": {
+            "source": "user_edited",
+            "label": "flat-target",
+            "curve": "control_points",
+            "frequenciesHz": [100.0, 1000.0, 10000.0],
+            "valuesDb": [0.0, 0.0, 0.0]
+        },
+        "gridHz": [100.0, 200.0, 400.0, 800.0, 1600.0, 3200.0, 6400.0, 10000.0],
+        "constraints": {"maxBoostDb": 6.0, "maxCutDb": 12.0, "maxFilterCount": 4}
+    })
+}
+
+fn acoustic_contract_request(
+    reference_id: &str,
+    channels: serde_json::Value,
+    valid: bool,
+) -> serde_json::Value {
+    let calibration = if valid {
+        serde_json::json!({
+            "loopbackCalibrated": true,
+            "loopbackLatencyMs": 0.5,
+            "referenceValidated": true,
+            "commonClockSession": true,
+            "sequentialCapture": false,
+            "sequentialDriftBoundMs": null,
+            "latencyUncertaintyMs": 0.1,
+            "bluetoothPath": false
+        })
+    } else {
+        serde_json::json!({
+            "loopbackCalibrated": false,
+            "loopbackLatencyMs": null,
+            "referenceValidated": false,
+            "commonClockSession": false,
+            "sequentialCapture": false,
+            "sequentialDriftBoundMs": null,
+            "latencyUncertaintyMs": null,
+            "bluetoothPath": false
+        })
+    };
+    serde_json::json!({
+        "referenceMeasurementId": reference_id,
+        "channels": channels,
+        "calibration": calibration,
+        "validation": {
+            "clippingDetected": false,
+            "lowSnrOrNoiseFloorFailure": false,
+            "referenceUnreliable": false,
+            "sampleRateMismatchFlagged": false
+        }
+    })
+}
+
+#[test]
+fn measurement_import_list_preview_delete_contracts_match_goldens() {
+    let service = StudioService::new();
+    let csv_import = service
+        .measurement_import_csv(zac_studio_lib::measurements::MeasurementImportCsvRequest {
+            content: CSV_RESPONSE.to_owned(),
+            source_name: Some("contract-response.csv".to_owned()),
+            channel_label: Some("H1".to_owned()),
+        })
+        .expect("csv import");
+    check_analysis_contract("measurement_import_csv", &to_value(&csv_import));
+    let csv_id = csv_import.measurement.measurement_id.clone();
+
+    let wav_response = service
+        .measurement_import_wav(zac_studio_lib::measurements::MeasurementImportWavRequest {
+            content_base64: encode_base64(&pcm16_mono_wav(48_000, &delta_pcm16(128, 64, 32_767))),
+            recording_kind: zac_studio_lib::measurements::RecordingKind::ImpulseResponse,
+            source_name: Some("contract-impulse.wav".to_owned()),
+            channel_label: Some("REF".to_owned()),
+        })
+        .expect("wav import");
+    check_analysis_contract("measurement_import_wav", &to_value(&wav_response));
+    let wav_id = wav_response.measurement.measurement_id.clone();
+
+    let list = service.measurement_list();
+    check_analysis_contract("measurement_list", &to_value(&list));
+
+    let csv_preview = service
+        .measurement_preview(zac_studio_lib::measurements::MeasurementIdRequest {
+            measurement_id: csv_id,
+        })
+        .expect("preview csv");
+    check_analysis_contract("measurement_preview_csv", &to_value(&csv_preview));
+
+    let wav_preview = service
+        .measurement_preview(zac_studio_lib::measurements::MeasurementIdRequest {
+            measurement_id: wav_id,
+        })
+        .expect("preview wav");
+    check_analysis_contract("measurement_preview_wav", &to_value(&wav_preview));
+
+    let deleted = service
+        .measurement_delete(zac_studio_lib::measurements::MeasurementIdRequest {
+            measurement_id: "m1".to_owned(),
+        })
+        .expect("delete");
+    check_analysis_contract("measurement_delete", &to_value(&deleted));
+
+    let error_not_found = service
+        .measurement_preview(zac_studio_lib::measurements::MeasurementIdRequest {
+            measurement_id: "m999".to_owned(),
+        })
+        .expect_err("not found");
+    check_analysis_contract("error_measurement_not_found", &to_value(&error_not_found));
+
+    let error_invalid_id = service
+        .measurement_preview(zac_studio_lib::measurements::MeasurementIdRequest {
+            measurement_id: "../m1".to_owned(),
+        })
+        .expect_err("invalid id");
+    check_analysis_contract("error_invalid_measurement_id", &to_value(&error_invalid_id));
+}
+
+#[test]
+fn measurement_import_error_contracts_match_goldens() {
+    let service = StudioService::new();
+    let csv_error = service
+        .measurement_import_csv(zac_studio_lib::measurements::MeasurementImportCsvRequest {
+            content: "frequency_hz,magnitude_db\n100,NaN\n".to_owned(),
+            source_name: None,
+            channel_label: None,
+        })
+        .expect_err("csv malformed");
+    check_contract(
+        "error_measurement_import_rejected_csv",
+        &to_value(&csv_error),
+    );
+    let wav_error = service
+        .measurement_import_wav(zac_studio_lib::measurements::MeasurementImportWavRequest {
+            content_base64: "AAAA".to_owned(),
+            recording_kind: zac_studio_lib::measurements::RecordingKind::ImpulseResponse,
+            source_name: None,
+            channel_label: None,
+        })
+        .expect_err("wav truncated");
+    check_contract(
+        "error_measurement_import_rejected_wav",
+        &to_value(&wav_error),
+    );
+}
+
+#[test]
+fn auto_eq_proposal_and_refusal_contracts_match_goldens() {
+    let service = StudioService::new();
+    let id = import_csv_contract(&service, "contract-response.csv");
+    let proposal = service
+        .auto_eq_propose(
+            serde_json::from_value(auto_eq_contract_request(&id, false)).expect("request"),
+        )
+        .expect("auto eq proposal");
+    check_analysis_contract("auto_eq_proposal", &to_value(&proposal));
+
+    let refusal = service
+        .auto_eq_propose(
+            serde_json::from_value(auto_eq_contract_request(&id, true)).expect("request"),
+        )
+        .expect("auto eq refusal");
+    check_analysis_contract("auto_eq_refusal", &to_value(&refusal));
+
+    let wav_id = import_wav_contract(
+        &service,
+        &delta_pcm16(128, 64, 32_767),
+        "contract-impulse.wav",
+    );
+    let incompatible = service
+        .auto_eq_propose(
+            serde_json::from_value(auto_eq_contract_request(&wav_id, false)).expect("request"),
+        )
+        .expect_err("wav incompatible");
+    check_analysis_contract("error_incompatible_measurement", &to_value(&incompatible));
+
+    let empty = service
+        .auto_eq_propose(
+            serde_json::from_value(serde_json::json!({
+                "channelLabel": "H1",
+                "sampleRateHz": 48000.0,
+                "measurementIds": [],
+                "target": {
+                    "source": "global",
+                    "curve": "per_grid",
+                    "valuesDb": [0.0, 0.0, 0.0, 0.0]
+                },
+                "gridHz": [100.0, 200.0, 400.0, 800.0]
+            }))
+            .expect("request"),
+        )
+        .expect_err("empty ids");
+    check_analysis_contract("error_invalid_analysis_request", &to_value(&empty));
+}
+
+#[test]
+fn manual_ta_proposal_and_refusal_contracts_match_goldens() {
+    let service = StudioService::new();
+    let proposal = service
+        .auto_ta_manual(
+            serde_json::from_value(serde_json::json!({
+                "channels": [
+                    {"channel": "H1", "distance": 300.0},
+                    {"channel": "H2", "distance": 100.0}
+                ],
+                "distanceUnit": "cm",
+                "displayUnit": "ms",
+                "temperatureC": 20.0,
+                "encodingModel": "core48k"
+            }))
+            .expect("request"),
+        )
+        .expect("manual proposal");
+    check_analysis_contract("auto_ta_manual_proposal", &to_value(&proposal));
+
+    let refusal = service
+        .auto_ta_manual(
+            serde_json::from_value(serde_json::json!({
+                "channels": [{"channel": "H1", "distance": null}],
+                "distanceUnit": "cm"
+            }))
+            .expect("request"),
+        )
+        .expect("manual refusal");
+    check_analysis_contract("auto_ta_manual_refusal", &to_value(&refusal));
+}
+
+#[test]
+fn acoustic_ta_proposal_and_refusal_contracts_match_goldens() {
+    let service = StudioService::new();
+    let reference_id =
+        import_wav_contract(&service, &delta_pcm16(128, 64, 32_767), "contract-ref.wav");
+    let speaker_id =
+        import_wav_contract(&service, &delta_pcm16(128, 59, 26_214), "contract-spk.wav");
+    let channels = serde_json::json!([
+        {"label": "REF", "measurementIds": [reference_id], "declaredSnrDb": null},
+        {"label": "SPK", "measurementIds": [speaker_id], "declaredSnrDb": null}
+    ]);
+    let proposal = service
+        .auto_ta_acoustic(
+            serde_json::from_value(acoustic_contract_request(
+                &reference_id,
+                channels.clone(),
+                true,
+            ))
+            .expect("request"),
+        )
+        .expect("acoustic proposal");
+    check_analysis_contract("auto_ta_acoustic_proposal", &to_value(&proposal));
+
+    let refusal = service
+        .auto_ta_acoustic(
+            serde_json::from_value(acoustic_contract_request(&reference_id, channels, false))
+                .expect("request"),
+        )
+        .expect("acoustic refusal");
+    check_analysis_contract("auto_ta_acoustic_refusal", &to_value(&refusal));
 }

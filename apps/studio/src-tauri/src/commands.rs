@@ -9,6 +9,10 @@
 use serde::de::DeserializeOwned;
 use tauri::State;
 
+use crate::analysis::{
+    AutoEqRequest, AutoEqResponse, AutoTaAcousticRequest, AutoTaAcousticResponse, ManualTaRequest,
+    ManualTaResponse,
+};
 use crate::diagnostics::{DiagnosticsExportResponse, DiagnosticsTraceResponse};
 use crate::dto::{
     ChannelReadResponse, ConnectionResponse, DiagnosticsResponse, OverviewResponse, StudioError,
@@ -18,6 +22,11 @@ use crate::dto_ops::{
     PlanResponse, PlanRestoreRequest, PresetDeleteResponse, PresetIdRequest, PresetListResponse,
     PresetLoadSnapshotResponse, PresetResponse, PresetSaveRequest, SnapshotDto, VerifyStateRequest,
     VerifyStateResponse,
+};
+use crate::measurements::{
+    MeasurementDeleteResponse, MeasurementIdRequest, MeasurementImportCsvRequest,
+    MeasurementImportResponse, MeasurementImportWavRequest, MeasurementListResponse,
+    MeasurementPreviewResponse,
 };
 use crate::service::StudioService;
 
@@ -264,4 +273,114 @@ pub fn studio_execute_restore(
 ) -> Result<ExecutePlanResponse, StudioError> {
     let request: ExecutePlanRequest = parse_request("studio_execute_restore", request)?;
     service.execute_restore(request)
+}
+
+/// Import a CSV response measurement into the bounded in-memory session store.
+///
+/// Offline only: zero device/simulator reads or writes, zero A1/A2 frames.
+///
+/// # Errors
+///
+/// Returns structured path-free import/bounds errors.
+#[tauri::command]
+pub fn studio_measurement_import_csv(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<MeasurementImportResponse, StudioError> {
+    let request: MeasurementImportCsvRequest =
+        parse_request("studio_measurement_import_csv", request)?;
+    service.measurement_import_csv(request)
+}
+
+/// Import a base64 WAV measurement into the bounded in-memory session store.
+///
+/// Offline only: zero device/simulator reads or writes, zero A1/A2 frames.
+///
+/// # Errors
+///
+/// Returns structured path-free base64/WAV/bounds errors.
+#[tauri::command]
+pub fn studio_measurement_import_wav(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<MeasurementImportResponse, StudioError> {
+    let request: MeasurementImportWavRequest =
+        parse_request("studio_measurement_import_wav", request)?;
+    service.measurement_import_wav(request)
+}
+
+/// List imported measurement summaries from the in-memory session store.
+#[tauri::command]
+pub fn studio_measurement_list(service: State<'_, StudioService>) -> MeasurementListResponse {
+    service.measurement_list()
+}
+
+/// Return a bounded decimated preview for one stored measurement.
+///
+/// # Errors
+///
+/// Returns structured id/not-found errors.
+#[tauri::command]
+pub fn studio_measurement_preview(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<MeasurementPreviewResponse, StudioError> {
+    let request: MeasurementIdRequest = parse_request("studio_measurement_preview", request)?;
+    service.measurement_preview(request)
+}
+
+/// Delete one stored measurement from session memory (no device effects).
+///
+/// # Errors
+///
+/// Returns structured id/not-found errors.
+#[tauri::command]
+pub fn studio_measurement_delete(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<MeasurementDeleteResponse, StudioError> {
+    let request: MeasurementIdRequest = parse_request("studio_measurement_delete", request)?;
+    service.measurement_delete(request)
+}
+
+/// Produce a deterministic offline Auto EQ proposal or typed refusal.
+///
+/// # Errors
+///
+/// Returns structured path-free validation/compatibility errors.
+#[tauri::command]
+pub fn studio_auto_eq_propose(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<AutoEqResponse, StudioError> {
+    let request: AutoEqRequest = parse_request("studio_auto_eq_propose", request)?;
+    service.auto_eq_propose(request)
+}
+
+/// Run the offline manual distance-based time alignment calculator.
+///
+/// # Errors
+///
+/// Returns structured path-free request-bound errors.
+#[tauri::command]
+pub fn studio_auto_ta_manual(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<ManualTaResponse, StudioError> {
+    let request: ManualTaRequest = parse_request("studio_auto_ta_manual", request)?;
+    service.auto_ta_manual(request)
+}
+
+/// Run the gated offline acoustic Auto TA estimator over imported WAVs.
+///
+/// # Errors
+///
+/// Returns structured path-free id/compatibility/bound errors.
+#[tauri::command]
+pub fn studio_auto_ta_acoustic(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<AutoTaAcousticResponse, StudioError> {
+    let request: AutoTaAcousticRequest = parse_request("studio_auto_ta_acoustic", request)?;
+    service.auto_ta_acoustic(request)
 }

@@ -1163,3 +1163,586 @@ export interface VerifyStateResponse {
   warnings: string[];
   limitations: string[];
 }
+
+// ---------------------------------------------------------------------------
+// P4-04a offline measurement import, Auto EQ and Auto Time Alignment bridge
+// ---------------------------------------------------------------------------
+
+export type MeasurementRecordingKind = "impulse_response" | "measurement_block";
+export type MeasurementKind = "csv_response" | "wav";
+export type MeasurementPreviewKind = "frequency_response" | "waveform";
+
+export interface MeasurementImportCsvRequest {
+  content: string;
+  sourceName?: string | null;
+  channelLabel?: string | null;
+}
+
+export interface MeasurementImportWavRequest {
+  contentBase64: string;
+  recordingKind: MeasurementRecordingKind;
+  sourceName?: string | null;
+  channelLabel?: string | null;
+}
+
+export interface MeasurementIdRequest {
+  measurementId: string;
+}
+
+export interface MeasurementSummaryDto {
+  measurementId: string;
+  kind: MeasurementKind;
+  sourceName: string;
+  channelLabel: string | null;
+  frequencyCount: number | null;
+  frequencyMinHz: number | null;
+  frequencyMaxHz: number | null;
+  magnitudeUnit: string | null;
+  phaseUnit: string | null;
+  hasPhase: boolean | null;
+  sampleRateHz: number | null;
+  recordingKind: string | null;
+  channelCount: number | null;
+  frameCount: number | null;
+  durationSeconds: number | null;
+  encoding: string | null;
+  bitsPerSample: number | null;
+  peakAbs: number | null;
+  calibratedSpl: false;
+  calibrationValidated: false;
+  warnings: string[];
+}
+
+export interface MeasurementImportResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  measurement: MeasurementSummaryDto;
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface MeasurementListResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  count: number;
+  totalStoredBytes: number;
+  maxMeasurements: number;
+  maxTotalBytes: number;
+  maxCsvContentBytes: number;
+  maxWavBase64Bytes: number;
+  maxPreviewPoints: number;
+  measurements: MeasurementSummaryDto[];
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface CsvPreviewPointDto {
+  frequencyHz: number;
+  magnitudeDb: number | null;
+}
+
+export interface WavPreviewPointDto {
+  timeSeconds: number;
+  amplitude: number;
+}
+
+export interface MeasurementPreviewDto {
+  kind: MeasurementPreviewKind;
+  maxPoints: number;
+  totalPoints: number;
+  returnedPoints: number;
+  channelIndex: number | null;
+  frequencyPoints: CsvPreviewPointDto[];
+  waveformPoints: WavPreviewPointDto[];
+}
+
+export interface MeasurementPreviewResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  measurement: MeasurementSummaryDto;
+  preview: MeasurementPreviewDto;
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface MeasurementDeleteResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  deletedMeasurementId: string;
+  remainingCount: number;
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  warnings: string[];
+  limitations: string[];
+}
+
+export type PositionAveragingRequest = "arithmetic_db" | "power_energy";
+export type TargetSourceRequest = "global" | "user_edited";
+export type TargetCurveKindRequest = "per_grid" | "control_points";
+
+export interface AutoEqFlagsRequest {
+  calibratedSpl?: boolean;
+  calibrationValidated?: boolean;
+  phoneMic?: boolean;
+  clippingDetected?: boolean;
+  lowSnrOrNoiseFloorFailure?: boolean;
+}
+
+export interface TargetSpecRequest {
+  source: TargetSourceRequest;
+  label?: string | null;
+  curve: TargetCurveKindRequest;
+  valuesDb: number[];
+  frequenciesHz?: number[] | null;
+}
+
+export interface AutoEqConstraintsRequest {
+  minFrequencyHz?: number | null;
+  maxFrequencyHz?: number | null;
+  maxBoostDb?: number | null;
+  maxCutDb?: number | null;
+  minBandwidthOct?: number | null;
+  maxBandwidthOct?: number | null;
+  minBoostBandwidthOct?: number | null;
+  availableBandSlots?: number | null;
+  maxFilterCount?: number | null;
+  blockedSlots?: number[] | null;
+  cutsOnly?: boolean | null;
+  maxTotalBoostDb?: number | null;
+  maxPredictedBoostDb?: number | null;
+  minFrequencySeparationOct?: number | null;
+  maxIterations?: number | null;
+  convergenceToleranceDb?: number | null;
+  deepCancellationThresholdDb?: number | null;
+}
+
+export interface RegularizationRequest {
+  filterCountPenalty?: number | null;
+  boostPenaltyPerDb2?: number | null;
+  cutPenaltyPerDb2?: number | null;
+  bandwidthPenaltyPerOct?: number | null;
+  densityPenaltyPerPair?: number | null;
+  densityReferenceOct?: number | null;
+}
+
+export interface AutoEqRequest {
+  channelLabel: string;
+  sampleRateHz: number;
+  measurementIds: string[];
+  positionAveraging?: PositionAveragingRequest;
+  measurementFlags?: AutoEqFlagsRequest;
+  target: TargetSpecRequest;
+  gridHz: number[];
+  weights?: number[] | null;
+  constraints?: AutoEqConstraintsRequest;
+  regularization?: RegularizationRequest;
+}
+
+export interface AutoEqFlagsSummaryDto {
+  proposalOnly: boolean;
+  requiresUserReview: boolean;
+  autoApply: boolean;
+  hardwareGateRequired: boolean;
+  measuredBeforeAfter: boolean;
+  dspEffectVerified: boolean;
+  hardwareValidated: boolean;
+  modelLabel: string;
+  modelClassification: string;
+  inputCalibratedSpl: boolean;
+}
+
+export interface AutoEqBandSummaryDto {
+  proposedSlot: number;
+  frequencyHz: number;
+  gainDb: number;
+  bandwidthOct: number;
+  q: number;
+  direction: string;
+}
+
+export interface AutoEqMetricsSummaryDto {
+  baselineWeightedRmsErrorDb: number;
+  proposedWeightedRmsErrorDb: number;
+  weightedRmsImprovementDb: number;
+  baselineMaxAbsErrorDb: number;
+  proposedMaxAbsErrorDb: number;
+  maxAbsImprovementDb: number;
+  baselineMinResidualDb: number;
+  baselineMaxResidualDb: number;
+  proposedMinResidualDb: number;
+  proposedMaxResidualDb: number;
+  totalPositiveGainDb: number;
+  predictedMaxBoostDb: number;
+}
+
+export interface AutoEqResidualIssueDto {
+  frequencyHz: number;
+  residualDb: number;
+  magnitudeDb: number;
+  regionMinHz: number;
+  regionMaxHz: number;
+  regionWidthOct: number;
+  reason: string;
+}
+
+export interface AutoEqSummaryDto {
+  channelLabel: string | null;
+  sampleRateHz: number;
+  targetSource: string;
+  targetLabel: string | null;
+  targetOverridesGlobal: boolean;
+  filterCount: number;
+  bands: AutoEqBandSummaryDto[];
+  status: string;
+  stopReason: string;
+  metrics: AutoEqMetricsSummaryDto;
+  residualIssues: AutoEqResidualIssueDto[];
+  uncertaintyConfidence: string;
+  calibratedSpl: boolean;
+  uncalibratedRelative: boolean;
+  warnings: string[];
+  flags: AutoEqFlagsSummaryDto;
+}
+
+export interface RefusalSummaryDto {
+  reasons: string[];
+  proposalCreated: boolean;
+  hardwareWriteAttempted: boolean;
+  autoApply: boolean;
+  policyNote: string;
+}
+
+export interface AutoEqResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  status: "proposal" | "refused";
+  proposalOnly: boolean;
+  autoApply: false;
+  requiresUserReview: true;
+  hardwareGateRequired: true;
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  proposalJson: string | null;
+  refusalJson: string | null;
+  exportJson: string | null;
+  exportCsv: string | null;
+  diagnosticsCsv: string | null;
+  refusalReasons: string[];
+  refusal: RefusalSummaryDto | null;
+  summary: AutoEqSummaryDto | null;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface ManualChannelRequest {
+  channel: string;
+  distance?: number | null;
+}
+
+export interface RoundingRequest {
+  msDecimals?: number | null;
+  distanceDecimals?: number | null;
+}
+
+export interface AutoTaManualRequest {
+  channels: ManualChannelRequest[];
+  distanceUnit: string;
+  displayUnit?: string | null;
+  temperatureC?: number | null;
+  reference?: string | null;
+  encodingModel?: string | null;
+  rounding?: RoundingRequest | null;
+}
+
+export interface RawDelayMappingSummaryDto {
+  model: string;
+  modelLabel: string;
+  evidenceLabel: string;
+  candidateRaw: number | null;
+  raw: number | null;
+  rawInTransportRange: boolean;
+  decodedDelayMs: number | null;
+  quantizationErrorMs: number | null;
+  inVerifiedPolicySet: boolean;
+  applyPolicyValid: boolean;
+  issues: string[];
+}
+
+export interface RoundingDto {
+  msDecimals: number;
+  distanceDecimals: number;
+}
+
+export interface TaFlagsSummaryDto {
+  proposalOnly: boolean;
+  requiresUserReview: boolean;
+  autoApply: boolean;
+  hardwareGateRequired: boolean;
+  measuredBeforeAfter: boolean;
+  dspEffectVerified: boolean;
+  hardwareValidated: boolean;
+  modelLabel: string;
+  hypothesisLabel: string;
+}
+
+export interface ManualChannelSummaryDto {
+  channel: string;
+  isReference: boolean;
+  inputDistanceValue: number;
+  inputDistanceUnit: string;
+  distanceM: number;
+  proposedElectronicDelayMs: number;
+  acousticArrivalOffsetVsReferenceMs: number;
+  proposedElectronicDelaySeconds: number;
+  delayCm: number;
+  delayInches: number;
+  displayUnit: string;
+  displayValue: number;
+  displayText: string;
+  crossoverGroupDelayIncluded: false;
+  selectedRaw: RawDelayMappingSummaryDto;
+  core48kRaw: RawDelayMappingSummaryDto;
+  dcp680Raw: RawDelayMappingSummaryDto;
+  applyPolicyValid: boolean;
+  issues: string[];
+}
+
+export interface ManualTaSummaryDto {
+  proposalVersion: string;
+  speedOfSoundMps: number;
+  temperatureC: number;
+  distanceUnit: string;
+  displayUnit: string;
+  rounding: RoundingDto;
+  referenceMode: string;
+  referenceChannel: string;
+  referenceDistanceM: number;
+  encodingModel: string;
+  allChannelsApplyPolicyValid: boolean;
+  channels: ManualChannelSummaryDto[];
+  warnings: string[];
+  flags: TaFlagsSummaryDto;
+}
+
+export interface AutoTaManualResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  status: "proposal" | "refused";
+  proposalOnly: boolean;
+  autoApply: false;
+  requiresUserReview: true;
+  hardwareGateRequired: true;
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  proposalJson: string | null;
+  refusalJson: string | null;
+  exportJson: string | null;
+  exportCsv: string | null;
+  refusalReasons: string[];
+  refusal: RefusalSummaryDto | null;
+  summary: ManualTaSummaryDto | null;
+  warnings: string[];
+  limitations: string[];
+}
+
+export interface AutoTaChannelRequest {
+  label: string;
+  measurementIds: string[];
+  declaredSnrDb?: number | null;
+}
+
+export interface AcousticCalibrationRequest {
+  loopbackCalibrated: boolean;
+  loopbackLatencyMs?: number | null;
+  referenceValidated: boolean;
+  commonClockSession: boolean;
+  sequentialCapture: boolean;
+  sequentialDriftBoundMs?: number | null;
+  latencyUncertaintyMs?: number | null;
+  bluetoothPath: boolean;
+}
+
+export interface AcousticValidationRequest {
+  clippingDetected: boolean;
+  lowSnrOrNoiseFloorFailure: boolean;
+  referenceUnreliable: boolean;
+  sampleRateMismatchFlagged: boolean;
+}
+
+export interface AutoTaConfigRequest {
+  minRms?: number | null;
+  minSnrDb?: number | null;
+  minPeakCorrelation?: number | null;
+  minPeakToSidelobeRatioDb?: number | null;
+  peakExclusionRadiusSamples?: number | null;
+  minSamplesPerTrace?: number | null;
+  maxSamplesPerTrace?: number | null;
+  maxChannels?: number | null;
+  maxRepeats?: number | null;
+  maxRepeatSpreadMs?: number | null;
+  maxSequentialDriftMs?: number | null;
+  maxLatencyUncertaintyMs?: number | null;
+  maxLagSamples?: number | null;
+  interpolationHalfWidthSamples?: number | null;
+  encodingModel?: string | null;
+  distanceSpeedOfSoundMps?: number | null;
+}
+
+export interface AutoTaAcousticRequest {
+  referenceMeasurementId: string;
+  channels: AutoTaChannelRequest[];
+  calibration: AcousticCalibrationRequest;
+  validation: AcousticValidationRequest;
+  config?: AutoTaConfigRequest | null;
+}
+
+export interface AutoTaCalibrationSummaryDto {
+  calibrationMode: string;
+  loopbackCalibrated: boolean;
+  loopbackLatencyMs: number | null;
+  referenceValidated: boolean;
+  commonClockSession: boolean;
+  sequentialCapture: boolean;
+  sequentialDriftBoundMs: number | null;
+  latencyUncertaintyMs: number;
+  maxLatencyUncertaintyMs: number;
+  bluetoothPath: boolean;
+  commonPathLatencyCancelsInRelativeDifference: boolean;
+  absoluteLatencyClaimed: boolean;
+}
+
+export interface AutoTaConfidenceSummaryDto {
+  repeatCount: number;
+  meanDelayMs: number;
+  minRepeatDelayMs: number;
+  maxRepeatDelayMs: number;
+  repeatSpreadMs: number;
+  repeatStdDevMs: number;
+  minPeakCorrelationAbs: number;
+  maxPeakCorrelationAbs: number;
+  meanPeakCorrelationAbs: number;
+  worstPeakToSidelobeRatioDb: number | null;
+  meanPeakToSidelobeRatioDb: number | null;
+  minReferenceEffectiveSnrDb: number | null;
+  minChannelEffectiveSnrDb: number | null;
+  qualityLabel: string;
+  repeatDelaysMs: number[];
+}
+
+export interface AutoTaAmbiguitySummaryDto {
+  minPeakCorrelationAbs: number;
+  minRequiredPeakCorrelation: number;
+  worstPeakToSidelobeRatioDb: number | null;
+  minRequiredPeakToSidelobeRatioDb: number;
+  conclusive: boolean;
+}
+
+export interface AutoTaDriftSummaryDto {
+  sequentialCapture: boolean;
+  sequentialDriftBoundMs: number | null;
+  measuredRepeatSpreadMs: number;
+  maxRepeatSpreadMs: number;
+  driftWithinBound: boolean;
+}
+
+export interface AutoTaChannelSummaryDto {
+  channel: string;
+  isReference: boolean;
+  repeatCount: number;
+  estimatedRelativeDelayMs: number;
+  proposedElectronicDelayMs: number;
+  acousticArrivalOffsetVsReferenceMs: number;
+  equivalentDistanceM: number | null;
+  crossoverGroupDelaySeparated: false;
+  applyPolicyValid: boolean;
+  selectedRaw: RawDelayMappingSummaryDto;
+  core48kRaw: RawDelayMappingSummaryDto;
+  dcp680Raw: RawDelayMappingSummaryDto;
+  issues: string[];
+  confidence: AutoTaConfidenceSummaryDto | null;
+  ambiguity: AutoTaAmbiguitySummaryDto | null;
+  drift: AutoTaDriftSummaryDto;
+}
+
+export interface AutoTaAcousticSummaryDto {
+  proposalVersion: string;
+  sampleRateHz: number;
+  referenceChannel: string;
+  referenceMeasurementId: string;
+  calibration: AutoTaCalibrationSummaryDto;
+  encodingModel: string;
+  allChannelsApplyPolicyValid: boolean;
+  channels: AutoTaChannelSummaryDto[];
+  warnings: string[];
+  flags: TaFlagsSummaryDto;
+}
+
+export interface AutoTaAcousticResponse {
+  ok: true;
+  simulated: true;
+  offlineAnalysis: true;
+  transport: "offline-analysis";
+  status: "proposal" | "refused";
+  proposalOnly: boolean;
+  autoApply: false;
+  requiresUserReview: true;
+  hardwareGateRequired: true;
+  writesAttempted: 0;
+  a1Frames: 0;
+  a2Frames: 0;
+  hardwareAccess: false;
+  networkAccess: false;
+  hardwareValidated: false;
+  proposalJson: string | null;
+  refusalJson: string | null;
+  exportJson: string | null;
+  exportCsv: string | null;
+  repeatDiagnosticsCsv: string | null;
+  refusalReasons: string[];
+  refusal: RefusalSummaryDto | null;
+  summary: AutoTaAcousticSummaryDto | null;
+  warnings: string[];
+  limitations: string[];
+}

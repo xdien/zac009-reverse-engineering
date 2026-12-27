@@ -1,0 +1,40 @@
+{
+  "a1Frames": 0.0,
+  "a2Frames": 0.0,
+  "hardwareAccess": false,
+  "hardwareValidated": false,
+  "limitations": [
+    "Measurements are held only in memory for this application session; nothing is persisted to disk and all imported measurements are lost when the session ends.",
+    "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access."
+  ],
+  "measurement": {
+    "bitsPerSample": 16.0,
+    "calibratedSpl": false,
+    "calibrationValidated": false,
+    "channelCount": 1.0,
+    "channelLabel": "REF",
+    "durationSeconds": 0.002666667,
+    "encoding": "pcm_integer",
+    "frameCount": 128.0,
+    "frequencyCount": null,
+    "frequencyMaxHz": null,
+    "frequencyMinHz": null,
+    "hasPhase": null,
+    "kind": "wav",
+    "magnitudeUnit": null,
+    "measurementId": "m2",
+    "peakAbs": 0.999969482,
+    "phaseUnit": null,
+    "recordingKind": "impulse_response",
+    "sampleRateHz": 48000.0,
+    "sourceName": "contract-impulse.wav",
+    "warnings": []
+  },
+  "networkAccess": false,
+  "offlineAnalysis": true,
+  "ok": true,
+  "simulated": true,
+  "transport": "offline-analysis",
+  "warnings": [],
+  "writesAttempted": 0.0
+}

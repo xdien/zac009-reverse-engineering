@@ -1,0 +1,230 @@
+{
+  "a1Frames": 0.0,
+  "a2Frames": 0.0,
+  "autoApply": false,
+  "exportCsv": "channel,is_reference,repeat_count,estimated_relative_delay_ms,proposed_electronic_delay_ms,acoustic_arrival_offset_vs_reference_ms,equivalent_distance_m,repeat_spread_ms,min_peak_correlation_abs,worst_peak_to_sidelobe_ratio_db,min_effective_channel_snr_db,calibration_mode,loopback_calibrated,latency_uncertainty_ms,drift_within_bound,selected_model,selected_candidate_raw,selected_raw,apply_policy_valid,apply_policy_issues\nREF,true,1,0,0,0,0,,,,,loopback_calibrated,true,0.1,true,core48k,0,0,true,\nSPK,false,1,0.1041666665318018,0.1041666665318018,-0.1041666665318018,0.035729166620408016,0,1.000000000000002,313.07119549054045,,loopback_calibrated,true,0.1,true,core48k,5,5,true,\n",
+  "exportJson": "{\"proposal_version\":\"zac009-auto-ta-acoustic-v1\",\"classification\":\"ACOUSTIC_RELATIVE_ARRIVAL_PROPOSAL\",\"label\":\"auto-ta-acoustic-proposal-only\",\"policy_note\":\"Proposal only for explicit user review: no device write, no auto-apply, no scheduling, no measured before/after, no DSP effect verification, no hardware validation; hardware gate required before any write.\",\"flags\":{\"proposal_only\":true,\"requires_user_review\":true,\"auto_apply\":false,\"hardware_gate_required\":true,\"measured_before_after\":false,\"dsp_effect_verified\":false,\"hardware_validated\":false,\"model_label\":\"normalized-cross-correlation-windowed-sinc\",\"hypothesis_label\":\"relative-acoustic-arrival-hypothesis-not-absolute\"},\"model_label\":\"normalized-cross-correlation-windowed-sinc\",\"hypothesis_label\":\"relative-acoustic-arrival-hypothesis-not-absolute\",\"measurement_context_note\":\"Inputs are caller-supplied impulse responses or measurement blocks captured with a repeatable isolated per-channel test signal and a validated common timebase. This library performs no playback, capture, audio-device access, network access, filesystem access, scheduling or hardware write.\",\"algorithm_note\":\"Delay estimate = normalized cross-correlation between reference and channel traces (FFT, zero-padded linear correlation), integer peak detection with peak-to-sidelobe/peak-to-second-peak gating, fractional-sample peak refinement via windowed-sinc (Blackman-Harris, configured half-width) interpolation, trace RMS/energy/SNR gating, and repeated-measurement spread/drift checks. Sign: positive estimated relative delay means the channel arrives earlier than the reference and should be delayed electronically to match.\",\"interpolation_note\":\"Fractional sample refinement evaluates the band-limited correlation between samples with a windowed-sinc kernel: Blackman-Harris window, `samples[n] * sinc(t - n) * window((t - n) / half_width)` for `half_width` configured samples each side; coarse 0.01-sample grid plus bounded ternary refinement within +-0.5 sample of the integer peak. Accuracy is limited by input bandwidth, noise, dispersion and the documented tolerance; no absolute accuracy claim is made.\",\"sample_rate_hz\":48000,\"reference_channel\":\"REF\",\"common_timebase_assumption\":{\"sample_rate_hz\":48000,\"reference_channel\":\"REF\",\"common_clock_session\":true,\"calibration_mode\":\"loopback_calibrated\",\"absolute_latency_claimed\":false,\"note\":\"Relative arrival is estimated only under the caller's explicit common clock/session and validated reference assumptions; no absolute latency, calibrated SPL or arbitrary-microphone-position accuracy is claimed.\"},\"calibration\":{\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"reference_validated\":true,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"bluetooth_path\":false,\"common_path_latency_cancels_in_relative_difference\":true,\"absolute_latency_claimed\":false},\"reference_latency\":{\"reference_channel\":\"REF\",\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"bluetooth_path\":false,\"bluetooth_requires_loopback_calibration\":true,\"absolute_latency_claimed\":false,\"note\":\"Loopback calibration records a known common playback->capture path latency, which cancels in relative channel differences. Without loopback calibration the result is a relative-only hypothesis and Bluetooth/wireless paths are refused. Latency uncertainty must be explicit and within the configured tolerance.\"},\"config\":{\"min_rms\":0.000001,\"min_snr_db\":20,\"min_peak_correlation\":0.5,\"min_peak_to_sidelobe_ratio_db\":6,\"peak_exclusion_radius_samples\":4,\"min_samples_per_trace\":8,\"max_samples_per_trace\":262144,\"max_channels\":32,\"max_repeats\":16,\"max_repeat_spread_ms\":0.25,\"max_sequential_drift_ms\":0.5,\"max_latency_uncertainty_ms\":0.5,\"max_lag_samples\":null,\"interpolation_half_width_samples\":24,\"encoding_model\":\"core48k\",\"distance_speed_of_sound_mps\":343},\"encoding_model\":\"core48k\",\"encoding_model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"verified_raw_values\":[0,5,10,20],\"raw_policy_note\":\"Runtime-verified H3 write policy for r31[4:6] is raw set {0, 5, 10, 20} only (H3 Bank04 block 2 byte write/readback; raw 20 burst ~400 us at coarse scope resolution). Raw mapping is INFERRED; maximum delay, persistence, other outputs and other values are UNKNOWN. Out-of-policy/out-of-range/negative results are flagged and refused for apply, never clamped.\",\"semantics_note\":\"estimated_relative_delay_ms and proposed_electronic_delay_ms are local electronic-delay proposals derived from measured relative acoustic arrival. acoustic_arrival_offset_vs_reference_ms is the physical relative arrival offset in the supplied traces (negative when the channel arrives earlier). Crossover/loudspeaker group delay and room/reflection effects are included in whatever the traces contain but are NOT separated from propagation delay by this estimator; electronic delay, acoustic arrival and crossover group delay are distinct quantities.\",\"equivalent_distance_note\":\"equivalent_distance_m = proposed delay (seconds) * configured nominal speed of sound; default 343.0 m/s (20 degC ideal-gas anchor), not a measured air-temperature calibration.\",\"all_channels_apply_policy_valid\":true,\"warnings\":[\"electronic_delay_not_acoustic_arrival\",\"crossover_group_delay_not_separated\",\"isolated_per_channel_test_signal_context_only\",\"common_timebase_assumed\",\"raw_mapping_inferred\",\"hardware_mapping_not_verified\",\"loopback_common_path_latency_cancels_in_relative_difference\",\"equivalent_distance_nominal_speed_assumption\"],\"channels\":[{\"channel\":\"REF\",\"is_reference\":true,\"repeat_count\":1,\"estimated_relative_delay_ms\":0,\"proposed_electronic_delay_ms\":0,\"acoustic_arrival_offset_vs_reference_ms\":0,\"equivalent_distance_m\":0,\"crossover_group_delay_separated\":false,\"confidence\":null,\"ambiguity_diagnostics\":null,\"drift_diagnostics\":{\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"measured_repeat_spread_ms\":0,\"max_repeat_spread_ms\":0.25,\"drift_within_bound\":true},\"reference_latency\":{\"reference_channel\":\"REF\",\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"bluetooth_path\":false,\"bluetooth_requires_loopback_calibration\":true,\"absolute_latency_claimed\":false,\"note\":\"Loopback calibration records a known common playback->capture path latency, which cancels in relative channel differences. Without loopback calibration the result is a relative-only hypothesis and Bluetooth/wireless paths are refused. Latency uncertainty must be explicit and within the configured tolerance.\"},\"trace_diagnostics\":[{\"channel\":\"REF\",\"repeat_index\":0,\"sample_rate_hz\":48000,\"rms\":0.08838565025001376,\"peak_abs\":0.999969482421875,\"estimated_snr_db\":null,\"declared_snr_db\":null,\"effective_snr_db\":null,\"from_measurement_block\":false}],\"core_48k_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":0,\"raw\":0,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0,\"quantization_error_ms\":0,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"dcp680_raw\":{\"model\":\"dcp680\",\"model_label\":\"DCP680 formatter hypothesis (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"DCP680 formatter hypothesis (INFERRED, legacy unverified-peer, not live-verified for ZAC-009): raw < 100 -> delay_ms = raw * 0.1; raw >= 100 -> delay_ms = raw - 90 (raw 100 = 10.0 ms); inverse rounds ties-to-even with sub-10 ms raw 0..=99 and >=10 ms raw 100..=65535; a UI clamp candidate [0, 960] is NOT applied.\",\"candidate_raw\":0,\"raw\":0,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0,\"quantization_error_ms\":0,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"selected_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":0,\"raw\":0,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0,\"quantization_error_ms\":0,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"apply_policy_valid\":true},{\"channel\":\"SPK\",\"is_reference\":false,\"repeat_count\":1,\"estimated_relative_delay_ms\":0.1041666665318018,\"proposed_electronic_delay_ms\":0.1041666665318018,\"acoustic_arrival_offset_vs_reference_ms\":-0.1041666665318018,\"equivalent_distance_m\":0.035729166620408016,\"crossover_group_delay_separated\":false,\"confidence\":{\"repeat_count\":1,\"mean_delay_ms\":0.1041666665318018,\"min_repeat_delay_ms\":0.1041666665318018,\"max_repeat_delay_ms\":0.1041666665318018,\"repeat_spread_ms\":0,\"repeat_std_dev_ms\":0,\"min_peak_correlation_abs\":1.000000000000002,\"max_peak_correlation_abs\":1.000000000000002,\"mean_peak_correlation_abs\":1.000000000000002,\"worst_peak_to_sidelobe_ratio_db\":313.07119549054045,\"mean_peak_to_sidelobe_ratio_db\":313.07119549054045,\"min_reference_effective_snr_db\":null,\"min_channel_effective_snr_db\":null,\"quality_label\":\"relative-cross-correlation-gated\",\"repeats\":[{\"repeat_index\":0,\"lag_samples\":4.999999993526487,\"delay_ms\":0.1041666665318018,\"peak_correlation_abs\":1.000000000000002,\"peak_correlation_signed\":1.000000000000002,\"peak_to_sidelobe_ratio_db\":313.07119549054045,\"second_peak_correlation_abs\":0.0000000000000002220446049250313,\"second_peak_lag_samples\":-123,\"second_peak_separation_samples\":127.99999999352649,\"peak_at_search_boundary\":false,\"reference_estimated_snr_db\":null,\"channel_estimated_snr_db\":null,\"reference_declared_snr_db\":null,\"channel_declared_snr_db\":null,\"reference_effective_snr_db\":null,\"channel_effective_snr_db\":null,\"reference_rms\":0.08838565025001376,\"channel_rms\":0.07070959915933288,\"reference_peak_abs\":0.999969482421875,\"channel_peak_abs\":0.79998779296875,\"reference_from_measurement_block\":false,\"channel_from_measurement_block\":false}]},\"ambiguity_diagnostics\":{\"min_peak_correlation_abs\":1.000000000000002,\"min_required_peak_correlation\":0.5,\"worst_peak_to_sidelobe_ratio_db\":313.07119549054045,\"min_required_peak_to_sidelobe_ratio_db\":6,\"conclusive\":true},\"drift_diagnostics\":{\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"measured_repeat_spread_ms\":0,\"max_repeat_spread_ms\":0.25,\"drift_within_bound\":true},\"reference_latency\":{\"reference_channel\":\"REF\",\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"bluetooth_path\":false,\"bluetooth_requires_loopback_calibration\":true,\"absolute_latency_claimed\":false,\"note\":\"Loopback calibration records a known common playback->capture path latency, which cancels in relative channel differences. Without loopback calibration the result is a relative-only hypothesis and Bluetooth/wireless paths are refused. Latency uncertainty must be explicit and within the configured tolerance.\"},\"trace_diagnostics\":[{\"channel\":\"SPK\",\"repeat_index\":0,\"sample_rate_hz\":48000,\"rms\":0.07070959915933288,\"peak_abs\":0.79998779296875,\"estimated_snr_db\":null,\"declared_snr_db\":null,\"effective_snr_db\":null,\"from_measurement_block\":false}],\"core_48k_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":5,\"raw\":5,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0.10416666666666667,\"quantization_error_ms\":0.0000000001348648692722776,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"dcp680_raw\":{\"model\":\"dcp680\",\"model_label\":\"DCP680 formatter hypothesis (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"DCP680 formatter hypothesis (INFERRED, legacy unverified-peer, not live-verified for ZAC-009): raw < 100 -> delay_ms = raw * 0.1; raw >= 100 -> delay_ms = raw - 90 (raw 100 = 10.0 ms); inverse rounds ties-to-even with sub-10 ms raw 0..=99 and >=10 ms raw 100..=65535; a UI clamp candidate [0, 960] is NOT applied.\",\"candidate_raw\":1,\"raw\":1,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0.1,\"quantization_error_ms\":-0.0041666665318017965,\"in_verified_policy_set\":false,\"apply_policy_valid\":false,\"issues\":[\"raw 1 is transport-valid but outside the H3-verified policy set {0, 5, 10, 20}; not valid for apply (not clamped)\"]},\"selected_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":5,\"raw\":5,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0.10416666666666667,\"quantization_error_ms\":0.0000000001348648692722776,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"apply_policy_valid\":true}]}",
+  "hardwareAccess": false,
+  "hardwareGateRequired": true,
+  "hardwareValidated": false,
+  "limitations": [
+    "Proposal only for explicit user review: no device write, no auto-apply, no scheduling, no measured before/after, no DSP effect verification, no hardware validation; hardware gate required before any write.",
+    "Proposal only: no apply/save-to-device command exists in this offline slice; explicit user review and a separate hardware gate are required before any device write.",
+    "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access."
+  ],
+  "networkAccess": false,
+  "offlineAnalysis": true,
+  "ok": true,
+  "proposalJson": "{\"proposal_version\":\"zac009-auto-ta-acoustic-v1\",\"classification\":\"ACOUSTIC_RELATIVE_ARRIVAL_PROPOSAL\",\"label\":\"auto-ta-acoustic-proposal-only\",\"policy_note\":\"Proposal only for explicit user review: no device write, no auto-apply, no scheduling, no measured before/after, no DSP effect verification, no hardware validation; hardware gate required before any write.\",\"flags\":{\"proposal_only\":true,\"requires_user_review\":true,\"auto_apply\":false,\"hardware_gate_required\":true,\"measured_before_after\":false,\"dsp_effect_verified\":false,\"hardware_validated\":false,\"model_label\":\"normalized-cross-correlation-windowed-sinc\",\"hypothesis_label\":\"relative-acoustic-arrival-hypothesis-not-absolute\"},\"model_label\":\"normalized-cross-correlation-windowed-sinc\",\"hypothesis_label\":\"relative-acoustic-arrival-hypothesis-not-absolute\",\"measurement_context_note\":\"Inputs are caller-supplied impulse responses or measurement blocks captured with a repeatable isolated per-channel test signal and a validated common timebase. This library performs no playback, capture, audio-device access, network access, filesystem access, scheduling or hardware write.\",\"algorithm_note\":\"Delay estimate = normalized cross-correlation between reference and channel traces (FFT, zero-padded linear correlation), integer peak detection with peak-to-sidelobe/peak-to-second-peak gating, fractional-sample peak refinement via windowed-sinc (Blackman-Harris, configured half-width) interpolation, trace RMS/energy/SNR gating, and repeated-measurement spread/drift checks. Sign: positive estimated relative delay means the channel arrives earlier than the reference and should be delayed electronically to match.\",\"interpolation_note\":\"Fractional sample refinement evaluates the band-limited correlation between samples with a windowed-sinc kernel: Blackman-Harris window, `samples[n] * sinc(t - n) * window((t - n) / half_width)` for `half_width` configured samples each side; coarse 0.01-sample grid plus bounded ternary refinement within +-0.5 sample of the integer peak. Accuracy is limited by input bandwidth, noise, dispersion and the documented tolerance; no absolute accuracy claim is made.\",\"sample_rate_hz\":48000,\"reference_channel\":\"REF\",\"common_timebase_assumption\":{\"sample_rate_hz\":48000,\"reference_channel\":\"REF\",\"common_clock_session\":true,\"calibration_mode\":\"loopback_calibrated\",\"absolute_latency_claimed\":false,\"note\":\"Relative arrival is estimated only under the caller's explicit common clock/session and validated reference assumptions; no absolute latency, calibrated SPL or arbitrary-microphone-position accuracy is claimed.\"},\"calibration\":{\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"reference_validated\":true,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"bluetooth_path\":false,\"common_path_latency_cancels_in_relative_difference\":true,\"absolute_latency_claimed\":false},\"reference_latency\":{\"reference_channel\":\"REF\",\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"bluetooth_path\":false,\"bluetooth_requires_loopback_calibration\":true,\"absolute_latency_claimed\":false,\"note\":\"Loopback calibration records a known common playback->capture path latency, which cancels in relative channel differences. Without loopback calibration the result is a relative-only hypothesis and Bluetooth/wireless paths are refused. Latency uncertainty must be explicit and within the configured tolerance.\"},\"config\":{\"min_rms\":0.000001,\"min_snr_db\":20,\"min_peak_correlation\":0.5,\"min_peak_to_sidelobe_ratio_db\":6,\"peak_exclusion_radius_samples\":4,\"min_samples_per_trace\":8,\"max_samples_per_trace\":262144,\"max_channels\":32,\"max_repeats\":16,\"max_repeat_spread_ms\":0.25,\"max_sequential_drift_ms\":0.5,\"max_latency_uncertainty_ms\":0.5,\"max_lag_samples\":null,\"interpolation_half_width_samples\":24,\"encoding_model\":\"core48k\",\"distance_speed_of_sound_mps\":343},\"encoding_model\":\"core48k\",\"encoding_model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"verified_raw_values\":[0,5,10,20],\"raw_policy_note\":\"Runtime-verified H3 write policy for r31[4:6] is raw set {0, 5, 10, 20} only (H3 Bank04 block 2 byte write/readback; raw 20 burst ~400 us at coarse scope resolution). Raw mapping is INFERRED; maximum delay, persistence, other outputs and other values are UNKNOWN. Out-of-policy/out-of-range/negative results are flagged and refused for apply, never clamped.\",\"semantics_note\":\"estimated_relative_delay_ms and proposed_electronic_delay_ms are local electronic-delay proposals derived from measured relative acoustic arrival. acoustic_arrival_offset_vs_reference_ms is the physical relative arrival offset in the supplied traces (negative when the channel arrives earlier). Crossover/loudspeaker group delay and room/reflection effects are included in whatever the traces contain but are NOT separated from propagation delay by this estimator; electronic delay, acoustic arrival and crossover group delay are distinct quantities.\",\"equivalent_distance_note\":\"equivalent_distance_m = proposed delay (seconds) * configured nominal speed of sound; default 343.0 m/s (20 degC ideal-gas anchor), not a measured air-temperature calibration.\",\"all_channels_apply_policy_valid\":true,\"warnings\":[\"electronic_delay_not_acoustic_arrival\",\"crossover_group_delay_not_separated\",\"isolated_per_channel_test_signal_context_only\",\"common_timebase_assumed\",\"raw_mapping_inferred\",\"hardware_mapping_not_verified\",\"loopback_common_path_latency_cancels_in_relative_difference\",\"equivalent_distance_nominal_speed_assumption\"],\"channels\":[{\"channel\":\"REF\",\"is_reference\":true,\"repeat_count\":1,\"estimated_relative_delay_ms\":0,\"proposed_electronic_delay_ms\":0,\"acoustic_arrival_offset_vs_reference_ms\":0,\"equivalent_distance_m\":0,\"crossover_group_delay_separated\":false,\"confidence\":null,\"ambiguity_diagnostics\":null,\"drift_diagnostics\":{\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"measured_repeat_spread_ms\":0,\"max_repeat_spread_ms\":0.25,\"drift_within_bound\":true},\"reference_latency\":{\"reference_channel\":\"REF\",\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"bluetooth_path\":false,\"bluetooth_requires_loopback_calibration\":true,\"absolute_latency_claimed\":false,\"note\":\"Loopback calibration records a known common playback->capture path latency, which cancels in relative channel differences. Without loopback calibration the result is a relative-only hypothesis and Bluetooth/wireless paths are refused. Latency uncertainty must be explicit and within the configured tolerance.\"},\"trace_diagnostics\":[{\"channel\":\"REF\",\"repeat_index\":0,\"sample_rate_hz\":48000,\"rms\":0.08838565025001376,\"peak_abs\":0.999969482421875,\"estimated_snr_db\":null,\"declared_snr_db\":null,\"effective_snr_db\":null,\"from_measurement_block\":false}],\"core_48k_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":0,\"raw\":0,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0,\"quantization_error_ms\":0,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"dcp680_raw\":{\"model\":\"dcp680\",\"model_label\":\"DCP680 formatter hypothesis (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"DCP680 formatter hypothesis (INFERRED, legacy unverified-peer, not live-verified for ZAC-009): raw < 100 -> delay_ms = raw * 0.1; raw >= 100 -> delay_ms = raw - 90 (raw 100 = 10.0 ms); inverse rounds ties-to-even with sub-10 ms raw 0..=99 and >=10 ms raw 100..=65535; a UI clamp candidate [0, 960] is NOT applied.\",\"candidate_raw\":0,\"raw\":0,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0,\"quantization_error_ms\":0,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"selected_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":0,\"raw\":0,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0,\"quantization_error_ms\":0,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"apply_policy_valid\":true},{\"channel\":\"SPK\",\"is_reference\":false,\"repeat_count\":1,\"estimated_relative_delay_ms\":0.1041666665318018,\"proposed_electronic_delay_ms\":0.1041666665318018,\"acoustic_arrival_offset_vs_reference_ms\":-0.1041666665318018,\"equivalent_distance_m\":0.035729166620408016,\"crossover_group_delay_separated\":false,\"confidence\":{\"repeat_count\":1,\"mean_delay_ms\":0.1041666665318018,\"min_repeat_delay_ms\":0.1041666665318018,\"max_repeat_delay_ms\":0.1041666665318018,\"repeat_spread_ms\":0,\"repeat_std_dev_ms\":0,\"min_peak_correlation_abs\":1.000000000000002,\"max_peak_correlation_abs\":1.000000000000002,\"mean_peak_correlation_abs\":1.000000000000002,\"worst_peak_to_sidelobe_ratio_db\":313.07119549054045,\"mean_peak_to_sidelobe_ratio_db\":313.07119549054045,\"min_reference_effective_snr_db\":null,\"min_channel_effective_snr_db\":null,\"quality_label\":\"relative-cross-correlation-gated\",\"repeats\":[{\"repeat_index\":0,\"lag_samples\":4.999999993526487,\"delay_ms\":0.1041666665318018,\"peak_correlation_abs\":1.000000000000002,\"peak_correlation_signed\":1.000000000000002,\"peak_to_sidelobe_ratio_db\":313.07119549054045,\"second_peak_correlation_abs\":0.0000000000000002220446049250313,\"second_peak_lag_samples\":-123,\"second_peak_separation_samples\":127.99999999352649,\"peak_at_search_boundary\":false,\"reference_estimated_snr_db\":null,\"channel_estimated_snr_db\":null,\"reference_declared_snr_db\":null,\"channel_declared_snr_db\":null,\"reference_effective_snr_db\":null,\"channel_effective_snr_db\":null,\"reference_rms\":0.08838565025001376,\"channel_rms\":0.07070959915933288,\"reference_peak_abs\":0.999969482421875,\"channel_peak_abs\":0.79998779296875,\"reference_from_measurement_block\":false,\"channel_from_measurement_block\":false}]},\"ambiguity_diagnostics\":{\"min_peak_correlation_abs\":1.000000000000002,\"min_required_peak_correlation\":0.5,\"worst_peak_to_sidelobe_ratio_db\":313.07119549054045,\"min_required_peak_to_sidelobe_ratio_db\":6,\"conclusive\":true},\"drift_diagnostics\":{\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"measured_repeat_spread_ms\":0,\"max_repeat_spread_ms\":0.25,\"drift_within_bound\":true},\"reference_latency\":{\"reference_channel\":\"REF\",\"calibration_mode\":\"loopback_calibrated\",\"loopback_calibrated\":true,\"loopback_latency_ms\":0.5,\"latency_uncertainty_ms\":0.1,\"max_latency_uncertainty_ms\":0.5,\"common_clock_session\":true,\"sequential_capture\":false,\"sequential_drift_bound_ms\":null,\"bluetooth_path\":false,\"bluetooth_requires_loopback_calibration\":true,\"absolute_latency_claimed\":false,\"note\":\"Loopback calibration records a known common playback->capture path latency, which cancels in relative channel differences. Without loopback calibration the result is a relative-only hypothesis and Bluetooth/wireless paths are refused. Latency uncertainty must be explicit and within the configured tolerance.\"},\"trace_diagnostics\":[{\"channel\":\"SPK\",\"repeat_index\":0,\"sample_rate_hz\":48000,\"rms\":0.07070959915933288,\"peak_abs\":0.79998779296875,\"estimated_snr_db\":null,\"declared_snr_db\":null,\"effective_snr_db\":null,\"from_measurement_block\":false}],\"core_48k_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":5,\"raw\":5,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0.10416666666666667,\"quantization_error_ms\":0.0000000001348648692722776,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"dcp680_raw\":{\"model\":\"dcp680\",\"model_label\":\"DCP680 formatter hypothesis (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"DCP680 formatter hypothesis (INFERRED, legacy unverified-peer, not live-verified for ZAC-009): raw < 100 -> delay_ms = raw * 0.1; raw >= 100 -> delay_ms = raw - 90 (raw 100 = 10.0 ms); inverse rounds ties-to-even with sub-10 ms raw 0..=99 and >=10 ms raw 100..=65535; a UI clamp candidate [0, 960] is NOT applied.\",\"candidate_raw\":1,\"raw\":1,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0.1,\"quantization_error_ms\":-0.0041666665318017965,\"in_verified_policy_set\":false,\"apply_policy_valid\":false,\"issues\":[\"raw 1 is transport-valid but outside the H3-verified policy set {0, 5, 10, 20}; not valid for apply (not clamped)\"]},\"selected_raw\":{\"model\":\"core48k\",\"model_label\":\"Core provisional 48 kHz model (INFERRED)\",\"evidence_label\":\"INFERRED\",\"mapping_note\":\"Core provisional encoding (INFERRED): delay_seconds = raw / 48000 and inverse raw = round_ties_even(delay_ms * 48), u16 range 0..=65535; 48 kHz sample rate assumed and not independently verified.\",\"candidate_raw\":5,\"raw\":5,\"raw_in_transport_range\":true,\"decoded_delay_ms\":0.10416666666666667,\"quantization_error_ms\":0.0000000001348648692722776,\"in_verified_policy_set\":true,\"apply_policy_valid\":true,\"issues\":[]},\"apply_policy_valid\":true}]}",
+  "proposalOnly": true,
+  "refusal": null,
+  "refusalJson": null,
+  "refusalReasons": [],
+  "repeatDiagnosticsCsv": "channel,repeat_index,lag_samples,delay_ms,peak_correlation_abs,peak_correlation_signed,peak_to_sidelobe_ratio_db,second_peak_lag_samples,second_peak_separation_samples,second_peak_correlation_abs,reference_rms,channel_rms,reference_peak_abs,channel_peak_abs,reference_estimated_snr_db,channel_estimated_snr_db,reference_declared_snr_db,channel_declared_snr_db,peak_at_search_boundary,reference_from_measurement_block,channel_from_measurement_block\nSPK,0,4.999999993526487,0.1041666665318018,1.000000000000002,1.000000000000002,313.07119549054045,-123,127.99999999352649,0.0000000000000002220446049250313,0.08838565025001376,0.07070959915933288,0.999969482421875,0.79998779296875,,,,,false,false,false\n",
+  "requiresUserReview": true,
+  "simulated": true,
+  "status": "proposal",
+  "summary": {
+    "allChannelsApplyPolicyValid": true,
+    "calibration": {
+      "absoluteLatencyClaimed": false,
+      "bluetoothPath": false,
+      "calibrationMode": "loopback_calibrated",
+      "commonClockSession": true,
+      "commonPathLatencyCancelsInRelativeDifference": true,
+      "latencyUncertaintyMs": 0.1,
+      "loopbackCalibrated": true,
+      "loopbackLatencyMs": 0.5,
+      "maxLatencyUncertaintyMs": 0.5,
+      "referenceValidated": true,
+      "sequentialCapture": false,
+      "sequentialDriftBoundMs": null
+    },
+    "channels": [
+      {
+        "acousticArrivalOffsetVsReferenceMs": 0.0,
+        "ambiguity": null,
+        "applyPolicyValid": true,
+        "channel": "REF",
+        "confidence": null,
+        "core48kRaw": {
+          "applyPolicyValid": true,
+          "candidateRaw": 0.0,
+          "decodedDelayMs": 0.0,
+          "evidenceLabel": "INFERRED",
+          "inVerifiedPolicySet": true,
+          "issues": [],
+          "model": "core48k",
+          "modelLabel": "Core provisional 48 kHz model (INFERRED)",
+          "quantizationErrorMs": 0.0,
+          "raw": 0.0,
+          "rawInTransportRange": true
+        },
+        "crossoverGroupDelaySeparated": false,
+        "dcp680Raw": {
+          "applyPolicyValid": true,
+          "candidateRaw": 0.0,
+          "decodedDelayMs": 0.0,
+          "evidenceLabel": "INFERRED",
+          "inVerifiedPolicySet": true,
+          "issues": [],
+          "model": "dcp680",
+          "modelLabel": "DCP680 formatter hypothesis (INFERRED)",
+          "quantizationErrorMs": 0.0,
+          "raw": 0.0,
+          "rawInTransportRange": true
+        },
+        "drift": {
+          "driftWithinBound": true,
+          "maxRepeatSpreadMs": 0.25,
+          "measuredRepeatSpreadMs": 0.0,
+          "sequentialCapture": false,
+          "sequentialDriftBoundMs": null
+        },
+        "equivalentDistanceM": 0.0,
+        "estimatedRelativeDelayMs": 0.0,
+        "isReference": true,
+        "issues": [],
+        "proposedElectronicDelayMs": 0.0,
+        "repeatCount": 1.0,
+        "selectedRaw": {
+          "applyPolicyValid": true,
+          "candidateRaw": 0.0,
+          "decodedDelayMs": 0.0,
+          "evidenceLabel": "INFERRED",
+          "inVerifiedPolicySet": true,
+          "issues": [],
+          "model": "core48k",
+          "modelLabel": "Core provisional 48 kHz model (INFERRED)",
+          "quantizationErrorMs": 0.0,
+          "raw": 0.0,
+          "rawInTransportRange": true
+        }
+      },
+      {
+        "acousticArrivalOffsetVsReferenceMs": -0.104166667,
+        "ambiguity": {
+          "conclusive": true,
+          "minPeakCorrelationAbs": 1.0,
+          "minRequiredPeakCorrelation": 0.5,
+          "minRequiredPeakToSidelobeRatioDb": 6.0,
+          "worstPeakToSidelobeRatioDb": 313.071195491
+        },
+        "applyPolicyValid": true,
+        "channel": "SPK",
+        "confidence": {
+          "maxPeakCorrelationAbs": 1.0,
+          "maxRepeatDelayMs": 0.104166667,
+          "meanDelayMs": 0.104166667,
+          "meanPeakCorrelationAbs": 1.0,
+          "meanPeakToSidelobeRatioDb": 313.071195491,
+          "minChannelEffectiveSnrDb": null,
+          "minPeakCorrelationAbs": 1.0,
+          "minReferenceEffectiveSnrDb": null,
+          "minRepeatDelayMs": 0.104166667,
+          "qualityLabel": "relative-cross-correlation-gated",
+          "repeatCount": 1.0,
+          "repeatDelaysMs": [
+            0.104166667
+          ],
+          "repeatSpreadMs": 0.0,
+          "repeatStdDevMs": 0.0,
+          "worstPeakToSidelobeRatioDb": 313.071195491
+        },
+        "core48kRaw": {
+          "applyPolicyValid": true,
+          "candidateRaw": 5.0,
+          "decodedDelayMs": 0.104166667,
+          "evidenceLabel": "INFERRED",
+          "inVerifiedPolicySet": true,
+          "issues": [],
+          "model": "core48k",
+          "modelLabel": "Core provisional 48 kHz model (INFERRED)",
+          "quantizationErrorMs": 0.0,
+          "raw": 5.0,
+          "rawInTransportRange": true
+        },
+        "crossoverGroupDelaySeparated": false,
+        "dcp680Raw": {
+          "applyPolicyValid": false,
+          "candidateRaw": 1.0,
+          "decodedDelayMs": 0.1,
+          "evidenceLabel": "INFERRED",
+          "inVerifiedPolicySet": false,
+          "issues": [
+            "raw 1 is transport-valid but outside the H3-verified policy set {0, 5, 10, 20}; not valid for apply (not clamped)"
+          ],
+          "model": "dcp680",
+          "modelLabel": "DCP680 formatter hypothesis (INFERRED)",
+          "quantizationErrorMs": -0.004166667,
+          "raw": 1.0,
+          "rawInTransportRange": true
+        },
+        "drift": {
+          "driftWithinBound": true,
+          "maxRepeatSpreadMs": 0.25,
+          "measuredRepeatSpreadMs": 0.0,
+          "sequentialCapture": false,
+          "sequentialDriftBoundMs": null
+        },
+        "equivalentDistanceM": 0.035729167,
+        "estimatedRelativeDelayMs": 0.104166667,
+        "isReference": false,
+        "issues": [],
+        "proposedElectronicDelayMs": 0.104166667,
+        "repeatCount": 1.0,
+        "selectedRaw": {
+          "applyPolicyValid": true,
+          "candidateRaw": 5.0,
+          "decodedDelayMs": 0.104166667,
+          "evidenceLabel": "INFERRED",
+          "inVerifiedPolicySet": true,
+          "issues": [],
+          "model": "core48k",
+          "modelLabel": "Core provisional 48 kHz model (INFERRED)",
+          "quantizationErrorMs": 0.0,
+          "raw": 5.0,
+          "rawInTransportRange": true
+        }
+      }
+    ],
+    "encodingModel": "core48k",
+    "flags": {
+      "autoApply": false,
+      "dspEffectVerified": false,
+      "hardwareGateRequired": true,
+      "hardwareValidated": false,
+      "hypothesisLabel": "relative-acoustic-arrival-hypothesis-not-absolute",
+      "measuredBeforeAfter": false,
+      "modelLabel": "normalized-cross-correlation-windowed-sinc",
+      "proposalOnly": true,
+      "requiresUserReview": true
+    },
+    "proposalVersion": "zac009-auto-ta-acoustic-v1",
+    "referenceChannel": "REF",
+    "referenceMeasurementId": "m1",
+    "sampleRateHz": 48000.0,
+    "warnings": [
+      "electronic_delay_not_acoustic_arrival",
+      "crossover_group_delay_not_separated",
+      "isolated_per_channel_test_signal_context_only",
+      "common_timebase_assumed",
+      "raw_mapping_inferred",
+      "hardware_mapping_not_verified",
+      "loopback_common_path_latency_cancels_in_relative_difference",
+      "equivalent_distance_nominal_speed_assumption"
+    ]
+  },
+  "transport": "offline-analysis",
+  "warnings": [
+    "electronic_delay_not_acoustic_arrival",
+    "crossover_group_delay_not_separated",
+    "isolated_per_channel_test_signal_context_only",
+    "common_timebase_assumed",
+    "raw_mapping_inferred",
+    "hardware_mapping_not_verified",
+    "loopback_common_path_latency_cancels_in_relative_difference",
+    "equivalent_distance_nominal_speed_assumption"
+  ],
+  "writesAttempted": 0.0
+}

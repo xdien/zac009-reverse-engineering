@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   ApplyPlanRequest,
+  AutoEqRequest,
+  AutoEqResponse,
+  AutoTaAcousticRequest,
+  AutoTaAcousticResponse,
+  AutoTaManualRequest,
+  AutoTaManualResponse,
   ChannelReadResponse,
   CompareRequest,
   CompareResponse,
@@ -10,6 +16,13 @@ import type {
   DiagnosticsTraceResponse,
   ExecutePlanRequest,
   ExecutePlanResponse,
+  MeasurementDeleteResponse,
+  MeasurementIdRequest,
+  MeasurementImportCsvRequest,
+  MeasurementImportResponse,
+  MeasurementImportWavRequest,
+  MeasurementListResponse,
+  MeasurementPreviewResponse,
   OverviewResponse,
   PlanResponse,
   PlanRestoreRequest,
@@ -62,6 +75,24 @@ export interface StudioBackendClient extends StudioWriteClient {
   diagnosticsTrace(): Promise<DiagnosticsTraceResponse>;
   diagnosticsExport(): Promise<DiagnosticsExportResponse>;
   presetLoadSnapshot(request: PresetIdRequest): Promise<PresetLoadSnapshotResponse>;
+  measurementImportCsv(
+    request: MeasurementImportCsvRequest,
+  ): Promise<MeasurementImportResponse>;
+  measurementImportWav(
+    request: MeasurementImportWavRequest,
+  ): Promise<MeasurementImportResponse>;
+  measurementList(): Promise<MeasurementListResponse>;
+  measurementPreview(
+    request: MeasurementIdRequest,
+  ): Promise<MeasurementPreviewResponse>;
+  measurementDelete(
+    request: MeasurementIdRequest,
+  ): Promise<MeasurementDeleteResponse>;
+  autoEqPropose(request: AutoEqRequest): Promise<AutoEqResponse>;
+  autoTaManual(request: AutoTaManualRequest): Promise<AutoTaManualResponse>;
+  autoTaAcoustic(
+    request: AutoTaAcousticRequest,
+  ): Promise<AutoTaAcousticResponse>;
 }
 
 /** Tauri-backed client using only the narrow typed app commands. */
@@ -99,6 +130,30 @@ export const tauriStudioClient: StudioBackendClient = {
     invoke<PlanResponse>("studio_plan_restore", { request }),
   executeRestore: (request: ExecutePlanRequest) =>
     invoke<ExecutePlanResponse>("studio_execute_restore", { request }),
+  measurementImportCsv: (request: MeasurementImportCsvRequest) =>
+    invoke<MeasurementImportResponse>("studio_measurement_import_csv", {
+      request,
+    }),
+  measurementImportWav: (request: MeasurementImportWavRequest) =>
+    invoke<MeasurementImportResponse>("studio_measurement_import_wav", {
+      request,
+    }),
+  measurementList: () =>
+    invoke<MeasurementListResponse>("studio_measurement_list"),
+  measurementPreview: (request: MeasurementIdRequest) =>
+    invoke<MeasurementPreviewResponse>("studio_measurement_preview", {
+      request,
+    }),
+  measurementDelete: (request: MeasurementIdRequest) =>
+    invoke<MeasurementDeleteResponse>("studio_measurement_delete", {
+      request,
+    }),
+  autoEqPropose: (request: AutoEqRequest) =>
+    invoke<AutoEqResponse>("studio_auto_eq_propose", { request }),
+  autoTaManual: (request: AutoTaManualRequest) =>
+    invoke<AutoTaManualResponse>("studio_auto_ta_manual", { request }),
+  autoTaAcoustic: (request: AutoTaAcousticRequest) =>
+    invoke<AutoTaAcousticResponse>("studio_auto_ta_acoustic", { request }),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

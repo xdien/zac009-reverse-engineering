@@ -1,0 +1,40 @@
+{
+  "a1Frames": 0.0,
+  "a2Frames": 0.0,
+  "autoApply": false,
+  "exportCsv": "reason_index,reason\n0,distance for H1 is missing\n",
+  "exportJson": "{\"refusal\":true,\"proposal_version\":\"zac009-auto-ta-manual-v1\",\"classification\":\"LOCAL_GEOMETRIC_MODEL_PROPOSAL\",\"label\":\"manual-distance-calculator-proposal-only\",\"model_label\":\"ideal-gas-speed-of-sound-geometry-only-inferred\",\"policy_note\":\"No manual proposal created; invalid inputs are refused, not clamped; no hardware write attempted.\",\"proposal_created\":false,\"hardware_write_attempted\":false,\"auto_apply\":false,\"reasons\":[\"distance for H1 is missing\"]}",
+  "hardwareAccess": false,
+  "hardwareGateRequired": true,
+  "hardwareValidated": false,
+  "limitations": [
+    "Proposal only for explicit user review: no device write, no auto-apply, no scheduling, no measured before/after, no DSP effect verification, no hardware validation; hardware gate required before any write.",
+    "Proposal only: no apply/save-to-device command exists in this offline slice; explicit user review and a separate hardware gate are required before any device write.",
+    "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access."
+  ],
+  "networkAccess": false,
+  "offlineAnalysis": true,
+  "ok": true,
+  "proposalJson": null,
+  "proposalOnly": true,
+  "refusal": {
+    "autoApply": false,
+    "hardwareWriteAttempted": false,
+    "policyNote": "No manual proposal created; invalid inputs are refused, not clamped; no hardware write attempted.",
+    "proposalCreated": false,
+    "reasons": [
+      "distance for H1 is missing"
+    ]
+  },
+  "refusalJson": "{\"refusal\":true,\"proposal_version\":\"zac009-auto-ta-manual-v1\",\"classification\":\"LOCAL_GEOMETRIC_MODEL_PROPOSAL\",\"label\":\"manual-distance-calculator-proposal-only\",\"model_label\":\"ideal-gas-speed-of-sound-geometry-only-inferred\",\"policy_note\":\"No manual proposal created; invalid inputs are refused, not clamped; no hardware write attempted.\",\"proposal_created\":false,\"hardware_write_attempted\":false,\"auto_apply\":false,\"reasons\":[\"distance for H1 is missing\"]}",
+  "refusalReasons": [
+    "distance for H1 is missing"
+  ],
+  "requiresUserReview": true,
+  "simulated": true,
+  "status": "refused",
+  "summary": null,
+  "transport": "offline-analysis",
+  "warnings": [],
+  "writesAttempted": 0.0
+}

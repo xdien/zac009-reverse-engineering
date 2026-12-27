@@ -3919,11 +3919,16 @@ dependencies = [
  "serde_json",
  "tauri",
  "tauri-build",
+ "zac009-analysis",
  "zac009-core",
  "zac009-protocol",
  "zac009-simulator",
  "zac009-transport",
 ]
+
+[[package]]
+name = "zac009-analysis"
+version = "0.1.0"
 
 [[package]]
 name = "zac009-core"
@@ -3941,7 +3946,7 @@ version = "0.1.0"
 name = "zac009-simulator"
 version = "0.1.0"
 dependencies = [
- "zac009-core",
+ "zac009-analysis",
  "zac009-protocol",
  "zac009-transport",
 ]

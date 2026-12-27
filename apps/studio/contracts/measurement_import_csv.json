@@ -1,0 +1,42 @@
+{
+  "a1Frames": 0.0,
+  "a2Frames": 0.0,
+  "hardwareAccess": false,
+  "hardwareValidated": false,
+  "limitations": [
+    "Measurements are held only in memory for this application session; nothing is persisted to disk and all imported measurements are lost when the session ends.",
+    "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access."
+  ],
+  "measurement": {
+    "bitsPerSample": null,
+    "calibratedSpl": false,
+    "calibrationValidated": false,
+    "channelCount": null,
+    "channelLabel": "H1",
+    "durationSeconds": null,
+    "encoding": null,
+    "frameCount": null,
+    "frequencyCount": 8.0,
+    "frequencyMaxHz": 10000.0,
+    "frequencyMinHz": 100.0,
+    "hasPhase": false,
+    "kind": "csv_response",
+    "magnitudeUnit": "dB",
+    "measurementId": "m1",
+    "peakAbs": null,
+    "phaseUnit": null,
+    "recordingKind": null,
+    "sampleRateHz": 48000.0,
+    "sourceName": "contract-response.csv",
+    "warnings": [
+      "levels are uncalibrated/relative, not SPL"
+    ]
+  },
+  "networkAccess": false,
+  "offlineAnalysis": true,
+  "ok": true,
+  "simulated": true,
+  "transport": "offline-analysis",
+  "warnings": [],
+  "writesAttempted": 0.0
+}

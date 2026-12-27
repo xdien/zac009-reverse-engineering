@@ -307,6 +307,82 @@ impl StudioError {
         Self::new("invalid_change", message).with_details(json!({ "reason": reason }))
     }
 
+    /// Error for a malformed measurement identifier (strict `[A-Za-z0-9_-]+`).
+    #[must_use]
+    pub fn invalid_measurement_id() -> Self {
+        Self::new(
+            "invalid_measurement_id",
+            "Measurement id must match [A-Za-z0-9_-]+ and be at most 64 characters; path separators and traversal are rejected.",
+        )
+        .with_details(json!({ "reason": "invalid_measurement_id" }))
+    }
+
+    /// Error when a referenced in-memory measurement does not exist.
+    #[must_use]
+    pub fn measurement_not_found() -> Self {
+        Self::new(
+            "measurement_not_found",
+            "Measurement id was not found in this application session's in-memory store; import the measurement again.",
+        )
+        .with_details(json!({ "reason": "not_found" }))
+    }
+
+    /// Error for a bounded in-memory measurement store limit.
+    #[must_use]
+    pub fn measurement_store_limit(reason: &'static str, details: Value) -> Self {
+        Self::new(
+            "measurement_store_limit",
+            format!("In-memory measurement store limit reached ({reason}); delete measurements or start a new session."),
+        )
+        .with_details(details)
+    }
+
+    /// Error for an imported CSV/WAV measurement rejected by the parser or
+    /// bridge bounds. Details are sanitized and path-free.
+    #[must_use]
+    pub fn measurement_import_rejected(
+        kind: &'static str,
+        reason: &'static str,
+        extra: Value,
+    ) -> Self {
+        let mut details = Map::new();
+        details.insert("kind".to_owned(), Value::from(kind));
+        details.insert("reason".to_owned(), Value::from(reason));
+        if let Value::Object(extra) = extra {
+            details.extend(extra);
+        }
+        Self::new(
+            "measurement_import_rejected",
+            format!(
+                "Measurement import rejected ({kind}: {reason}); no measurement was registered."
+            ),
+        )
+        .with_details(Value::Object(details))
+    }
+
+    /// Error when a stored measurement kind/role/layout cannot be used for a
+    /// requested analysis step. Messages never include host paths.
+    #[must_use]
+    pub fn incompatible_measurement(reason: &'static str, message: impl Into<String>) -> Self {
+        Self::new("incompatible_measurement", message).with_details(json!({ "reason": reason }))
+    }
+
+    /// Error for a semantically invalid analysis request bound.
+    #[must_use]
+    pub fn invalid_analysis_request(reason: &'static str, message: impl Into<String>) -> Self {
+        Self::new("invalid_analysis_request", message).with_details(json!({ "reason": reason }))
+    }
+
+    /// Error when generated proposal/export output exceeds the bounded IPC cap.
+    #[must_use]
+    pub fn analysis_output_too_large(reason: &'static str, size: usize, max: usize) -> Self {
+        Self::new(
+            "analysis_output_too_large",
+            "Generated analysis output exceeded the bounded response cap; reduce the analysis grid or input size.",
+        )
+        .with_details(json!({ "reason": reason, "size": size, "max": max }))
+    }
+
     /// Error for a change rejected by the conservative mutation policy.
     #[must_use]
     pub fn policy_rejected(

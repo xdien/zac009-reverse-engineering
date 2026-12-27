@@ -1,0 +1,562 @@
+{
+  "a1Frames": 0.0,
+  "a2Frames": 0.0,
+  "hardwareAccess": false,
+  "hardwareValidated": false,
+  "limitations": [
+    "Measurements are held only in memory for this application session; nothing is persisted to disk and all imported measurements are lost when the session ends.",
+    "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access."
+  ],
+  "measurement": {
+    "bitsPerSample": 16.0,
+    "calibratedSpl": false,
+    "calibrationValidated": false,
+    "channelCount": 1.0,
+    "channelLabel": "REF",
+    "durationSeconds": 0.002666667,
+    "encoding": "pcm_integer",
+    "frameCount": 128.0,
+    "frequencyCount": null,
+    "frequencyMaxHz": null,
+    "frequencyMinHz": null,
+    "hasPhase": null,
+    "kind": "wav",
+    "magnitudeUnit": null,
+    "measurementId": "m2",
+    "peakAbs": 0.999969482,
+    "phaseUnit": null,
+    "recordingKind": "impulse_response",
+    "sampleRateHz": 48000.0,
+    "sourceName": "contract-impulse.wav",
+    "warnings": []
+  },
+  "networkAccess": false,
+  "offlineAnalysis": true,
+  "ok": true,
+  "preview": {
+    "channelIndex": 0.0,
+    "frequencyPoints": [],
+    "kind": "waveform",
+    "maxPoints": 256.0,
+    "returnedPoints": 128.0,
+    "totalPoints": 128.0,
+    "waveformPoints": [
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000020833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000041667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0000625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000083333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000104167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000145833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000166667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0001875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000208333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000229167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.00025
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000270833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000291667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0003125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000333333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000354167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000395833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000416667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0004375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000458333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000479167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0005
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000520833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000541667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0005625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000583333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000604167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000645833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000666667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0006875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000708333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000729167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.00075
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000770833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000791667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0008125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000833333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000854167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000895833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000916667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0009375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000958333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.000979167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001020833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001041667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0010625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001083333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001104167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001145833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001166667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0011875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001208333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001229167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.00125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001270833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001291667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0013125
+      },
+      {
+        "amplitude": 0.999969482,
+        "timeSeconds": 0.001333333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001354167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001395833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001416667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0014375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001458333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001479167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0015
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001520833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001541667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0015625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001583333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001604167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001645833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001666667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0016875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001708333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001729167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.00175
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001770833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001791667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0018125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001833333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001854167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001895833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001916667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0019375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001958333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.001979167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002020833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002041667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0020625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002083333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002104167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002145833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002166667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0021875
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002208333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002229167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.00225
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002270833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002291667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0023125
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002333333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002354167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002395833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002416667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0024375
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002458333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002479167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0025
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002520833
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002541667
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.0025625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002583333
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002604167
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002625
+      },
+      {
+        "amplitude": 0.0,
+        "timeSeconds": 0.002645833
+      }
+    ]
+  },
+  "simulated": true,
+  "transport": "offline-analysis",
+  "warnings": [],
+  "writesAttempted": 0.0
+}
