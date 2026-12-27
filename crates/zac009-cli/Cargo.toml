@@ -1,0 +1,20 @@
+[package]
+name = "zac009-cli"
+description = "Headless JSON CLI for ZAC Studio offline simulator workflows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "zac009"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+zac009-core = { path = "../zac009-core" }
+zac009-protocol = { path = "../zac009-protocol" }
+zac009-simulator = { path = "../zac009-simulator" }
+zac009-transport = { path = "../zac009-transport" }

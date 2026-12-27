@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "zac009-cli"
+version = "0.1.0"
+dependencies = [
+ "zac009-core",
+ "zac009-protocol",
+ "zac009-simulator",
+ "zac009-transport",
+]
+
+[[package]]
 name = "zac009-core"
 version = "0.1.0"
 dependencies = [

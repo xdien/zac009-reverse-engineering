@@ -6,6 +6,7 @@ members = [
     "crates/zac009-core",
     "crates/zac009-simulator",
     "crates/zac009-usb",
+    "crates/zac009-cli",
 ]
 
 [workspace.package]
