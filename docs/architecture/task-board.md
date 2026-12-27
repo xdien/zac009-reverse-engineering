@@ -51,7 +51,7 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P3-04 | PEQ, mixer/routing, crossover and time-alignment editors with evidence labels | Frontend engineer | DONE | `89ab945`; read-only PEQ/Mixer/Crossover/Time Alignment screens, local drafts, policy validation, nominal models; 57 FE + 23 Rust tests; 8 screenshots |
 | P3-05 | Presets save/load/compare, explicit apply/verify/restore UI and failure states | Backend/FE engineers | DONE | `89e22ae`; presets UI + staged drafts + confirmed apply/verify/separate restore; 103 FE + 53 Rust tests; 8 screenshots; real Xvfb apply→verify→restore smoke |
 | P3-06 | Simulator E2E, visual QA desktop/mobile widths, build/demo docs, independent review | QA / reviewer | CHANGES_REQUIRED | `03eb05c` review (`phase-3-review.md`): no Blocker/High; Medium M1–M7 + Low L1–L4; gate not accepted |
-| P3-07 | Phase 3 review remediation (copy/badge/screenshots, diagnostics log/export, persisted presets restore, E2E/a11y, packaging/self-contained fixtures) | Backend/FE/QA engineers | IN_PROGRESS | `03eb05c`; remediate M1–M7 and relevant L1–L4 |
+| P3-07 | Phase 3 review remediation (copy/badge/screenshots, diagnostics log/export, persisted presets restore, E2E/a11y, packaging/self-contained fixtures) | Backend/FE/QA engineers | IN_PROGRESS | `3038da0` backend done: diagnostics trace/export, preset_load_snapshot + cross-session restore, Tauri mock IPC fault tests, embedded fixtures, deb build/smoke, L2/L4; 76 Rust + 108 FE; UI/QA remediation pending |
 | P3-08 | Phase 3 re-review (`phase-3-review-r2.md`) | QA / reviewer | NOT_STARTED | P3-07 |
 
 ## Later phases (not started)
