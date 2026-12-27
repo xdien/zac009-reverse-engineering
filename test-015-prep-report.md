@@ -1,7 +1,8 @@
-# TEST-015 — Aggressive low-threshold limiter validation (prepared only)
+# TEST-015 — Aggressive low-threshold limiter validation (W1 executed)
 
-Status: **PREPARED — STOPPED_BEFORE_HARDWARE_WRITE**. No hardware write has been
-sent. Firmware `MLPH-EV1.03`. Bench: Optical Left only, 1 kHz sine, CH1 H1
+Status: **W1_A1_ACTIVE** (r35 word0 raw100 written and readback-verified;
+awaiting 40/60/80% measurements and separate restore phrase W2). No hardware
+write occurs without explicit phrase. Firmware `MLPH-EV1.03`. Bench: Optical Left only, 1 kHz sine, CH1 H1
 reference RCA, CH2 H3 target RCA, Time Alignment = 0, Polarity = Normal,
 speaker power outputs disconnected. Source volume remains **<= 80%**.
 
@@ -120,3 +121,23 @@ After W1/W3 expect readback r35 `64003800f4010001`, r31
    check is desired; otherwise stop at W2 restored baseline.
 5. Archive all values; report whether independent H3 limiting appeared and
    preserve that raw thresholds/scale remain HYPOTHESIS unless observed.
+
+## 7. Execution log
+
+### W1 — S0→A1 verified (2026-12-27 ~01:29Z)
+
+- Pre-write dry-run matched baseline SHA `b5bd743a...a9165f`, r35
+  `a4013800f4010001`, `writes_sent=0`.
+- Operator phrase: `CONFIRM TEST-015 W1 block=2 record=0x23 r35_w0=100`.
+- TX frame: `77 77 77 EE A1 01 00 04 02 23 00 00 08 00 64 00 38 00 F4 01 00 01 25 AA`.
+- ACK: type `81`, address 1, slot 0, group 4, opcode 2, block 2,
+  record/selector 35 (`0x23`), echo `0000`; `ack_ok=true`.
+- Readback: r35 `64003800f4010001`, r31 `0100580200000006`, full block SHA
+  `3a67d72c70fe89f28eb3392251cfa64bf98013fba85cac2293ca66d674654930`;
+  `readback_verified=true`, `writes_sent=1`, `h1_unchanged=true`,
+  `persisted_verified=false`.
+- Diffs only `0x118 A4→64`, `0x119 01→00`.
+- Post-write backups: `runs/post-t015-w1-b02-20261227T012952Z`,
+  `runs/post-t015-w1-b00-20261227T012952Z` (copied local).
+- Bench is now **A1 raw100**. Measure H1/H3 mVpp at **40%, 60%, 80%**, then
+  restore with W2 using separate phrase. No further write performed.
