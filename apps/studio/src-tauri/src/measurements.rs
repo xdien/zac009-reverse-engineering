@@ -44,7 +44,7 @@ pub const MAX_MEASUREMENT_ID_CHARS: usize = 64;
 /// Public explanation of session-only storage (also attached to responses).
 pub const MEASUREMENT_STORAGE_NOTE: &str = "Measurements are held only in memory for this application session; nothing is persisted to disk and all imported measurements are lost when the session ends.";
 /// Public explanation of the offline/no-device boundary.
-pub const ANALYSIS_NO_DEVICE_NOTE: &str = "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access.";
+pub const ANALYSIS_NO_DEVICE_NOTE: &str = "Analysis commands are offline: zero device/simulator reads or writes, zero A1/A2 frames; they do not access the filesystem, network, audio capture/playback or hardware from the backend. Imported files are read locally by the renderer's file picker/FileReader; exports use browser Copy/Download only (the browser may save a downloaded file where the user chooses).";
 
 /// Recording role assigned to an imported WAV measurement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -5,7 +5,7 @@
   "hardwareValidated": false,
   "limitations": [
     "Measurements are held only in memory for this application session; nothing is persisted to disk and all imported measurements are lost when the session ends.",
-    "Offline analysis only: zero device/simulator reads or writes, zero A1/A2 frames, no filesystem, network, audio capture/playback or hardware access."
+    "Analysis commands are offline: zero device/simulator reads or writes, zero A1/A2 frames; they do not access the filesystem, network, audio capture/playback or hardware from the backend. Imported files are read locally by the renderer's file picker/FileReader; exports use browser Copy/Download only (the browser may save a downloaded file where the user chooses)."
   ],
   "measurement": {
     "bitsPerSample": null,

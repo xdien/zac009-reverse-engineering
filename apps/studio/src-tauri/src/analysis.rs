@@ -2,10 +2,12 @@
 //!
 //! Every command in this module wraps pure functions from `zac009-analysis`
 //! over measurements imported into this application session's in-memory store.
-//! There is no device/simulator read or write, no A1/A2 frame, no filesystem,
-//! network, audio capture/playback or hardware path. Results are deterministic
-//! proposals/refusals for explicit user review and export only; no apply/save
-//! command exists in this slice.
+//! These commands perform zero device/simulator reads or writes, zero A1/A2
+//! frames, and do not access the filesystem, network, audio capture/playback
+//! or hardware from the backend; imported files are read locally by the
+//! renderer's file picker/FileReader and exports use browser Copy/Download.
+//! Results are deterministic proposals/refusals for explicit user review and
+//! export only; no apply/save command exists in this slice.
 
 use std::collections::BTreeMap;
 
