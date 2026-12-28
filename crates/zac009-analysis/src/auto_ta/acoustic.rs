@@ -14,11 +14,15 @@
 //!    `c[lag] = sum_n speaker[n] * reference[n + lag]` via FFT, so a positive
 //!    peak lag means the speaker arrives earlier than the reference and equals
 //!    the electronic delay that would align it to the reference.
-//! 4. Find the integer peak, gate on normalized peak correlation, peak
-//!    boundary, peak-to-sidelobe / peak-to-second-peak ratio (excluding
-//!    `peak_exclusion_radius_samples` around the peak), then refine the peak
-//!    with windowed-sinc fractional-sample interpolation.
-//! 5. For repeated measurements, compute per-repeat estimates and gate on
+//! 4. Find the integer peak and gate on normalized peak correlation and peak
+//!    boundary; refine the peak with windowed-sinc fractional-sample
+//!    interpolation.
+//! 5. Gate ambiguity with a least-squares single-arrival residual model: fit
+//!    the ideal full-band shifted reference at fractional/integer delay and
+//!    derive PSLR from the noise-gated unexplained residual energy ratio
+//!    (with the orthogonal integer-lag residual used for discrete
+//!    multi-arrivals and honest noise-limited PSLR for single arrivals).
+//! 6. For repeated measurements, compute per-repeat estimates and gate on
 //!    spread and sequential drift bounds; aggregate by arithmetic mean.
 //!
 //! Semantic separation: the estimate is a relative acoustic arrival derived
@@ -34,15 +38,31 @@ use std::f64::consts::PI;
 use std::fmt;
 
 /// Relative tolerance for grouping tied adjacent primary-peak samples into
-/// one plateau (not a second arrival).
+/// one plateau (not a second arrival). Used only for the legacy second-peak
+/// diagnostic scan on clean noiseless single arrivals.
 const PLATEAU_TIE_RELATIVE_TOLERANCE: f64 = 1.0e-6;
-/// Outward-neighbor cliff ratio below which a comparable plateau is treated as
-/// an isolated multi-arrival plateau rather than a smooth main-lobe shape.
-const ISOLATED_PLATEAU_CLIFF_FRACTION: f64 = 0.2;
-/// Minimum shoulder magnitude relative to the integer correlation peak for an
-/// adjacent cliff-bounded sample to count as a discrete secondary arrival.
-/// Rejects FFT roundoff/noise-level residuals on clean single-arrival traces.
-const SHOULDER_MIN_RELATIVE_MAGNITUDE: f64 = 1.0e-6;
+/// Fractional single-arrival model consistency threshold. When the
+/// noise-gated least-squares residual of the ideal band-limited fractional
+/// shift exceeds this amplitude ratio, the trace is treated as a
+/// discrete/overlapping multi-arrival and gated on the orthogonal integer-lag
+/// residual instead. This is a model-selection threshold below the policy
+/// gate (default 6 dB = 0.501), not a local-shoulder detector.
+const SINGLE_ARRIVAL_RESIDUAL_TOLERANCE: f64 = 0.03;
+/// Per-sample residual noise gate in standard deviations. Residual samples
+/// below this are attributed to the estimated trace noise floor; samples
+/// above it contribute to the structured residual energy. A value of 3.5
+/// keeps bounded uniform noise after band-limited interpolation from
+/// producing false triggers over the observation window while retaining real
+/// secondary arrivals above the noise floor.
+const RESIDUAL_NOISE_SIGMA_GATE: f64 = 3.5;
+/// Lower bound used when normalizing residual ratios and signal fractions.
+const RESIDUAL_RATIO_EPSILON: f64 = 1.0e-12;
+/// Noise-uncertainty margin factor applied to the per-sample noise-limited
+/// ratio when deciding whether a residual crosses the PSLR refusal gate.
+/// This keeps noisy near-threshold multi-arrival configurations conservative
+/// (refused with a conservative bound below threshold) while accepted
+/// proposals still report the measured residual-derived PSLR.
+const NOISE_UNCERTAINTY_MARGIN_FACTOR: f64 = 2.0;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -1433,6 +1453,13 @@ struct PreparedTrace {
     effective_snr_db: Option<f64>,
     declared_snr_db: Option<f64>,
     from_measurement_block: bool,
+    /// Estimated per-sample noise RMS relative to the trace peak (`0` for a
+    /// noiseless zero floor). This is the inverse of the existing estimated
+    /// SNR ratio; it is used only by the least-squares residual model.
+    noise_rel_peak: f64,
+    /// Estimated noise energy fraction `[0, 0.95]` of the unit-norm normalized
+    /// trace (from the outside-window noise floor estimate).
+    noise_energy_fraction: f64,
 }
 
 fn min_present(a: Option<f64>, b: Option<f64>) -> Option<f64> {
@@ -1885,7 +1912,15 @@ fn prepare_trace(
                 });
                 return None;
             }
-            (response.impulse_response, true)
+            // The regularized deconvolution returns a circular IFFT longer
+            // than the observed block. Trailing circular pre-ring/wrap samples
+            // beyond the observed input length are not a causal impulse
+            // response; condition them out before residual/gating analysis.
+            let mut impulse_response = response.impulse_response;
+            if impulse_response.len() > len {
+                impulse_response.truncate(len);
+            }
+            (impulse_response, true)
         }
     };
 
@@ -1957,11 +1992,35 @@ fn prepare_trace(
         }
     }
 
+    // The residual noise model applies only to directly supplied impulse
+    // responses. Deconvolved measurement-block impulse responses contain
+    // structured regularization/circular-wrap artifacts (not white additive
+    // noise), so the outside-window trace energy is not treated as a white
+    // noise floor by the least-squares residual model (the existing SNR gate
+    // still uses it).
+    let noise_rel_peak = if from_measurement_block {
+        0.0
+    } else {
+        match estimated_snr_db {
+            Some(snr_db) if snr_db.is_finite() => 10.0_f64.powf(-snr_db / 20.0),
+            _ => 0.0,
+        }
+    };
     let mut sum_sq = 0.0_f64;
     for &sample in &ir {
         let scaled = sample / peak_abs;
         sum_sq += scaled * scaled;
     }
+    let noise_energy_fraction = if sum_sq > 0.0 && noise_rel_peak > 0.0 {
+        let fraction = (ir.len() as f64) * noise_rel_peak * noise_rel_peak / sum_sq;
+        if fraction.is_finite() {
+            fraction.clamp(0.0, 0.95)
+        } else {
+            0.0
+        }
+    } else {
+        0.0
+    };
     let norm = sum_sq.sqrt();
     if !norm.is_finite() || norm <= 0.0 {
         reasons.push(AutoTaRefusalReason::NonFiniteResult {
@@ -1989,6 +2048,8 @@ fn prepare_trace(
         effective_snr_db,
         declared_snr_db,
         from_measurement_block,
+        noise_rel_peak,
+        noise_energy_fraction,
     })
 }
 
@@ -2091,6 +2152,239 @@ fn refine_peak_delta(corr: &[f64], peak_index: usize, signed_peak: f64, half_wid
         candidate
     } else {
         best_delta
+    }
+}
+
+/// Least-squares single-arrival residual model for one candidate delay.
+///
+/// The model is `y ≈ A * x_shifted(d)` over the observation window (the
+/// channel trace support, full-window norms), where `x_shifted(d)` is the
+/// ideal full-band (Nyquist-cutoff) band-limited shift of the unit-norm
+/// normalized reference produced by a generously zero-padded FFT phase ramp.
+/// At fixed `d`, the optimal signed projection is
+/// `A = <y, x_d> / ||x_d||^2`, the fitted energy is
+/// `E_main = |<y, x_d>|^2 / ||x_d||^2`, and the unexplained residual energy is
+/// `E_res = ||y||^2 - E_main` (equivalently the squared norm of the residual
+/// vector `y - A x_d`). Reference-noise dilution is corrected by normalizing
+/// the fitted energy by the reference signal energy fraction `1 - f_x`, and
+/// samples below the noise-floor significance gate are attributed to additive
+/// noise rather than structured residual energy. The reported residual
+/// amplitude ratio is `sqrt(E_res_structured / E_main_signal)`; the
+/// noise-limited floor enters in quadrature for honest reporting and for the
+/// policy gate.
+struct ResidualFit {
+    /// Noise-gated structured residual amplitude ratio (noise floor excluded).
+    structured_ratio: f64,
+    /// Per-sample noise-limited amplitude ratio from the trace SNR floors.
+    noise_floor_ratio: f64,
+    /// Quadrature combination of the structured ratio and the per-sample
+    /// noise-limited ratio from the trace SNR floors.
+    total_ratio: f64,
+    /// Largest gated residual amplitude (normalized trace units).
+    second_abs: f64,
+    /// Sample index of the largest gated residual, if any.
+    second_index: Option<usize>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fit_single_arrival_residual(
+    reference: &PreparedTrace,
+    channel_trace: &PreparedTrace,
+    lag_samples: f64,
+    integer_lag: Option<isize>,
+    channel: &str,
+    repeat_index: usize,
+) -> Result<ResidualFit, AutoTaRefusalReason> {
+    if !lag_samples.is_finite() {
+        return Err(AutoTaRefusalReason::InternalInvariant {
+            field: "residual_fit_input",
+        });
+    }
+    let ref_len = reference.normalized.len();
+    let channel_len = channel_trace.normalized.len();
+    // Observation window = channel trace support. The ideal shifted reference
+    // is evaluated only at those sample positions (linear, not circularly
+    // wrapped into the observation window); this is the consistently applied
+    // trace window for full-window norms and residuals.
+    let mut shifted = vec![0.0_f64; channel_len];
+    if let Some(integer_shift) = integer_lag {
+        for (index, slot) in shifted.iter_mut().enumerate() {
+            let source = index as isize + integer_shift;
+            if source >= 0 && (source as usize) < ref_len {
+                *slot = reference.normalized[source as usize];
+            }
+        }
+    } else {
+        // Use a generously zero-padded transform for the ideal full-band
+        // band-limited shift so the periodic Dirichlet interpolation kernel
+        // approximates the infinite sinc kernel over the observation window
+        // (the minimal linear-correlation length is too short for a delta at
+        // trace centre, producing avoidable boundary mismatch).
+        let max_trace_len = ref_len.max(channel_len).max(1);
+        let desired_len = max_trace_len.saturating_mul(8).max(64);
+        let fit_len = desired_len
+            .checked_next_power_of_two()
+            .unwrap_or(MAX_FFT_LENGTH)
+            .min(MAX_FFT_LENGTH);
+        let mut reference_buffer = vec![Complex::zero(); fit_len];
+        for (index, &value) in reference.normalized.iter().enumerate() {
+            if index < fit_len {
+                reference_buffer[index] = Complex::new(value, 0.0);
+            }
+        }
+        let reference_spectrum = fft_radix2(&reference_buffer).map_err(|error| {
+            AutoTaRefusalReason::CorrelationFftError {
+                channel: channel.to_owned(),
+                repeat: repeat_index,
+                detail: error.to_string(),
+            }
+        })?;
+        let two_pi_over_len = 2.0 * PI / (fit_len as f64);
+        let mut phase_buffer = Vec::with_capacity(fit_len);
+        for (index, spectrum_value) in reference_spectrum.iter().enumerate() {
+            let signed_k = if index <= fit_len / 2 {
+                index as isize
+            } else {
+                index as isize - fit_len as isize
+            };
+            let angle = two_pi_over_len * (signed_k as f64) * lag_samples;
+            let (sin_angle, cos_angle) = angle.sin_cos();
+            let phase = Complex::new(cos_angle, sin_angle);
+            let value = *spectrum_value * phase;
+            if !value.is_finite() {
+                return Err(AutoTaRefusalReason::NonFiniteResult {
+                    field: "shifted_reference_spectrum",
+                });
+            }
+            phase_buffer.push(value);
+        }
+        let time_domain = ifft_radix2(&phase_buffer).map_err(|error| {
+            AutoTaRefusalReason::CorrelationFftError {
+                channel: channel.to_owned(),
+                repeat: repeat_index,
+                detail: error.to_string(),
+            }
+        })?;
+        for (slot, value) in shifted.iter_mut().zip(time_domain) {
+            if !value.re.is_finite() {
+                return Err(AutoTaRefusalReason::NonFiniteResult {
+                    field: "shifted_reference",
+                });
+            }
+            *slot = value.re;
+        }
+    }
+
+    let mut correlation = 0.0_f64;
+    let mut norm_sq = 0.0_f64;
+    for index in 0..channel_len {
+        let reference_value = shifted[index];
+        let channel_value = channel_trace.normalized[index];
+        correlation += channel_value * reference_value;
+        norm_sq += reference_value * reference_value;
+    }
+    if !correlation.is_finite() || !norm_sq.is_finite() || norm_sq <= RESIDUAL_RATIO_EPSILON {
+        return Err(AutoTaRefusalReason::NonFiniteResult {
+            field: "residual_projection",
+        });
+    }
+    let amplitude = correlation / norm_sq;
+    let main_energy_raw = correlation * correlation / norm_sq;
+    let reference_signal_fraction = (1.0 - reference.noise_energy_fraction).clamp(0.05, 1.0);
+    let signal_amplitude = amplitude / reference_signal_fraction;
+    let main_signal_energy = main_energy_raw / reference_signal_fraction;
+    if !signal_amplitude.is_finite() || !main_signal_energy.is_finite() {
+        return Err(AutoTaRefusalReason::NonFiniteResult {
+            field: "residual_amplitude",
+        });
+    }
+
+    let ref_len_for_noise = reference.normalized.len().max(1);
+    let channel_len_for_noise = channel_trace.normalized.len().max(1);
+    let reference_noise_variance = reference.noise_energy_fraction / ref_len_for_noise as f64;
+    let channel_noise_variance = channel_trace.noise_energy_fraction / channel_len_for_noise as f64;
+    let residual_noise_variance =
+        channel_noise_variance + signal_amplitude * signal_amplitude * reference_noise_variance;
+    let residual_noise_sigma =
+        if residual_noise_variance > 0.0 && residual_noise_variance.is_finite() {
+            residual_noise_variance.sqrt()
+        } else {
+            0.0
+        };
+    // Only gate against additive noise when both traces carry a measurable
+    // noise floor. A noiseless reference or a deconvolved impulse response can
+    // have non-zero outside-window energy from signal tails rather than noise;
+    // gating that as noise would mask genuine residual structure.
+    let noise_gate_applicable =
+        reference.noise_energy_fraction > 0.0 && channel_trace.noise_energy_fraction > 0.0;
+    let gate_threshold = if noise_gate_applicable {
+        RESIDUAL_NOISE_SIGMA_GATE * residual_noise_sigma
+    } else {
+        0.0
+    };
+
+    let mut structured_energy = 0.0_f64;
+    let mut second_abs = 0.0_f64;
+    let mut second_index: Option<usize> = None;
+    for index in 0..channel_len {
+        let channel_value = channel_trace.normalized[index];
+        let residual = channel_value - signal_amplitude * shifted[index];
+        if !residual.is_finite() {
+            return Err(AutoTaRefusalReason::NonFiniteResult {
+                field: "single_arrival_residual",
+            });
+        }
+        let magnitude = residual.abs();
+        let include = if gate_threshold > 0.0 {
+            magnitude > gate_threshold
+        } else {
+            magnitude > 0.0
+        };
+        if include {
+            structured_energy += residual * residual;
+            if magnitude > second_abs {
+                second_abs = magnitude;
+                second_index = Some(index);
+            }
+        }
+    }
+    if !structured_energy.is_finite() || !second_abs.is_finite() {
+        return Err(AutoTaRefusalReason::NonFiniteResult {
+            field: "structured_residual_energy",
+        });
+    }
+    let structured_ratio =
+        (structured_energy / main_signal_energy.max(RESIDUAL_RATIO_EPSILON)).sqrt();
+    let noise_floor_ratio = reference.noise_rel_peak.hypot(channel_trace.noise_rel_peak);
+    // When structured residual energy is present above the model-selection
+    // tolerance it already includes the noise contribution (noise-gated
+    // time-domain residual); otherwise the residual is noise-limited and the
+    // per-sample noise floor sets the honest residual-limited ratio.
+    let total_ratio = if structured_ratio > SINGLE_ARRIVAL_RESIDUAL_TOLERANCE {
+        structured_ratio
+    } else {
+        structured_ratio.hypot(noise_floor_ratio)
+    };
+    if !structured_ratio.is_finite() || !noise_floor_ratio.is_finite() || !total_ratio.is_finite() {
+        return Err(AutoTaRefusalReason::NonFiniteResult {
+            field: "residual_ratio",
+        });
+    }
+    Ok(ResidualFit {
+        structured_ratio,
+        noise_floor_ratio,
+        total_ratio,
+        second_abs,
+        second_index,
+    })
+}
+
+fn residual_ratio_to_db(ratio: f64) -> Option<f64> {
+    if ratio > 0.0 && ratio.is_finite() {
+        let ratio_db = -20.0 * ratio.log10();
+        ratio_db.is_finite().then_some(ratio_db)
+    } else {
+        None
     }
 }
 
@@ -2240,11 +2534,10 @@ fn correlate_and_estimate(
     }
     let peak_at_search_boundary = peak_index == start_index || peak_index == end_index;
 
-    // Group a contiguous near-tie plateau around the integer peak (for example
-    // a clean band-limited pulse sampled at a half-sample offset has two equal
-    // adjacent top samples). Those tied samples belong to the primary lobe and
-    // are not themselves a second arrival; isolated plateaus with sharp cliffs
-    // are separately detected below.
+    // Legacy primary-plateau grouping and non-primary local-maximum scan.
+    // These are retained only as non-authoritative diagnostics for clean
+    // noiseless single arrivals (preserving deterministic contract output);
+    // they never participate in the PSLR gate.
     let primary_tie_floor = peak_abs_integer * (1.0 - PLATEAU_TIE_RELATIVE_TOLERANCE);
     let mut primary_start = peak_index;
     while primary_start > start_index && corr[primary_start - 1].abs() >= primary_tie_floor {
@@ -2254,13 +2547,8 @@ fn correlate_and_estimate(
     while primary_end < end_index && corr[primary_end + 1].abs() >= primary_tie_floor {
         primary_end += 1;
     }
-
-    // Find the largest non-primary local maximum of |correlation| across the
-    // whole search range, including inside `peak_exclusion_radius_samples`.
-    // Monotonic main-lobe shoulders are not local maxima, so clean narrowband
-    // pulses remain accepted while distinct close arrivals are exposed.
-    let mut second_peak_abs = 0.0_f64;
-    let mut second_peak_index: Option<usize> = None;
+    let mut legacy_second_abs = 0.0_f64;
+    let mut legacy_second_index: Option<usize> = None;
     for index in start_index..=end_index {
         if index >= primary_start && index <= primary_end {
             continue;
@@ -2282,9 +2570,9 @@ fn correlate_and_estimate(
         if magnitude < left || magnitude < right {
             continue;
         }
-        if magnitude > second_peak_abs {
-            second_peak_abs = magnitude;
-            second_peak_index = Some(index);
+        if magnitude > legacy_second_abs {
+            legacy_second_abs = magnitude;
+            legacy_second_index = Some(index);
         }
     }
 
@@ -2311,146 +2599,119 @@ fn correlate_and_estimate(
         });
     }
 
-    // Worst non-primary peak/plateau candidate. Start with the largest local
-    // maximum found across the full search range.
-    let mut ambiguity_second_abs = second_peak_abs;
-    let mut ambiguity_second_lag = second_peak_index.map(|index| (lag_min as f64) + (index as f64));
-    let mut discrete_adjacent_secondary = false;
-
-    // Detect an isolated discrete plateau/shoulder: a run of >= 2 samples at
-    // or above the configured comparability floor whose immediate outward
-    // neighbors fall sharply compared to the run itself. The floor is derived
-    // from the **integer** peak magnitude: windowed-sinc interpolation can
-    // overshoot on a discontinuous adjacent shoulder, which would otherwise
-    // raise the floor above the shoulder sample and hide it. This catches
-    // equal/close adjacent arrivals whose correlation is a short cliff-bound
-    // plateau, while a smooth band-limited main lobe (narrowband or
-    // half-sample offset) has substantial smooth shoulders and is not flagged.
-    let comparable_floor =
-        peak_abs_integer * 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
-    let mut run_start = peak_index;
-    while run_start > start_index && corr[run_start - 1].abs() >= comparable_floor {
-        run_start -= 1;
-    }
-    let mut run_end = peak_index;
-    while run_end < end_index && corr[run_end + 1].abs() >= comparable_floor {
-        run_end += 1;
-    }
-    if run_end > run_start {
-        let mut run_min = f64::INFINITY;
-        for index in run_start..=run_end {
-            let magnitude = corr[index].abs();
-            if magnitude < run_min {
-                run_min = magnitude;
-            }
-        }
-        let left_neighbor = (run_start > start_index).then(|| corr[run_start - 1].abs());
-        let right_neighbor = (run_end < end_index).then(|| corr[run_end + 1].abs());
-        let cliff_limit = ISOLATED_PLATEAU_CLIFF_FRACTION * run_min;
-        let mut has_side = false;
-        let mut all_sides_cliff = true;
-        for neighbor in [left_neighbor, right_neighbor].into_iter().flatten() {
-            has_side = true;
-            if neighbor >= cliff_limit {
-                all_sides_cliff = false;
-            }
-        }
-        if has_side && all_sides_cliff {
-            discrete_adjacent_secondary = true;
-            // Report the largest plateau sample other than the integer peak.
-            let mut plateau_second_abs = 0.0_f64;
-            let mut plateau_second_index: Option<usize> = None;
-            for index in run_start..=run_end {
-                if index == peak_index {
-                    continue;
-                }
-                let magnitude = corr[index].abs();
-                if magnitude > plateau_second_abs {
-                    plateau_second_abs = magnitude;
-                    plateau_second_index = Some(index);
-                }
-            }
-            if plateau_second_abs > ambiguity_second_abs {
-                ambiguity_second_abs = plateau_second_abs;
-                ambiguity_second_lag =
-                    plateau_second_index.map(|index| (lag_min as f64) + (index as f64));
-            }
+    let mut reference_peak_index = 0usize;
+    let mut reference_peak_abs = 0.0_f64;
+    for (index, &value) in reference.normalized.iter().enumerate() {
+        let magnitude = value.abs();
+        if magnitude > reference_peak_abs {
+            reference_peak_abs = magnitude;
+            reference_peak_index = index;
         }
     }
 
-    // Adjacent non-local-maximum shoulder samples directly bordering the
-    // primary lobe: a discrete second arrival exactly one sample away is a
-    // monotonic shoulder (not a local maximum), so the local-maximum scan
-    // cannot see it. Count such shoulder samples when the next outward sample
-    // falls below the cliff fraction of the shoulder itself; a smooth
-    // band-limited main lobe decays gradually and is not flagged. This also
-    // yields an honest second-peak magnitude/lag for PSLR above the gate
-    // (e.g. a -8 dB adjacent arrival), instead of a ~1e-16 FFT residual. The
-    // low relative floor rejects roundoff on clean single-arrival traces.
-    let shoulder_floor = peak_abs_integer * SHOULDER_MIN_RELATIVE_MAGNITUDE;
-    let side_candidates = [
-        (primary_start.checked_sub(1), primary_start.checked_sub(2)),
-        (primary_end.checked_add(1), primary_end.checked_add(2)),
-    ];
-    for (shoulder_candidate, outward_candidate) in side_candidates {
-        let Some(shoulder_index) = shoulder_candidate else {
-            continue;
-        };
-        if shoulder_index < start_index || shoulder_index > end_index {
-            continue;
-        }
-        let magnitude = corr[shoulder_index].abs();
-        if magnitude < shoulder_floor {
-            continue;
-        }
-        let outward = outward_candidate
-            .filter(|index| *index < corr.len())
-            .map_or(0.0, |index| corr[index].abs());
-        if outward >= ISOLATED_PLATEAU_CLIFF_FRACTION * magnitude {
-            continue;
-        }
-        discrete_adjacent_secondary = true;
-        if magnitude > ambiguity_second_abs {
-            ambiguity_second_abs = magnitude;
-            ambiguity_second_lag = Some((lag_min as f64) + (shoulder_index as f64));
-        }
-    }
-
-    // When a discrete adjacent secondary arrival was detected, the windowed-
-    // sinc refinement is pulled toward that neighbor (an overshoot artifact
-    // on a discontinuous multi-arrival correlation). Report the primary
-    // integer lag/magnitude honestly instead, and compute PSLR against that
-    // non-overshooting primary reference. Smooth narrowband pulses or clean
-    // single arrivals are unaffected.
-    let (reported_signed_peak, peak_correlation_abs) = if discrete_adjacent_secondary {
-        (corr[peak_index], peak_abs_integer)
-    } else {
-        (signed_peak, interpolated_peak_abs)
-    };
-    let peak_reference_abs =
-        if discrete_adjacent_secondary && interpolated_peak_abs > peak_abs_integer {
-            peak_abs_integer
+    // Principled single-arrival least-squares residual model. The reported
+    // fractional lag keeps the configured windowed-sinc interpolation; for
+    // residual evaluation we refine the model delay with a wider interpolation
+    // kernel so slow-decaying band-limited/sinc-like arrivals are aligned to
+    // the ideal full-band model instead of leaving truncation residual.
+    let fractional_lag = (lag_min as f64) + (peak_index as f64) + delta;
+    let residual_half_width = config
+        .interpolation_half_width_samples
+        .max(corr.len().min(128));
+    let residual_delta =
+        refine_peak_delta(&corr, peak_index, corr[peak_index], residual_half_width);
+    let residual_lag = (lag_min as f64)
+        + (peak_index as f64)
+        + if residual_delta.is_finite() {
+            residual_delta
         } else {
-            interpolated_peak_abs
+            delta
         };
+    let fractional_fit = fit_single_arrival_residual(
+        reference,
+        channel_trace,
+        residual_lag,
+        None,
+        channel,
+        repeat_index,
+    )?;
+    let is_single_arrival = fractional_fit.structured_ratio <= SINGLE_ARRIVAL_RESIDUAL_TOLERANCE;
+    let legacy_clean_noiseless = is_single_arrival
+        && reference.noiseless_floor_assumed
+        && channel_trace.noiseless_floor_assumed;
 
-    let ratio_db = if ambiguity_second_abs > 0.0 {
-        let ratio = 20.0 * (peak_reference_abs / ambiguity_second_abs).log10();
-        if !ratio.is_finite() {
-            return Err(AutoTaRefusalReason::NonFiniteResult {
-                field: "peak_to_sidelobe_ratio",
-            });
-        }
-        Some(ratio)
+    let (
+        reported_signed_peak,
+        peak_correlation_abs,
+        lag_samples,
+        ambiguity_second_abs,
+        ambiguity_second_lag,
+        ratio_db,
+        gate_ratio,
+        gate_noise_floor,
+    ) = if legacy_clean_noiseless {
+        let legacy_ratio_db = if legacy_second_abs > 0.0 {
+            let ratio = 20.0 * (interpolated_peak_abs / legacy_second_abs).log10();
+            if !ratio.is_finite() {
+                return Err(AutoTaRefusalReason::NonFiniteResult {
+                    field: "peak_to_sidelobe_ratio",
+                });
+            }
+            Some(ratio)
+        } else {
+            None
+        };
+        (
+            signed_peak,
+            interpolated_peak_abs,
+            fractional_lag,
+            legacy_second_abs,
+            legacy_second_index.map(|index| (lag_min as f64) + (index as f64)),
+            legacy_ratio_db,
+            fractional_fit.total_ratio,
+            fractional_fit.noise_floor_ratio,
+        )
+    } else if is_single_arrival {
+        let lag = fractional_lag;
+        let second_lag = fractional_fit
+            .second_index
+            .map(|index| (reference_peak_index as f64) - (index as f64));
+        (
+            signed_peak,
+            interpolated_peak_abs,
+            lag,
+            fractional_fit.second_abs,
+            second_lag,
+            residual_ratio_to_db(fractional_fit.total_ratio),
+            fractional_fit.total_ratio,
+            fractional_fit.noise_floor_ratio,
+        )
     } else {
-        None
+        let integer_lag_isize = lag_min + peak_index as isize;
+        let integer_lag = integer_lag_isize as f64;
+        let integer_fit = fit_single_arrival_residual(
+            reference,
+            channel_trace,
+            integer_lag,
+            Some(integer_lag_isize),
+            channel,
+            repeat_index,
+        )?;
+        let second_lag = integer_fit
+            .second_index
+            .map(|index| (reference_peak_index as f64) - (index as f64));
+        (
+            corr[peak_index],
+            peak_abs_integer,
+            integer_lag,
+            integer_fit.second_abs,
+            second_lag,
+            residual_ratio_to_db(integer_fit.total_ratio),
+            integer_fit.total_ratio,
+            integer_fit.noise_floor_ratio,
+        )
     };
-    let lag_delta = if discrete_adjacent_secondary {
-        0.0
-    } else {
-        delta
-    };
-    let lag_samples = (lag_min as f64) + (peak_index as f64) + lag_delta;
+
     if !lag_samples.is_finite() {
         return Err(AutoTaRefusalReason::NonFiniteResult {
             field: "lag_samples",
@@ -2471,14 +2732,36 @@ fn correlate_and_estimate(
             lag_samples,
         });
     }
-    if let Some(ratio_db) = ratio_db {
-        if ratio_db < config.min_peak_to_sidelobe_ratio_db {
+    if gate_ratio > 0.0 && gate_ratio.is_finite() {
+        let gate_ratio_db = -20.0 * gate_ratio.log10();
+        if !gate_ratio_db.is_finite() {
+            return Err(AutoTaRefusalReason::NonFiniteResult {
+                field: "peak_to_sidelobe_ratio",
+            });
+        }
+        if gate_ratio_db < config.min_peak_to_sidelobe_ratio_db {
             return Err(AutoTaRefusalReason::AmbiguousPeak {
                 channel: channel.to_owned(),
                 repeat: repeat_index,
-                peak_to_sidelobe_ratio_db: ratio_db,
+                peak_to_sidelobe_ratio_db: gate_ratio_db,
                 min_ratio_db: config.min_peak_to_sidelobe_ratio_db,
             });
+        }
+        // Conservative noise-uncertainty bound: if the measured ratio is
+        // below threshold but adding the per-sample noise margin crosses it,
+        // refuse with the conservative bound so noisy near-threshold
+        // multi-arrivals are not accepted through adverse noise realization.
+        let conservative_ratio = gate_ratio + NOISE_UNCERTAINTY_MARGIN_FACTOR * gate_noise_floor;
+        if conservative_ratio.is_finite() && conservative_ratio > 0.0 {
+            let conservative_db = -20.0 * conservative_ratio.log10();
+            if conservative_db < config.min_peak_to_sidelobe_ratio_db {
+                return Err(AutoTaRefusalReason::AmbiguousPeak {
+                    channel: channel.to_owned(),
+                    repeat: repeat_index,
+                    peak_to_sidelobe_ratio_db: conservative_db,
+                    min_ratio_db: config.min_peak_to_sidelobe_ratio_db,
+                });
+            }
         }
     }
     let delay_ms = lag_samples / sample_rate_hz * 1000.0;

@@ -1,6 +1,7 @@
 #![allow(
     clippy::assert_is_empty,
     clippy::cast_lossless,
+    clippy::cast_possible_wrap,
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss,
@@ -1544,4 +1545,409 @@ fn sequential_capture_with_one_repeat_is_refused_as_drift_unmeasurable() {
         }
     )));
     assert!(!refusal.proposal_created);
+}
+
+fn ideal_shifted_delta(len: usize, center: f64) -> Vec<f64> {
+    (0..len)
+        .map(|index| {
+            let d = index as f64 - center;
+            let arg = PI * d;
+            if arg.abs() < 1e-12 {
+                1.0
+            } else {
+                arg.sin() / arg
+            }
+        })
+        .collect()
+}
+
+fn next_lcg(state: &mut u64) -> u64 {
+    *state = state
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    *state
+}
+
+#[test]
+fn phase4_r3_multi_tap_shoulders_are_refused_with_honest_pslr() {
+    // Reviewer r3 exact repros: adjacent consecutive secondary taps bypassed
+    // the r2 single-outward-sample cliff check. The least-squares residual
+    // gate must refuse every case whose combined orthogonal secondary ratio is
+    // at or above the 6 dB policy threshold and report the physical ratio.
+    for side in [1_i64, -1_i64] {
+        let cases: [(&str, [f64; 2]); 5] = [
+            ("[1,0.52,0.15]", [0.52, 0.15]),
+            ("[1,0.51,0.11]", [0.51, 0.11]),
+            ("[1,0.90,0.19]", [0.90, 0.19]),
+            ("[1,0.52,0.50]", [0.52, 0.50]),
+            ("[1,0.60,0.50]", [0.60, 0.50]),
+        ];
+        for (label, [a1, a2]) in cases {
+            let mut speaker = delta_impulse(LEN, 123, 1.0);
+            speaker[(123_i64 + side) as usize] = a1;
+            speaker[(123_i64 + 2 * side) as usize] = a2;
+            let true_pslr_db = -20.0 * (a1 * a1 + a2 * a2).sqrt().log10();
+            assert!(true_pslr_db < 6.0);
+            let input = two_channel_input(delta_impulse(LEN, 128, 1.0), speaker);
+            let refusal = expect_refusal(&input);
+            assert!(
+                has_reason(&refusal, |reason| matches!(
+                    reason,
+                    AutoTaRefusalReason::AmbiguousPeak {
+                        channel,
+                        repeat: 0,
+                        peak_to_sidelobe_ratio_db,
+                        min_ratio_db,
+                    } if channel == "SPK"
+                        && *min_ratio_db == 6.0
+                        && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                        && (*peak_to_sidelobe_ratio_db - true_pslr_db).abs() <= 0.5
+                )),
+                "{label} side={side}: expected honest AmbiguousPeak near {true_pslr_db} dB, got {:?}",
+                refusal.reasons
+            );
+            assert!(!refusal.proposal_created);
+            assert!(!refusal.hardware_write_attempted);
+            assert!(!refusal.auto_apply);
+        }
+    }
+
+    // Below the gate: accepted with honest residual PSLR, primary integer lag,
+    // and a meaningful (non-garbage) second residual lag at the adjacent tap.
+    for side in [1_i64, -1_i64] {
+        let mut speaker = delta_impulse(LEN, 123, 1.0);
+        speaker[(123_i64 + side) as usize] = 0.40;
+        speaker[(123_i64 + 2 * side) as usize] = 0.20;
+        let input = two_channel_input(delta_impulse(LEN, 128, 1.0), speaker);
+        let proposal = expect_proposal(&input);
+        let row = proposal.channel("SPK").expect("SPK");
+        let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+        let pslr = repeat
+            .peak_to_sidelobe_ratio_db
+            .expect("honest residual PSLR");
+        let true_pslr_db = -20.0 * (0.40_f64 * 0.40 + 0.20_f64 * 0.20).sqrt().log10();
+        assert!(
+            (pslr - true_pslr_db).abs() <= 0.5,
+            "side={side}: expected PSLR ~{true_pslr_db:.3} dB, got {pslr}"
+        );
+        assert!(pslr < 100.0, "dishonest >100 dB PSLR for multi-tap: {pslr}");
+        assert_close(repeat.lag_samples, 5.0, 1e-9);
+        assert_close(
+            repeat.second_peak_lag_samples.expect("second residual lag"),
+            4.0 + if side < 0 { 2.0 } else { 0.0 },
+            1e-9,
+        );
+        assert_close(
+            repeat
+                .second_peak_separation_samples
+                .expect("second residual separation"),
+            1.0,
+            1e-9,
+        );
+        assert!(repeat.second_peak_correlation_abs > 0.0);
+        let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+        assert!(ambiguity.conclusive);
+    }
+}
+
+#[test]
+fn phase4_r3_noise_cliff_is_refused_and_noisy_single_arrival_is_accepted() {
+    // Exact r3 noise-cliff repro: reference delta at 128 + deterministic
+    // amplitude-0.1 noise (seed 7); speaker primary at 123 + 0.51 at 124 +
+    // independent amplitude-0.1 noise (seed 24).
+    let reference = add_noise(
+        &delta_impulse(LEN, 128, 1.0),
+        &deterministic_noise(LEN, 7, 0.1),
+    );
+    let mut speaker_signal = delta_impulse(LEN, 123, 1.0);
+    speaker_signal[124] = 0.51;
+    let speaker_noisy = add_noise(&speaker_signal, &deterministic_noise(LEN, 24, 0.1));
+    let refusal = expect_refusal(&two_channel_input(reference.clone(), speaker_noisy));
+    assert!(
+        has_reason(&refusal, |reason| matches!(
+            reason,
+            AutoTaRefusalReason::AmbiguousPeak {
+                channel,
+                repeat: 0,
+                peak_to_sidelobe_ratio_db,
+                min_ratio_db,
+            } if channel == "SPK"
+                && *min_ratio_db == 6.0
+                && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                && (*peak_to_sidelobe_ratio_db - 5.68).abs() <= 0.75
+        )),
+        "noise cliff expected honest ~5.68 dB AmbiguousPeak, got {:?}",
+        refusal.reasons
+    );
+
+    // A pure noisy single arrival at the same noise level (SNR ~24.6 dB,
+    // above the 20 dB trace gate) must still be accepted, with an honest
+    // residual-limited (finite, non-fabricated) PSLR and no fake second lag.
+    let pure_reference = add_noise(
+        &delta_impulse(LEN, 128, 1.0),
+        &deterministic_noise(LEN, 7, 0.1),
+    );
+    let pure_speaker = add_noise(
+        &delta_impulse(LEN, 123, 1.0),
+        &deterministic_noise(LEN, 24, 0.1),
+    );
+    let proposal = expect_proposal(&two_channel_input(pure_reference, pure_speaker));
+    let row = proposal.channel("SPK").expect("SPK");
+    let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+    let pslr = repeat
+        .peak_to_sidelobe_ratio_db
+        .expect("noise-limited residual PSLR");
+    assert!(
+        (6.0..100.0).contains(&pslr),
+        "unexpected noisy single PSLR {pslr}"
+    );
+    assert!(repeat.second_peak_lag_samples.is_none());
+    assert_close(repeat.lag_samples, 5.0, 0.05);
+    let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+    assert!(ambiguity.conclusive);
+}
+
+#[test]
+fn phase4_r3_adversarial_multitap_property_and_pure_arrivals() {
+    let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
+    let mut state = 0x5EED_1234_ABCD_9876_u64;
+    let rates = [44_100.0_f64, 48_000.0, 96_000.0];
+    let lengths = [256_usize, 300, 512];
+    let offsets = [-4_i64, -3, -2, -1, 1, 2, 3, 4];
+    let noise_amplitudes = [0.0_f64, 1e-4, 1e-2];
+    let mut refused_above_gate = 0usize;
+    let mut accepted_below_gate = 0usize;
+
+    for &rate in &rates {
+        for &len in &lengths {
+            let ref_index = len / 2;
+            let primary_index = (ref_index as i64) - 5;
+            for trial in 0..36usize {
+                let ntaps = 1 + (next_lcg(&mut state) % 4) as usize;
+                let mut speaker = delta_impulse(len, primary_index as usize, 1.0);
+                let mut used = [false; 8];
+                let mut secondary_energy = 0.0_f64;
+                for _ in 0..ntaps {
+                    let offset_choice = (next_lcg(&mut state) % 8) as usize;
+                    if used[offset_choice] {
+                        continue;
+                    }
+                    used[offset_choice] = true;
+                    let offset = offsets[offset_choice];
+                    let fraction = (next_lcg(&mut state) % 1000) as f64 / 1000.0;
+                    let amplitude = 0.05 + fraction * 0.95;
+                    let signed = if next_lcg(&mut state) % 2 == 0 {
+                        amplitude
+                    } else {
+                        -amplitude
+                    };
+                    let tap_index = (primary_index + offset) as usize;
+                    speaker[tap_index] += signed;
+                    secondary_energy += signed * signed;
+                }
+                if secondary_energy <= 0.0 {
+                    continue;
+                }
+                let true_ratio = secondary_energy.sqrt();
+                let true_pslr_db = -20.0 * true_ratio.log10();
+                let noise_amplitude = noise_amplitudes[trial % noise_amplitudes.len()];
+                let mut reference = delta_impulse(len, ref_index, 1.0);
+                let mut speaker_trace = speaker;
+                if noise_amplitude > 0.0 {
+                    let seed = 0x1000 + (trial as u64) * 31 + (len as u64) * 7;
+                    reference =
+                        add_noise(&reference, &deterministic_noise(len, seed, noise_amplitude));
+                    speaker_trace = add_noise(
+                        &speaker_trace,
+                        &deterministic_noise(len, seed + 9_001, noise_amplitude),
+                    );
+                }
+                let mut input = two_channel_input(reference, speaker_trace);
+                input.sample_rate_hz = rate;
+                for channel in &mut input.channels {
+                    for repeat in &mut channel.repeats {
+                        repeat.sample_rate_hz = rate;
+                    }
+                }
+                let result = estimate_auto_time_alignment(&input);
+                if true_ratio >= gate_ratio {
+                    refused_above_gate += 1;
+                    let refusal = match result {
+                        AutoTaResult::Refused(refusal) => refusal,
+                        AutoTaResult::Proposal(proposal) => {
+                            let row = proposal.channel("SPK").expect("SPK");
+                            let rep = &row.confidence.as_ref().expect("conf").repeats[0];
+                            panic!(
+                                "multi-tap must refuse: rate={rate} len={len} trial={trial} true_ratio={true_ratio:.4} true_pslr={true_pslr_db:.2} got pslr={:?} lag={}",
+                                rep.peak_to_sidelobe_ratio_db, rep.lag_samples
+                            );
+                        }
+                    };
+                    let honest = has_reason(&refusal, |reason| {
+                        matches!(
+                            reason,
+                            AutoTaRefusalReason::AmbiguousPeak {
+                                channel,
+                                peak_to_sidelobe_ratio_db,
+                                min_ratio_db,
+                                ..
+                            } if channel == "SPK"
+                                && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                                && (*peak_to_sidelobe_ratio_db - true_pslr_db).abs() <= 0.75
+                        )
+                    });
+                    assert!(
+                        honest,
+                        "rate={rate} len={len} trial={trial} noise={noise_amplitude}: honest PSLR near {true_pslr_db:.2} expected, got {:?}",
+                        refusal.reasons
+                    );
+                } else {
+                    accepted_below_gate += 1;
+                    match result {
+                        AutoTaResult::Proposal(proposal) => {
+                            let row = proposal.channel("SPK").expect("SPK");
+                            let rep = &row.confidence.as_ref().expect("conf").repeats[0];
+                            let pslr = rep
+                                .peak_to_sidelobe_ratio_db
+                                .expect("accepted multi-tap reports honest PSLR");
+                            assert!(pslr >= 6.0);
+                            if noise_amplitude <= 1e-4 {
+                                assert!(
+                                    (pslr - true_pslr_db).abs() <= 0.5,
+                                    "rate={rate} len={len} trial={trial}: expected PSLR ~{true_pslr_db:.2}, got {pslr:.2}"
+                                );
+                            } else {
+                                assert!(
+                                    (pslr - true_pslr_db).abs() <= 2.5,
+                                    "noisy accepted PSLR drift: true {true_pslr_db:.2}, got {pslr:.2}"
+                                );
+                            }
+                            assert_close(rep.lag_samples, 5.0, 1e-9);
+                            assert!(rep.second_peak_lag_samples.is_some());
+                            assert!(rep.second_peak_correlation_abs > 0.0);
+                        }
+                        AutoTaResult::Refused(refusal) => {
+                            // Conservative refusal is acceptable only for
+                            // near-boundary noisy cases; for clean/small-noise
+                            // below-gate configurations we expect acceptance.
+                            assert!(
+                                noise_amplitude > 1e-4,
+                                "below-gate multi-tap should accept: rate={rate} len={len} trial={trial} ratio={true_ratio:.4} refusal={:?}",
+                                refusal.reasons
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        refused_above_gate > 100,
+        "refused_above_gate={refused_above_gate}"
+    );
+    assert!(
+        accepted_below_gate > 25,
+        "accepted_below_gate={accepted_below_gate}"
+    );
+
+    // Pure single arrivals (integer and fractional) must be accepted with no
+    // false refusal across sample rates/lengths and noise levels above the
+    // trace noise gate.
+    for &rate in &rates {
+        for &len in &lengths {
+            let ref_index = len / 2;
+            let primary = (ref_index as i64) - 5;
+            for &offset in &[0.0_f64, 0.25, 0.5, 0.75] {
+                for &noise_amplitude in &[0.0_f64, 1e-4, 1e-2, 0.05] {
+                    // Integer single arrival uses sparse deltas; fractional
+                    // single arrivals use a band-limited pulse pair (a
+                    // full-band delta shifted fractionally is a sinc spread
+                    // across the trace and its normalized correlation peak at
+                    // this noise level approaches the pre-existing correlation
+                    // gate).
+                    let (reference_signal, speaker_signal) = if offset == 0.0 {
+                        (
+                            delta_impulse(len, ref_index, 1.0),
+                            delta_impulse(len, primary as usize, 1.0),
+                        )
+                    } else {
+                        (
+                            gaussian_pulse(len, ref_index as f64, 1.5, 1.0),
+                            gaussian_pulse(len, (primary as f64) - offset, 1.5, 1.0),
+                        )
+                    };
+                    let mut reference = reference_signal;
+                    let mut speaker = speaker_signal;
+                    if noise_amplitude > 0.0 {
+                        let seed = 0x2000 + (len as u64) * 13 + ((offset * 4.0) as u64) * 5;
+                        reference =
+                            add_noise(&reference, &deterministic_noise(len, seed, noise_amplitude));
+                        speaker = add_noise(
+                            &speaker,
+                            &deterministic_noise(len, seed + 4_001, noise_amplitude),
+                        );
+                    }
+                    let mut input = two_channel_input(reference, speaker);
+                    input.sample_rate_hz = rate;
+                    for channel in &mut input.channels {
+                        for repeat in &mut channel.repeats {
+                            repeat.sample_rate_hz = rate;
+                        }
+                    }
+                    let proposal = match estimate_auto_time_alignment(&input) {
+                        AutoTaResult::Proposal(proposal) => proposal,
+                        AutoTaResult::Refused(refusal) => panic!(
+                            "pure single arrival falsely refused: rate={rate} len={len} offset={offset} noise={noise_amplitude}: {:?}",
+                            refusal.reasons
+                        ),
+                    };
+                    let row = proposal.channel("SPK").expect("SPK");
+                    let rep = &row.confidence.as_ref().expect("conf").repeats[0];
+                    if let Some(pslr) = rep.peak_to_sidelobe_ratio_db {
+                        assert!(pslr >= 6.0);
+                    }
+                    assert!(row.ambiguity_diagnostics.as_ref().expect("amb").conclusive);
+                    if noise_amplitude == 0.0 {
+                        let expected_lag = 5.0 + offset;
+                        assert_close(rep.lag_samples, expected_lag, 0.05);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn phase4_r3_fractional_shifted_discrete_multitap_is_conservatively_refused() {
+    // Fractional/overlapping discrete multi-tap configurations are routed to
+    // the orthogonal integer-lag residual (conservative; no single-arrival
+    // fractional-stealing bypass). Half/three-quarter-sample shifted strong
+    // multi-taps refuse; near-integer partial overlaps (e.g. 0.25 sample) are
+    // documented resolution-limited/overlapping cases where a fractional
+    // single-arrival shift can partially absorb orthogonal tap energy.
+    for &offset in &[0.5_f64, 0.75] {
+        for &(a1, a2) in &[(0.52_f64, 0.15_f64), (0.60, 0.50)] {
+            let mut speaker = ideal_shifted_delta(LEN, 123.0 - offset);
+            let second = ideal_shifted_delta(LEN, 124.0 - offset);
+            let third = ideal_shifted_delta(LEN, 125.0 - offset);
+            for index in 0..LEN {
+                speaker[index] += a1 * second[index] + a2 * third[index];
+            }
+            let refusal = expect_refusal(&two_channel_input(delta_impulse(LEN, 128, 1.0), speaker));
+            assert!(
+                has_reason(&refusal, |reason| matches!(
+                    reason,
+                    AutoTaRefusalReason::AmbiguousPeak {
+                        channel,
+                        peak_to_sidelobe_ratio_db,
+                        min_ratio_db,
+                        ..
+                    } if channel == "SPK"
+                        && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                )),
+                "offset={offset} taps=({a1},{a2}) expected conservative AmbiguousPeak, got {:?}",
+                refusal.reasons
+            );
+        }
+    }
 }

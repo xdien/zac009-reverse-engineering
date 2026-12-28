@@ -383,33 +383,61 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   (`c[lag] = sum_n speaker[n] * reference[n + lag]`): a positive peak lag means
   the speaker arrives earlier than the reference and equals the electronic
   delay that would align it. The integer peak is checked for search-boundary
-  placement and minimum normalized correlation (default 0.5). Unimodality is
-  checked across the **entire** search range, including inside
-  `peak_exclusion_radius_samples`: secondary local maxima of `|correlation|`
-  and isolated plateau/shoulder patterns (multiple comparable samples with
-  sharp cliffs) count toward the peak-to-sidelobe/second-peak ratio gate
-  (minimum ratio default 6 dB), and a centrally refined peak whose adjacent
-  samples are equal is grouped into the primary plateau rather than treated as
-  a second arrival. The plateau comparability floor is derived from the
-  **integer** peak magnitude (not the windowed-sinc-interpolated peak), so
-  interpolation overshoot on a discontinuous adjacent shoulder cannot raise
-  the floor above the shoulder; adjacent non-local-maximum cliff-bounded
-  shoulder samples (e.g. a discrete secondary arrival one sample from the
-  primary) count toward the reported second-peak magnitude/lag and are refused
-  as `AmbiguousPeak` whenever the ratio is below 6 dB. PSLR is reported
-  against a non-overshooting peak reference; when such a discrete adjacent
-  secondary is detected, the contaminated windowed-sinc refinement is skipped
-  and the primary integer lag/magnitude is reported honestly. Monotonic
-  main-lobe shoulders of smooth band-limited pulses are not cliff-bounded and
-  are not flagged, so clean narrowband band-limited pulses (e.g. bandwidth
-  0.25/0.125/0.0625) remain accepted while close comparable peaks/plateaus
-  are refused as `AmbiguousPeak`. Fractional peak location uses windowed-sinc
-  interpolation (Blackman-Harris, default half-width 24 samples) with a
-  0.01-sample coarse scan plus bounded ternary refinement within +-0.5 sample
-  of the integer peak; accuracy is limited by input bandwidth, noise and
-  dispersion. `AmbiguityDiagnostics::conclusive` is derived from the
+  placement and minimum normalized correlation (default 0.5). Fractional peak
+  reporting uses windowed-sinc interpolation (Blackman-Harris, default
+  half-width 24 samples) with a 0.01-sample coarse scan plus bounded ternary
+  refinement within +-0.5 sample of the integer peak; accuracy is limited by
+  input bandwidth, noise and dispersion.
+- **Principled single-arrival residual gate (Phase 4 r3):** the PSLR/ambiguity
+  gate is derived from a least-squares single-arrival model instead of local
+  shoulder/cliff heuristics. On the unit-norm traces (observation window =
+  channel trace support; full-window norms), for a candidate delay `d` the
+  ideal full-band band-limited shifted reference `x_shifted(d)` is evaluated
+  by zero-padded FFT phase ramp (generously padded so the periodic
+  interpolation kernel approximates the infinite sinc kernel over the
+  observation window; integer shifts are exact linear shifts). The optimal
+  signed projection is `A = <y, x_d> / ||x_d||^2`, with fitted energy
+  `E_main = |<y, x_d>|^2 / ||x_d||^2` and residual vector
+  `r = y - A_signal x_d` (with the reference additive-noise energy fraction
+  normalized out of the fitted signal amplitude/energy). The residual
+  amplitude ratio is `sqrt(E_residual / E_main_signal)`; the modeled
+  secondary/main amplitude ratio for orthogonal integer secondary taps equals
+  `sqrt(sum a_j^2)` and the physical PSLR in dB is `-20 log10(ratio)`.
+  Trace noise floors are used soundly: residual samples below a 3.5-sigma
+  noise gate are attributed to additive noise when both traces carry a
+  measurable noise floor; residual-limited single arrivals report the
+  per-sample noise-limited (SNR-derived) PSLR in quadrature rather than a
+  fabricated 300 dB roundoff value unless the numerical residual is exactly
+  zero/noiseless. The reported PSLR is the residual-derived value on noisy
+  paths; for clean noiseless single delta arrivals the legacy deterministic
+  diagnostic fields (and contract golden values) are preserved. A
+  noise-uncertainty margin of twice the per-sample noise-limited ratio is
+  applied conservatively when deciding whether the residual crosses the
+  refusal threshold (the reported refusal PSLR is the conservative bound), so
+  noisy near-threshold multi-arrivals are not accepted through an adverse
+  noise realization.
+- **Gate/delay policy:** the fractional single-arrival residual is evaluated
+  at a mildly refined fractional delay using a wider internal interpolation
+  kernel; if its noise-gated structured residual ratio is at most the
+  single-arrival model tolerance (0.03, about 30 dB), the arrival is treated
+  as a single arrival and the fractional windowed-sinc lag is reported. If
+  the structured residual exceeds that tolerance, the trace is treated as a
+  discrete/overlapping multi-arrival and the gate is evaluated on the
+  orthogonal integer-lag residual at the integer correlation peak: the
+  primary integer lag is reported (not a blended fractional lag) and the
+  residual energy ratio is compared with the 6 dB policy threshold. If the
+  residual-derived PSLR is below `min_peak_to_sidelobe_ratio_db`, the result
+  is refused `AmbiguousPeak` with that honest (or conservative noise-bounded)
+  PSLR and no proposal is created. The legacy plateau/shoulder/cliff
+  detectors are removed as gate authority; only the diagnostic local-maximum
+  scan remains for clean noiseless single-arrival contract diagnostics.
+  Secondary residual peak lag is mapped from the largest gated residual
+  sample relative to the reference peak index and only reported when
+  structured residual exists (no garbage second lag for noise-limited single
+  arrivals). `AmbiguityDiagnostics::conclusive` is derived from the
   per-repeat correlation/ratio gates (not hardcoded), and returned proposals
-  only exist when all gates passed.
+  only exist when all gates passed. JSON/CSV contract shapes and fields are
+  unchanged.
 - **Resolution limit / tradeoffs (documented, not deconvolved):**
   - Overlapping band-limited equal arrivals closer than the correlation main
     lobe (e.g. bandwidth 0.125 sinc pulses separated by 1-7 samples, or
@@ -419,16 +447,39 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     the known resolution limit of peak cross-correlation, not a deconvolution
     result, and is not hidden by the 6 dB PSLR gate; arrival separations
     below the main-lobe width cannot be resolved.
-  - A clean very-wideband half-sample Gaussian (`sigma = 0.5`) aliases into
-    two equal adjacent samples and is conservatively refused `AmbiguousPeak`.
-  - Measurement blocks: delta and wideband chirp/noise-block inputs with a
-    5-sample shift are accepted (delays within ~0.1 sample; PSLR can be lower
-    than for an impulse, e.g. ~9-20 dB for typical synthetic chirp/noise
-    blocks), while band-limited sinc test inputs deconvolve to band-limited
-    impulse responses whose autocorrelation sidelobes can trip
-    `AmbiguousPeak` (roughly 4.3-5.75 dB). This is the documented PSLR
-    threshold tradeoff; the Studio UI only shows the refusal and limits note
-    and has no configuration override.
+  - Fractionally shifted/overlapping discrete multi-taps (e.g. a whole
+    multi-tap response shifted by a fractional sample) have no unique
+    orthogonal integer-tap ratio: the integer-lag residual fallback is
+    conservative for half/three-quarter-sample overlaps, while near-integer
+    fractional partial overlaps (about 0.25 sample) can have a single
+    fractional band-limited arrival partially absorb some orthogonal tap
+    energy and fall below the orthogonal ratio formula. This is documented
+    as a resolution/overlap limit of the single-arrival residual model, not
+    a claimed exact orthogonal ratio for fractional/overlapping cases.
+  - Additive uniform/Gaussian noise perturbs residual energy at a single
+    secondary-lag sample; the exact orthogonal ratio is honored in the
+    noiseless/small-noise regime, and the noise-uncertainty bound keeps
+    near-threshold noisy residual gates conservative (including the
+    deterministic amplitude-0.1 adjacent-tap noise-cliff repro). Very small
+    secondary taps buried below the per-sample noise floor, or multi-taps
+    whose residual is absorbed below the per-sample noise gate by a
+    band-limited fractional shift under very high noise (~0.1 amplitude across
+    the whole trace), are reported noise-limited rather than resolved; this is
+    the documented noise/gating limit, not an exact orthogonal-ratio claim in
+    that high-noise regime. A clean very-wideband half-sample Gaussian
+    (`sigma = 0.5`) aliases into two equal adjacent samples and is
+    conservatively refused `AmbiguousPeak`.
+  - Measurement blocks: deconvolution uses the existing regularized
+    `transfer::estimate_transfer_response`; the returned circular IFFT is
+    conditioned to the observed input length (trailing circular pre-ring/wrap
+    beyond the observed block is discarded) and white-noise residual
+    correction is not applied to deconvolved artifacts (the existing SNR gate
+    still applies). Delta and wideband chirp/noise-block inputs with a
+    5-sample shift are accepted (delays within ~0.1 sample; residual-derived
+    PSLR ~6-12 dB), while band-limited sinc test inputs deconvolve to
+    band-limited impulse responses whose residual sidelobes can trip
+    `AmbiguousPeak` (documented PSLR threshold tradeoff; the Studio UI only
+    shows the refusal and limits note and has no configuration override).
 - **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
   (declared and/or estimated SNR outside the peak exclusion radius),
   `min_peak_correlation = 0.5`, `min_peak_to_sidelobe_ratio_db =
@@ -469,8 +520,9 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   missing common clock/session, missing/invalid/excessive latency uncertainty,
   missing/invalid/excessive sequential drift bound, single-repeat sequential
   capture (`SequentialDriftUnmeasurable`), invalid config, non-finite result,
-  no clear peak, ambiguous peak (secondary local peak/plateau ratio below
-  threshold, including inside the exclusion radius), peak at search boundary,
+  no clear peak, ambiguous peak (single-arrival residual-derived PSLR
+  below threshold, including orthogonal integer multi-taps and fractional
+  residual mismatch), peak at search boundary,
   correlation buffer too large, FFT error, inconsistent repeat spread,
   sequential drift exceeded, and internal invariant failures. Refusals carry
   `proposal_created = false`, `hardware_write_attempted = false`,
@@ -533,7 +585,14 @@ scenarios (delta/band-limited pulses, fractional 0.25/0.5/0.75-sample recovery,
 low-energy/noisy/ambiguous/correlation-gate refusals, repeated spread and
 sequential drift, calibration/loopback/Bluetooth/latency gating, malformed
 inputs and config bounds, measurement-block conversion, equivalent distance,
-raw policy, deterministic exports and pathological arrays).
+raw policy, deterministic exports and pathological arrays). Phase 4 r3 adds
+single-arrival residual-gate regressions: adjacent multi-tap shoulder repros
+(`[1,0.52,0.15]`, `[1,0.51,0.11]`, `[1,0.90,0.19]`, `[1,0.52,0.50]`,
+`[1,0.60,0.50]` refused with honest PSLR; `[1,0.40,0.20]` accepted at
+~6.99 dB with an integer primary lag and a real second residual lag),
+deterministic amplitude-0.1 noise-cliff refusal with noisy pure-single
+acceptance, fractional-shift overlap notes, and an adversarial multi-tap/
+pure-arrival property matrix across sample rates and trace lengths.
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position
