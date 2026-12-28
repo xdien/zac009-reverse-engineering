@@ -17,11 +17,15 @@
 //! 4. Find the integer peak and gate on normalized peak correlation and peak
 //!    boundary; refine the peak with windowed-sinc fractional-sample
 //!    interpolation.
-//! 5. Gate ambiguity with a least-squares single-arrival residual model: fit
-//!    the ideal full-band shifted reference at fractional/integer delay and
-//!    derive PSLR from the noise-gated unexplained residual energy ratio
-//!    (with the orthogonal integer-lag residual used for discrete
-//!    multi-arrivals and honest noise-limited PSLR for single arrivals).
+//! 5. Resolve coherent arrivals with a residual matched-filter / greedy OMP
+//!    model over fractional shifted-reference atoms: fit the primary arrival,
+//!    correlate the residual over a bounded local lag neighborhood, extract
+//!    statistically significant coherent secondary taps (iteratively refitting
+//!    all delays/amplitudes), and compare the total fitted secondary/primary
+//!    amplitude ratio against the 6 dB PSLR gate with an adaptive noise-aware
+//!    confidence margin. Single-arrival fits report a documented noise/model
+//!    residual-limited PSLR; smooth noisy references use errors-in-variables
+//!    Gram correction and sparse noisy references are noise-conditioned.
 //! 6. For repeated measurements, compute per-repeat estimates and gate on
 //!    spread and sequential drift bounds; aggregate by arithmetic mean.
 //!
@@ -41,28 +45,59 @@ use std::fmt;
 /// one plateau (not a second arrival). Used only for the legacy second-peak
 /// diagnostic scan on clean noiseless single arrivals.
 const PLATEAU_TIE_RELATIVE_TOLERANCE: f64 = 1.0e-6;
-/// Fractional single-arrival model consistency threshold. When the
-/// noise-gated least-squares residual of the ideal band-limited fractional
-/// shift exceeds this amplitude ratio, the trace is treated as a
-/// discrete/overlapping multi-arrival and gated on the orthogonal integer-lag
-/// residual instead. This is a model-selection threshold below the policy
-/// gate (default 6 dB = 0.501), not a local-shoulder detector.
-const SINGLE_ARRIVAL_RESIDUAL_TOLERANCE: f64 = 0.03;
-/// Per-sample residual noise gate in standard deviations. Residual samples
-/// below this are attributed to the estimated trace noise floor; samples
-/// above it contribute to the structured residual energy. A value of 3.5
-/// keeps bounded uniform noise after band-limited interpolation from
-/// producing false triggers over the observation window while retaining real
-/// secondary arrivals above the noise floor.
-const RESIDUAL_NOISE_SIGMA_GATE: f64 = 3.5;
 /// Lower bound used when normalizing residual ratios and signal fractions.
 const RESIDUAL_RATIO_EPSILON: f64 = 1.0e-12;
-/// Noise-uncertainty margin factor applied to the per-sample noise-limited
-/// ratio when deciding whether a residual crosses the PSLR refusal gate.
-/// This keeps noisy near-threshold multi-arrival configurations conservative
-/// (refused with a conservative bound below threshold) while accepted
-/// proposals still report the measured residual-derived PSLR.
-const NOISE_UNCERTAINTY_MARGIN_FACTOR: f64 = 2.0;
+/// Maximum separation (samples) searched around the primary arrival for
+/// coherent secondary taps. The search is a bounded local neighborhood rather
+/// than the full trace so the multiple-comparison significance threshold stays
+/// defensible and deterministic.
+const SECONDARY_SEARCH_MAX_SEPARATION: f64 = 32.0;
+/// Upper bound on extracted coherent arrivals (primary plus secondaries).
+const MAX_COHERENT_TAPS: usize = 8;
+/// Minimum separation (samples) between distinct coherent arrivals. Closer
+/// (sub-sample) overlaps fall under the documented correlation/main-lobe
+/// resolution limit and are not split into ill-conditioned atoms.
+const MIN_TAP_SEPARATION_SAMPLES: f64 = 0.35;
+/// Matched-filter extraction threshold in coefficient standard deviations.
+/// Over the bounded lag neighborhood this controls the family-wise false
+/// extraction rate for pure single arrivals while retaining coherent taps
+/// whose SNR is well above the policy gate in the tested SNR range.
+const COHERENT_TAP_SIGMA_THRESHOLD: f64 = 4.5;
+/// Stricter post-fit tap significance for general (non-delta) reference
+/// waveforms: smooth/noisy reference conditioning can leave coherent shape
+/// mismatch, and true secondary pulse arrivals still have much higher coherent
+/// matched-filter SNR over their multi-sample support.
+const COHERENT_NON_DELTA_SIGMA_THRESHOLD: f64 = 8.0;
+/// Lower matched-filter screen threshold for generating a candidate delay that
+/// is then jointly refined (delay + all amplitudes) before the stricter
+/// post-fit significance test; a single-delay residual projection can dilute a
+/// true adjacent arrival when the initial single-arrival fit drifts toward it.
+const COHERENT_CANDIDATE_SCREEN_SIGMA: f64 = 3.0;
+/// Maximum confidence margin `k` (in coefficient-ratio standard deviations)
+/// added to the point secondary/primary ratio before comparing with the gate.
+/// The margin shrinks for low-SNR traces so a pure single's noise-only
+/// matched-filter maximum cannot trigger a false refusal when the gate itself
+/// is only a few sigma above zero; the cap keeps high-SNR near-threshold
+/// arrivals conservative.
+const GATE_CONFIDENCE_K_MAX: f64 = 3.0;
+/// Multiple-comparison guard in sigma units: `k = gate/σ − guard` so the
+/// conservative refusal threshold (`gate − k·σ`) stays at least `guard·σ`
+/// above zero for noisy traces.
+const GATE_CONFIDENCE_GUARD_SIGMA: f64 = 4.6;
+/// Robust reference-conditioning threshold in estimated per-sample noise
+/// standard deviations. Samples at or below this are discarded from the
+/// reference used to build matched-filter atoms when the trace has a
+/// measurable sparse-signal noise floor (never applied to dense/measurement
+/// traces).
+const REFERENCE_CONDITION_SIGMA: f64 = 5.0;
+/// Integer-lattice snap acceptance: integer-snapped delays replace freely
+/// refined delays when the residual-cost increase is within this many channel
+/// noise variance units (roughly a chi-square confidence region for the
+/// refined delay degrees of freedom).
+const INTEGER_SNAP_SIGMA_SQUARED_FACTOR: f64 = 3.0;
+/// Relative residual-energy floor below which the coherent model is treated
+/// as exact and no additional taps are sought.
+const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -1108,13 +1143,24 @@ pub struct AcousticRepeatEstimate {
     pub peak_correlation_abs: f64,
     /// Signed normalized correlation peak.
     pub peak_correlation_signed: f64,
-    /// Peak-to-sidelobe (worst non-primary local peak or isolated plateau)
-    /// ratio in dB, `None` when no other correlation peak exists.
+    /// Peak-to-sidelobe (secondary/primary amplitude) ratio in dB derived
+    /// from the extracted coherent arrivals: `-20 log10(sqrt(sum a_j^2) /
+    /// |a_primary|)` over the fitted secondary taps. For refusals the reported
+    /// value is the honest point ratio when it is already below threshold, or
+    /// the documented conservative noise-aware bound otherwise (always below
+    /// `min_peak_to_sidelobe_ratio_db`). For single-arrival fits this is the
+    /// noise/model-residual-limited PSLR (or the legacy deterministic
+    /// diagnostic on clean noiseless single arrivals).
     pub peak_to_sidelobe_ratio_db: Option<f64>,
-    /// Magnitude of the worst non-primary correlation peak/isolated plateau
-    /// (0 if none). Includes peaks inside the peak exclusion radius/main lobe.
+    /// Magnitude of the largest secondary arrival in normalized trace units
+    /// (`0` when none). In the coherent matched-filter fits this is the
+    /// largest non-primary fitted tap coefficient magnitude (normalized
+    /// reference/observation units); on the legacy clean noiseless
+    /// single-arrival diagnostic branch it is the worst non-primary
+    /// cross-correlation local peak/isolated plateau magnitude.
     pub second_peak_correlation_abs: f64,
-    /// Signed integer lag of the second peak when present.
+    /// Lag of the largest secondary fitted arrival in samples (legacy
+    /// diagnostic local-peak lag on clean noiseless single arrivals).
     pub second_peak_lag_samples: Option<f64>,
     /// Separation between fractional peak and second peak in samples.
     pub second_peak_separation_samples: Option<f64>,
@@ -1453,13 +1499,17 @@ struct PreparedTrace {
     effective_snr_db: Option<f64>,
     declared_snr_db: Option<f64>,
     from_measurement_block: bool,
-    /// Estimated per-sample noise RMS relative to the trace peak (`0` for a
-    /// noiseless zero floor). This is the inverse of the existing estimated
-    /// SNR ratio; it is used only by the least-squares residual model.
-    noise_rel_peak: f64,
     /// Estimated noise energy fraction `[0, 0.95]` of the unit-norm normalized
     /// trace (from the outside-window noise floor estimate).
     noise_energy_fraction: f64,
+    /// Deconvolved impulse-response trace for measurement blocks (kept as a
+    /// fallback when raw measured outputs cannot be paired directly). `None`
+    /// for directly supplied impulse responses.
+    deconvolved_normalized: Option<Vec<f64>>,
+    /// Raw test-input block for measurement blocks, used to verify that both
+    /// channels share the same repeatable test signal before analyzing raw
+    /// measured outputs directly.
+    measurement_test_input: Option<Vec<f64>>,
 }
 
 fn min_present(a: Option<f64>, b: Option<f64>) -> Option<f64> {
@@ -1773,7 +1823,7 @@ fn prepare_trace(
         }
     }
 
-    let (ir, from_measurement_block) = match &repeat.signal {
+    let (ir, from_measurement_block, raw_measurement) = match &repeat.signal {
         AcousticSignal::ImpulseResponse(samples) => {
             if samples.is_empty() {
                 reasons.push(AutoTaRefusalReason::EmptyTrace {
@@ -1809,7 +1859,7 @@ fn prepare_trace(
                 });
                 return None;
             }
-            (samples.clone(), false)
+            (samples.clone(), false, None)
         }
         AcousticSignal::MeasurementBlock {
             test_input,
@@ -1920,7 +1970,11 @@ fn prepare_trace(
             if impulse_response.len() > len {
                 impulse_response.truncate(len);
             }
-            (impulse_response, true)
+            (
+                impulse_response,
+                true,
+                Some((test_input.clone(), measured_output.clone())),
+            )
         }
     };
 
@@ -2028,16 +2082,61 @@ fn prepare_trace(
         });
         return None;
     }
-    let normalized: Vec<f64> = ir
+    let deconvolved_normalized: Vec<f64> = ir
         .iter()
         .map(|&sample| (sample / peak_abs) / norm)
         .collect();
-    if normalized.iter().any(|value| !value.is_finite()) {
+    if deconvolved_normalized
+        .iter()
+        .any(|value| !value.is_finite())
+    {
         reasons.push(AutoTaRefusalReason::NonFiniteResult {
             field: "normalized_trace",
         });
         return None;
     }
+    let (normalized, deconvolved_normalized, measurement_test_input) =
+        if let Some((test_input, measured_output)) = raw_measurement {
+            let Some((raw_peak, _)) = trace_max_abs_and_rms(&measured_output) else {
+                reasons.push(AutoTaRefusalReason::NonFiniteResult {
+                    field: "measurement_measured_output",
+                });
+                return None;
+            };
+            let mut raw_sum_sq = 0.0_f64;
+            for &sample in &measured_output {
+                let scaled = sample / raw_peak;
+                raw_sum_sq += scaled * scaled;
+            }
+            let raw_norm = raw_sum_sq.sqrt();
+            if raw_peak == 0.0 || !raw_norm.is_finite() || raw_norm <= 0.0 {
+                reasons.push(AutoTaRefusalReason::LowEnergy {
+                    channel: channel.to_owned(),
+                    repeat: repeat_index,
+                    field: "measurement_measured_output",
+                    rms: 0.0,
+                    threshold: config.min_rms,
+                });
+                return None;
+            }
+            let raw_normalized: Vec<f64> = measured_output
+                .iter()
+                .map(|&sample| (sample / raw_peak) / raw_norm)
+                .collect();
+            if raw_normalized.iter().any(|value| !value.is_finite()) {
+                reasons.push(AutoTaRefusalReason::NonFiniteResult {
+                    field: "normalized_measurement_output",
+                });
+                return None;
+            }
+            (
+                raw_normalized,
+                Some(deconvolved_normalized),
+                Some(test_input),
+            )
+        } else {
+            (deconvolved_normalized, None, None)
+        };
 
     Some(PreparedTrace {
         normalized,
@@ -2048,8 +2147,9 @@ fn prepare_trace(
         effective_snr_db,
         declared_snr_db,
         from_measurement_block,
-        noise_rel_peak,
         noise_energy_fraction,
+        deconvolved_normalized,
+        measurement_test_input,
     })
 }
 
@@ -2155,228 +2255,1068 @@ fn refine_peak_delta(corr: &[f64], peak_index: usize, signed_peak: f64, half_wid
     }
 }
 
-/// Least-squares single-arrival residual model for one candidate delay.
+/// Reference conditioning for the coherent matched-filter/OMP residual model.
 ///
-/// The model is `y ≈ A * x_shifted(d)` over the observation window (the
-/// channel trace support, full-window norms), where `x_shifted(d)` is the
-/// ideal full-band (Nyquist-cutoff) band-limited shift of the unit-norm
-/// normalized reference produced by a generously zero-padded FFT phase ramp.
-/// At fixed `d`, the optimal signed projection is
-/// `A = <y, x_d> / ||x_d||^2`, the fitted energy is
-/// `E_main = |<y, x_d>|^2 / ||x_d||^2`, and the unexplained residual energy is
-/// `E_res = ||y||^2 - E_main` (equivalently the squared norm of the residual
-/// vector `y - A x_d`). Reference-noise dilution is corrected by normalizing
-/// the fitted energy by the reference signal energy fraction `1 - f_x`, and
-/// samples below the noise-floor significance gate are attributed to additive
-/// noise rather than structured residual energy. The reported residual
-/// amplitude ratio is `sqrt(E_res_structured / E_main_signal)`; the
-/// noise-limited floor enters in quadrature for honest reporting and for the
-/// policy gate.
-struct ResidualFit {
-    /// Noise-gated structured residual amplitude ratio (noise floor excluded).
-    structured_ratio: f64,
-    /// Per-sample noise-limited amplitude ratio from the trace SNR floors.
-    noise_floor_ratio: f64,
-    /// Quadrature combination of the structured ratio and the per-sample
-    /// noise-limited ratio from the trace SNR floors.
-    total_ratio: f64,
-    /// Largest gated residual amplitude (normalized trace units).
-    second_abs: f64,
-    /// Sample index of the largest gated residual, if any.
-    second_index: Option<usize>,
+/// Sparse noisy references are hard-thresholded only when significant samples
+/// collapse to a single delta-like peak (exact temporal localization); smooth
+/// noisy references keep their observed waveform and carry an errors-in-
+/// variables noise fraction for signal-Gram correction; clean/dense/measurement
+/// references are retained unchanged.
+struct ConditionedReference {
+    signal: Vec<f64>,
+    delta: Option<(usize, f64)>,
+    sigma_after_norm: f64,
+    noise_fraction_correction: f64,
 }
 
-#[allow(clippy::too_many_arguments)]
-fn fit_single_arrival_residual(
-    reference: &PreparedTrace,
-    channel_trace: &PreparedTrace,
-    lag_samples: f64,
-    integer_lag: Option<isize>,
+enum ResidualError {
+    Fft(String),
+    NonFinite(&'static str),
+    Singular,
+}
+
+fn map_residual_error(
+    error: ResidualError,
     channel: &str,
     repeat_index: usize,
-) -> Result<ResidualFit, AutoTaRefusalReason> {
-    if !lag_samples.is_finite() {
-        return Err(AutoTaRefusalReason::InternalInvariant {
-            field: "residual_fit_input",
-        });
+) -> AutoTaRefusalReason {
+    match error {
+        ResidualError::Fft(detail) => AutoTaRefusalReason::CorrelationFftError {
+            channel: channel.to_owned(),
+            repeat: repeat_index,
+            detail,
+        },
+        ResidualError::NonFinite(field) => AutoTaRefusalReason::NonFiniteResult { field },
+        ResidualError::Singular => AutoTaRefusalReason::InternalInvariant {
+            field: "residual_model_linear_system",
+        },
     }
-    let ref_len = reference.normalized.len();
-    let channel_len = channel_trace.normalized.len();
-    // Observation window = channel trace support. The ideal shifted reference
-    // is evaluated only at those sample positions (linear, not circularly
-    // wrapped into the observation window); this is the consistently applied
-    // trace window for full-window norms and residuals.
-    let mut shifted = vec![0.0_f64; channel_len];
-    if let Some(integer_shift) = integer_lag {
-        for (index, slot) in shifted.iter_mut().enumerate() {
-            let source = index as isize + integer_shift;
-            if source >= 0 && (source as usize) < ref_len {
-                *slot = reference.normalized[source as usize];
+}
+
+fn single_nonzero_sample(samples: &[f64]) -> Option<(usize, f64)> {
+    let mut found: Option<(usize, f64)> = None;
+    for (index, &value) in samples.iter().enumerate() {
+        if value != 0.0 {
+            if found.is_some() {
+                return None;
             }
+            found = Some((index, value));
         }
+    }
+    found
+}
+
+fn condition_reference_trace(
+    normalized: &[f64],
+    noise_energy_fraction: f64,
+    skip: bool,
+) -> ConditionedReference {
+    let unchanged = |_kept_count: usize, sigma_after_norm: f64| {
+        let delta = single_nonzero_sample(normalized);
+        ConditionedReference {
+            signal: normalized.to_vec(),
+            delta,
+            sigma_after_norm,
+            noise_fraction_correction: 0.0,
+        }
+    };
+    if skip || normalized.len() < 4 {
+        return unchanged(0, 0.0);
+    }
+    let mut abs_values: Vec<f64> = normalized.iter().copied().map(f64::abs).collect();
+    abs_values.sort_by(f64::total_cmp);
+    let middle = abs_values.len() / 2;
+    let median = if abs_values.len() % 2 == 0 {
+        abs_values[middle - 1].midpoint(abs_values[middle])
     } else {
-        // Use a generously zero-padded transform for the ideal full-band
-        // band-limited shift so the periodic Dirichlet interpolation kernel
-        // approximates the infinite sinc kernel over the observation window
-        // (the minimal linear-correlation length is too short for a delta at
-        // trace centre, producing avoidable boundary mismatch).
-        let max_trace_len = ref_len.max(channel_len).max(1);
-        let desired_len = max_trace_len.saturating_mul(8).max(64);
-        let fit_len = desired_len
+        abs_values[middle]
+    };
+    if !median.is_finite() || median <= 0.0 {
+        return unchanged(0, 0.0);
+    }
+    let mad_sigma = median / 0.6745;
+    let mut sigma = f64::INFINITY;
+    if noise_energy_fraction > 0.0 {
+        let existing_sigma = (noise_energy_fraction / normalized.len() as f64).sqrt();
+        if existing_sigma.is_finite() && existing_sigma > 0.0 {
+            sigma = sigma.min(existing_sigma);
+        }
+    }
+    if mad_sigma.is_finite() && mad_sigma > 0.0 {
+        sigma = sigma.min(mad_sigma);
+    }
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return unchanged(0, 0.0);
+    }
+    let threshold = REFERENCE_CONDITION_SIGMA * sigma;
+    let mut hard = normalized.to_vec();
+    for value in &mut hard {
+        if value.abs() <= threshold {
+            *value = 0.0;
+        }
+    }
+    let kept_count = hard.iter().filter(|value| **value != 0.0).count();
+    if kept_count == 0 || kept_count > (normalized.len() / 4).max(8) {
+        return unchanged(0, 0.0);
+    }
+    if kept_count <= 1 {
+        let norm_sq: f64 = hard.iter().map(|value| value * value).sum();
+        let norm = norm_sq.sqrt();
+        if !norm.is_finite() || norm <= 0.0 {
+            return unchanged(0, 0.0);
+        }
+        for value in &mut hard {
+            *value /= norm;
+        }
+        let delta = single_nonzero_sample(&hard);
+        return ConditionedReference {
+            signal: hard,
+            delta,
+            sigma_after_norm: 0.0,
+            noise_fraction_correction: 0.0,
+        };
+    }
+    // Smooth/noisy reference: keep the observed waveform and correct the
+    // errors-in-variables attenuation/noise covariance statistically rather
+    // than hard-truncating the pulse shape.
+    let noise_fraction = noise_energy_fraction.clamp(0.0, 0.95);
+    ConditionedReference {
+        signal: normalized.to_vec(),
+        delta: None,
+        sigma_after_norm: (noise_fraction / normalized.len() as f64).sqrt(),
+        noise_fraction_correction: noise_fraction,
+    }
+}
+
+fn sinc_derivative(x: f64) -> f64 {
+    if x.abs() < 1.0e-8 {
+        return 0.0;
+    }
+    let px = PI * x;
+    (px * px.cos() - px.sin()) / (PI * x * x)
+}
+
+struct AtomModel {
+    reference: Vec<f64>,
+    observation_len: usize,
+    delta: Option<(usize, f64)>,
+    padded_len: usize,
+    spectrum: Vec<Complex>,
+    reference_noise_fraction: f64,
+}
+
+impl AtomModel {
+    fn new(
+        conditioned: &ConditionedReference,
+        observation_len: usize,
+    ) -> Result<Self, ResidualError> {
+        if observation_len == 0 || conditioned.signal.is_empty() {
+            return Err(ResidualError::NonFinite("atom_model_length"));
+        }
+        if conditioned.delta.is_some() {
+            return Ok(Self {
+                reference: conditioned.signal.clone(),
+                observation_len,
+                delta: conditioned.delta,
+                padded_len: 0,
+                spectrum: Vec::new(),
+                reference_noise_fraction: conditioned.noise_fraction_correction,
+            });
+        }
+        let reference_len = conditioned.signal.len();
+        let max_len = reference_len.max(observation_len).max(1);
+        let desired_len = max_len.saturating_mul(8).max(64);
+        let padded_len = desired_len
             .checked_next_power_of_two()
             .unwrap_or(MAX_FFT_LENGTH)
             .min(MAX_FFT_LENGTH);
-        let mut reference_buffer = vec![Complex::zero(); fit_len];
-        for (index, &value) in reference.normalized.iter().enumerate() {
-            if index < fit_len {
-                reference_buffer[index] = Complex::new(value, 0.0);
-            }
+        if padded_len < reference_len || padded_len < observation_len {
+            return Err(ResidualError::NonFinite("atom_model_transform_length"));
         }
-        let reference_spectrum = fft_radix2(&reference_buffer).map_err(|error| {
-            AutoTaRefusalReason::CorrelationFftError {
-                channel: channel.to_owned(),
-                repeat: repeat_index,
-                detail: error.to_string(),
+        let mut buffer = vec![Complex::zero(); padded_len];
+        for (index, &value) in conditioned.signal.iter().enumerate() {
+            buffer[index] = Complex::new(value, 0.0);
+        }
+        let spectrum =
+            fft_radix2(&buffer).map_err(|error| ResidualError::Fft(error.to_string()))?;
+        Ok(Self {
+            reference: conditioned.signal.clone(),
+            observation_len,
+            delta: None,
+            padded_len,
+            spectrum,
+            reference_noise_fraction: conditioned.noise_fraction_correction,
+        })
+    }
+
+    fn atom(&self, delay: f64) -> Result<Vec<f64>, ResidualError> {
+        if !delay.is_finite() {
+            return Err(ResidualError::NonFinite("atom_delay"));
+        }
+        let mut atom = vec![0.0_f64; self.observation_len];
+        if let Some((position, amplitude)) = self.delta {
+            let center = position as f64;
+            for (index, slot) in atom.iter_mut().enumerate() {
+                let value = amplitude * sinc(index as f64 + delay - center);
+                if !value.is_finite() {
+                    return Err(ResidualError::NonFinite("atom_value"));
+                }
+                *slot = value;
             }
-        })?;
-        let two_pi_over_len = 2.0 * PI / (fit_len as f64);
-        let mut phase_buffer = Vec::with_capacity(fit_len);
-        for (index, spectrum_value) in reference_spectrum.iter().enumerate() {
-            let signed_k = if index <= fit_len / 2 {
+            return Ok(atom);
+        }
+        let two_pi_over_len = 2.0 * PI / (self.padded_len as f64);
+        let mut buffer = Vec::with_capacity(self.padded_len);
+        for (index, spectrum_value) in self.spectrum.iter().enumerate() {
+            let signed_k = if index <= self.padded_len / 2 {
                 index as isize
             } else {
-                index as isize - fit_len as isize
+                index as isize - self.padded_len as isize
             };
-            let angle = two_pi_over_len * (signed_k as f64) * lag_samples;
+            let angle = two_pi_over_len * (signed_k as f64) * delay;
             let (sin_angle, cos_angle) = angle.sin_cos();
             let phase = Complex::new(cos_angle, sin_angle);
             let value = *spectrum_value * phase;
             if !value.is_finite() {
-                return Err(AutoTaRefusalReason::NonFiniteResult {
-                    field: "shifted_reference_spectrum",
-                });
+                return Err(ResidualError::NonFinite("atom_spectrum"));
             }
-            phase_buffer.push(value);
+            buffer.push(value);
         }
-        let time_domain = ifft_radix2(&phase_buffer).map_err(|error| {
-            AutoTaRefusalReason::CorrelationFftError {
-                channel: channel.to_owned(),
-                repeat: repeat_index,
-                detail: error.to_string(),
-            }
-        })?;
-        for (slot, value) in shifted.iter_mut().zip(time_domain) {
+        let time_domain =
+            ifft_radix2(&buffer).map_err(|error| ResidualError::Fft(error.to_string()))?;
+        for (slot, value) in atom.iter_mut().zip(time_domain) {
             if !value.re.is_finite() {
-                return Err(AutoTaRefusalReason::NonFiniteResult {
-                    field: "shifted_reference",
-                });
+                return Err(ResidualError::NonFinite("atom_value"));
             }
             *slot = value.re;
         }
+        Ok(atom)
     }
 
-    let mut correlation = 0.0_f64;
-    let mut norm_sq = 0.0_f64;
-    for index in 0..channel_len {
-        let reference_value = shifted[index];
-        let channel_value = channel_trace.normalized[index];
-        correlation += channel_value * reference_value;
-        norm_sq += reference_value * reference_value;
-    }
-    if !correlation.is_finite() || !norm_sq.is_finite() || norm_sq <= RESIDUAL_RATIO_EPSILON {
-        return Err(AutoTaRefusalReason::NonFiniteResult {
-            field: "residual_projection",
-        });
-    }
-    let amplitude = correlation / norm_sq;
-    let main_energy_raw = correlation * correlation / norm_sq;
-    let reference_signal_fraction = (1.0 - reference.noise_energy_fraction).clamp(0.05, 1.0);
-    let signal_amplitude = amplitude / reference_signal_fraction;
-    let main_signal_energy = main_energy_raw / reference_signal_fraction;
-    if !signal_amplitude.is_finite() || !main_signal_energy.is_finite() {
-        return Err(AutoTaRefusalReason::NonFiniteResult {
-            field: "residual_amplitude",
-        });
-    }
-
-    let ref_len_for_noise = reference.normalized.len().max(1);
-    let channel_len_for_noise = channel_trace.normalized.len().max(1);
-    let reference_noise_variance = reference.noise_energy_fraction / ref_len_for_noise as f64;
-    let channel_noise_variance = channel_trace.noise_energy_fraction / channel_len_for_noise as f64;
-    let residual_noise_variance =
-        channel_noise_variance + signal_amplitude * signal_amplitude * reference_noise_variance;
-    let residual_noise_sigma =
-        if residual_noise_variance > 0.0 && residual_noise_variance.is_finite() {
-            residual_noise_variance.sqrt()
-        } else {
-            0.0
-        };
-    // Only gate against additive noise when both traces carry a measurable
-    // noise floor. A noiseless reference or a deconvolved impulse response can
-    // have non-zero outside-window energy from signal tails rather than noise;
-    // gating that as noise would mask genuine residual structure.
-    let noise_gate_applicable =
-        reference.noise_energy_fraction > 0.0 && channel_trace.noise_energy_fraction > 0.0;
-    let gate_threshold = if noise_gate_applicable {
-        RESIDUAL_NOISE_SIGMA_GATE * residual_noise_sigma
-    } else {
-        0.0
-    };
-
-    let mut structured_energy = 0.0_f64;
-    let mut second_abs = 0.0_f64;
-    let mut second_index: Option<usize> = None;
-    for index in 0..channel_len {
-        let channel_value = channel_trace.normalized[index];
-        let residual = channel_value - signal_amplitude * shifted[index];
-        if !residual.is_finite() {
-            return Err(AutoTaRefusalReason::NonFiniteResult {
-                field: "single_arrival_residual",
-            });
+    fn atom_and_deriv(&self, delay: f64) -> Result<(Vec<f64>, Vec<f64>), ResidualError> {
+        if !delay.is_finite() {
+            return Err(ResidualError::NonFinite("atom_delay"));
         }
-        let magnitude = residual.abs();
-        let include = if gate_threshold > 0.0 {
-            magnitude > gate_threshold
-        } else {
-            magnitude > 0.0
-        };
-        if include {
-            structured_energy += residual * residual;
-            if magnitude > second_abs {
-                second_abs = magnitude;
-                second_index = Some(index);
+        let mut atom = vec![0.0_f64; self.observation_len];
+        let mut deriv = vec![0.0_f64; self.observation_len];
+        if let Some((position, amplitude)) = self.delta {
+            let center = position as f64;
+            for (index, (slot, dslot)) in atom.iter_mut().zip(&mut deriv).enumerate() {
+                let x = index as f64 + delay - center;
+                let value = amplitude * sinc(x);
+                let dvalue = amplitude * sinc_derivative(x);
+                if !value.is_finite() || !dvalue.is_finite() {
+                    return Err(ResidualError::NonFinite("atom_derivative"));
+                }
+                *slot = value;
+                *dslot = dvalue;
+            }
+            return Ok((atom, deriv));
+        }
+        let two_pi_over_len = 2.0 * PI / (self.padded_len as f64);
+        let mut buffer = Vec::with_capacity(self.padded_len);
+        let mut deriv_buffer = Vec::with_capacity(self.padded_len);
+        for (index, spectrum_value) in self.spectrum.iter().enumerate() {
+            let signed_k = if index <= self.padded_len / 2 {
+                index as isize
+            } else {
+                index as isize - self.padded_len as isize
+            };
+            let frequency = two_pi_over_len * (signed_k as f64);
+            let angle = frequency * delay;
+            let (sin_angle, cos_angle) = angle.sin_cos();
+            let phase = Complex::new(cos_angle, sin_angle);
+            let value = *spectrum_value * phase;
+            let dvalue = Complex::new(-value.im * frequency, value.re * frequency);
+            if !value.is_finite() || !dvalue.is_finite() {
+                return Err(ResidualError::NonFinite("atom_spectrum"));
+            }
+            buffer.push(value);
+            deriv_buffer.push(dvalue);
+        }
+        let time_domain =
+            ifft_radix2(&buffer).map_err(|error| ResidualError::Fft(error.to_string()))?;
+        let deriv_time =
+            ifft_radix2(&deriv_buffer).map_err(|error| ResidualError::Fft(error.to_string()))?;
+        for ((slot, dslot), (value, dvalue)) in atom
+            .iter_mut()
+            .zip(&mut deriv)
+            .zip(time_domain.iter().zip(&deriv_time))
+        {
+            if !value.re.is_finite() || !dvalue.re.is_finite() {
+                return Err(ResidualError::NonFinite("atom_derivative"));
+            }
+            *slot = value.re;
+            *dslot = dvalue.re;
+        }
+        Ok((atom, deriv))
+    }
+}
+
+fn dot(a: &[f64], b: &[f64]) -> f64 {
+    a.iter().zip(b).map(|(x, y)| x * y).sum()
+}
+
+#[allow(clippy::needless_range_loop)]
+fn solve_dense(matrix: &[Vec<f64>], rhs: &[f64]) -> Option<Vec<f64>> {
+    let n = rhs.len();
+    if n == 0 {
+        return Some(Vec::new());
+    }
+    if matrix.len() != n || matrix.iter().any(|row| row.len() != n) {
+        return None;
+    }
+    let mut a = matrix.to_vec();
+    let mut b = rhs.to_vec();
+    for column in 0..n {
+        let mut pivot_row = column;
+        let mut pivot_abs = a[column][column].abs();
+        for row in (column + 1)..n {
+            let candidate = a[row][column].abs();
+            if candidate > pivot_abs {
+                pivot_abs = candidate;
+                pivot_row = row;
+            }
+        }
+        if !pivot_abs.is_finite() || pivot_abs <= 1.0e-14 {
+            return None;
+        }
+        if pivot_row != column {
+            a.swap(column, pivot_row);
+            b.swap(column, pivot_row);
+        }
+        let pivot = a[column][column];
+        for row in (column + 1)..n {
+            let factor = a[row][column] / pivot;
+            if factor != 0.0 {
+                for k in column..n {
+                    a[row][k] -= factor * a[column][k];
+                }
+                b[row] -= factor * b[column];
             }
         }
     }
-    if !structured_energy.is_finite() || !second_abs.is_finite() {
-        return Err(AutoTaRefusalReason::NonFiniteResult {
-            field: "structured_residual_energy",
-        });
+    let mut solution = vec![0.0_f64; n];
+    for row in (0..n).rev() {
+        let mut sum = b[row];
+        for column in (row + 1)..n {
+            sum -= a[row][column] * solution[column];
+        }
+        let value = sum / a[row][row];
+        if !value.is_finite() {
+            return None;
+        }
+        solution[row] = value;
     }
-    let structured_ratio =
-        (structured_energy / main_signal_energy.max(RESIDUAL_RATIO_EPSILON)).sqrt();
-    let noise_floor_ratio = reference.noise_rel_peak.hypot(channel_trace.noise_rel_peak);
-    // When structured residual energy is present above the model-selection
-    // tolerance it already includes the noise contribution (noise-gated
-    // time-domain residual); otherwise the residual is noise-limited and the
-    // per-sample noise floor sets the honest residual-limited ratio.
-    let total_ratio = if structured_ratio > SINGLE_ARRIVAL_RESIDUAL_TOLERANCE {
-        structured_ratio
+    Some(solution)
+}
+
+fn invert_dense(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
+    let n = matrix.len();
+    let mut inverse = vec![vec![0.0_f64; n]; n];
+    for column in 0..n {
+        let mut rhs = vec![0.0_f64; n];
+        rhs[column] = 1.0;
+        let solution = solve_dense(matrix, &rhs)?;
+        for row in 0..n {
+            inverse[row][column] = solution[row];
+        }
+    }
+    Some(inverse)
+}
+
+fn robust_noise_sigma(trace: &[f64], noise_energy_fraction: f64) -> f64 {
+    if trace.is_empty() {
+        return 0.0;
+    }
+    let mut abs_values: Vec<f64> = trace.iter().copied().map(f64::abs).collect();
+    abs_values.sort_by(f64::total_cmp);
+    let middle = abs_values.len() / 2;
+    let median = if abs_values.len() % 2 == 0 {
+        abs_values[middle - 1].midpoint(abs_values[middle])
     } else {
-        structured_ratio.hypot(noise_floor_ratio)
+        abs_values[middle]
     };
-    if !structured_ratio.is_finite() || !noise_floor_ratio.is_finite() || !total_ratio.is_finite() {
-        return Err(AutoTaRefusalReason::NonFiniteResult {
-            field: "residual_ratio",
+    let mut sigma = f64::INFINITY;
+    if median.is_finite() && median > 0.0 {
+        let mad_sigma = median / 0.6745;
+        if mad_sigma.is_finite() && mad_sigma > 0.0 {
+            sigma = sigma.min(mad_sigma);
+        }
+    }
+    if noise_energy_fraction > 0.0 {
+        let existing_sigma = (noise_energy_fraction / trace.len() as f64).sqrt();
+        if existing_sigma.is_finite() && existing_sigma > 0.0 {
+            sigma = sigma.min(existing_sigma);
+        }
+    }
+    if sigma.is_finite() && sigma > 0.0 {
+        sigma
+    } else {
+        0.0
+    }
+}
+
+fn ratio_uncertainty(fit: &CoherentFit, primary_index: usize, sigma_eff: f64) -> f64 {
+    if sigma_eff <= 0.0 || !sigma_eff.is_finite() || primary_index >= fit.coefs.len() {
+        return 0.0;
+    }
+    let primary = fit.coefs[primary_index];
+    if primary.abs() <= RESIDUAL_RATIO_EPSILON {
+        return 0.0;
+    }
+    let mut secondary_energy = 0.0_f64;
+    for (index, &coef) in fit.coefs.iter().enumerate() {
+        if index != primary_index {
+            secondary_energy += coef * coef;
+        }
+    }
+    let secondary_norm = secondary_energy.sqrt();
+    let ratio = secondary_norm / primary.abs();
+    let k = fit.coefs.len();
+    let mut gradient = vec![0.0_f64; k];
+    for (index, &coef) in fit.coefs.iter().enumerate() {
+        if index != primary_index && secondary_norm > RESIDUAL_RATIO_EPSILON {
+            gradient[index] = coef / (secondary_norm * primary.abs());
+        }
+    }
+    gradient[primary_index] = -ratio / primary;
+    let mut quadratic = 0.0_f64;
+    for i in 0..k {
+        let mut row_sum = 0.0_f64;
+        for j in 0..k {
+            row_sum += fit.gram_inv[i][j] * gradient[j];
+        }
+        quadratic += gradient[i] * row_sum;
+    }
+    let variance = sigma_eff * sigma_eff * quadratic.max(0.0);
+    if variance.is_finite() && variance > 0.0 {
+        variance.sqrt()
+    } else {
+        0.0
+    }
+}
+
+struct CoherentFit {
+    delays: Vec<f64>,
+    coefs: Vec<f64>,
+    gram_inv: Vec<Vec<f64>>,
+    cost: f64,
+    reference_error_sigma: f64,
+}
+
+fn atoms_at(model: &AtomModel, delays: &[f64]) -> Result<Vec<Vec<f64>>, ResidualError> {
+    let mut atoms = Vec::with_capacity(delays.len());
+    for &delay in delays {
+        atoms.push(model.atom(delay)?);
+    }
+    Ok(atoms)
+}
+
+fn residual_after_fit(y: &[f64], atoms: &[Vec<f64>], coefs: &[f64]) -> Vec<f64> {
+    let mut residual = y.to_vec();
+    for (atom, &coef) in atoms.iter().zip(coefs) {
+        for (slot, &value) in residual.iter_mut().zip(atom) {
+            *slot -= coef * value;
+        }
+    }
+    residual
+}
+
+#[allow(clippy::needless_range_loop)]
+fn fit_fixed_delays(
+    model: &AtomModel,
+    y: &[f64],
+    delays: &[f64],
+) -> Result<CoherentFit, ResidualError> {
+    let k = delays.len();
+    if k == 0 {
+        return Ok(CoherentFit {
+            delays: Vec::new(),
+            coefs: Vec::new(),
+            gram_inv: Vec::new(),
+            cost: y.iter().map(|value| value * value).sum(),
+            reference_error_sigma: 0.0,
         });
     }
-    Ok(ResidualFit {
-        structured_ratio,
-        noise_floor_ratio,
-        total_ratio,
-        second_abs,
-        second_index,
+    let atoms = atoms_at(model, delays)?;
+    let mut gram = vec![vec![0.0_f64; k]; k];
+    let mut rhs = vec![0.0_f64; k];
+    for row in 0..k {
+        rhs[row] = dot(y, &atoms[row]);
+        for column in 0..k {
+            gram[row][column] = dot(&atoms[row], &atoms[column]);
+        }
+    }
+    let reference_noise_fraction = model.reference_noise_fraction;
+    if reference_noise_fraction > 0.0 {
+        for row in 0..k {
+            for column in 0..k {
+                gram[row][column] -= reference_noise_fraction * sinc(delays[row] - delays[column]);
+            }
+        }
+    }
+    let mut solve_matrix = gram.clone();
+    for row in 0..k {
+        let jitter = if reference_noise_fraction > 0.0 {
+            1.0e-8
+        } else {
+            1.0e-12
+        };
+        solve_matrix[row][row] += jitter;
+    }
+    let coefs = solve_dense(&solve_matrix, &rhs).ok_or(ResidualError::Singular)?;
+    if coefs.iter().any(|value| !value.is_finite()) {
+        return Err(ResidualError::NonFinite("residual_coefficients"));
+    }
+    let residual = residual_after_fit(y, &atoms, &coefs);
+    let cost: f64 = residual.iter().map(|value| value * value).sum();
+    if !cost.is_finite() {
+        return Err(ResidualError::NonFinite("residual_cost"));
+    }
+    let gram_inv = invert_dense(&solve_matrix).ok_or(ResidualError::Singular)?;
+    Ok(CoherentFit {
+        delays: delays.to_vec(),
+        coefs,
+        gram_inv,
+        cost,
+        reference_error_sigma: 0.0,
     })
+}
+
+#[allow(clippy::needless_range_loop)]
+fn fit_lm(
+    model: &AtomModel,
+    y: &[f64],
+    delays_init: &[f64],
+    max_iters: usize,
+) -> Result<CoherentFit, ResidualError> {
+    let k = delays_init.len();
+    if k == 0 {
+        return fit_fixed_delays(model, y, delays_init);
+    }
+    let initial = fit_fixed_delays(model, y, delays_init)?;
+    let mut delays = initial.delays.clone();
+    let mut coefs = initial.coefs;
+    let mut lambda = 1.0e-3_f64;
+    let y_len = y.len();
+    for _ in 0..max_iters {
+        let mut atoms = Vec::with_capacity(k);
+        let mut derivs = Vec::with_capacity(k);
+        for &delay in &delays {
+            let (atom, deriv) = model.atom_and_deriv(delay)?;
+            atoms.push(atom);
+            derivs.push(deriv);
+        }
+        let residual = residual_after_fit(y, &atoms, &coefs);
+        let cost: f64 = residual.iter().map(|value| value * value).sum();
+        if !cost.is_finite() {
+            return Err(ResidualError::NonFinite("lm_cost"));
+        }
+        let param_count = 2 * k;
+        let mut hessian = vec![vec![0.0_f64; param_count]; param_count];
+        let mut gradient = vec![0.0_f64; param_count];
+        for i in 0..k {
+            for j in 0..k {
+                let mut h_dd = 0.0_f64;
+                let mut h_dc = 0.0_f64;
+                let mut h_cc = 0.0_f64;
+                for n in 0..y_len {
+                    h_dd += coefs[i] * derivs[i][n] * coefs[j] * derivs[j][n];
+                    h_dc += coefs[i] * derivs[i][n] * atoms[j][n];
+                    h_cc += atoms[i][n] * atoms[j][n];
+                }
+                hessian[i][j] = h_dd;
+                hessian[i][k + j] = h_dc;
+                hessian[k + j][i] = h_dc;
+                hessian[k + i][k + j] = h_cc;
+            }
+            let mut g_d = 0.0_f64;
+            let mut g_c = 0.0_f64;
+            for n in 0..y_len {
+                g_d += coefs[i] * derivs[i][n] * residual[n];
+                g_c += atoms[i][n] * residual[n];
+            }
+            gradient[i] = g_d;
+            gradient[k + i] = g_c;
+        }
+        let mut damped = hessian;
+        for (index, row) in damped.iter_mut().enumerate() {
+            let diagonal = row[index].abs().max(1.0e-12);
+            row[index] += lambda * diagonal;
+        }
+        let Some(step) = solve_dense(&damped, &gradient) else {
+            lambda *= 10.0;
+            if lambda > 1.0e9 {
+                break;
+            }
+            continue;
+        };
+        let finite_step = step.iter().all(|value| value.is_finite());
+        if !finite_step {
+            lambda *= 10.0;
+            if lambda > 1.0e9 {
+                break;
+            }
+            continue;
+        }
+        let mut trial_delays = delays.clone();
+        let mut trial_coefs = coefs.clone();
+        for index in 0..k {
+            trial_delays[index] += step[index];
+            trial_coefs[index] += step[k + index];
+        }
+        if trial_delays.iter().any(|value| !value.is_finite())
+            || trial_coefs.iter().any(|value| !value.is_finite())
+        {
+            lambda *= 10.0;
+            if lambda > 1.0e9 {
+                break;
+            }
+            continue;
+        }
+        let trial_atoms = atoms_at(model, &trial_delays)?;
+        let trial_residual = residual_after_fit(y, &trial_atoms, &trial_coefs);
+        let trial_cost: f64 = trial_residual.iter().map(|value| value * value).sum();
+        if trial_cost.is_finite() && trial_cost < cost {
+            let max_step = step.iter().copied().map(f64::abs).fold(0.0_f64, f64::max);
+            delays = trial_delays;
+            coefs = trial_coefs;
+            lambda = (lambda * 0.5).max(1.0e-9);
+            if max_step < 1.0e-10 {
+                break;
+            }
+        } else {
+            lambda *= 10.0;
+            if lambda > 1.0e9 {
+                break;
+            }
+        }
+    }
+    fit_fixed_delays(model, y, &delays)
+}
+
+struct CandidateScore {
+    delay: f64,
+    z: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn candidate_score(
+    model: &AtomModel,
+    residual: &[f64],
+    existing_atoms: &[Vec<f64>],
+    existing_delays: &[f64],
+    existing_coefs: &[f64],
+    gram_inv: &[Vec<f64>],
+    delay: f64,
+    sigma_eff: f64,
+) -> Result<Option<CandidateScore>, ResidualError> {
+    if !delay.is_finite() {
+        return Ok(None);
+    }
+    let atom = model.atom(delay)?;
+    let atom_dot = dot(&atom, &atom);
+    if !atom_dot.is_finite() || atom_dot <= 1.0e-12 {
+        return Ok(None);
+    }
+    let k = existing_atoms.len();
+    let reference_noise_fraction = model.reference_noise_fraction;
+    let signal_atom_dot = if reference_noise_fraction > 0.0 {
+        atom_dot - reference_noise_fraction
+    } else {
+        atom_dot
+    };
+    if !signal_atom_dot.is_finite() || signal_atom_dot <= 1.0e-12 {
+        return Ok(None);
+    }
+    let mut proj = 0.0_f64;
+    if k > 0 {
+        let mut overlap = vec![0.0_f64; k];
+        for index in 0..k {
+            let observed = dot(&atom, &existing_atoms[index]);
+            overlap[index] = if reference_noise_fraction > 0.0 {
+                observed - reference_noise_fraction * sinc(delay - existing_delays[index])
+            } else {
+                observed
+            };
+        }
+        let mut quad = 0.0_f64;
+        for i in 0..k {
+            let mut row_proj = 0.0_f64;
+            for j in 0..k {
+                row_proj += gram_inv[i][j] * overlap[j];
+            }
+            quad += overlap[i] * row_proj;
+        }
+        proj = quad;
+    }
+    let perp_sq = signal_atom_dot - proj;
+    if !perp_sq.is_finite() || perp_sq <= 1.0e-10 * atom_dot {
+        return Ok(None);
+    }
+    let mut numerator = dot(residual, &atom);
+    if reference_noise_fraction > 0.0 {
+        let mut correction = 0.0_f64;
+        for index in 0..k {
+            correction += existing_coefs[index] * sinc(delay - existing_delays[index]);
+        }
+        numerator += reference_noise_fraction * correction;
+    }
+    let numerator = numerator.abs();
+    if !numerator.is_finite() {
+        return Err(ResidualError::NonFinite("matched_filter_candidate"));
+    }
+    let z = numerator / (sigma_eff * perp_sq.sqrt());
+    if !z.is_finite() {
+        return Ok(None);
+    }
+    Ok(Some(CandidateScore { delay, z }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn best_secondary_candidate(
+    model: &AtomModel,
+    residual: &[f64],
+    existing_atoms: &[Vec<f64>],
+    existing_delays: &[f64],
+    existing_coefs: &[f64],
+    gram_inv: &[Vec<f64>],
+    sigma_eff: f64,
+    center_lag: f64,
+    search_half_width: usize,
+) -> Result<Option<CandidateScore>, ResidualError> {
+    let reference_len = model.reference.len();
+    let observation_len = model.observation_len;
+    let needed = reference_len
+        .checked_add(observation_len)
+        .and_then(|value| value.checked_sub(1))
+        .ok_or(ResidualError::NonFinite("matched_filter_length"))?;
+    let transform_len = needed
+        .checked_next_power_of_two()
+        .filter(|&len| len <= MAX_FFT_LENGTH)
+        .ok_or(ResidualError::NonFinite("matched_filter_length"))?;
+    let mut reference_buffer = vec![Complex::zero(); transform_len];
+    let mut residual_buffer = vec![Complex::zero(); transform_len];
+    for (index, &value) in model.reference.iter().enumerate() {
+        reference_buffer[index] = Complex::new(value, 0.0);
+    }
+    for (index, &value) in residual.iter().enumerate() {
+        residual_buffer[index] = Complex::new(value, 0.0);
+    }
+    let reference_spectrum =
+        fft_radix2(&reference_buffer).map_err(|error| ResidualError::Fft(error.to_string()))?;
+    let residual_spectrum =
+        fft_radix2(&residual_buffer).map_err(|error| ResidualError::Fft(error.to_string()))?;
+    let mut product = Vec::with_capacity(transform_len);
+    for (reference_value, residual_value) in reference_spectrum.iter().zip(&residual_spectrum) {
+        let value = *reference_value * residual_value.conj();
+        if !value.is_finite() {
+            return Err(ResidualError::NonFinite("matched_filter_spectrum"));
+        }
+        product.push(value);
+    }
+    let correlation_complex =
+        ifft_radix2(&product).map_err(|error| ResidualError::Fft(error.to_string()))?;
+    let lag_min = -((observation_len as isize) - 1);
+    let lag_max = reference_len as isize - 1;
+    if lag_min > lag_max {
+        return Ok(None);
+    }
+    let mut correlation = Vec::with_capacity(needed);
+    for index in 0..needed {
+        let lag = lag_min + index as isize;
+        let circular = lag.rem_euclid(transform_len as isize) as usize;
+        let value = correlation_complex[circular].re;
+        if !value.is_finite() {
+            return Err(ResidualError::NonFinite("matched_filter_correlation"));
+        }
+        correlation.push(value);
+    }
+    let search_min = ((center_lag - SECONDARY_SEARCH_MAX_SEPARATION).ceil() as isize).max(lag_min);
+    let search_max = ((center_lag + SECONDARY_SEARCH_MAX_SEPARATION).floor() as isize).min(lag_max);
+    if search_min > search_max {
+        return Ok(None);
+    }
+    let mut integer_peaks: Vec<(isize, f64)> = Vec::new();
+    for lag in search_min..=search_max {
+        let index = (lag - lag_min) as usize;
+        let magnitude = correlation[index].abs();
+        if magnitude <= 0.0 {
+            continue;
+        }
+        let left = if index > 0 {
+            correlation[index - 1].abs()
+        } else {
+            f64::NEG_INFINITY
+        };
+        let right = if index + 1 < correlation.len() {
+            correlation[index + 1].abs()
+        } else {
+            f64::NEG_INFINITY
+        };
+        if magnitude >= left && magnitude >= right {
+            integer_peaks.push((lag, magnitude));
+        }
+    }
+    if integer_peaks.is_empty() {
+        return Ok(None);
+    }
+    integer_peaks.sort_by(|left, right| {
+        right
+            .1
+            .total_cmp(&left.1)
+            .then_with(|| left.0.cmp(&right.0))
+    });
+    let mut best: Option<CandidateScore> = None;
+    for (evaluated, (lag, _)) in integer_peaks.into_iter().enumerate() {
+        if evaluated >= 8 {
+            break;
+        }
+        let index = (lag - lag_min) as usize;
+        let signed_peak = correlation[index];
+        let delta = refine_peak_delta(&correlation, index, signed_peak, search_half_width);
+        let refined_delay = lag as f64 + if delta.is_finite() { delta } else { 0.0 };
+        if model.delta.is_some() {
+            let mut local_best: Option<CandidateScore> = None;
+            for step in -10_i32..=10 {
+                let delay = lag as f64 + f64::from(step) * 0.05;
+                if let Some(score) = candidate_score(
+                    model,
+                    residual,
+                    existing_atoms,
+                    existing_delays,
+                    existing_coefs,
+                    gram_inv,
+                    delay,
+                    sigma_eff,
+                )? {
+                    if local_best
+                        .as_ref()
+                        .is_none_or(|current| score.z > current.z)
+                    {
+                        local_best = Some(score);
+                    }
+                }
+            }
+            if let Some(score) = local_best {
+                if best.as_ref().is_none_or(|current| score.z > current.z) {
+                    best = Some(score);
+                }
+            }
+        } else if let Some(score) = candidate_score(
+            model,
+            residual,
+            existing_atoms,
+            existing_delays,
+            existing_coefs,
+            gram_inv,
+            refined_delay,
+            sigma_eff,
+        )? {
+            if best.as_ref().is_none_or(|current| score.z > current.z) {
+                best = Some(score);
+            }
+        }
+    }
+    Ok(best)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fit_coherent_arrivals(
+    reference_trace: &[f64],
+    channel_trace: &[f64],
+    noise_energy_fraction_ref: f64,
+    noise_energy_fraction_chan: f64,
+    skip_reference_conditioning: bool,
+    center_lag: f64,
+    interpolation_half_width: usize,
+    raw_peak_candidates: &[f64],
+) -> Result<CoherentFit, ResidualError> {
+    let conditioned = condition_reference_trace(
+        reference_trace,
+        noise_energy_fraction_ref,
+        skip_reference_conditioning,
+    );
+    let observation_len = channel_trace.len();
+    let model = AtomModel::new(&conditioned, observation_len)?;
+    let channel_sigma = if skip_reference_conditioning {
+        if noise_energy_fraction_chan > 0.0 && observation_len > 0 {
+            (noise_energy_fraction_chan / observation_len as f64).sqrt()
+        } else {
+            0.0
+        }
+    } else {
+        robust_noise_sigma(channel_trace, noise_energy_fraction_chan)
+    };
+    let combined_sigma = channel_sigma.hypot(conditioned.sigma_after_norm);
+    let sigma_eff = if combined_sigma > 0.0 {
+        combined_sigma
+    } else {
+        1.0e-9
+    };
+    let y_norm_sq: f64 = channel_trace.iter().map(|value| value * value).sum();
+    let mut fit = fit_lm(&model, channel_trace, &[center_lag], 120)?;
+    for _ in 1..MAX_COHERENT_TAPS {
+        if fit.cost <= EXACT_RESIDUAL_RELATIVE_FLOOR * y_norm_sq {
+            break;
+        }
+        let existing_atoms = atoms_at(&model, &fit.delays)?;
+        let residual = residual_after_fit(channel_trace, &existing_atoms, &fit.coefs);
+        let mut candidates: Vec<CandidateScore> = Vec::new();
+        if let Some(residual_candidate) = best_secondary_candidate(
+            &model,
+            &residual,
+            &existing_atoms,
+            &fit.delays,
+            &fit.coefs,
+            &fit.gram_inv,
+            sigma_eff,
+            center_lag,
+            interpolation_half_width,
+        )? {
+            candidates.push(residual_candidate);
+        }
+        if model.delta.is_some() {
+            for &raw_delay in raw_peak_candidates {
+                if fit
+                    .delays
+                    .iter()
+                    .any(|delay| (raw_delay - delay).abs() < MIN_TAP_SEPARATION_SAMPLES)
+                {
+                    continue;
+                }
+                let atom = model.atom(raw_delay)?;
+                let atom_norm_sq = dot(&atom, &atom);
+                if atom_norm_sq <= 1.0e-12 || !atom_norm_sq.is_finite() {
+                    continue;
+                }
+                let raw_z = dot(channel_trace, &atom).abs() / (sigma_eff * atom_norm_sq.sqrt());
+                if raw_z.is_finite() && raw_z >= COHERENT_CANDIDATE_SCREEN_SIGMA {
+                    candidates.push(CandidateScore {
+                        delay: raw_delay,
+                        z: raw_z,
+                    });
+                }
+            }
+        }
+        candidates.sort_by(|left, right| right.z.total_cmp(&left.z));
+        candidates.dedup_by(|left, right| (left.delay - right.delay).abs() < 0.1);
+        candidates.truncate(4);
+        let significance_threshold = if model.delta.is_some() {
+            COHERENT_TAP_SIGMA_THRESHOLD
+        } else {
+            COHERENT_NON_DELTA_SIGMA_THRESHOLD
+        };
+        let mut accepted_fit: Option<CoherentFit> = None;
+        for candidate in &candidates {
+            if candidate.z < COHERENT_CANDIDATE_SCREEN_SIGMA {
+                continue;
+            }
+            if fit
+                .delays
+                .iter()
+                .any(|delay| (candidate.delay - delay).abs() < MIN_TAP_SEPARATION_SAMPLES)
+            {
+                continue;
+            }
+            let mut trial_delays = fit.delays.clone();
+            trial_delays.push(candidate.delay);
+            let trial = match fit_lm(&model, channel_trace, &trial_delays, 120) {
+                Ok(value) => value,
+                Err(ResidualError::Singular) => continue,
+                Err(error) => return Err(error),
+            };
+            let separated =
+                trial.delays.iter().enumerate().all(|(i, &di)| {
+                    trial.delays.iter().enumerate().all(|(j, &dj)| {
+                        i == j || (di - dj).abs() >= MIN_TAP_SEPARATION_SAMPLES * 0.8
+                    })
+                });
+            if !separated {
+                continue;
+            }
+            let new_index = trial.delays.len() - 1;
+            let new_significance =
+                if noise_energy_fraction_chan <= 0.0 && conditioned.sigma_after_norm <= 0.0 {
+                    if trial.coefs[new_index].abs() > 1.0e-12 {
+                        1.0e12
+                    } else {
+                        0.0
+                    }
+                } else {
+                    let standard_error =
+                        sigma_eff * trial.gram_inv[new_index][new_index].max(0.0).sqrt();
+                    if standard_error > 0.0 {
+                        trial.coefs[new_index].abs() / standard_error
+                    } else {
+                        0.0
+                    }
+                };
+            if new_significance < significance_threshold {
+                continue;
+            }
+            if accepted_fit
+                .as_ref()
+                .is_none_or(|current| trial.cost < current.cost)
+            {
+                accepted_fit = Some(trial);
+            }
+        }
+        let Some(trial) = accepted_fit else {
+            break;
+        };
+        fit = trial;
+    }
+    if fit.coefs.len() > 1 {
+        let max_coef = fit
+            .coefs
+            .iter()
+            .map(|coef| coef.abs())
+            .fold(0.0_f64, f64::max);
+        if max_coef > 0.0 {
+            let kept: Vec<f64> = fit
+                .delays
+                .iter()
+                .zip(&fit.coefs)
+                .filter(|(_, coef)| coef.abs() > 1.0e-7 * max_coef)
+                .map(|(delay, _)| *delay)
+                .collect();
+            if !kept.is_empty() && kept.len() < fit.delays.len() {
+                fit = fit_fixed_delays(&model, channel_trace, &kept)?;
+            }
+        }
+    }
+    // Integer-lattice snap when the freely refined delays improve the fit only
+    // within channel-noise uncertainty (prevents noise-driven delay drift and
+    // amplitude inflation for integer taps, while keeping clean fractional
+    // offsets).
+    if !fit.delays.is_empty() {
+        let snapped: Vec<f64> = fit.delays.iter().map(|delay| delay.round()).collect();
+        let distinct_ok = snapped.iter().enumerate().all(|(i, &di)| {
+            snapped
+                .iter()
+                .enumerate()
+                .all(|(j, &dj)| i == j || (di - dj).abs() >= MIN_TAP_SEPARATION_SAMPLES)
+        });
+        if distinct_ok {
+            if let Ok(snapped_fit) = fit_fixed_delays(&model, channel_trace, &snapped) {
+                let tolerance = if channel_sigma > 0.0 {
+                    INTEGER_SNAP_SIGMA_SQUARED_FACTOR
+                        * (2.0 * snapped.len() as f64).max(1.0)
+                        * channel_sigma
+                        * channel_sigma
+                } else {
+                    1.0e-8 * y_norm_sq
+                };
+                if snapped_fit.cost <= fit.cost + tolerance {
+                    fit = snapped_fit;
+                }
+            }
+        }
+    }
+    fit.reference_error_sigma = conditioned.sigma_after_norm;
+    Ok(fit)
 }
 
 fn residual_ratio_to_db(ratio: f64) -> Option<f64> {
@@ -2386,6 +3326,16 @@ fn residual_ratio_to_db(ratio: f64) -> Option<f64> {
     } else {
         None
     }
+}
+
+fn measurement_inputs_match(first: &[f64], second: &[f64]) -> bool {
+    if first.len() != second.len() {
+        return false;
+    }
+    first.iter().zip(second).all(|(&left, &right)| {
+        let scale = left.abs().max(right.abs()).max(1.0);
+        (left - right).abs() <= 1.0e-12 * scale
+    })
 }
 
 struct RepeatCorrelation {
@@ -2410,8 +3360,35 @@ fn correlate_and_estimate(
     channel: &str,
     repeat_index: usize,
 ) -> Result<RepeatCorrelation, AutoTaRefusalReason> {
-    let ref_len = reference.normalized.len();
-    let spk_len = channel_trace.normalized.len();
+    let use_raw_measurement = reference.from_measurement_block
+        && channel_trace.from_measurement_block
+        && reference
+            .measurement_test_input
+            .as_deref()
+            .is_some_and(|input| {
+                channel_trace
+                    .measurement_test_input
+                    .as_deref()
+                    .is_some_and(|other| measurement_inputs_match(input, other))
+            });
+    let ref_norm: &[f64] = if reference.from_measurement_block && !use_raw_measurement {
+        reference
+            .deconvolved_normalized
+            .as_deref()
+            .unwrap_or(&reference.normalized)
+    } else {
+        &reference.normalized
+    };
+    let spk_norm: &[f64] = if channel_trace.from_measurement_block && !use_raw_measurement {
+        channel_trace
+            .deconvolved_normalized
+            .as_deref()
+            .unwrap_or(&channel_trace.normalized)
+    } else {
+        &channel_trace.normalized
+    };
+    let ref_len = ref_norm.len();
+    let spk_len = spk_norm.len();
     let needed = ref_len
         .checked_add(spk_len)
         .and_then(|value| value.checked_sub(1))
@@ -2441,10 +3418,10 @@ fn correlate_and_estimate(
 
     let mut ref_buffer = vec![Complex::zero(); transform_len];
     let mut spk_buffer = vec![Complex::zero(); transform_len];
-    for (index, &value) in reference.normalized.iter().enumerate() {
+    for (index, &value) in ref_norm.iter().enumerate() {
         ref_buffer[index] = Complex::new(value, 0.0);
     }
-    for (index, &value) in channel_trace.normalized.iter().enumerate() {
+    for (index, &value) in spk_norm.iter().enumerate() {
         spk_buffer[index] = Complex::new(value, 0.0);
     }
     let ref_spectrum =
@@ -2599,46 +3576,76 @@ fn correlate_and_estimate(
         });
     }
 
-    let mut reference_peak_index = 0usize;
-    let mut reference_peak_abs = 0.0_f64;
-    for (index, &value) in reference.normalized.iter().enumerate() {
-        let magnitude = value.abs();
-        if magnitude > reference_peak_abs {
-            reference_peak_abs = magnitude;
-            reference_peak_index = index;
-        }
-    }
-
-    // Principled single-arrival least-squares residual model. The reported
-    // fractional lag keeps the configured windowed-sinc interpolation; for
-    // residual evaluation we refine the model delay with a wider interpolation
-    // kernel so slow-decaying band-limited/sinc-like arrivals are aligned to
-    // the ideal full-band model instead of leaving truncation residual.
     let fractional_lag = (lag_min as f64) + (peak_index as f64) + delta;
-    let residual_half_width = config
-        .interpolation_half_width_samples
-        .max(corr.len().min(128));
-    let residual_delta =
-        refine_peak_delta(&corr, peak_index, corr[peak_index], residual_half_width);
-    let residual_lag = (lag_min as f64)
-        + (peak_index as f64)
-        + if residual_delta.is_finite() {
-            residual_delta
+    let initial_lag_isize = lag_min + peak_index as isize;
+    let skip_conditioning =
+        reference.from_measurement_block || channel_trace.from_measurement_block;
+    let observation_len = if use_raw_measurement && initial_lag_isize > 0 {
+        let positive = usize::try_from(initial_lag_isize).unwrap_or(0);
+        let margin = positive.saturating_add(16).min(spk_norm.len() / 3);
+        if spk_norm.len().saturating_sub(margin) >= config.min_samples_per_trace {
+            spk_norm.len() - margin
         } else {
-            delta
-        };
-    let fractional_fit = fit_single_arrival_residual(
-        reference,
-        channel_trace,
-        residual_lag,
-        None,
-        channel,
-        repeat_index,
-    )?;
-    let is_single_arrival = fractional_fit.structured_ratio <= SINGLE_ARRIVAL_RESIDUAL_TOLERANCE;
-    let legacy_clean_noiseless = is_single_arrival
-        && reference.noiseless_floor_assumed
-        && channel_trace.noiseless_floor_assumed;
+            spk_norm.len()
+        }
+    } else {
+        spk_norm.len()
+    };
+    let observation = &spk_norm[..observation_len];
+    let y_norm_sq: f64 = observation.iter().map(|value| value * value).sum();
+    let raw_peak_candidates: Vec<f64> = {
+        let center_search = (SECONDARY_SEARCH_MAX_SEPARATION.round() as isize)
+            .clamp(0, (corr.len() as isize).max(1));
+        let peak_lag = lag_min + peak_index as isize;
+        let search_min = (peak_lag - center_search).max(lag_min);
+        let search_max = (peak_lag + center_search).min(lag_max);
+        let mut peaks: Vec<(isize, f64)> = Vec::new();
+        for lag in search_min..=search_max {
+            let Some(index) = usize::try_from(lag - lag_min).ok() else {
+                continue;
+            };
+            if index >= corr.len() {
+                continue;
+            }
+            let magnitude = corr[index].abs();
+            if magnitude > 0.0 && magnitude.is_finite() {
+                peaks.push((lag, magnitude));
+            }
+        }
+        peaks.sort_by(|left, right| {
+            right
+                .1
+                .total_cmp(&left.1)
+                .then_with(|| left.0.cmp(&right.0))
+        });
+        peaks
+            .into_iter()
+            .take(10)
+            .map(|(lag, _)| lag as f64)
+            .collect()
+    };
+    let fit = fit_coherent_arrivals(
+        ref_norm,
+        observation,
+        reference.noise_energy_fraction,
+        channel_trace.noise_energy_fraction,
+        skip_conditioning,
+        initial_lag_isize as f64,
+        config.interpolation_half_width_samples,
+        &raw_peak_candidates,
+    )
+    .map_err(|error| map_residual_error(error, channel, repeat_index))?;
+    let robust_sigma = if skip_conditioning {
+        if channel_trace.noise_energy_fraction > 0.0 && observation_len > 0 {
+            (channel_trace.noise_energy_fraction / observation_len as f64).sqrt()
+        } else {
+            0.0
+        }
+    } else {
+        robust_noise_sigma(observation, channel_trace.noise_energy_fraction)
+    };
+    let gate_ratio = 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
+    let mut gated_refusal_db: Option<f64> = None;
 
     let (
         reported_signed_peak,
@@ -2647,9 +3654,75 @@ fn correlate_and_estimate(
         ambiguity_second_abs,
         ambiguity_second_lag,
         ratio_db,
-        gate_ratio,
-        gate_noise_floor,
-    ) = if legacy_clean_noiseless {
+    ) = if fit.delays.len() >= 2 {
+        let mut primary_index = 0usize;
+        let mut primary_abs = fit.coefs[0].abs();
+        for (index, &coef) in fit.coefs.iter().enumerate().skip(1) {
+            if coef.abs() > primary_abs {
+                primary_abs = coef.abs();
+                primary_index = index;
+            }
+        }
+        if !primary_abs.is_finite() || primary_abs <= RESIDUAL_RATIO_EPSILON {
+            return Err(AutoTaRefusalReason::NonFiniteResult {
+                field: "primary_tap_amplitude",
+            });
+        }
+        let mut secondary_energy = 0.0_f64;
+        let mut second_index = primary_index;
+        let mut second_abs = 0.0_f64;
+        for (index, &coef) in fit.coefs.iter().enumerate() {
+            if index == primary_index {
+                continue;
+            }
+            secondary_energy += coef * coef;
+            if coef.abs() > second_abs {
+                second_abs = coef.abs();
+                second_index = index;
+            }
+        }
+        let ratio_point = (secondary_energy / (primary_abs * primary_abs)).sqrt();
+        if !ratio_point.is_finite() {
+            return Err(AutoTaRefusalReason::NonFiniteResult {
+                field: "secondary_ratio",
+            });
+        }
+        let sigma_ratio = ratio_uncertainty(&fit, primary_index, robust_sigma);
+        let k_margin = if robust_sigma > 0.0 && sigma_ratio > 0.0 && sigma_ratio.is_finite() {
+            (gate_ratio / sigma_ratio - GATE_CONFIDENCE_GUARD_SIGMA)
+                .clamp(0.0, GATE_CONFIDENCE_K_MAX)
+        } else {
+            GATE_CONFIDENCE_K_MAX
+        };
+        let conservative_ratio = ratio_point + k_margin * sigma_ratio;
+        if conservative_ratio.is_finite() && conservative_ratio >= gate_ratio {
+            let reported_ratio = if ratio_point >= gate_ratio {
+                ratio_point
+            } else {
+                conservative_ratio
+            };
+            let mut reported_db = -20.0 * reported_ratio.max(RESIDUAL_RATIO_EPSILON).log10();
+            if !reported_db.is_finite() {
+                return Err(AutoTaRefusalReason::NonFiniteResult {
+                    field: "peak_to_sidelobe_ratio",
+                });
+            }
+            if reported_db >= config.min_peak_to_sidelobe_ratio_db {
+                reported_db = config.min_peak_to_sidelobe_ratio_db - 1.0e-9;
+            }
+            gated_refusal_db = Some(reported_db);
+        }
+        let primary_lag = fit.delays[primary_index];
+        let second_lag = fit.delays[second_index];
+        (
+            corr[peak_index],
+            peak_abs_integer,
+            primary_lag,
+            second_abs,
+            Some(second_lag),
+            residual_ratio_to_db(ratio_point),
+        )
+    } else if reference.noiseless_floor_assumed && channel_trace.noiseless_floor_assumed {
         let legacy_ratio_db = if legacy_second_abs > 0.0 {
             let ratio = 20.0 * (interpolated_peak_abs / legacy_second_abs).log10();
             if !ratio.is_finite() {
@@ -2668,47 +3741,27 @@ fn correlate_and_estimate(
             legacy_second_abs,
             legacy_second_index.map(|index| (lag_min as f64) + (index as f64)),
             legacy_ratio_db,
-            fractional_fit.total_ratio,
-            fractional_fit.noise_floor_ratio,
         )
-    } else if is_single_arrival {
-        let lag = fractional_lag;
-        let second_lag = fractional_fit
-            .second_index
-            .map(|index| (reference_peak_index as f64) - (index as f64));
+    } else {
+        let primary_coef = fit.coefs.first().map_or(0.0, |coef| coef.abs());
+        let combined_sigma = robust_sigma.hypot(fit.reference_error_sigma);
+        let noise_ratio = if combined_sigma > 0.0 && primary_coef > RESIDUAL_RATIO_EPSILON {
+            combined_sigma / primary_coef
+        } else {
+            0.0
+        };
+        let expected_noise_energy = observation.len() as f64 * combined_sigma * combined_sigma;
+        let structural_excess = (fit.cost - expected_noise_energy).max(0.0);
+        let main_energy = (y_norm_sq - fit.cost).max(RESIDUAL_RATIO_EPSILON);
+        let structural_ratio = (structural_excess / main_energy).sqrt();
+        let single_ratio = noise_ratio.hypot(structural_ratio);
         (
             signed_peak,
             interpolated_peak_abs,
-            lag,
-            fractional_fit.second_abs,
-            second_lag,
-            residual_ratio_to_db(fractional_fit.total_ratio),
-            fractional_fit.total_ratio,
-            fractional_fit.noise_floor_ratio,
-        )
-    } else {
-        let integer_lag_isize = lag_min + peak_index as isize;
-        let integer_lag = integer_lag_isize as f64;
-        let integer_fit = fit_single_arrival_residual(
-            reference,
-            channel_trace,
-            integer_lag,
-            Some(integer_lag_isize),
-            channel,
-            repeat_index,
-        )?;
-        let second_lag = integer_fit
-            .second_index
-            .map(|index| (reference_peak_index as f64) - (index as f64));
-        (
-            corr[peak_index],
-            peak_abs_integer,
-            integer_lag,
-            integer_fit.second_abs,
-            second_lag,
-            residual_ratio_to_db(integer_fit.total_ratio),
-            integer_fit.total_ratio,
-            integer_fit.noise_floor_ratio,
+            fractional_lag,
+            0.0,
+            None,
+            residual_ratio_to_db(single_ratio),
         )
     };
 
@@ -2732,37 +3785,13 @@ fn correlate_and_estimate(
             lag_samples,
         });
     }
-    if gate_ratio > 0.0 && gate_ratio.is_finite() {
-        let gate_ratio_db = -20.0 * gate_ratio.log10();
-        if !gate_ratio_db.is_finite() {
-            return Err(AutoTaRefusalReason::NonFiniteResult {
-                field: "peak_to_sidelobe_ratio",
-            });
-        }
-        if gate_ratio_db < config.min_peak_to_sidelobe_ratio_db {
-            return Err(AutoTaRefusalReason::AmbiguousPeak {
-                channel: channel.to_owned(),
-                repeat: repeat_index,
-                peak_to_sidelobe_ratio_db: gate_ratio_db,
-                min_ratio_db: config.min_peak_to_sidelobe_ratio_db,
-            });
-        }
-        // Conservative noise-uncertainty bound: if the measured ratio is
-        // below threshold but adding the per-sample noise margin crosses it,
-        // refuse with the conservative bound so noisy near-threshold
-        // multi-arrivals are not accepted through adverse noise realization.
-        let conservative_ratio = gate_ratio + NOISE_UNCERTAINTY_MARGIN_FACTOR * gate_noise_floor;
-        if conservative_ratio.is_finite() && conservative_ratio > 0.0 {
-            let conservative_db = -20.0 * conservative_ratio.log10();
-            if conservative_db < config.min_peak_to_sidelobe_ratio_db {
-                return Err(AutoTaRefusalReason::AmbiguousPeak {
-                    channel: channel.to_owned(),
-                    repeat: repeat_index,
-                    peak_to_sidelobe_ratio_db: conservative_db,
-                    min_ratio_db: config.min_peak_to_sidelobe_ratio_db,
-                });
-            }
-        }
+    if let Some(reported_db) = gated_refusal_db {
+        return Err(AutoTaRefusalReason::AmbiguousPeak {
+            channel: channel.to_owned(),
+            repeat: repeat_index,
+            peak_to_sidelobe_ratio_db: reported_db,
+            min_ratio_db: config.min_peak_to_sidelobe_ratio_db,
+        });
     }
     let delay_ms = lag_samples / sample_rate_hz * 1000.0;
     if !delay_ms.is_finite() {
