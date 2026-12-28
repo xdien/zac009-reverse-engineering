@@ -1157,3 +1157,189 @@ fn refusal_serialization_is_deterministic_and_marks_no_proposal() {
     assert!(json.contains("\"auto_apply\":false"));
     assert!(json.contains("clipping"));
 }
+
+#[test]
+fn target_control_points_above_nyquist_are_refused() {
+    let grid = analysis_grid(40);
+    let n = grid.len();
+    let base = make_input(grid, vec![0.0_f64; n]);
+
+    for (freqs, expected_bad) in [
+        (vec![20.0, 100_000.0], 100_000.0_f64),
+        (vec![20.0, 24_001.0], 24_001.0_f64),
+    ] {
+        let mut input = base.clone();
+        input.target.curve = TargetCurve::ControlPoints {
+            frequencies_hz: freqs,
+            values_db: vec![0.0, 0.0],
+        };
+        let refusal = expect_refusal(&input);
+        assert!(
+            has_reason(&refusal, |reason| matches!(
+                reason,
+                RefusalReason::FrequencyAboveNyquist {
+                    field: "target control point frequency_hz",
+                    frequency_hz,
+                    nyquist_hz,
+                } if *frequency_hz == expected_bad && *nyquist_hz == 24_000.0
+            )),
+            "expected Nyquist refusal for {expected_bad} Hz, got {:?}",
+            refusal.reasons
+        );
+    }
+
+    // A control point exactly at Nyquist remains allowed (same boundary as
+    // measurement/grid validation) as long as the grid fits its range.
+    let mut at_nyquist = base;
+    at_nyquist.target.curve = TargetCurve::ControlPoints {
+        frequencies_hz: vec![20.0, 24_000.0],
+        values_db: vec![0.0, 0.0],
+    };
+    let proposal = expect_proposal(&at_nyquist);
+    assert_finite_proposal(&proposal);
+}
+
+#[test]
+fn caller_self_declared_calibration_flags_are_flagged_not_treated_as_validated() {
+    let grid = analysis_grid(40);
+    let n = grid.len();
+
+    // Both true: library accepts the generic caller flags but explicitly warns
+    // that the claim is self-declared only (no calibration validation exists).
+    let mut declared = make_input(grid.clone(), vec![0.0_f64; n]);
+    declared.measurement.flags.calibrated_spl = true;
+    declared.measurement.flags.calibration_validated = true;
+    let proposal = expect_proposal(&declared);
+    assert!(proposal.flags.input_calibrated_spl);
+    assert!(proposal.effective_measurement.calibrated_spl);
+    assert!(
+        proposal
+            .warnings
+            .contains(&ProposalWarning::CalibrationClaimSelfDeclaredUnvalidated)
+    );
+    let json = proposal_to_json(&proposal);
+    assert!(json.contains("\"calibration_claim_self_declared_unvalidated\""));
+
+    // Claimed without a validation flag: refused, and the refusal explicitly
+    // records that calibration flags are caller self-declared only.
+    let mut unvalidated = make_input(grid.clone(), vec![0.0_f64; n]);
+    unvalidated.measurement.flags.calibrated_spl = true;
+    unvalidated.measurement.flags.calibration_validated = false;
+    let refusal = expect_refusal(&unvalidated);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        RefusalReason::UnvalidatedCalibrationClaim
+    )));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        RefusalReason::SelfDeclaredCalibrationUnvalidated
+    )));
+    let refusal_json = refusal_to_json(&refusal);
+    assert!(refusal_json.contains("self-declared"));
+
+    // Any refusal that accompanies caller-true flags also carries the marker.
+    let mut clipped = make_input(grid, vec![0.0_f64; n]);
+    clipped.measurement.flags.clipping_detected = true;
+    clipped.measurement.flags.calibrated_spl = true;
+    clipped.measurement.flags.calibration_validated = true;
+    let refusal = expect_refusal(&clipped);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        RefusalReason::ClippingDetected
+    )));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        RefusalReason::SelfDeclaredCalibrationUnvalidated
+    )));
+}
+
+#[test]
+fn residual_excess_with_zero_cut_cap_reports_cut_cap_limit_not_boost_cap() {
+    let grid = analysis_grid(140);
+    let excess = band_curve(&grid, 1000.0, 8.0, 1.0);
+    let mut input = make_input(grid, excess);
+    input.constraints.max_cut_db = 0.0;
+    input.constraints.max_boost_db = 6.0;
+    let proposal = expect_proposal(&input);
+    assert_finite_proposal(&proposal);
+    assert!(proposal.bands.iter().all(|band| band.gain_db >= -1e-9));
+    assert!(
+        proposal
+            .residual_issues
+            .iter()
+            .any(|issue| issue.reason == ResidualReason::CutCapLimit),
+        "expected CutCapLimit, got {:?}",
+        proposal.residual_issues
+    );
+    assert!(
+        !proposal
+            .residual_issues
+            .iter()
+            .any(|issue| issue.reason == ResidualReason::BoostCapLimit),
+        "excess must not be mislabeled BoostCapLimit: {:?}",
+        proposal.residual_issues
+    );
+}
+
+#[test]
+fn narrow_deep_cancellation_emits_narrow_notch_boost_excluded_reason() {
+    let grid = analysis_grid(360);
+    let measured = band_curve(&grid, 2500.0, -18.0, 0.1);
+    let input = make_input(grid, measured);
+    let proposal = expect_proposal(&input);
+    assert!(
+        proposal
+            .residual_issues
+            .iter()
+            .any(|issue| issue.reason == ResidualReason::NarrowNotchBoostExcluded),
+        "expected NarrowNotchBoostExcluded, got {:?}",
+        proposal.residual_issues
+    );
+}
+
+#[test]
+fn min_frequency_separation_blocked_residual_reports_min_separation_constraint() {
+    let grid = analysis_grid(240);
+    let measured = sum_curves(&[
+        band_curve(&grid, 500.0, -12.0, 0.3),
+        band_curve(&grid, 900.0, -12.0, 0.3),
+    ]);
+    let mut input = make_input(grid, measured);
+    input.constraints.min_boost_bandwidth_oct = 0.1;
+    input.constraints.min_bandwidth_oct = 0.05;
+    input.constraints.max_bandwidth_oct = 0.5;
+    input.constraints.min_frequency_separation_oct = 1.5;
+    input.constraints.max_boost_db = 12.0;
+    input.constraints.max_total_boost_db = 24.0;
+    input.constraints.max_predicted_boost_db = 12.0;
+    input.constraints.max_filter_count = 10;
+    let proposal = expect_proposal(&input);
+    assert_finite_proposal(&proposal);
+    assert!(
+        proposal
+            .residual_issues
+            .iter()
+            .any(|issue| issue.reason == ResidualReason::MinSeparationConstraint),
+        "expected MinSeparationConstraint, got {:?}",
+        proposal.residual_issues
+    );
+}
+
+#[test]
+fn boost_cap_blocked_deep_residual_reports_boost_cap_limit() {
+    let grid = analysis_grid(140);
+    let measured = band_curve(&grid, 1000.0, -12.0, 1.0);
+    let mut input = make_input(grid, measured);
+    input.constraints.max_boost_db = 0.0;
+    input.constraints.max_cut_db = 6.0;
+    let proposal = expect_proposal(&input);
+    assert_finite_proposal(&proposal);
+    assert!(
+        proposal
+            .residual_issues
+            .iter()
+            .any(|issue| issue.reason == ResidualReason::BoostCapLimit),
+        "expected BoostCapLimit, got {:?}",
+        proposal.residual_issues
+    );
+}

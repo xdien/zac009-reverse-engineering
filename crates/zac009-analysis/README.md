@@ -146,11 +146,26 @@ this module.
   failure, incompatible units (only relative `dB` accepted), unvalidated
   `calibrated_spl` claims, phone-mic claimed as calibrated SPL, sample-rate
   mismatch/invalid rates, NaN/Inf values, non-monotonic/duplicate grids,
-  frequencies above Nyquist, insufficient points (`< 4`), out-of-range
-  measurement/target magnitudes (`|dB| > 600`), invalid uncertainty/weights,
-  invalid targets/constraints, analysis grid outside the measured range
-  (no extrapolation), and grids with no frequency inside the allowed filter
-  range.
+  frequencies above Nyquist (including editable target control-point
+  frequencies), insufficient points (`< 4`), out-of-range measurement/target
+  magnitudes (`|dB| > 600`), invalid uncertainty/weights, invalid
+  targets/constraints, analysis grid outside the measured range (no
+  extrapolation), and grids with no frequency inside the allowed filter range.
+- `MeasurementFlags::calibrated_spl` and `calibration_validated` are caller
+  **self-declarations only**: this crate has no microphone/SPL calibration
+  chain or validation workflow and performs none. Calling the library directly
+  with `calibrated_spl = true` and `calibration_validated = true` is still
+  accepted as a generic caller capability, but the proposal carries the
+  `CalibrationClaimSelfDeclaredUnvalidated` warning
+  (`calibration_claim_self_declared_unvalidated` in JSON) and remains a
+  self-declared, not ZAC-validated, flag. Any refusal that accompanies
+  caller-true calibration flags also includes the
+  `SelfDeclaredCalibrationUnvalidated` reason. The Studio bridge does not
+  expose this generic capability: it rejects requests claiming calibrated SPL
+  or validated calibration with a structured `calibration_validation_unsupported`
+  error and always constructs Auto EQ inputs uncalibrated (`calibrated_spl =
+  false`, `calibration_validated = false`; `uncalibrated_relative_input`
+  warning).
 - Raw/uncalibrated/phone-mic measurements are accepted only as relative shape
   data and remain explicitly labeled uncalibrated in the proposal:
   `effective_measurement.calibrated_spl = false`,
@@ -223,7 +238,11 @@ rounding/validation is a separate explicit step.
   low-mid, mid, high-mid, presence, treble), improvement, total positive gain,
   predicted max boost, residual issues with reasons (e.g.
   `deep_cancellation_not_filled`, `boost_budget_exhausted`,
-  `cut_only_mode`, `filter_count_limit`, `residual_excess_not_corrected`),
+  `boost_cap_limit`, `cut_cap_limit`, `narrow_notch_boost_excluded`,
+  `min_separation_constraint`, `cut_only_mode`, `filter_count_limit`,
+  `no_improving_candidate`, `residual_excess_not_corrected`), attributing
+  blocked regions to the concrete constraint that blocked improving
+  candidates where known,
   residual uncertainty summary/confidence derived only from supplied
   uncertainty, and optimizer accounting. It does not promise a flat response.
 - Safety/evidence flags on every proposal: `proposal_only = true`,
@@ -364,36 +383,55 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   (`c[lag] = sum_n speaker[n] * reference[n + lag]`): a positive peak lag means
   the speaker arrives earlier than the reference and equals the electronic
   delay that would align it. The integer peak is checked for search-boundary
-  placement, minimum normalized correlation (default 0.5) and peak-to-sidelobe
-  / peak-to-second-peak ratio outside `peak_exclusion_radius_samples` (default
-  4 samples; minimum ratio default 6 dB). Fractional peak location uses
-  windowed-sinc interpolation (Blackman-Harris, default half-width 24 samples)
-  with a 0.01-sample coarse scan plus bounded ternary refinement within
-  +-0.5 sample of the integer peak; accuracy is limited by input bandwidth,
-  noise and dispersion.
+  placement and minimum normalized correlation (default 0.5). Unimodality is
+  checked across the **entire** search range, including inside
+  `peak_exclusion_radius_samples`: secondary local maxima of `|correlation|`
+  and isolated plateau/shoulder patterns (multiple comparable samples with
+  sharp cliffs) count toward the peak-to-sidelobe/second-peak ratio gate
+  (minimum ratio default 6 dB), and a centrally refined peak whose adjacent
+  samples are equal is grouped into the primary plateau rather than treated as
+  a second arrival. Monotonic main-lobe shoulders are not peaks, so clean
+  narrowband band-limited pulses (e.g. bandwidth 0.125/0.0625) remain accepted
+  while close comparable peaks/plateaus are refused as `AmbiguousPeak`.
+  Fractional peak location uses windowed-sinc interpolation (Blackman-Harris,
+  default half-width 24 samples) with a 0.01-sample coarse scan plus bounded
+  ternary refinement within +-0.5 sample of the integer peak; accuracy is
+  limited by input bandwidth, noise and dispersion. `AmbiguityDiagnostics::
+  conclusive` is derived from the per-repeat correlation/ratio gates (not
+  hardcoded), and returned proposals only exist when all gates passed.
 - **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
-  (declared and/or estimated SNR outside the peak exclusion radius; `None`
-  means no measurable noise floor), `min_peak_correlation = 0.5`,
-  `min_peak_to_sidelobe_ratio_db = 6.0`, `max_repeat_spread_ms = 0.25`
-  (mean/min/max/spread/population-std-dev across repeats; aggregate is the
-  arithmetic mean), `max_samples_per_trace = 262144`, `max_channels = 32`,
-  `max_repeats = 16`, optional `max_lag_samples`, and optional nominal
-  `distance_speed_of_sound_mps` (default 343.0 m/s at 20 degC) for equivalent
-  distance. Invalid configuration fields return `InvalidConfig`. All lengths
-  are bounded and correlation FFT length is checked against `MAX_FFT_LENGTH`.
+  (declared and/or estimated SNR outside the peak exclusion radius; exactly
+  zero outside-window samples mean no noise floor above zero for a long
+  noiseless synthetic trace, while a trace with **no** samples outside the
+  exclusion window or a short trace without a measurable noise floor is refused
+  as `SnrNotMeasurable` rather than silently skipping the SNR gate),
+  `min_peak_correlation = 0.5`, `min_peak_to_sidelobe_ratio_db =
+  6.0`, `max_repeat_spread_ms = 0.25` (mean/min/max/spread/population-std-dev
+  across repeats; aggregate is the arithmetic mean), `max_samples_per_trace =
+  262144`, `max_channels = 32`, `max_repeats = 16`, optional
+  `max_lag_samples`, and optional nominal `distance_speed_of_sound_mps`
+  (default 343.0 m/s at 20 degC) for equivalent distance. Sequential capture
+  (`sequential_capture = true`) requires at least **2 repeats per channel** so
+  drift can be measured; a single-repeat sequential capture is refused as
+  `SequentialDriftUnmeasurable` and never reports `drift_within_bound = true`
+  from an unmeasurable spread. Invalid configuration fields return
+  `InvalidConfig`. All lengths are bounded and correlation FFT length is
+  checked against `MAX_FFT_LENGTH`.
 - **Refused conditions (typed `AutoTaRefusalReason`, no guessed delay, no
   clamp):** no channels, empty/duplicate label, missing reference, no repeats,
   repeat-count mismatch, too many channels/repeats, invalid/mismatched sample
   rates, empty/short/oversized traces, non-finite samples, measurement block
   length mismatch or conversion error, low RMS/energy, clipping flag,
-  low-SNR/noise-floor flag or low effective SNR, invalid declared SNR,
-  unreliable/unvalidated reference, missing/inconsistent loopback calibration,
-  Bluetooth without loopback, missing common clock/session, missing/invalid/
-  excessive latency uncertainty, missing/invalid/excessive sequential drift
-  bound, invalid config, non-finite result, no clear peak, ambiguous peak
-  (peak-to-sidelobe below threshold), peak at search boundary, correlation
-  buffer too large, FFT error, inconsistent repeat spread, sequential drift
-  exceeded, and internal invariant failures. Refusals carry
+  low-SNR/noise-floor flag or low effective SNR, unmeasurable trace SNR
+  (`SnrNotMeasurable`), invalid declared SNR, unreliable/unvalidated reference,
+  missing/inconsistent loopback calibration, Bluetooth without loopback,
+  missing common clock/session, missing/invalid/excessive latency uncertainty,
+  missing/invalid/excessive sequential drift bound, single-repeat sequential
+  capture (`SequentialDriftUnmeasurable`), invalid config, non-finite result,
+  no clear peak, ambiguous peak (secondary local peak/plateau ratio below
+  threshold, including inside the exclusion radius), peak at search boundary,
+  correlation buffer too large, FFT error, inconsistent repeat spread,
+  sequential drift exceeded, and internal invariant failures. Refusals carry
   `proposal_created = false`, `hardware_write_attempted = false`,
   `auto_apply = false`.
 - **Per-channel output:** `estimated_relative_delay_ms`,

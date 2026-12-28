@@ -117,17 +117,26 @@ impl PositionAveraging {
 
 /// Measurement validity/calibration flags supplied explicitly by the caller.
 ///
-/// `calibrated_spl` is a claim that must be accompanied by
-/// `calibration_validated = true`; an unvalidated claim is refused. An
-/// uncalibrated/relative measurement (including a phone microphone) is
-/// accepted for relative equalization but the proposal remains labeled
-/// `calibrated_spl = false`.
+/// `calibrated_spl` and `calibration_validated` are caller **self-declarations
+/// only**: this crate has no microphone/SPL calibration-chain validation
+/// workflow and does not perform one. `calibrated_spl = true` requires
+/// `calibration_validated = true` or it is refused; when both are passed true
+/// the proposal remains explicitly flagged with the
+/// `calibration_claim_self_declared_unvalidated` warning (still not a
+/// validated calibration claim), and refusals that accompany caller-true
+/// flags carry an explicit self-declaration reason. An uncalibrated/relative
+/// measurement (including a phone microphone) is accepted for relative
+/// equalization but the proposal remains labeled `calibrated_spl = false`.
 #[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct MeasurementFlags {
-    /// Whether the caller claims absolute calibrated SPL levels.
+    /// Whether the caller self-declares absolute calibrated SPL levels.
+    /// Caller self-declaration only; no validation workflow exists in this
+    /// crate.
     pub calibrated_spl: bool,
-    /// Whether an external calibration chain was actually validated.
+    /// Whether the caller self-declares that an external calibration chain was
+    /// validated. Caller self-declaration only; no validation workflow exists
+    /// in this crate.
     pub calibration_validated: bool,
     /// Whether the input came from an uncalibrated phone microphone.
     pub phone_mic: bool,
@@ -396,6 +405,10 @@ pub enum RefusalReason {
     },
     /// Absolute SPL calibration was claimed without validation.
     UnvalidatedCalibrationClaim,
+    /// Caller passed a true calibration flag; calibration flags are caller
+    /// self-declarations only and this crate performs no calibration-chain
+    /// validation.
+    SelfDeclaredCalibrationUnvalidated,
     /// Calibration flags are internally inconsistent.
     IncompatibleCalibration {
         /// Explanation.
@@ -569,6 +582,12 @@ impl fmt::Display for RefusalReason {
                 write!(
                     f,
                     "calibrated SPL claimed without validated calibration chain"
+                )
+            }
+            Self::SelfDeclaredCalibrationUnvalidated => {
+                write!(
+                    f,
+                    "calibration flags are caller self-declared only; no calibration-chain validation workflow exists in this crate"
                 )
             }
             Self::IncompatibleCalibration { detail } => write!(f, "calibration flags: {detail}"),
@@ -817,6 +836,8 @@ pub enum ResidualReason {
     BoostBudgetExhausted,
     /// Boost cap (`max_boost_db`) prevented filling.
     BoostCapLimit,
+    /// Cut cap (`max_cut_db`) prevented correcting an excess.
+    CutCapLimit,
     /// Narrow boost excluded by `min_boost_bandwidth_oct`.
     NarrowNotchBoostExcluded,
     /// Cuts-only mode prevented a needed boost.
@@ -839,6 +860,7 @@ impl ResidualReason {
             Self::DeepCancellationNotFilled => "deep_cancellation_not_filled",
             Self::BoostBudgetExhausted => "boost_budget_exhausted",
             Self::BoostCapLimit => "boost_cap_limit",
+            Self::CutCapLimit => "cut_cap_limit",
             Self::NarrowNotchBoostExcluded => "narrow_notch_boost_excluded",
             Self::CutOnlyMode => "cut_only_mode",
             Self::FilterCountLimit => "filter_count_limit",
@@ -984,9 +1006,13 @@ pub struct EffectiveMeasurement {
     pub position_count: usize,
     /// Averaging strategy used.
     pub averaging: PositionAveraging,
-    /// Validated flags supplied by the caller.
+    /// Caller-supplied flags (echoed; calibration entries are self-declared
+    /// only and not validated by this crate).
     pub flags: MeasurementFlags,
-    /// Output calibration label (never true for uncalibrated/phone-mic input).
+    /// Caller self-declared calibrated-SPL label (only true when the caller
+    /// passed both `calibrated_spl` and `calibration_validated` true for a
+    /// non-phone-mic input; a `CalibrationClaimSelfDeclaredUnvalidated`
+    /// warning is emitted and no validation is claimed).
     pub calibrated_spl: bool,
     /// True when input is relative/uncalibrated.
     pub uncalibrated_relative: bool,
@@ -1033,7 +1059,8 @@ pub struct ProposalFlags {
     pub model_label: &'static str,
     /// Model classification (`INFERRED_NOMINAL_MODEL`).
     pub model_classification: &'static str,
-    /// Whether the input measurement was labeled calibrated SPL.
+    /// Whether the caller self-declared the input measurement as calibrated
+    /// SPL (self-declaration only; no validation workflow exists here).
     pub input_calibrated_spl: bool,
 }
 
@@ -1059,6 +1086,9 @@ impl ProposalFlags {
 pub enum ProposalWarning {
     /// Input was relative/uncalibrated (not absolute SPL).
     UncalibratedRelativeInput,
+    /// Caller self-declared calibration flags were passed true; no
+    /// calibration-chain validation exists in this crate.
+    CalibrationClaimSelfDeclaredUnvalidated,
     /// Model is nominal and unmeasured.
     NominalModelUnmeasured,
     /// No measured before/after verification exists.
@@ -1077,6 +1107,9 @@ impl ProposalWarning {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::UncalibratedRelativeInput => "uncalibrated_relative_input",
+            Self::CalibrationClaimSelfDeclaredUnvalidated => {
+                "calibration_claim_self_declared_unvalidated"
+            }
             Self::NominalModelUnmeasured => "nominal_model_unmeasured",
             Self::NoMeasuredBeforeAfter => "no_measured_before_after",
             Self::UncertaintyNotSupplied => "uncertainty_not_supplied",
@@ -1515,7 +1548,13 @@ fn validate_weights(weights: Option<&[f64]>, grid_len: usize, reasons: &mut Vec<
     }
 }
 
-fn validate_target(target: &TargetSpec, grid: &[f64], reasons: &mut Vec<RefusalReason>) {
+fn validate_target(
+    target: &TargetSpec,
+    grid: &[f64],
+    sample_rate_valid: bool,
+    nyquist_hz: f64,
+    reasons: &mut Vec<RefusalReason>,
+) {
     match &target.curve {
         TargetCurve::PerGrid { values_db } => {
             if values_db.len() != grid.len() {
@@ -1562,6 +1601,13 @@ fn validate_target(target: &TargetSpec, grid: &[f64], reasons: &mut Vec<RefusalR
                     });
                     let _ = index;
                     continue;
+                }
+                if sample_rate_valid && freq > nyquist_hz {
+                    reasons.push(RefusalReason::FrequencyAboveNyquist {
+                        field: "target control point frequency_hz",
+                        frequency_hz: freq,
+                        nyquist_hz,
+                    });
                 }
                 if index > 0 {
                     let previous = frequencies_hz[index - 1];
@@ -1993,7 +2039,13 @@ fn build_validated(input: &AutoEqInput) -> Result<ValidatedInput, Vec<RefusalRea
         &mut reasons,
     );
     validate_weights(input.weights.as_deref(), input.grid_hz.len(), &mut reasons);
-    validate_target(&input.target, &input.grid_hz, &mut reasons);
+    validate_target(
+        &input.target,
+        &input.grid_hz,
+        sample_rate_valid,
+        nyquist_hz,
+        &mut reasons,
+    );
     validate_constraints(
         &input.constraints,
         sample_rate_valid,
@@ -2027,6 +2079,9 @@ fn build_validated(input: &AutoEqInput) -> Result<ValidatedInput, Vec<RefusalRea
     }
 
     if !reasons.is_empty() {
+        if input.measurement.flags.calibrated_spl || input.measurement.flags.calibration_validated {
+            reasons.push(RefusalReason::SelfDeclaredCalibrationUnvalidated);
+        }
         return Err(reasons);
     }
 
@@ -2591,6 +2646,9 @@ struct OptimizerOutput {
     iterations: usize,
     eval_count: usize,
     stop_reason: StopReason,
+    narrow_boost_blocked_centers: Vec<f64>,
+    min_separation_blocked_centers: Vec<f64>,
+    boost_cap_blocked_centers: Vec<f64>,
 }
 
 #[allow(clippy::too_many_lines)]
@@ -2622,6 +2680,9 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
             iterations: 0,
             eval_count: 0,
             stop_reason: StopReason::NoCorrectionNeeded,
+            narrow_boost_blocked_centers: Vec::new(),
+            min_separation_blocked_centers: Vec::new(),
+            boost_cap_blocked_centers: Vec::new(),
         });
     }
 
@@ -2640,6 +2701,9 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
     let mut current_reg = 0.0_f64;
     let mut current_objective = objective_baseline;
     let mut iterations = 0usize;
+    let mut narrow_boost_blocked_centers: Vec<f64> = Vec::new();
+    let mut min_separation_blocked_centers: Vec<f64> = Vec::new();
+    let mut boost_cap_blocked_centers: Vec<f64> = Vec::new();
     let stop_reason;
 
     loop {
@@ -2665,12 +2729,9 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
         let mut best_choice: Option<BestChoice> = None;
         let mut saw_cut_only_block = false;
         let mut saw_boost_budget_block = false;
-        let mut saw_narrow_boost_block = false;
 
         for shape in &shapes {
-            if !separation_ok(&bands, shape.center_hz, constraints) {
-                continue;
-            }
+            let separation_allowed = separation_ok(&bands, shape.center_hz, constraints);
             let mut numer = 0.0_f64;
             let mut denom = 0.0_f64;
             for (index, &shape_value) in shape.shape_db_per_gain.iter().enumerate() {
@@ -2695,10 +2756,17 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
             };
             let lower = -constraints.max_cut_db;
             let gain = raw_gain.clamp(lower, upper);
+            let boost_cap_limited = raw_gain > constraints.max_boost_db + 1.0e-9;
+            let boost_budget_limited = physical_gain > remaining_total_boost + 1.0e-9;
 
             // Track why an otherwise-improving positive-gain candidate was blocked.
-            if physical_gain > 1.0e-9
-                && (constraints.cuts_only || !boost_bandwidth_ok || physical_gain > upper + 1.0e-9)
+            if separation_allowed
+                && physical_gain > 1.0e-9
+                && (constraints.cuts_only
+                    || !boost_bandwidth_ok
+                    || boost_cap_limited
+                    || boost_budget_limited
+                    || physical_gain > upper + 1.0e-9)
             {
                 let mut diag_mse_ok = true;
                 let mut sum = 0.0_f64;
@@ -2720,7 +2788,11 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
                         if constraints.cuts_only {
                             saw_cut_only_block = true;
                         } else if !boost_bandwidth_ok {
-                            saw_narrow_boost_block = true;
+                            narrow_boost_blocked_centers.push(shape.center_hz);
+                        } else if physical_gain > upper + 1.0e-9 || boost_budget_limited {
+                            saw_boost_budget_block = true;
+                        } else if boost_cap_limited {
+                            boost_cap_blocked_centers.push(shape.center_hz);
                         } else {
                             saw_boost_budget_block = true;
                         }
@@ -2752,6 +2824,10 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
             if !approx_objective.is_finite() || approx_objective >= current_objective - 1.0e-12 {
                 continue;
             }
+            if !separation_allowed {
+                min_separation_blocked_centers.push(shape.center_hz);
+                continue;
+            }
             let candidate = BestChoice {
                 objective: approx_objective,
                 center_hz: shape.center_hz,
@@ -2774,7 +2850,6 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
             } else if saw_cut_only_block {
                 StopReason::CutOnly
             } else {
-                let _ = saw_narrow_boost_block;
                 StopReason::NoImprovingCandidate
             };
             break;
@@ -2954,6 +3029,14 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
             field: "objective_proposed",
         });
     }
+    for centers in [
+        &mut narrow_boost_blocked_centers,
+        &mut min_separation_blocked_centers,
+        &mut boost_cap_blocked_centers,
+    ] {
+        centers.sort_by(f64::total_cmp);
+        centers.dedup_by(|left, right| left.total_cmp(right) == Ordering::Equal);
+    }
     Ok(OptimizerOutput {
         bands,
         correction_db: current_correction,
@@ -2965,6 +3048,9 @@ fn run_optimizer(validated: &ValidatedInput) -> Result<OptimizerOutput, RefusalR
         iterations,
         eval_count: context.eval_count,
         stop_reason,
+        narrow_boost_blocked_centers,
+        min_separation_blocked_centers,
+        boost_cap_blocked_centers,
     })
 }
 
@@ -3069,6 +3155,7 @@ fn build_response_metrics(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_residual_issues(
     grid: &[f64],
     residual: &[f64],
@@ -3076,6 +3163,10 @@ fn build_residual_issues(
     constraints: &AutoEqConstraints,
     total_positive_gain_db: f64,
     predicted_max_boost_db: f64,
+    stop_reason: StopReason,
+    narrow_boost_blocked_centers: &[f64],
+    min_separation_blocked_centers: &[f64],
+    boost_cap_blocked_centers: &[f64],
 ) -> Vec<ResidualIssue> {
     let mut issues = Vec::new();
     let threshold = constraints.deep_cancellation_threshold_db;
@@ -3119,16 +3210,29 @@ fn build_residual_issues(
             0.0
         };
         let narrow = width_oct < constraints.min_boost_bandwidth_oct - 1.0e-12;
+        let region_min_hz = grid[left];
+        let region_max_hz = grid[right];
+        let center_in_region = |centers: &[f64]| {
+            centers.iter().any(|center| {
+                *center >= region_min_hz - 1.0e-9 && *center <= region_max_hz + 1.0e-9
+            })
+        };
         let reason = if constraints.cuts_only {
             ResidualReason::CutOnlyMode
         } else if total_boost_exhausted || predicted_boost_exhausted {
             ResidualReason::BoostBudgetExhausted
         } else if at_filter_limit && !narrow {
             ResidualReason::FilterCountLimit
-        } else if narrow || depth >= threshold {
-            ResidualReason::DeepCancellationNotFilled
-        } else {
+        } else if narrow || center_in_region(narrow_boost_blocked_centers) {
+            ResidualReason::NarrowNotchBoostExcluded
+        } else if center_in_region(min_separation_blocked_centers) {
+            ResidualReason::MinSeparationConstraint
+        } else if constraints.max_boost_db <= 0.0 || center_in_region(boost_cap_blocked_centers) {
+            ResidualReason::BoostCapLimit
+        } else if stop_reason == StopReason::NoImprovingCandidate {
             ResidualReason::NoImprovingCandidate
+        } else {
+            ResidualReason::DeepCancellationNotFilled
         };
         issues.push(ResidualIssue {
             frequency_hz: grid[worst],
@@ -3178,7 +3282,7 @@ fn build_residual_issues(
         let reason = if at_filter_limit {
             ResidualReason::FilterCountLimit
         } else if constraints.max_cut_db <= 0.0 {
-            ResidualReason::BoostCapLimit
+            ResidualReason::CutCapLimit
         } else {
             ResidualReason::ResidualExcessNotCorrected
         };
@@ -3378,6 +3482,10 @@ fn build_proposal(
         constraints,
         output.total_positive_gain_db,
         output.predicted_max_boost_db,
+        output.stop_reason,
+        &output.narrow_boost_blocked_centers,
+        &output.min_separation_blocked_centers,
+        &output.boost_cap_blocked_centers,
     );
     let uncertainty = build_uncertainty_summary(
         &output.residual_db,
@@ -3389,6 +3497,9 @@ fn build_proposal(
     let mut warnings = Vec::new();
     if !validated.calibrated_spl {
         warnings.push(ProposalWarning::UncalibratedRelativeInput);
+    }
+    if validated.effective_flags.calibrated_spl || validated.effective_flags.calibration_validated {
+        warnings.push(ProposalWarning::CalibrationClaimSelfDeclaredUnvalidated);
     }
     warnings.push(ProposalWarning::NominalModelUnmeasured);
     warnings.push(ProposalWarning::NoMeasuredBeforeAfter);

@@ -1175,3 +1175,126 @@ fn uncorrelated_low_peak_is_refused_as_no_clear_peak() {
         AutoTaRefusalReason::NoClearPeak { channel, repeat: 0, .. } if channel == "SPK"
     )));
 }
+
+#[test]
+fn equal_close_peaks_inside_exclusion_radius_are_refused_as_ambiguous() {
+    // Reviewer regression: reference delta at 128, speaker equal deltas at
+    // 123 and 123+sep for sep=1..=4 lie inside the default 4-sample exclusion
+    // radius; sep=5/6 lie outside it. All must be refused, never proposed with
+    // false conclusive/high-PSLR diagnostics.
+    for sep in 1..=6usize {
+        let mut speaker = delta_impulse(LEN, 123, 1.0);
+        speaker[123 + sep] = 1.0;
+        let input = two_channel_input(delta_impulse(LEN, 128, 1.0), speaker);
+        let refusal = expect_refusal(&input);
+        assert!(
+            has_reason(&refusal, |reason| matches!(
+                reason,
+                AutoTaRefusalReason::AmbiguousPeak {
+                    channel,
+                    repeat: 0,
+                    peak_to_sidelobe_ratio_db,
+                    min_ratio_db,
+                } if channel == "SPK"
+                    && *min_ratio_db == 6.0
+                    && *peak_to_sidelobe_ratio_db < *min_ratio_db
+            )),
+            "sep={sep} expected AmbiguousPeak refusal, got {:?}",
+            refusal.reasons
+        );
+        assert!(!refusal.proposal_created);
+        assert!(!refusal.hardware_write_attempted);
+        assert!(!refusal.auto_apply);
+    }
+}
+
+#[test]
+fn clean_narrowband_bandlimited_pulses_are_accepted_with_unimodal_peak() {
+    // Narrowband clean single-arrival pulses have a wide smooth main lobe
+    // extending past the exclusion radius. They must not be falsely refused by
+    // main-lobe shoulders being misread as secondary peaks.
+    for bandwidth in [0.125_f64, 0.0625] {
+        for offset in [0.0_f64, 0.5] {
+            let reference = sinc_pulse(LEN, REF_CENTER, 24, bandwidth);
+            let speaker = sinc_pulse(LEN, REF_CENTER - 5.0 - offset, 24, bandwidth);
+            let input = two_channel_input(reference, speaker);
+            let proposal = expect_proposal(&input);
+            let row = proposal.channel("SPK").expect("SPK");
+            assert_close(
+                row.estimated_relative_delay_ms,
+                (5.0 + offset) / FS * 1000.0,
+                0.03 / FS * 1000.0,
+            );
+            let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+            assert!(
+                repeat
+                    .peak_to_sidelobe_ratio_db
+                    .is_none_or(|ratio| ratio >= 6.0),
+                "bandwidth {bandwidth} offset {offset}: expected PSLR >= 6 dB, got {:?}",
+                repeat.peak_to_sidelobe_ratio_db
+            );
+            let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+            assert!(ambiguity.conclusive);
+        }
+    }
+}
+
+#[test]
+fn short_traces_without_noise_samples_have_unmeasurable_snr_refused() {
+    // 8 samples with a central peak leave no sample outside the default
+    // 4-sample exclusion window; SNR cannot be estimated and must be refused
+    // with a typed reason rather than silently skipping the SNR gate.
+    let short_signal = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0];
+    let input = two_channel_input(short_signal.clone(), short_signal.clone());
+    let refusal = expect_refusal(&input);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { channel, repeat: 0 }
+            if channel == "REF"
+    )));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { channel, repeat: 0 }
+            if channel == "SPK"
+    )));
+
+    // A declared SNR does not make an unmeasurable noise floor acceptable.
+    let mut declared = two_channel_input(
+        short_signal.clone(),
+        vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+    );
+    declared.channels[0].repeats[0].declared_snr_db = Some(40.0);
+    declared.channels[1].repeats[0].declared_snr_db = Some(40.0);
+    let refusal = expect_refusal(&declared);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { .. }
+    )));
+
+    // 8-sample trace with energy at samples 0/5 and a central peak: the only
+    // sample outside the exclusion window is exactly zero, so SNR is still not
+    // measurable and the short trace is refused.
+    let short_noisy = vec![0.4, 0.0, 1.0, 0.0, 0.0, 0.4, 0.0, 0.0];
+    let input = two_channel_input(short_noisy.clone(), short_noisy);
+    let refusal = expect_refusal(&input);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { .. }
+    )));
+}
+
+#[test]
+fn sequential_capture_with_one_repeat_is_refused_as_drift_unmeasurable() {
+    let mut input = two_channel_input(delta_impulse(LEN, 100, 1.0), delta_impulse(LEN, 95, 1.0));
+    input.calibration.sequential_capture = true;
+    input.calibration.sequential_drift_bound_ms = Some(0.25);
+    let refusal = expect_refusal(&input);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SequentialDriftUnmeasurable {
+            repeat_count: 1,
+            min_repeats: 2,
+        }
+    )));
+    assert!(!refusal.proposal_created);
+}

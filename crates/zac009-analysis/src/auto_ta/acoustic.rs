@@ -33,6 +33,13 @@
 use std::f64::consts::PI;
 use std::fmt;
 
+/// Relative tolerance for grouping tied adjacent primary-peak samples into
+/// one plateau (not a second arrival).
+const PLATEAU_TIE_RELATIVE_TOLERANCE: f64 = 1.0e-6;
+/// Outward-neighbor cliff ratio below which a comparable plateau is treated as
+/// an isolated multi-arrival plateau rather than a smooth main-lobe shape.
+const ISOLATED_PLATEAU_CLIFF_FRACTION: f64 = 0.2;
+
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
 use crate::transfer::{TransferConfig, estimate_transfer_response};
@@ -170,8 +177,10 @@ pub struct AutoTaConfig {
     /// Minimum peak-to-sidelobe/second-peak ratio in dB; peaks closer than
     /// this are ambiguous/inconclusive.
     pub min_peak_to_sidelobe_ratio_db: f64,
-    /// Samples excluded on each side of the integer peak when computing
-    /// sidelobes and trace noise floor.
+    /// Samples excluded on each side of the integer peak when computing the
+    /// trace noise floor. Secondary correlation peaks/plateaus are still
+    /// detected inside this radius (including within the main lobe), so this
+    /// radius never hides comparable nearby arrivals.
     pub peak_exclusion_radius_samples: usize,
     /// Minimum accepted samples per trace.
     pub min_samples_per_trace: usize,
@@ -409,6 +418,14 @@ pub enum AutoTaRefusalReason {
         /// Minimum accepted dB.
         threshold_db: f64,
     },
+    /// Trace left no samples outside the peak exclusion window to estimate
+    /// the noise floor, so SNR is unmeasurable and the trace is refused.
+    SnrNotMeasurable {
+        /// Channel label.
+        channel: String,
+        /// Repeat index.
+        repeat: usize,
+    },
     /// Reference channel was flagged unreliable by the caller.
     ReferenceFlaggedUnreliable,
     /// Reference channel was not explicitly validated.
@@ -440,6 +457,14 @@ pub enum AutoTaRefusalReason {
     },
     /// Sequential capture lacked a drift bound.
     MissingSequentialDriftBound,
+    /// Sequential capture needs at least two repeats per channel so drift
+    /// (repeat spread) can be measured; a single repeat cannot verify drift.
+    SequentialDriftUnmeasurable {
+        /// Supplied repeat count per channel.
+        repeat_count: usize,
+        /// Minimum required repeat count.
+        min_repeats: usize,
+    },
     /// Sequential drift bound was non-finite or negative.
     InvalidSequentialDriftBound {
         /// Rejected value.
@@ -671,6 +696,10 @@ impl fmt::Display for AutoTaRefusalReason {
                 f,
                 "{channel} repeat[{repeat}] SNR {snr_db} dB is below minimum {threshold_db} dB"
             ),
+            Self::SnrNotMeasurable { channel, repeat } => write!(
+                f,
+                "{channel} repeat[{repeat}] has no samples outside the peak exclusion window; SNR cannot be measured"
+            ),
             Self::ReferenceFlaggedUnreliable => {
                 write!(f, "reference channel flagged unreliable")
             }
@@ -707,6 +736,13 @@ impl fmt::Display for AutoTaRefusalReason {
             Self::MissingSequentialDriftBound => {
                 write!(f, "sequential capture requires an explicit drift bound")
             }
+            Self::SequentialDriftUnmeasurable {
+                repeat_count,
+                min_repeats,
+            } => write!(
+                f,
+                "sequential capture requires at least {min_repeats} repeats per channel to measure drift; got {repeat_count}"
+            ),
             Self::InvalidSequentialDriftBound { value } => {
                 write!(f, "invalid sequential drift bound {value} ms")
             }
@@ -1009,8 +1045,9 @@ pub struct AcousticTraceDiagnostics {
     pub rms: f64,
     /// Trace peak absolute sample.
     pub peak_abs: f64,
-    /// Estimated SNR outside the peak exclusion radius (`None` when no
-    /// measurable noise floor above zero).
+    /// Estimated SNR outside the peak exclusion radius (`None` when the
+    /// outside-window samples are all exactly zero; traces with no samples
+    /// outside the exclusion window are refused as `SnrNotMeasurable`).
     pub estimated_snr_db: Option<f64>,
     /// Caller-declared SNR if supplied.
     pub declared_snr_db: Option<f64>,
@@ -1034,11 +1071,11 @@ pub struct AcousticRepeatEstimate {
     pub peak_correlation_abs: f64,
     /// Signed normalized correlation peak.
     pub peak_correlation_signed: f64,
-    /// Peak-to-sidelobe (second-peak) ratio in dB, `None` when no sidelobe
-    /// above zero outside the exclusion window.
+    /// Peak-to-sidelobe (worst non-primary local peak or isolated plateau)
+    /// ratio in dB, `None` when no other correlation peak exists.
     pub peak_to_sidelobe_ratio_db: Option<f64>,
-    /// Largest absolute correlation outside the peak exclusion window (0 if
-    /// none).
+    /// Magnitude of the worst non-primary correlation peak/isolated plateau
+    /// (0 if none). Includes peaks inside the peak exclusion radius/main lobe.
     pub second_peak_correlation_abs: f64,
     /// Signed integer lag of the second peak when present.
     pub second_peak_lag_samples: Option<f64>,
@@ -1114,11 +1151,12 @@ pub struct AmbiguityDiagnostics {
     pub min_peak_correlation_abs: f64,
     /// Configured minimum peak correlation.
     pub min_required_peak_correlation: f64,
-    /// Worst peak-to-sidelobe ratio across repeats (if any sidelobe existed).
+    /// Worst non-primary peak/plateau ratio across repeats (if any).
     pub worst_peak_to_sidelobe_ratio_db: Option<f64>,
     /// Configured minimum ratio in dB.
     pub min_required_peak_to_sidelobe_ratio_db: f64,
-    /// True for returned proposals (gates passed for all repeats).
+    /// Derived from per-repeat unimodality/ratio and peak-correlation gates;
+    /// returned proposals only include channels where all gates passed.
     pub conclusive: bool,
 }
 
@@ -1302,9 +1340,20 @@ pub fn trace_max_abs_and_rms(samples: &[f64]) -> Option<(f64, f64)> {
     rms.is_finite().then_some((peak, rms))
 }
 
-fn estimate_trace_snr(samples: &[f64], peak_abs: f64, exclusion_radius: usize) -> Option<f64> {
+enum TraceSnrEstimate {
+    /// Finite SNR estimate in dB.
+    Measured(f64),
+    /// Samples exist outside the peak window and are all exactly zero
+    /// (noiseless synthetic trace): there is no noise floor above zero.
+    NoNoiseEnergy,
+    /// Every sample lies inside the peak exclusion window, so no noise floor
+    /// can be estimated; callers must refuse rather than silently skip gating.
+    NoSamplesOutsideExclusion,
+}
+
+fn estimate_trace_snr(samples: &[f64], peak_abs: f64, exclusion_radius: usize) -> TraceSnrEstimate {
     if peak_abs <= 0.0 {
-        return None;
+        return TraceSnrEstimate::NoNoiseEnergy;
     }
     let mut peak_index = 0usize;
     let mut best = 0.0_f64;
@@ -1325,15 +1374,22 @@ fn estimate_trace_snr(samples: &[f64], peak_abs: f64, exclusion_radius: usize) -
         sum_sq += scaled * scaled;
         count += 1;
     }
-    if count == 0 || sum_sq == 0.0 {
-        return None;
+    if count == 0 {
+        return TraceSnrEstimate::NoSamplesOutsideExclusion;
+    }
+    if sum_sq == 0.0 {
+        return TraceSnrEstimate::NoNoiseEnergy;
     }
     let noise_rms = (sum_sq / (count as f64)).sqrt();
     if noise_rms <= 0.0 || !noise_rms.is_finite() {
-        return None;
+        return TraceSnrEstimate::NoNoiseEnergy;
     }
     let snr = -20.0 * noise_rms.log10();
-    snr.is_finite().then_some(snr)
+    if snr.is_finite() {
+        TraceSnrEstimate::Measured(snr)
+    } else {
+        TraceSnrEstimate::NoNoiseEnergy
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -1600,6 +1656,12 @@ fn validate_structure(
             }
         }
     }
+    if input.calibration.sequential_capture && expected < 2 {
+        reasons.push(AutoTaRefusalReason::SequentialDriftUnmeasurable {
+            repeat_count: expected,
+            min_repeats: 2,
+        });
+    }
     if reasons.is_empty() {
         Ok((reference_index, expected))
     } else {
@@ -1816,7 +1878,31 @@ fn prepare_trace(
         return None;
     }
 
-    let estimated_snr_db = estimate_trace_snr(&ir, peak_abs, config.peak_exclusion_radius_samples);
+    let estimated_snr_db =
+        match estimate_trace_snr(&ir, peak_abs, config.peak_exclusion_radius_samples) {
+            TraceSnrEstimate::Measured(value) => Some(value),
+            TraceSnrEstimate::NoNoiseEnergy => {
+                // A noiseless zero floor is only trusted for traces long enough
+                // to span beyond the peak window (clean synthetic impulses).
+                // Short traces with no measurable noise samples are refused
+                // conservatively rather than silently skipping SNR gating.
+                if ir.len() <= 2 * config.peak_exclusion_radius_samples + 1 {
+                    reasons.push(AutoTaRefusalReason::SnrNotMeasurable {
+                        channel: channel.to_owned(),
+                        repeat: repeat_index,
+                    });
+                    return None;
+                }
+                None
+            }
+            TraceSnrEstimate::NoSamplesOutsideExclusion => {
+                reasons.push(AutoTaRefusalReason::SnrNotMeasurable {
+                    channel: channel.to_owned(),
+                    repeat: repeat_index,
+                });
+                return None;
+            }
+        };
     let declared_snr_db = repeat.declared_snr_db;
     let effective_snr_db = min_present(declared_snr_db, estimated_snr_db);
     if let Some(snr_db) = effective_snr_db {
@@ -2113,15 +2199,48 @@ fn correlate_and_estimate(
     }
     let peak_at_search_boundary = peak_index == start_index || peak_index == end_index;
 
-    let exclusion = config.peak_exclusion_radius_samples as isize;
+    // Group a contiguous near-tie plateau around the integer peak (for example
+    // a clean band-limited pulse sampled at a half-sample offset has two equal
+    // adjacent top samples). Those tied samples belong to the primary lobe and
+    // are not themselves a second arrival; isolated plateaus with sharp cliffs
+    // are separately detected below.
+    let primary_tie_floor = peak_abs_integer * (1.0 - PLATEAU_TIE_RELATIVE_TOLERANCE);
+    let mut primary_start = peak_index;
+    while primary_start > start_index && corr[primary_start - 1].abs() >= primary_tie_floor {
+        primary_start -= 1;
+    }
+    let mut primary_end = peak_index;
+    while primary_end < end_index && corr[primary_end + 1].abs() >= primary_tie_floor {
+        primary_end += 1;
+    }
+
+    // Find the largest non-primary local maximum of |correlation| across the
+    // whole search range, including inside `peak_exclusion_radius_samples`.
+    // Monotonic main-lobe shoulders are not local maxima, so clean narrowband
+    // pulses remain accepted while distinct close arrivals are exposed.
     let mut second_peak_abs = 0.0_f64;
     let mut second_peak_index: Option<usize> = None;
     for index in start_index..=end_index {
-        let distance = (index as isize - peak_index as isize).abs();
-        if distance <= exclusion {
+        if index >= primary_start && index <= primary_end {
             continue;
         }
         let magnitude = corr[index].abs();
+        if magnitude <= 0.0 {
+            continue;
+        }
+        let left = if index > start_index {
+            corr[index - 1].abs()
+        } else {
+            f64::NEG_INFINITY
+        };
+        let right = if index < end_index {
+            corr[index + 1].abs()
+        } else {
+            f64::NEG_INFINITY
+        };
+        if magnitude < left || magnitude < right {
+            continue;
+        }
         if magnitude > second_peak_abs {
             second_peak_abs = magnitude;
             second_peak_index = Some(index);
@@ -2150,8 +2269,72 @@ fn correlate_and_estimate(
             min_correlation: config.min_peak_correlation,
         });
     }
-    let ratio_db = if second_peak_abs > 0.0 {
-        let ratio = 20.0 * (peak_correlation_abs / second_peak_abs).log10();
+
+    // Worst non-primary peak/plateau candidate. Start with the largest local
+    // maximum found across the full search range.
+    let mut ambiguity_second_abs = second_peak_abs;
+    let mut ambiguity_second_lag = second_peak_index.map(|index| (lag_min as f64) + (index as f64));
+
+    // Detect an isolated discrete plateau/shoulder: a run of >= 2 samples at
+    // or above the configured comparability floor (relative to the refined
+    // peak) whose immediate outward neighbors fall sharply compared to the
+    // run itself. This catches equal/close adjacent arrivals whose correlation
+    // is a two-sample plateau with near-zero shoulders, while a smooth
+    // band-limited main lobe (narrowband or half-sample offset) has
+    // substantial smooth shoulders and is not flagged.
+    let comparable_floor =
+        peak_correlation_abs * 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
+    let mut run_start = peak_index;
+    while run_start > start_index && corr[run_start - 1].abs() >= comparable_floor {
+        run_start -= 1;
+    }
+    let mut run_end = peak_index;
+    while run_end < end_index && corr[run_end + 1].abs() >= comparable_floor {
+        run_end += 1;
+    }
+    if run_end > run_start {
+        let mut run_min = f64::INFINITY;
+        for index in run_start..=run_end {
+            let magnitude = corr[index].abs();
+            if magnitude < run_min {
+                run_min = magnitude;
+            }
+        }
+        let left_neighbor = (run_start > start_index).then(|| corr[run_start - 1].abs());
+        let right_neighbor = (run_end < end_index).then(|| corr[run_end + 1].abs());
+        let cliff_limit = ISOLATED_PLATEAU_CLIFF_FRACTION * run_min;
+        let mut has_side = false;
+        let mut all_sides_cliff = true;
+        for neighbor in [left_neighbor, right_neighbor].into_iter().flatten() {
+            has_side = true;
+            if neighbor >= cliff_limit {
+                all_sides_cliff = false;
+            }
+        }
+        if has_side && all_sides_cliff {
+            // Report the largest plateau sample other than the integer peak.
+            let mut plateau_second_abs = 0.0_f64;
+            let mut plateau_second_index: Option<usize> = None;
+            for index in run_start..=run_end {
+                if index == peak_index {
+                    continue;
+                }
+                let magnitude = corr[index].abs();
+                if magnitude > plateau_second_abs {
+                    plateau_second_abs = magnitude;
+                    plateau_second_index = Some(index);
+                }
+            }
+            if plateau_second_abs > ambiguity_second_abs {
+                ambiguity_second_abs = plateau_second_abs;
+                ambiguity_second_lag =
+                    plateau_second_index.map(|index| (lag_min as f64) + (index as f64));
+            }
+        }
+    }
+
+    let ratio_db = if ambiguity_second_abs > 0.0 {
+        let ratio = 20.0 * (peak_correlation_abs / ambiguity_second_abs).log10();
         if !ratio.is_finite() {
             return Err(AutoTaRefusalReason::NonFiniteResult {
                 field: "peak_to_sidelobe_ratio",
@@ -2196,9 +2379,8 @@ fn correlate_and_estimate(
     if !delay_ms.is_finite() {
         return Err(AutoTaRefusalReason::NonFiniteResult { field: "delay_ms" });
     }
-    let second_peak_lag_samples = second_peak_index.map(|index| (lag_min as f64) + (index as f64));
     let second_peak_separation_samples =
-        second_peak_lag_samples.map(|second_lag| (second_lag - lag_samples).abs());
+        ambiguity_second_lag.map(|second_lag| (second_lag - lag_samples).abs());
 
     Ok(RepeatCorrelation {
         lag_samples,
@@ -2206,8 +2388,8 @@ fn correlate_and_estimate(
         peak_correlation_abs,
         peak_correlation_signed: signed_peak,
         peak_to_sidelobe_ratio_db: ratio_db,
-        second_peak_correlation_abs: second_peak_abs,
-        second_peak_lag_samples,
+        second_peak_correlation_abs: ambiguity_second_abs,
+        second_peak_lag_samples: ambiguity_second_lag,
         second_peak_separation_samples,
         peak_at_search_boundary,
     })
@@ -2609,12 +2791,14 @@ pub fn estimate_auto_time_alignment(input: &AutoTaInput) -> AutoTaResult {
             quality_label: "relative-cross-correlation-gated",
             repeats: repeat_estimates,
         };
+        let conclusive = min_peak >= config.min_peak_correlation
+            && worst_ratio.is_none_or(|ratio| ratio >= config.min_peak_to_sidelobe_ratio_db);
         let ambiguity_diagnostics = AmbiguityDiagnostics {
             min_peak_correlation_abs: min_peak,
             min_required_peak_correlation: config.min_peak_correlation,
             worst_peak_to_sidelobe_ratio_db: worst_ratio,
             min_required_peak_to_sidelobe_ratio_db: config.min_peak_to_sidelobe_ratio_db,
-            conclusive: true,
+            conclusive,
         };
         slots[channel_index] = Some(AutoTaChannelProposal {
             channel: channel.channel.clone(),
