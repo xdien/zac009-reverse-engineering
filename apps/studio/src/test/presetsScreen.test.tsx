@@ -1504,7 +1504,7 @@ describe("Presets screen smoke", () => {
       render(<App client={mocks.client} />);
       await screen.findByRole("region", { name: /device identity/i });
       const nav = screen.getByRole("navigation", { name: /studio sections/i });
-      expect(within(nav).getAllByRole("button")).toHaveLength(8);
+      expect(within(nav).getAllByRole("button")).toHaveLength(9);
       expect(
         within(nav).getByRole("button", { name: /Presets/ }),
       ).toHaveTextContent("Ready");

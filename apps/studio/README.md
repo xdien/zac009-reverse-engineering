@@ -1,4 +1,4 @@
-# ZAC Studio — simulator-only local presets, staged drafts, explicit apply/verify/restore, diagnostics UI
+# ZAC Studio — simulator-only local presets, staged drafts, explicit apply/verify/restore, diagnostics and offline Analysis UI
 
 Simulator-only desktop app for the ZULEX ALFINE / CARDA ZAC-009
 (`MLPH-EV1.03`). P3-05a added the versioned local preset library, snapshot
@@ -14,18 +14,29 @@ adds the Diagnostics trace/export UI (bounded raw simulator log, operation
 history and sanitized in-memory export), explicit persisted-preset source
 snapshot loading for restore across app restarts, truthful/scoped status copy,
 automated axe/keyboard tests, request race guards, mobile polish and fresh
-runtime screenshots. No hardware path exists in this build.
+runtime screenshots. P4-04b adds the offline **Analysis** workspace
+(Measurements / Auto EQ / Auto TA) on top of the P4-04a bridge: synthetic or
+imported CSV/WAV files are held in bounded session-only memory, imported
+measurements and bounded previews are reviewed, and Auto EQ / Auto Time
+Alignment proposals are computed as nominal, uncalibrated/INFERRED,
+proposal-only outcomes with refusal/limit reporting and copy/download
+exports. Analysis is completely offline: zero device/simulator reads or
+writes, no hardware, network, filesystem plugin, audio capture/playback or
+auto-apply/stage/preset-save path. No hardware path exists in this build.
 
 > **Status:** P3-01/P3-02 shell, P3-03 Overview, P3-04 read-only editor
 > screens, **P3-05a backend** (presets/plans/apply/verify/restore), **P3-05b
 > Presets/Apply UI**, **P3-07 backend** (diagnostics trace/export, preset
-> load-snapshot, embedded fixtures, `.deb` bundling) and **P3-07b frontend
-> remediation** are implemented against the in-memory simulator. All 8
-> screens are `Ready` (no `LIVE` badge). Editor screens (PEQ, Mixer, Crossover,
-> Time Alignment) edit **local drafts only** in an app-level in-memory store
-> and never call a write command; explicit simulator-only
-> staging/planning/apply/verify/restore lives on the Presets screen. Hardware
-> gates H1/H2 remain unauthorized and no hardware validation is claimed.
+> load-snapshot, embedded fixtures, `.deb` bundling), **P3-07b frontend
+> remediation**, **P4-04a backend** (offline measurement/Auto EQ/Auto TA
+> bridge) and **P4-04b Analysis UI** are implemented. All 9 screens are
+> `Ready` (no `LIVE` badge). Editor screens (PEQ, Mixer, Crossover, Time
+> Alignment) edit **local drafts only** in an app-level in-memory store and
+> never call a write command; explicit simulator-only
+> staging/planning/apply/verify/restore lives on the Presets screen. Analysis
+> is offline proposal-only and never reads or writes the device/simulator.
+> Hardware gates H1/H2 remain unauthorized and no hardware validation is
+> claimed.
 
 ## What is guaranteed / what is not
 
@@ -106,6 +117,39 @@ runtime screenshots. No hardware path exists in this build.
   policy **without clamping** and shows exact per-field messages. Invalid or
   out-of-policy drafts stay visibly invalid and cannot be planned. This is not
   a hardware write.
+- **Analysis is offline, zero-device and proposal-only.** The Analysis screen
+  (Measurements / Auto EQ / Auto TA) is a frontend-only consumer of the P4-04a
+  commands: zero device/simulator reads or writes, zero A1/A2 frames, no
+  filesystem plugin/path command, no network, no audio capture or playback,
+  and no apply/stage/preset-save action. CSV text/file imports are read locally
+  via FileReader (≤2 MiB guard), WAV files locally as ArrayBuffer → base64
+  (≤4 MiB encoded guard) with an explicit `impulse_response` (mono) or
+  `measurement_block` (stereo ch0 input / ch1 output) role; no host path is
+  sent. Imported measurements live only in in-memory app-session store (bounded
+  to 32 entries and ~32 MiB estimated bytes; preview ≤256 points), are lost on
+  exit, and default to uncalibrated/relative (`calibratedSpl: false`,
+  `calibrationValidated: false`, never auto-marked). Previews are bounded SVGs
+  (log-frequency magnitude dB for CSV; channel-0 amplitude vs time for WAV)
+  plus accessible tables, labelled nominal/uncalibrated. **No proposal is
+  auto-applied**: every proposal/refusal carries `Proposal only`, `No device
+  writes`, `Hardware gate required`, `Not measured before/after`, `Not
+  DSP-verified`. Auto EQ outputs a constrained nominal RBJ PEQ proposal
+  (global flat target or user-edited control points override, optional
+  weights/constraints/regularization, caller flags defaulting false) or a
+  refusal with reasons and no fabricated bands; continuous nominal values are
+  not device-validated. Auto TA manual distances use the nominal ideal-gas
+  c(T) model and show per-channel electronic delay / acoustic offset / display /
+  raw candidates with **INFERRED** mapping, H3 policy set `{0, 5, 10, 20}`,
+  and out-of-policy candidates flagged without clamping. Auto TA acoustic is
+  gated: explicit calibration/validation flags default false/unset, reference
+  validation/common clock/latency uncertainty are required, loopback/Bluetooth/
+  sequential-capture gates are explicit, unreliable references refuse with
+  reasons, and accepted proposals show relative arrivals, confidence/ambiguity/
+  drift diagnostics and repeat CSV exports — never absolute latency, calibrated
+  SPL or arbitrary-microphone accuracy. All proposal/refusal exports are
+  returned strings copied/downloaded browser-side only. `SYNTHETIC` demo CSV /
+  impulse-pair buttons are clearly labelled synthetic nominal inputs, not
+  hardware captures or measured data.
 - **P3-05a/P3-07 DTO/contract additions.** Existing four command envelopes
   remain contract-compatible apart from updated simulator-only wording; new
   command DTOs and contract goldens (`snapshot`, `preset_save`, `preset_list`,
@@ -219,8 +263,10 @@ cargo fmt --all -- --check
 cd ..
 
 # 3. Desktop binary (debug, no bundle/installer)
-# If host disk is tight, point cargo at /tmp (tmpfs):
-CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle
+# If host disk is tight, point cargo at /tmp (tmpfs). The custom-protocol
+# feature embeds dist/ so the debug build renders offline (without it the dev
+# build points at devUrl http://localhost:5173):
+CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol
 # -> /tmp/zac-studio-target/debug/zac-studio (or src-tauri/target/debug/zac-studio)
 
 # 4. Run
@@ -266,11 +312,14 @@ apps/studio/
 │   │                             PresetsScreen, PresetsLibrary, CompareSection,
 │   │                             ApplyFlow, RestoreFlow, PlanReview,
 │   │                             ExecutionResult (incl. VerifyPanel), PresetShared,
-│   │                             BrandMark
+│   │                             BrandMark, AnalysisScreen + analysis/
+│   │                             (MeasurementsPanel, AutoEqPanel, AutoTaPanel,
+│   │                             AnalysisShared, analysisUtils)
 │   ├── styles.css                original dark engineering visual system
 │   └── test/                     connection/overview/diagnostics/editor/math,
 │                                 staging + execution helpers, presets/apply/restore
-│                                 screen tests, contract golden validation, fixtures
+│                                 screen tests, contract golden validation, fixtures,
+│                                 Analysis measurements/Auto EQ/Auto TA/utility/a11y tests
 ├── contracts/*.json              shared Rust/TS contract goldens
 ├── screenshots/                  runtime captures + README (inventory, method, real-vs-preview)
 ├── scripts/capture-screenshots.sh reproducible main-screen capture helper (Xvfb/xdotool/import)
@@ -287,23 +336,29 @@ apps/studio/
 │   ├── src/operations.rs         plan/apply/verify/restore + fault accounting
 │   ├── src/preset_store.rs       isolated atomic immutable JSON preset store
 │   ├── src/presets.rs            preset save/list/get/delete + read-only compare
-│   ├── src/commands.rs           narrow typed Tauri commands (18 total)
+│   ├── src/commands.rs           narrow typed Tauri commands (26 total)
 │   ├── src/diagnostics.rs        bounded path-free trace + sanitized export
+│   ├── src/analysis.rs           P4-04a offline measurement/Auto EQ/Auto TA bridge
 │   ├── src/messages.rs           shared warnings/limitations wording
 │   ├── src/lib.rs, main.rs       Tauri builder + no-panic startup
-│   └── tests/                    service, presets_ops, contracts, boundary scans,
-│                                 mock-runtime IPC commands, remediation tests
+│   └── tests/                    service, presets_ops, analysis_service, contracts,
+│                                 boundary scans, mock-runtime IPC commands, remediation tests
 └── README.md
 ```
 
 ### Command boundary
 
-18 narrow Tauri commands are registered (no generic invoke/eval/command bridge;
+26 narrow Tauri commands are registered (no generic invoke/eval/command bridge;
 no shell/fs/http/process plugins). The four original read-only commands below
 are unchanged in shape; P3-05a adds 11 simulator-only snapshot/preset/plan/
 execute/verify/restore commands documented after them; P3-07 adds three
 zero-write commands (`studio_diagnostics_trace`, `studio_diagnostics_export`,
-`studio_preset_load_snapshot`) documented in the P3-07 section below.
+`studio_preset_load_snapshot`) documented in the P3-07 section below; P4-04a
+adds eight offline analysis commands (`studio_measurement_import_csv`,
+`studio_measurement_import_wav`, `studio_measurement_list`,
+`studio_measurement_preview`, `studio_measurement_delete`,
+`studio_auto_eq_propose`, `studio_auto_ta_manual`, `studio_auto_ta_acoustic`)
+documented in the P4-04a section below.
 
 #### Existing read-only commands
 
@@ -843,14 +898,14 @@ capability was added.
 
 | Check | Command | Result |
 |---|---|---|
-| Frontend unit/contract/screen/math/staging/apply/restore/diagnostics/a11y | `npm test -- --run` (in `apps/studio`) | 12 files, 125 tests passed (includes existing contract/UI/staging/apply/restore tests, diagnostics trace/export, persisted preset load→restore, race guards, keyboard/focus, and axe-core accessibility over all 8 screens + loaded preset/diagnostics states) |
+| Frontend unit/contract/screen/math/staging/apply/restore/diagnostics/analysis/a11y | `npm test -- --run` (in `apps/studio`) | 18 files, 179 tests passed (includes existing contract/UI/staging/apply/restore tests, diagnostics trace/export, persisted preset load→restore, race guards, keyboard/focus, P4-04b Analysis measurements/Auto EQ/Auto TA/utility tests, and axe-core accessibility over the 8 existing screens + loaded preset/diagnostics states + Analysis Measurements/preview/auto-EQ/refusal/Auto TA manual/acoustic refusal+proposal states) |
 | Frontend build + typecheck | `npm run build` | `tsc --noEmit` + Vite production build OK |
-| Backend tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --offline` (in `apps/studio/src-tauri`) | 76 passed, 0 failed (see backend section; includes mock-runtime IPC command-layer fault tests and remediation tests) |
+| Backend tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --offline` (in `apps/studio/src-tauri`) | 94 passed, 0 failed (1 lib + 12 analysis_service + 6 boundary + 27 contracts + 6 ipc_commands + 16 presets_ops + 13 remediation + 13 service; see backend section) |
 | Backend lint | `cargo clippy --all-targets --offline -- -D warnings` | clean, no exceptions |
 | Backend format | `cargo fmt --all -- --check` | clean |
-| Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle` | rebuilt debug binary with P3-07b frontend (Linux) |
-| Runtime smoke / screenshots | rebuilt debug binary under Xvfb + `xdotool` + `import` with scratch `XDG_DATA_HOME`/`ZAC_STUDIO_PRESET_DIR` | Diagnostics trace/export and channel read; full PEQ draft → plan → confirm → apply → verify → restore; persisted preset save then **second launch** load-snapshot → restore plan → confirm → restore result; real corrupt/missing preset error states; screenshots described in `screenshots/README.md`; scratch dirs removed |
-| Accessibility automation | included in `npm test -- --run` (`src/test/accessibility.test.tsx`) | axe-core WCAG 2 A/AA (color-contrast disabled in jsdom) 0 violations across Connection, Overview, Mixer, PEQ, Crossover, Time Alignment, Presets (library + loaded snapshot), Diagnostics (trace/export/channel); dark-theme token contrast checked manually |
+| Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol` | rebuilt debug binary with P4-04b embedded frontend (Linux; custom-protocol embeds `dist/`) |
+| Runtime smoke / screenshots | rebuilt debug binary under Xvfb + `xdotool` + `import` with scratch `XDG_DATA_HOME`/`ZAC_STUDIO_PRESET_DIR` | P3 flows (diagnostics, presets/apply/verify/restore/restart/error) plus P4-04b Analysis runtime smoke: synthetic-labelled CSV + impulse-pair imports/list, CSV + WAV previews, Auto EQ proposal + clipping refusal, Auto TA manual out-of-policy proposal, acoustic default refusal + gated proposal; 16 Analysis captures added; screenshots described in `screenshots/README.md`; scratch dirs removed |
+| Accessibility automation | included in `npm test -- --run` (`src/test/accessibility.test.tsx`) | axe-core WCAG 2 A/AA (color-contrast disabled in jsdom) 0 violations across Connection, Overview, Mixer, PEQ, Crossover, Time Alignment, Presets (library + loaded snapshot), Diagnostics (trace/export/channel), and Analysis (Measurements list/preview, Auto EQ form/proposal/refusal, Auto TA manual proposal, acoustic form/refusal/proposal); dark-theme token contrast checked manually |
 | Root offline CI | `scripts/ci.sh` (repo root) | unchanged by this app (root crates/Python/fixtures untouched) |
 
 Disk note: the host `/` volume is tight, so backend commands and the debug
@@ -864,27 +919,38 @@ were removed after capture.
 
 ### Runtime screenshots (built binary, Linux/Xvfb)
 
-All previous stale captures were removed and regenerated from the current
-debug binary at 1280 px (desktop) and 390 px (mobile) widths, with isolated
-`HOME`/`XDG_*`/preset directories under `/tmp`. All committed captures are
-**real runtime** states (no mocked-IPC preview images). The full inventory,
-dimensions, capture method, real-vs-preview notes, error-state provenance and
-reproduction script/instructions are in **`screenshots/README.md`** and
-**`scripts/capture-screenshots.sh`**. Coverage includes:
+All 54 committed captures are **real runtime** states (no mocked-IPC preview
+images) captured at 1280 px (desktop) and 390 px (mobile) widths with isolated
+`HOME`/`XDG_*`/preset directories under `/tmp`. The full inventory, dimensions,
+capture method, real-vs-preview notes, error-state provenance and reproduction
+script/instructions are in **`screenshots/README.md`**,
+**`scripts/capture-screenshots.sh`** (main screens/diagnostics) and
+**`scripts/capture-analysis-screenshots.sh`** (16 new Analysis captures). The
+38 Phase 3 captures are retained as Phase 3 evidence (they pre-date the
+Analysis nav item/sidebar-note update); the 16 `*-analysis-*.png` captures are
+from the current P4-04b branch. Coverage includes:
 
-- All 8 screens at desktop and mobile, including the full Overview H1–H10 page
-  (desktop 1280×11100, mobile 390×24100) and Diagnostics with raw trace/
-  operation history/sanitized export/channel read.
+- All 8 existing screens at desktop and mobile, including the full Overview
+  H1–H10 page (desktop 1280×11100, mobile 390×24100) and Diagnostics with raw
+  trace/operation history/sanitized export/channel read.
 - Presets library, inspect, compare, persisted-preset load snapshot, plan
   review/confirm, apply result, verify, restore confirm/result, and the second
   launch persisted-preset restore plan/result.
 - Real runtime error captures: corrupt preset file diagnostics, missing preset
   load `preset_not_found`, and an expired-plan `stale_plan` restore error.
+- P4-04b Analysis (desktop + mobile, synthetic labelled inputs only): synthetic
+  CSV + impulse-pair imports and uncalibrated/session-only list; CSV
+  log-frequency magnitude preview and WAV waveform preview; Auto EQ nominal
+  proposal (bands/metrics/regions/exports) and clipping-flag refusal; Auto TA
+  manual out-of-policy candidate proposal (raw 280 flagged, never clamped);
+  Auto TA acoustic default-unvalidated refusal and gated relative-arrival
+  proposal (confidence/ambiguity/drift/repeat CSV exports).
 - Partial/`unknown_after_write`/`failed_before_write`/NACK/timeout/readback
   mismatch/confirmation-mismatch states cannot be injected in the desktop
   runtime; they are covered by mocked frontend tests and backend IPC fault
   tests and are intentionally not presented as runtime screenshots (documented
-  in `screenshots/README.md`).
+  in `screenshots/README.md`). Analysis previews/proposals are synthetic/imported
+  only, never hardware captures, measured data, calibrated SPL or playback.
 
 Windows/macOS runtime behavior and packaging remain untested.
 
@@ -904,10 +970,13 @@ Windows/macOS runtime behavior and packaging remain untested.
 - P3-05a adds simulator-only snapshot/preset/compare/plan/apply/verify/restore
   backend commands; P3-05b adds the Presets UI consuming them; P3-07/P3-07b add
   bounded sanitized diagnostics trace/export UI and explicit persisted-preset →
-  snapshot-registry load/restore UI (zero device writes). No mode-change,
-  EEPROM flush, measurement, mobile or Bluetooth functionality exists;
-  diagnostics export is bounded, sanitized and in-memory only (no app file
-  write, no filesystem plugin).
+  snapshot-registry load/restore UI (zero device writes); P4-04a/P4-04b add the
+  offline measurement/Auto EQ/Auto TA bridge and Analysis UI (zero device
+  reads/writes, no audio capture/playback). No mode-change, EEPROM flush,
+  hardware measurement/capture or Bluetooth functionality exists; diagnostics
+  export is bounded, sanitized and in-memory only (no app file write, no
+  filesystem plugin). Analysis inputs are synthetic/imported files only and
+  proposals are never applied, staged or saved to presets.
 - Backend gap: `PresetSummaryDto` list entries expose snapshot ids and bank
   digests but no byte sizes; the UI therefore shows byte sizes in snapshot
   capture and the read-only preset detail panel, not in the list summary row.
@@ -1027,8 +1096,9 @@ npm run tauri -- build --debug --bundles deb
 
 ## Offline measurement, Auto EQ and Auto TA bridge (P4-04a)
 
-Backend-only slice wrapping `crates/zac009-analysis` as a typed Tauri command
-surface. **No UI screens/components/nav/styles are added here** (P4-04b next).
+Typed Tauri command surface wrapping `crates/zac009-analysis`. P4-04b adds the
+frontend Analysis UI consuming these commands; no new backend command,
+capability or plugin is added by P4-04b.
 Every new command is offline and zero-device: no simulator reads/writes, no A1/
 A2 frames, no filesystem/network/audio capture/playback/hardware path, no new
 Tauri capability/plugin (capabilities remain `core:default`), and no apply/save
@@ -1142,7 +1212,7 @@ methods unchanged): `measurementImportCsv`, `measurementImportWav`,
 `autoTaManual`, `autoTaAcoustic`. Baseline test mocks gained matching `vi.fn()`
 plugs; no existing screen behavior changed.
 
-### UI handoff notes for P4-04b
+### UI handoff notes for P4-04b (now implemented in the Analysis screen)
 
 - Measurement panel: CSV text/WAV base64 file picker (read file client-side as
   base64/text; no path command), source/channel fields, list with kind/units/
@@ -1164,3 +1234,61 @@ plugs; no existing screen behavior changed.
   reference measurement selector, explicit calibration/validation checkboxes
   (unvalidated defaults refuse), confidence/ambiguity/drift/repeat CSV
   display, JSON/CSV export strings, and clear policy/no-write labels.
+
+## Offline Analysis UI (P4-04b, frontend-only)
+
+- **Navigation/shell:** a 9th nav item `Analysis` (`Ready`, no `LIVE`) renders
+  `AnalysisScreen` with accessible tablist sub-tabs **Measurements / Auto EQ /
+  Auto TA** (roving tabindex, Arrow/Home/End) and an inner Auto TA tablist
+  (**Manual calculator / Acoustic estimator**). Header shows scoped status
+  (`Device reads: read-only` + `Offline analysis: no device writes`, never the
+  Presets simulator-writes badge); navigation announces the offline
+  zero-read/write proposal-only scope. Existing 8 screens/flows are unchanged.
+- **Measurements:** CSV paste textarea or local `.csv` file via FileReader with
+  ≤2 MiB guard, source name/channel label, structured errors; WAV `.wav` file
+  via FileReader ArrayBuffer → strict base64 with ≤4 MiB encoded guard and
+  recording role `impulse_response` (mono) or `measurement_block` (stereo ch0
+  input / ch1 output); clearly-labelled SYNTHETIC demo CSV and SYNTHETIC
+  impulse-pair buttons (nominal, not hardware captures). List shows
+  kind/role/source/channel/sample rate/frames/duration/points/units/warnings
+  and false calibration flags with session-only/non-persistent messaging;
+  bounded preview renders an SVG log-frequency magnitude chart (CSV) or
+  channel-0 waveform (WAV) plus accessible data tables and metadata export;
+  inline-confirmed delete, refresh, empty/loading/error/race-guard states.
+- **Auto EQ workspace:** multi-select measurement picker (WAV marked
+  backend-rejected), channel label, sample rate 48000 default, position
+  averaging, strict analysis grid validation, target editor (`global` flat
+  per-grid target or `user_edited` control points with add/remove, finite +
+  strictly increasing validation and explicit override notice), optional
+  objective weights (one per grid point, nonnegative finite, at least one > 0),
+  advanced constraints/regularization with documented nominal defaults, cuts-only,
+  and measurement flags (clipping, low SNR/noise, calibrated SPL, calibration
+  validated, phone mic) all defaulting false/uncalibrated. Outcomes render
+  refusal reasons with no fabricated proposal, or proposal bands
+  (slot/freq/gain/oct/Q/direction), target source/override, baseline vs
+  proposed metrics, per-region residuals, residual issues, warnings, stop
+  reason, uncertainty, headroom and copy/download exports (`proposalJson`,
+  `exportJson`, `exportCsv`, `diagnosticsCsv`). No apply/stage/preset-save
+  action exists.
+- **Auto TA workspace:** manual calculator with editable channel/distance rows
+  (cm/in input, display unit/rounding, temperature default 20 °C, reference
+  auto-farthest or explicit, `core48k`/`dcp680` INFERRED encoding model) and
+  per-channel proposal cards showing delay/display/raw candidates/policy
+  issues/out-of-policy badges (never clamped) plus JSON/CSV exports. Acoustic
+  estimator selects a reference WAV and per-channel repeat WAV sets, shows
+  explicit calibration/timebase controls (`referenceValidated`,
+  `commonClockSession`, `loopbackCalibrated` + latency, `sequentialCapture` +
+  drift bound, `latencyUncertaintyMs`, `bluetoothPath`, validation flags/SNR)
+  all defaulting false/unset, refusal reasons on gate failure, and accepted
+  proposals with per-channel delays/raw mappings, calibration/reference-latency
+  diagnostics, confidence/repeats, ambiguity, drift, warnings, repeat CSV
+  preview and JSON/CSV export copy/download. No playback/capture/apply path.
+- **Limits/truthfulness:** imported measurements and synthetic demos are
+  uncalibrated/relative (not SPL, not measured); Auto EQ is a nominal
+  unmeasured RBJ model; Auto TA raw mapping is INFERRED with H3 verified policy
+  set `{0, 5, 10, 20}`; acoustic estimates are relative arrival hypotheses with
+  no absolute latency, calibrated SPL or arbitrary-microphone accuracy claim;
+  every outcome shows `Proposal only`, `No device writes`, `Hardware gate
+  required`, `Not measured before/after`, `Not DSP-verified` and
+  `autoApply: false`. Exports are browser-side copy/download of returned
+  strings only (no filesystem plugin/backend file write).

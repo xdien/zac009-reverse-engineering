@@ -6,7 +6,8 @@ export type ViewId =
   | "crossover"
   | "time-alignment"
   | "presets"
-  | "diagnostics";
+  | "diagnostics"
+  | "analysis";
 
 export type NavItemKind = "active" | "ready" | "scaffold" | "planned";
 
@@ -26,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "time-alignment", code: "06", label: "Time Alignment", kind: "ready" },
   { id: "presets", code: "07", label: "Presets", kind: "ready" },
   { id: "diagnostics", code: "08", label: "Diagnostics", kind: "ready" },
+  { id: "analysis", code: "09", label: "Analysis", kind: "ready" },
 ];
 
 export const NAV_TAG_LABELS: Record<NavItemKind, string> = {

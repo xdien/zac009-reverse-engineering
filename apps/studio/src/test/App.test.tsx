@@ -140,13 +140,14 @@ describe("ZAC Studio connection shell", () => {
       "Time Alignment",
       "Presets",
       "Diagnostics",
+      "Analysis",
     ]) {
       expect(within(nav).getByText(label)).toBeInTheDocument();
     }
     expect(
       within(nav).getByRole("button", { name: /Connection/ }),
     ).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getAllByRole("button")).toHaveLength(8);
+    expect(within(nav).getAllByRole("button")).toHaveLength(9);
 
     // Loading state first, then resolved simulator connection.
     const readyDeviceRegion = await screen.findByRole("region", {
@@ -888,7 +889,7 @@ describe("Copy truthfulness, scoped header badge and keyboard focus (M1/M2/M6)",
     await user.keyboard("{Enter}");
     expect(screen.getByRole("main")).toHaveFocus();
 
-    // From a fresh focus on body, skip link then all 8 nav buttons are in the
+    // From a fresh focus on body, skip link then all 9 nav buttons are in the
     // keyboard tab order.
     (document.activeElement as HTMLElement | null)?.blur();
     await user.tab();
@@ -902,6 +903,7 @@ describe("Copy truthfulness, scoped header badge and keyboard focus (M1/M2/M6)",
       "Time Alignment",
       "Presets",
       "Diagnostics",
+      "Analysis",
     ];
     for (const label of navLabels) {
       await user.tab();

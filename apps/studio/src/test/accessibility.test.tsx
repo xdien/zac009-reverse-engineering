@@ -1,10 +1,17 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
-import { makeWriteClient } from "./writeClientFixtures";
+import {
+  makeAutoEqProposal,
+  makeAutoEqRefusal,
+  makeAutoTaAcousticProposal,
+  makeAutoTaAcousticRefusal,
+  makeMeasurementList,
+  makeWriteClient,
+} from "./writeClientFixtures";
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -42,7 +49,7 @@ async function expectNoAxeViolations(label: string) {
 }
 
 describe("Automated accessibility (axe-core WCAG A/AA in jsdom)", () => {
-  it("has no axe violations across all 8 main screens and loaded diagnostics/preset states", async () => {
+  it("has no axe violations across the 8 existing main screens and loaded diagnostics/preset states", async () => {
     const user = userEvent.setup();
     const mocks = makeWriteClient();
     render(<App client={mocks.client} />);
@@ -121,4 +128,129 @@ describe("Automated accessibility (axe-core WCAG A/AA in jsdom)", () => {
     await screen.findByRole("heading", { level: 3, name: /H1 · block 0/i });
     await expectNoAxeViolations("Diagnostics trace/export/channel");
   }, 30000);
+});
+
+describe("Automated accessibility — Analysis workspace (axe-core WCAG A/AA in jsdom)", () => {
+  it("has no axe violations for Measurements, Auto EQ proposal/refusal, Auto TA manual proposal and acoustic refusal/proposal", async () => {
+    const user = userEvent.setup();
+    const list = makeMeasurementList();
+    const refWav = list.measurements[1];
+    const spkWav = {
+      ...refWav,
+      measurementId: "m3",
+      channelLabel: "SPK",
+      sourceName: "SYNTHETIC-demo-spk-impulse.wav",
+    };
+    const measurementList = vi.fn(async () =>
+      makeMeasurementList({
+        count: 3,
+        measurements: [list.measurements[0], refWav, spkWav],
+      }),
+    );
+    const autoEqPropose = vi.fn(async (request: {
+      measurementFlags?: { clippingDetected?: boolean };
+    }) =>
+      request.measurementFlags?.clippingDetected
+        ? makeAutoEqRefusal()
+        : makeAutoEqProposal(),
+    );
+    const autoTaAcoustic = vi.fn(async (request: {
+      calibration?: { referenceValidated?: boolean };
+    }) =>
+      request.calibration?.referenceValidated
+        ? makeAutoTaAcousticProposal()
+        : makeAutoTaAcousticRefusal(),
+    );
+    const mocks = makeWriteClient({
+      measurementList,
+      autoEqPropose,
+      autoTaAcoustic,
+    });
+    render(<App client={mocks.client} />);
+    await screen.findByRole("region", { name: /device identity/i });
+    const nav = screen.getByRole("navigation", { name: /studio sections/i });
+    await user.click(within(nav).getByRole("button", { name: /Analysis/ }));
+    await screen.findByRole("heading", { level: 1, name: "Analysis" });
+    await screen.findByText("3 / 32");
+    await expectNoAxeViolations("Analysis Measurements list");
+
+    await user.click(screen.getByRole("button", { name: "Preview m1" }));
+    await screen.findByRole("img", {
+      name: /CSV frequency response preview/i,
+    });
+    await expectNoAxeViolations("Analysis Measurements preview");
+
+    const tabs = screen.getByRole("tablist", { name: "Analysis sections" });
+    await user.click(within(tabs).getByRole("tab", { name: "Auto EQ" }));
+    await screen.findByRole("heading", { name: "Auto EQ workspace" });
+    await expectNoAxeViolations("Auto EQ form");
+    await user.click(screen.getByRole("checkbox", { name: /m1 · csv_response/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Run Auto EQ proposal/ }),
+    );
+    await screen.findByRole("heading", { name: "Auto EQ proposal" });
+    await expectNoAxeViolations("Auto EQ proposal");
+
+    await user.click(screen.getByRole("checkbox", { name: "Clipping detected" }));
+    await user.click(
+      screen.getByRole("button", { name: /Run Auto EQ proposal/ }),
+    );
+    await screen.findByRole("heading", {
+      name: /Auto EQ refused — no proposal created/i,
+    });
+    await expectNoAxeViolations("Auto EQ refusal");
+
+    await user.click(within(tabs).getByRole("tab", { name: "Auto TA" }));
+    await screen.findByRole("heading", {
+      name: "Manual distance delay calculator",
+    });
+    await user.click(
+      screen.getByRole("button", { name: /Calculate manual Auto TA/ }),
+    );
+    await screen.findByRole("heading", { name: "Manual Auto TA proposal" });
+    await expectNoAxeViolations("Auto TA manual proposal");
+
+    await user.click(
+      screen.getByRole("tab", { name: "Acoustic estimator" }),
+    );
+    await screen.findByRole("heading", {
+      name: "Acoustic Auto TA estimator",
+    });
+    await user.selectOptions(
+      screen.getByLabelText(/Reference WAV measurement/i),
+      "m2",
+    );
+    const row1 = screen.getByRole("group", {
+      name: "WAV measurements for row 1",
+    });
+    await user.click(
+      within(row1).getByRole("checkbox", { name: /m2 · / }),
+    );
+    const row2 = screen.getByRole("group", {
+      name: "WAV measurements for row 2",
+    });
+    await user.click(
+      within(row2).getByRole("checkbox", { name: /m3 · / }),
+    );
+    await expectNoAxeViolations("Acoustic Auto TA form");
+    await user.click(
+      screen.getByRole("button", { name: /Estimate acoustic Auto TA/ }),
+    );
+    await screen.findByRole("heading", {
+      name: /Acoustic Auto TA refused — no proposal created/i,
+    });
+    await expectNoAxeViolations("Acoustic Auto TA refusal");
+
+    await user.click(screen.getByRole("checkbox", { name: /referenceValidated/ }));
+    await user.click(screen.getByRole("checkbox", { name: /commonClockSession/ }));
+    await user.type(
+      screen.getByLabelText(/Latency uncertainty \(ms/i),
+      "0.1",
+    );
+    await user.click(
+      screen.getByRole("button", { name: /Estimate acoustic Auto TA/ }),
+    );
+    await screen.findByRole("heading", { name: "Acoustic Auto TA proposal" });
+    await expectNoAxeViolations("Acoustic Auto TA proposal");
+  }, 120000);
 });

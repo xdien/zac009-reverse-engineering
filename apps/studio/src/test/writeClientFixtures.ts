@@ -1,11 +1,23 @@
 import { expect, vi } from "vitest";
 
+import autoEqProposalGolden from "../../contracts/auto_eq_proposal.json";
+import autoEqRefusalGolden from "../../contracts/auto_eq_refusal.json";
+import autoTaAcousticProposalGolden from "../../contracts/auto_ta_acoustic_proposal.json";
+import autoTaAcousticRefusalGolden from "../../contracts/auto_ta_acoustic_refusal.json";
+import autoTaManualProposalGolden from "../../contracts/auto_ta_manual_proposal.json";
+import autoTaManualRefusalGolden from "../../contracts/auto_ta_manual_refusal.json";
 import compareGolden from "../../contracts/compare.json";
 import connectionGolden from "../../contracts/connection.json";
 import diagnosticsGolden from "../../contracts/diagnostics.json";
 import diagnosticsExportGolden from "../../contracts/diagnostics_export.json";
 import diagnosticsTraceGolden from "../../contracts/diagnostics_trace.json";
 import executePlanGolden from "../../contracts/execute_plan.json";
+import measurementDeleteGolden from "../../contracts/measurement_delete.json";
+import measurementImportCsvGolden from "../../contracts/measurement_import_csv.json";
+import measurementImportWavGolden from "../../contracts/measurement_import_wav.json";
+import measurementListGolden from "../../contracts/measurement_list.json";
+import measurementPreviewCsvGolden from "../../contracts/measurement_preview_csv.json";
+import measurementPreviewWavGolden from "../../contracts/measurement_preview_wav.json";
 import overviewGolden from "../../contracts/overview.json";
 import planApplyGolden from "../../contracts/plan_apply.json";
 import planRestoreGolden from "../../contracts/plan_restore.json";
@@ -18,6 +30,9 @@ import snapshotGolden from "../../contracts/snapshot.json";
 import verifyStateGolden from "../../contracts/verify_state.json";
 import type { StudioBackendClient } from "../api/client";
 import type {
+  AutoEqResponse,
+  AutoTaAcousticResponse,
+  AutoTaManualResponse,
   ChannelReadResponse,
   CompareResponse,
   ConnectionResponse,
@@ -25,6 +40,10 @@ import type {
   DiagnosticsResponse,
   DiagnosticsTraceResponse,
   ExecutePlanResponse,
+  MeasurementDeleteResponse,
+  MeasurementImportResponse,
+  MeasurementListResponse,
+  MeasurementPreviewResponse,
   OverviewResponse,
   PlanResponse,
   PresetDeleteResponse,
@@ -150,6 +169,14 @@ export interface WriteClientMocks {
   verifyState: ReturnType<typeof vi.fn>;
   planRestore: ReturnType<typeof vi.fn>;
   executeRestore: ReturnType<typeof vi.fn>;
+  measurementImportCsv: ReturnType<typeof vi.fn>;
+  measurementImportWav: ReturnType<typeof vi.fn>;
+  measurementList: ReturnType<typeof vi.fn>;
+  measurementPreview: ReturnType<typeof vi.fn>;
+  measurementDelete: ReturnType<typeof vi.fn>;
+  autoEqPropose: ReturnType<typeof vi.fn>;
+  autoTaManual: ReturnType<typeof vi.fn>;
+  autoTaAcoustic: ReturnType<typeof vi.fn>;
 }
 
 /** Build a complete typed mock client with golden defaults. */
@@ -201,6 +228,33 @@ export function makeWriteClient(
   );
   const planRestore = vi.fn(async () => makePlanRestore());
   const executeRestore = vi.fn(async () => makeExecuteRestore());
+  const measurementImportCsv = vi.fn(
+    async () => clone(measurementImportCsvGolden) as unknown as MeasurementImportResponse,
+  );
+  const measurementImportWav = vi.fn(
+    async () => clone(measurementImportWavGolden) as unknown as MeasurementImportResponse,
+  );
+  const measurementList = vi.fn(
+    async () => clone(measurementListGolden) as unknown as MeasurementListResponse,
+  );
+  const measurementPreview = vi.fn(
+    async () => clone(measurementPreviewCsvGolden) as unknown as MeasurementPreviewResponse,
+  );
+  const measurementDelete = vi.fn(
+    async (request: { measurementId: string }) => ({
+      ...(clone(measurementDeleteGolden) as unknown as MeasurementDeleteResponse),
+      deletedMeasurementId: request.measurementId,
+    }),
+  );
+  const autoEqPropose = vi.fn(
+    async () => clone(autoEqProposalGolden) as unknown as AutoEqResponse,
+  );
+  const autoTaManual = vi.fn(
+    async () => clone(autoTaManualProposalGolden) as unknown as AutoTaManualResponse,
+  );
+  const autoTaAcoustic = vi.fn(
+    async () => clone(autoTaAcousticProposalGolden) as unknown as AutoTaAcousticResponse,
+  );
 
   const client: StudioBackendClient = {
     connection,
@@ -221,14 +275,14 @@ export function makeWriteClient(
     verifyState,
     planRestore,
     executeRestore,
-    measurementImportCsv: vi.fn(),
-    measurementImportWav: vi.fn(),
-    measurementList: vi.fn(),
-    measurementPreview: vi.fn(),
-    measurementDelete: vi.fn(),
-    autoEqPropose: vi.fn(),
-    autoTaManual: vi.fn(),
-    autoTaAcoustic: vi.fn(),
+    measurementImportCsv,
+    measurementImportWav,
+    measurementList,
+    measurementPreview,
+    measurementDelete,
+    autoEqPropose,
+    autoTaManual,
+    autoTaAcoustic,
     ...overrides,
   };
 
@@ -252,6 +306,114 @@ export function makeWriteClient(
     verifyState,
     planRestore,
     executeRestore,
+    measurementImportCsv,
+    measurementImportWav,
+    measurementList,
+    measurementPreview,
+    measurementDelete,
+    autoEqPropose,
+    autoTaManual,
+    autoTaAcoustic,
+  };
+}
+
+
+export function makeMeasurementList(
+  overrides: Partial<MeasurementListResponse> = {},
+): MeasurementListResponse {
+  return {
+    ...(clone(measurementListGolden) as unknown as MeasurementListResponse),
+    ...overrides,
+  };
+}
+
+export function makeMeasurementImportCsv(
+  overrides: Partial<MeasurementImportResponse> = {},
+): MeasurementImportResponse {
+  return {
+    ...(clone(measurementImportCsvGolden) as unknown as MeasurementImportResponse),
+    ...overrides,
+  };
+}
+
+export function makeMeasurementImportWav(
+  overrides: Partial<MeasurementImportResponse> = {},
+): MeasurementImportResponse {
+  return {
+    ...(clone(measurementImportWavGolden) as unknown as MeasurementImportResponse),
+    ...overrides,
+  };
+}
+
+export function makeMeasurementPreviewCsv(
+  overrides: Partial<MeasurementPreviewResponse> = {},
+): MeasurementPreviewResponse {
+  return {
+    ...(clone(measurementPreviewCsvGolden) as unknown as MeasurementPreviewResponse),
+    ...overrides,
+  };
+}
+
+export function makeMeasurementPreviewWav(
+  overrides: Partial<MeasurementPreviewResponse> = {},
+): MeasurementPreviewResponse {
+  return {
+    ...(clone(measurementPreviewWavGolden) as unknown as MeasurementPreviewResponse),
+    ...overrides,
+  };
+}
+
+export function makeAutoEqProposal(
+  overrides: Partial<AutoEqResponse> = {},
+): AutoEqResponse {
+  return {
+    ...(clone(autoEqProposalGolden) as unknown as AutoEqResponse),
+    ...overrides,
+  };
+}
+
+export function makeAutoEqRefusal(
+  overrides: Partial<AutoEqResponse> = {},
+): AutoEqResponse {
+  return {
+    ...(clone(autoEqRefusalGolden) as unknown as AutoEqResponse),
+    ...overrides,
+  };
+}
+
+export function makeAutoTaManualProposal(
+  overrides: Partial<AutoTaManualResponse> = {},
+): AutoTaManualResponse {
+  return {
+    ...(clone(autoTaManualProposalGolden) as unknown as AutoTaManualResponse),
+    ...overrides,
+  };
+}
+
+export function makeAutoTaManualRefusal(
+  overrides: Partial<AutoTaManualResponse> = {},
+): AutoTaManualResponse {
+  return {
+    ...(clone(autoTaManualRefusalGolden) as unknown as AutoTaManualResponse),
+    ...overrides,
+  };
+}
+
+export function makeAutoTaAcousticProposal(
+  overrides: Partial<AutoTaAcousticResponse> = {},
+): AutoTaAcousticResponse {
+  return {
+    ...(clone(autoTaAcousticProposalGolden) as unknown as AutoTaAcousticResponse),
+    ...overrides,
+  };
+}
+
+export function makeAutoTaAcousticRefusal(
+  overrides: Partial<AutoTaAcousticResponse> = {},
+): AutoTaAcousticResponse {
+  return {
+    ...(clone(autoTaAcousticRefusalGolden) as unknown as AutoTaAcousticResponse),
+    ...overrides,
   };
 }
 

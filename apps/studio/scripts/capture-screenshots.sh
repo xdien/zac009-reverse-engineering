@@ -10,9 +10,11 @@
 #     scripts/capture-screenshots.sh /tmp/zac-studio-capture-out
 #
 # Captures the 8 main screens at desktop (1280 px) and mobile (390 px) widths,
-# plus desktop Diagnostics with trace/export/channel read. Dynamic interaction
-# states (plan id confirmation, apply/verify/restore, persisted preset restart,
-# error states) are operator-driven per screenshots/README.md.
+# plus desktop Diagnostics with trace/export/channel read. Offline Analysis
+# screenshots (desktop + mobile) are captured by the companion
+# scripts/capture-analysis-screenshots.sh. Dynamic interaction states (plan id
+# confirmation, apply/verify/restore, persisted preset restart, error states)
+# are operator-driven per screenshots/README.md.
 set -euo pipefail
 
 BIN="${ZAC_STUDIO_BIN:-/tmp/zac-studio-target/debug/zac-studio}"
@@ -22,7 +24,7 @@ WID=""
 
 if [ ! -x "$BIN" ]; then
   echo "Missing debug binary: $BIN" >&2
-  echo "Build with: CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle" >&2
+  echo "Build with: CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol" >&2
   exit 1
 fi
 for tool in Xvfb xdotool import python3; do

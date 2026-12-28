@@ -6,6 +6,7 @@ import {
   type StudioBackendClient,
 } from "./api/client";
 import type { ConnectionResponse } from "./api/types";
+import { AnalysisScreen } from "./components/AnalysisScreen";
 import { BrandMark } from "./components/BrandMark";
 import { ConnectionScreen } from "./components/ConnectionScreen";
 import { CrossoverScreen } from "./components/CrossoverScreen";
@@ -58,7 +59,9 @@ export function App({ client = tauriStudioClient }: AppProps) {
     setAnnouncement(
       activeView === "presets"
         ? `Navigated to ${label}. Device reads stay read-only; simulator writes require explicit confirmation.`
-        : `Navigated to ${label}. Device reads remain read-only; no write command runs on this screen.`,
+        : activeView === "analysis"
+          ? `Navigated to ${label}. Offline analysis only: zero device reads or writes; proposal-only outputs.`
+          : `Navigated to ${label}. Device reads remain read-only; no write command runs on this screen.`,
     );
     mainRef.current?.focus();
   }, [activeView]);
@@ -86,6 +89,8 @@ export function App({ client = tauriStudioClient }: AppProps) {
     content = <DiagnosticsScreen client={client} />;
   } else if (activeView === "presets") {
     content = <PresetsScreen client={client} />;
+  } else if (activeView === "analysis") {
+    content = <AnalysisScreen client={client} />;
   } else {
     content = <OverviewScreen client={client} />;
   }
@@ -123,6 +128,11 @@ export function App({ client = tauriStudioClient }: AppProps) {
                     Simulator writes: explicit confirm
                   </span>
                 )}
+                {activeView === "analysis" && (
+                  <span className="badge badge-neutral">
+                    Offline analysis: no device writes
+                  </span>
+                )}
               </>
             )}
             {connection.status === "loading" && (
@@ -155,10 +165,11 @@ export function App({ client = tauriStudioClient }: AppProps) {
             ))}
           </ul>
           <div className="sidebar-note">
-            <p className="nav-group-title">Phase 3 · simulator only</p>
+            <p className="nav-group-title">Phase 3–4 · offline &amp; simulator</p>
             <p>
-              Local drafts &amp; preset library · explicit confirmed simulator
-              plans · no hardware access · H1/H2 unauthorized.
+              Local drafts &amp; presets · explicit confirmed simulator plans ·
+              offline Analysis proposals only · no hardware access · H1/H2
+              unauthorized.
             </p>
           </div>
         </nav>

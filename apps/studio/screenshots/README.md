@@ -1,25 +1,33 @@
-# ZAC Studio screenshots (Phase 3 remediation)
+# ZAC Studio screenshots (Phase 3 remediation + P4-04b offline Analysis)
 
-- **Captured:** 2026-12-27–28 local (2026-12-27 UTC, matching plan timestamps in
-  the UI) from branch **`feat/zac-studio-p3-remediate-ui`** (base `3038da0` plus
-  the remediation changes in the working tree).
+- **Captured:** two capture sets. The 38 original Phase 3 captures were taken
+  2026-12-27–28 local (2026-12-27 UTC, matching plan timestamps in the UI) from
+  branch **`feat/zac-studio-p3-remediate-ui`** (base `3038da0` plus the
+  remediation changes in the working tree) and are retained as Phase 3
+  evidence — they pre-date the P4-04b `Analysis` nav item/sidebar-note update.
+  The 16 `*-analysis-*.png` captures were taken 2026-12-28 local from branch
+  **`feat/zac-studio-p4-analysis-ui`** (base `7280b86` plus P4-04b frontend
+  changes) with the P4-04a analysis bridge and P4-04b Analysis UI embedded.
 - **Binary:** Linux debug desktop binary built from this branch with
-  `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle`
+  `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol`
   (in `apps/studio`), i.e. the embedded production frontend (`dist/`) inside the
-  Tauri debug shell. Not a browser preview and not mocked IPC.
-- **Environment:** Linux/Xvfb (`-screen 0 500x30000x24` for tall mobile pages),
-  isolated `HOME`/`XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` and
+  Tauri debug shell. (The `tauri/custom-protocol` feature is required for a
+  debug build to use embedded `dist/` instead of `devUrl`.) Not a browser
+  preview and not mocked IPC.
+- **Environment:** Linux/Xvfb (`-screen 0 1400x30000x24` for tall pages;
+  earlier Phase 3 captures used a 500 px-wide mobile screen), isolated
+  `HOME`/`XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME` and
   `ZAC_STUDIO_PRESET_DIR` under `/tmp`, `WEBKIT_DISABLE_COMPOSITING_MODE=1`,
-  `LIBGL_ALWAYS_SOFTWARE=1`. No hardware, HID, USB, UART, device node or network
-  path was accessed; H1/H2 remain unauthorized.
+  `LIBGL_ALWAYS_SOFTWARE=1`. No hardware, HID, USB, UART, device node, audio
+  device or network path was accessed; H1/H2 remain unauthorized.
 - **Method:** `xdotool` drives the real WebKitGTK window; ImageMagick `import`
   captures the window. Desktop width is **1280 px**; mobile width is **390 px**.
   Full-page captures resize the window to the page height (content bottom +
   margin); they are not stitched. The window starts at 1280×840 and is resized
   per capture; mobile relies on the 390 px CSS breakpoints.
-- **Real vs preview:** **all committed captures are real Tauri runtime states**
-  (no mocked-IPC preview images are committed). Failure/stale states captured
-  from real runtime: malformed/missing local preset files
+- **Real vs preview:** **all 54 committed captures are real Tauri runtime
+  states** (no mocked-IPC preview images are committed). Failure/stale states
+  captured from real runtime: malformed/missing local preset files
   (`desktop-presets-corrupt-file.png`, `desktop-preset-load-error.png`) and a
   naturally expired restore plan (`mobile-restore-stale-error.png`).
   Partial / `unknown_after_write` / `failed_before_write` / NACK / timeout /
@@ -28,6 +36,16 @@
   the mocked frontend tests (`src/test/presetsScreen.test.tsx`) and backend IPC
   fault tests (`src-tauri/tests/ipc_commands.rs`, `remediation.rs`). They are
   **not** shown as runtime screenshots here.
+  The 16 Analysis captures use only the UI's clearly labelled **SYNTHETIC** demo
+  inputs (nominal CSV response and synthetic 48 kHz mono 16-bit impulse pair)
+  or synthetic example distances; they are **not** hardware captures, measured
+  data, calibrated SPL or playback/recording. The Auto EQ refusal is a real
+  backend refusal from declaring the clipping flag; the acoustic refusal is a
+  real backend refusal from default unvalidated calibration/timebase gates.
+  Accepted proposals are nominal/uncalibrated (Auto EQ, `INFERRED_NOMINAL_MODEL`)
+  or relative-arrival hypotheses (`INFERRED` raw mapping, H3 verified policy set
+  `{0, 5, 10, 20}`); nothing was applied, staged, saved to a preset or written
+  to any device/simulator.
 
 ## Inventory
 
@@ -74,6 +92,22 @@ All images are lossless PNG captures from the debug binary. `desktop-*` are
 | `mobile-restore-confirm.png` | Mobile restore plan + typed restore confirmation | 390×10700 |
 | `mobile-restore-result.png` | Mobile restored result | 390×12350 |
 | `mobile-restore-stale-error.png` | Real runtime expired-plan (`stale_plan`) restore error | 390×10500 |
+| `desktop-analysis-measurements.png` | Analysis → Measurements: synthetic CSV (m1) + synthetic impulse pair (m2 REF, m3 SPK) imported; session-only/uncalibrated list | 1280×2700 |
+| `desktop-analysis-measurements-csv-preview.png` | Analysis → Measurements: CSV response preview (log-frequency magnitude SVG, uncalibrated/nominal disclaimer, metadata export) | 1280×3450 |
+| `desktop-analysis-measurements-wav-preview.png` | Analysis → Measurements: WAV impulse waveform preview (channel 0 amplitude vs time) | 1280×3400 |
+| `desktop-analysis-auto-eq-proposal.png` | Analysis → Auto EQ: proposal bands, baseline-vs-proposed metrics, per-region residuals, warnings, exports (proposal only, not applied) | 1280×3800 |
+| `desktop-analysis-auto-eq-refusal.png` | Analysis → Auto EQ: real backend refusal (`measurement flags report clipping`), no fabricated bands | 1280×2450 |
+| `desktop-analysis-auto-ta-manual.png` | Analysis → Auto TA manual: synthetic 300/100 cm geometry proposal; H2 out-of-policy raw 280 flagged/never clamped; JSON/CSV exports | 1280×3850 |
+| `desktop-analysis-auto-ta-acoustic-refusal.png` | Analysis → Auto TA acoustic: default unvalidated calibration/timebase refusal (3 reasons), no delays guessed | 1280×3150 |
+| `desktop-analysis-auto-ta-acoustic-proposal.png` | Analysis → Auto TA acoustic: gated proposal (referenceValidated, commonClockSession, latencyUncertaintyMs 0.1 ms) with confidence/ambiguity/drift/repeat CSV | 1280×5400 |
+| `mobile-analysis-measurements.png` | Mobile Analysis → Measurements: synthetic impulse pair (m1 REF, m2 SPK) + synthetic CSV (m3) imported; session-only list | 390×5100 |
+| `mobile-analysis-measurements-wav-preview.png` | Mobile Analysis → Measurements: WAV waveform preview | 390×5850 |
+| `mobile-analysis-measurements-csv-preview.png` | Mobile Analysis → Measurements: CSV frequency-response preview | 390×5850 |
+| `mobile-analysis-auto-eq-proposal.png` | Mobile Analysis → Auto EQ: synthetic CSV selected, nominal proposal outcome | 390×6600 |
+| `mobile-analysis-auto-eq-refusal.png` | Mobile Analysis → Auto EQ: clipping-flag refusal | 390×4000 |
+| `mobile-analysis-auto-ta-manual.png` | Mobile Analysis → Auto TA manual: out-of-policy H2 candidate proposal | 390×7350 |
+| `mobile-analysis-auto-ta-acoustic-refusal.png` | Mobile Analysis → Auto TA acoustic: default unvalidated refusal | 390×5400 |
+| `mobile-analysis-auto-ta-acoustic-proposal.png` | Mobile Analysis → Auto TA acoustic: gated relative-arrival proposal with diagnostics/exports | 390×9850 |
 
 ## Runtime smoke evidence (isolated `/tmp` dirs)
 
@@ -91,21 +125,49 @@ All images are lossless PNG captures from the debug binary. `desktop-*` are
   captured), and verified `persistedVerified: false`,
   `dspAudioEffectVerified: false`, `hardwareValidated: false`
   (`desktop-restart-restore-plan.png`, `desktop-restart-preset-restore-result.png`).
-- No hardware/HID/USB/UART/device-node/network path was invoked; all writes were
-  simulator-only through the existing explicit confirmed commands.
+- **Offline Analysis runtime smoke (P4-04b, synthetic inputs only):**
+  desktop session imported the SYNTHETIC demo CSV (`m1`) and SYNTHETIC impulse
+  pair (`m2` REF, `m3` SPK; 128 frames, 48 kHz mono 16-bit PCM, impulses at
+  frames 64/59 — not hardware captures); listed uncalibrated flags/warnings and
+  session-only messaging; previewed CSV log-frequency magnitude chart and WAV
+  channel-0 waveform; ran Auto EQ against the global flat target (proposal:
+  band slot 0 at 800.00 Hz, gain −3.288 dB, bandwidth 3.000 oct, Q 0.4041,
+  cut; baseline/proposed weighted RMS 1.762/0.182 dB; `targetOverridesGlobal:
+  false`) and a real refusal after declaring clipping (`measurement flags
+  report clipping`, no bands); ran Auto TA manual with the labelled synthetic
+  300 cm / 100 cm default rows (H1 reference 0 ms; H2 proposed 5.8309 ms,
+  `core48k` raw candidate 280 transport-valid but outside `{0,5,10,20}`,
+  flagged `applyPolicyValid: false` and never clamped); ran Auto TA acoustic
+  with default unvalidated calibration (refused: reference not validated,
+  common clock/session not asserted, latency uncertainty not supplied) and
+  then with `referenceValidated` + `commonClockSession` + latency uncertainty
+  0.1 ms (proposal: REF 0 ms, SPK relative delay 0.1042 ms, selected `core48k`
+  raw 5 in policy set, confidence/ambiguity/drift diagnostics + repeat CSV).
+  Mobile session repeated the same states at 390 px with the impulse pair
+  imported before the CSV (`m1` REF, `m2` SPK, `m3` CSV); all 16 captures are
+  real runtime states with no horizontal overflow/clipping observed.
+  No proposal was applied/staged/saved; all exports are returned strings only.
+- No hardware/HID/USB/UART/device-node/network/audio-capture/playback path was
+  invoked; simulator writes were simulator-only through the existing explicit
+  confirmed commands, and Analysis performed zero device/simulator reads or
+  writes.
 
 ## Reproducing the main screen captures
 
-A helper script is committed at `scripts/capture-screenshots.sh`; it starts an
-isolated Xvfb/display and app instance, captures the 8 screens at desktop and
-mobile widths plus desktop Diagnostics with trace/export and channel read, and
-cleans up `/tmp` state afterward.
+Two helper scripts are committed. `scripts/capture-screenshots.sh` starts an
+isolated Xvfb/display and app instance, captures the 8 existing main screens at
+desktop and mobile widths plus desktop Diagnostics with trace/export and
+channel read, and cleans up `/tmp` state afterward.
+`scripts/capture-analysis-screenshots.sh` launches fresh isolated app sessions
+(desktop then mobile) and reproduces all 16 offline Analysis captures using
+only the labelled SYNTHETIC demo CSV/impulse pair and example distances.
 
 ```bash
 cd apps/studio
-# build the debug binary first (if not already built):
-CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle
+# build the debug binary first (if not already built; custom-protocol embeds dist/):
+CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol
 scripts/capture-screenshots.sh /tmp/zac-studio-capture-out
+scripts/capture-analysis-screenshots.sh /tmp/zac-studio-analysis-capture-out
 ```
 
 The interactive Presets/apply/verify/restore and persisted-preset restart
@@ -134,12 +196,18 @@ operator-driven (no fault injection):
    and refresh the library; remove a referenced preset file after listing and
    click **Load source snapshot for restore** to capture the structured
    `preset_not_found` error. An expired plan naturally shows `stale_plan`.
+9. Offline Analysis states are reproducible without operator input via
+   `scripts/capture-analysis-screenshots.sh` (synthetic CSV + impulse-pair
+   imports, previews, Auto EQ proposal/refusal, Auto TA manual out-of-policy,
+   acoustic default refusal and gated proposal at 1280 px and 390 px).
 
 ## Notes / remaining capture gaps
 
 - jsdom axe-core checks (WCAG 2 A/AA; `color-contrast` disabled because jsdom
-  has no layout/paint engine) report 0 violations across all 8 screens plus
-  preset-load and diagnostics export/channel states; dark-theme token contrast
+  has no layout/paint engine) report 0 violations across the 8 existing screens
+  plus preset-load and diagnostics export/channel states and the Analysis
+  Measurements list/preview, Auto EQ form/proposal/refusal, Auto TA manual
+  proposal and acoustic form/refusal/proposal states; dark-theme token contrast
   is reviewed manually. Automated checks live in
   `src/test/accessibility.test.tsx`.
 - All captures are 1280 px or 390 px wide; no horizontal page overflow or
@@ -147,4 +215,7 @@ operator-driven (no fault injection):
   inside their own labelled `.table-scroll` regions). Touch targets are ≥44 px
   for nav/buttons/inputs (`src/styles.css`).
 - Partial/unknown/fault-injected and mocked-IPC preview states are intentionally
-  not committed as screenshots; see the real-vs-preview note above.
+  not committed as screenshots; see the real-vs-preview note above. The 38
+  Phase 3 captures pre-date the Analysis nav item/sidebar-note update and are
+  kept as historical evidence; the 16 Analysis captures are from the current
+  P4-04b branch.
