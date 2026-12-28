@@ -188,12 +188,15 @@ pub enum TargetCurveKindRequest {
 
 /// Explicit caller-declared Auto EQ measurement flags. Defaults are all
 /// uncalibrated/false; calibration is never auto-claimed from CSV metadata.
+/// Studio rejects any request that sets `calibratedSpl` or
+/// `calibrationValidated` true because no calibration validation workflow
+/// exists in this application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields, default)]
 pub struct AutoEqFlagsRequest {
-    /// Caller claims calibrated SPL (requires explicit validation).
+    /// Rejected if true: ZAC Studio cannot validate calibrated SPL claims.
     pub calibrated_spl: bool,
-    /// Caller explicitly validated a calibration chain.
+    /// Rejected if true: ZAC Studio cannot validate a calibration chain.
     pub calibration_validated: bool,
     /// Caller declares an uncalibrated phone microphone.
     pub phone_mic: bool,
@@ -559,8 +562,6 @@ pub struct AutoEqResponse {
     pub proposal_json: Option<String>,
     /// Deterministic refusal JSON when status is `refused`.
     pub refusal_json: Option<String>,
-    /// Deterministic export JSON (proposal or refusal).
-    pub export_json: Option<String>,
     /// Bands CSV for proposals (`null` on refusal).
     pub export_csv: Option<String>,
     /// Diagnostics CSV for proposals (`null` on refusal).
@@ -743,8 +744,6 @@ pub struct ManualTaResponse {
     pub proposal_json: Option<String>,
     /// Deterministic refusal JSON when status is `refused`.
     pub refusal_json: Option<String>,
-    /// Deterministic export JSON (proposal or refusal).
-    pub export_json: Option<String>,
     /// Proposal/refusal CSV export.
     pub export_csv: Option<String>,
     /// Refusal reason strings (empty for proposals).
@@ -1070,8 +1069,6 @@ pub struct AutoTaAcousticResponse {
     pub proposal_json: Option<String>,
     /// Deterministic refusal JSON when status is `refused`.
     pub refusal_json: Option<String>,
-    /// Deterministic export JSON (proposal or refusal).
-    pub export_json: Option<String>,
     /// Proposal/refusal CSV export.
     pub export_csv: Option<String>,
     /// Repeat diagnostics CSV for proposals (`null` on refusal).
@@ -1317,9 +1314,8 @@ fn auto_eq_proposal_response(proposal: &AutoEqProposal) -> Result<AutoEqResponse
         hardware_access: false,
         network_access: false,
         hardware_validated: proposal.flags.hardware_validated,
-        proposal_json: Some(proposal_json.clone()),
+        proposal_json: Some(proposal_json),
         refusal_json: None,
-        export_json: Some(proposal_json),
         export_csv: Some(export_csv),
         diagnostics_csv: Some(diagnostics_csv),
         refusal_reasons: Vec::new(),
@@ -1358,8 +1354,7 @@ fn auto_eq_refusal_response(refusal: &AutoEqRefusal) -> Result<AutoEqResponse, S
         network_access: false,
         hardware_validated: false,
         proposal_json: None,
-        refusal_json: Some(refusal_json.clone()),
-        export_json: Some(refusal_json),
+        refusal_json: Some(refusal_json),
         export_csv: None,
         diagnostics_csv: None,
         refusal_reasons: reasons,
@@ -1387,6 +1382,11 @@ impl StudioService {
     /// Returns structured path-free errors for invalid ids, unknown ids,
     /// incompatible (WAV) measurements, request bounds or oversized exports.
     pub fn auto_eq_propose(&self, request: AutoEqRequest) -> Result<AutoEqResponse, StudioError> {
+        if request.measurement_flags.calibrated_spl
+            || request.measurement_flags.calibration_validated
+        {
+            return Err(StudioError::calibration_validation_unsupported());
+        }
         let channel_label = sanitize_plain_text(&request.channel_label, MAX_CHANNEL_LABEL_CHARS);
         if channel_label.is_empty() {
             return Err(StudioError::invalid_analysis_request(
@@ -1507,9 +1507,12 @@ impl StudioService {
         request
             .regularization
             .apply(&mut constraints.regularization);
+        // Studio never trusts or forwards caller calibration assertions: all
+        // proposals are constructed uncalibrated/relative-only even if the
+        // request omitted or sent false flags.
         let flags = MeasurementFlags {
-            calibrated_spl: request.measurement_flags.calibrated_spl,
-            calibration_validated: request.measurement_flags.calibration_validated,
+            calibrated_spl: false,
+            calibration_validated: false,
             phone_mic: request.measurement_flags.phone_mic,
             units: if any_linear {
                 MeasurementUnits::LinearMagnitude
@@ -1625,9 +1628,8 @@ fn manual_proposal_response(
         hardware_access: false,
         network_access: false,
         hardware_validated: proposal.flags.hardware_validated,
-        proposal_json: Some(proposal_json.clone()),
+        proposal_json: Some(proposal_json),
         refusal_json: None,
-        export_json: Some(proposal_json),
         export_csv: Some(export_csv),
         refusal_reasons: Vec::new(),
         refusal: None,
@@ -1667,8 +1669,7 @@ fn manual_refusal_response(refusal: &ManualTaRefusal) -> Result<ManualTaResponse
         network_access: false,
         hardware_validated: false,
         proposal_json: None,
-        refusal_json: Some(refusal_json.clone()),
-        export_json: Some(refusal_json),
+        refusal_json: Some(refusal_json),
         export_csv: Some(export_csv),
         refusal_reasons: reasons,
         refusal: Some(refusal_summary),
@@ -1939,9 +1940,8 @@ fn acoustic_proposal_response(
         hardware_access: false,
         network_access: false,
         hardware_validated: proposal.flags.hardware_validated,
-        proposal_json: Some(proposal_json.clone()),
+        proposal_json: Some(proposal_json),
         refusal_json: None,
-        export_json: Some(proposal_json),
         export_csv: Some(export_csv),
         repeat_diagnostics_csv: Some(repeat_diagnostics_csv),
         refusal_reasons: Vec::new(),
@@ -1984,8 +1984,7 @@ fn acoustic_refusal_response(
         network_access: false,
         hardware_validated: false,
         proposal_json: None,
-        refusal_json: Some(refusal_json.clone()),
-        export_json: Some(refusal_json),
+        refusal_json: Some(refusal_json),
         export_csv: Some(export_csv),
         repeat_diagnostics_csv: None,
         refusal_reasons: reasons,

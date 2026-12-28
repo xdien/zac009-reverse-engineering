@@ -3,7 +3,6 @@
   "a2Frames": 0.0,
   "autoApply": false,
   "exportCsv": "reason_index,reason\n0,distance for H1 is missing\n",
-  "exportJson": "{\"refusal\":true,\"proposal_version\":\"zac009-auto-ta-manual-v1\",\"classification\":\"LOCAL_GEOMETRIC_MODEL_PROPOSAL\",\"label\":\"manual-distance-calculator-proposal-only\",\"model_label\":\"ideal-gas-speed-of-sound-geometry-only-inferred\",\"policy_note\":\"No manual proposal created; invalid inputs are refused, not clamped; no hardware write attempted.\",\"proposal_created\":false,\"hardware_write_attempted\":false,\"auto_apply\":false,\"reasons\":[\"distance for H1 is missing\"]}",
   "hardwareAccess": false,
   "hardwareGateRequired": true,
   "hardwareValidated": false,

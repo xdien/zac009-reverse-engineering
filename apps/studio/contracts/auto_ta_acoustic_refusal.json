@@ -3,7 +3,6 @@
   "a2Frames": 0.0,
   "autoApply": false,
   "exportCsv": "reason_index,reason\n0,reference channel was not explicitly validated\n1,common clock/session timebase was not asserted\n2,latency calibration uncertainty was not supplied\n",
-  "exportJson": "{\"refusal\":true,\"proposal_version\":\"zac009-auto-ta-acoustic-v1\",\"classification\":\"ACOUSTIC_RELATIVE_ARRIVAL_PROPOSAL\",\"label\":\"auto-ta-acoustic-proposal-only\",\"model_label\":\"normalized-cross-correlation-windowed-sinc\",\"policy_note\":\"No acoustic time-alignment proposal created; unreliable/invalid inputs refused with reasons, no guessed delay, no clamping; no hardware write attempted.\",\"proposal_created\":false,\"hardware_write_attempted\":false,\"auto_apply\":false,\"reasons\":[\"reference channel was not explicitly validated\",\"common clock/session timebase was not asserted\",\"latency calibration uncertainty was not supplied\"]}",
   "hardwareAccess": false,
   "hardwareGateRequired": true,
   "hardwareValidated": false,

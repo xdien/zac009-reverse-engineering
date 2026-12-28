@@ -219,8 +219,8 @@ describe("Auto EQ workspace", () => {
       screen.getByRole("button", { name: "Copy Proposal JSON" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Copy Export JSON" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Copy Export JSON" }),
+    ).toBeNull();
     expect(
       screen.getByRole("button", { name: "Copy Export CSV (bands)" }),
     ).toBeInTheDocument();
@@ -281,7 +281,9 @@ describe("Auto EQ workspace", () => {
       configurable: true,
       value: undefined,
     });
-    await user.click(screen.getByRole("button", { name: "Copy Export JSON" }));
+    await user.click(
+      screen.getByRole("button", { name: "Copy Proposal JSON" }),
+    );
     expect(
       await screen.findByText(/Clipboard unavailable — select the export preview\/text/i),
     ).toBeInTheDocument();
@@ -334,8 +336,8 @@ describe("Auto EQ workspace", () => {
     ).toBeNull();
     expect(screen.queryByRole("heading", { name: "Auto EQ proposal" })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Copy Export JSON (refusal)" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Copy Export JSON (refusal)" }),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: /apply|stage|save.*preset/i }),
     ).toBeNull();

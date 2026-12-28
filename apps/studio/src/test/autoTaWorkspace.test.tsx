@@ -230,7 +230,10 @@ describe("Auto TA manual calculator", () => {
     expect(screen.queryByRole("heading", { name: "Manual Auto TA proposal" })).toBeNull();
     expect(screen.queryByRole("heading", { level: 4, name: /H1/ })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Copy Export JSON (refusal)" }),
+      screen.queryByRole("button", { name: "Copy Export JSON (refusal)" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy Export CSV (refusal)" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /apply|stage|scheduling/i }),
@@ -474,7 +477,10 @@ describe("Auto TA acoustic estimator", () => {
     ).toBeNull();
     expect(screen.queryByRole("heading", { level: 4, name: /^REF/ })).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Copy Export JSON (refusal)" }),
+      screen.queryByRole("button", { name: "Copy Export JSON (refusal)" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Copy Export CSV (refusal)" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /apply|stage|play|record/i }),

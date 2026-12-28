@@ -4,7 +4,6 @@
   "autoApply": false,
   "diagnosticsCsv": null,
   "exportCsv": null,
-  "exportJson": "{\"refusal\":true,\"proposal_version\":\"zac009-auto-eq-proposal-v1\",\"policy_note\":\"No proposal created; no fit fabricated; no hardware write attempted.\",\"proposal_created\":false,\"hardware_write_attempted\":false,\"auto_apply\":false,\"reasons\":[\"measurement flags report clipping\"]}",
   "hardwareAccess": false,
   "hardwareGateRequired": true,
   "hardwareValidated": false,

@@ -629,11 +629,8 @@ fn auto_eq_proposal_and_refusal_use_library_outputs_and_zero_device_effects() {
     assert!(response.refusal_json.is_none());
     assert!(response.export_csv.is_some());
     assert!(response.diagnostics_csv.is_some());
+    assert!(response.refusal_json.is_none());
     let proposal_json = response.proposal_json.as_ref().expect("proposal json");
-    assert_eq!(
-        response.export_json.as_deref(),
-        Some(proposal_json.as_str())
-    );
     let parsed: Value = serde_json::from_str(proposal_json).expect("valid proposal JSON");
     assert_eq!(parsed["flags"]["proposal_only"], Value::Bool(true));
     assert_eq!(parsed["flags"]["auto_apply"], Value::Bool(false));
@@ -647,6 +644,12 @@ fn auto_eq_proposal_and_refusal_use_library_outputs_and_zero_device_effects() {
     assert!(summary.flags.proposal_only);
     assert!(!summary.calibrated_spl);
     assert!(summary.uncalibrated_relative);
+    assert!(!summary.flags.input_calibrated_spl);
+    assert_eq!(
+        parsed["effective_measurement"]["calibrated_spl"],
+        Value::Bool(false)
+    );
+    assert_eq!(parsed["flags"]["input_calibrated_spl"], Value::Bool(false));
     assert!(
         summary
             .warnings
@@ -657,40 +660,49 @@ fn auto_eq_proposal_and_refusal_use_library_outputs_and_zero_device_effects() {
     assert_no_host_paths("auto eq proposal", &response);
     assert_zero_device_accounting_response(&service, "auto_eq proposal", baseline);
 
-    // Refusal: caller claims calibrated SPL without validation -> library
-    // refusal reason `UnvalidatedCalibrationClaim`; no proposal fabricated.
-    let mut refusal_json = auto_eq_request_json(&imported.id);
-    refusal_json["measurementFlags"]["calibratedSpl"] = json!(true);
-    let refusal_request: AutoEqRequest =
-        serde_json::from_value(refusal_json).expect("refusal request");
-    let refusal = service
-        .auto_eq_propose(refusal_request)
-        .expect("auto eq refusal outcome");
-    assert_eq!(refusal.status, "refused");
-    assert!(refusal.proposal_json.is_none());
-    assert!(refusal.summary.is_none());
-    assert!(refusal.export_csv.is_none());
-    assert!(refusal.diagnostics_csv.is_none());
+    // Studio never trusts or attests caller calibration booleans: any claim of
+    // calibrated SPL or a validated calibration chain is a structured error,
+    // not a proposal and not a refusal that could echo payload values.
+    for (calibrated, validated) in [(true, false), (false, true), (true, true)] {
+        let mut claim_json = auto_eq_request_json(&imported.id);
+        claim_json["measurementFlags"]["calibratedSpl"] = json!(calibrated);
+        claim_json["measurementFlags"]["calibrationValidated"] = json!(validated);
+        let claim_request: AutoEqRequest =
+            serde_json::from_value(claim_json).expect("claim request");
+        let error = service
+            .auto_eq_propose(claim_request)
+            .expect_err("calibration claims must be rejected");
+        assert_eq!(error.code, "calibration_validation_unsupported");
+        let details = error.details.as_ref().expect("details");
+        assert_eq!(details["reason"], "calibration_validation_unsupported");
+        assert_eq!(details["unsupported"], "CalibrationValidationUnsupported");
+        let rendered = serde_json::to_string(&error).expect("serialize error");
+        assert!(!rendered.contains("calibratedSpl"));
+        assert!(!rendered.contains("calibrationValidated"));
+        assert!(!rendered.contains("measurementFlags"));
+        assert_no_host_paths("auto eq calibration error", &error);
+        assert_zero_device_accounting_response(&service, "auto eq calibration reject", baseline);
+    }
+
+    // Omitted/false flags still provide the uncalibrated warning.
+    let mut omitted = auto_eq_request_json(&imported.id);
+    omitted
+        .as_object_mut()
+        .expect("object")
+        .remove("measurementFlags");
+    let omitted_proposal = service
+        .auto_eq_propose(serde_json::from_value(omitted).expect("omitted request"))
+        .expect("proposal with default flags");
+    assert_eq!(omitted_proposal.status, "proposal");
+    let omitted_summary = omitted_proposal.summary.as_ref().expect("summary");
+    assert!(!omitted_summary.calibrated_spl);
+    assert!(omitted_summary.uncalibrated_relative);
     assert!(
-        refusal
-            .refusal_reasons
+        omitted_summary
+            .warnings
             .iter()
-            .any(|r| r.contains("calibrated SPL"))
+            .any(|w| w == "uncalibrated_relative_input")
     );
-    let refusal_summary = refusal.refusal.as_ref().expect("refusal summary");
-    assert!(!refusal_summary.proposal_created);
-    assert!(!refusal_summary.hardware_write_attempted);
-    assert!(!refusal_summary.auto_apply);
-    let refusal_json_text = refusal.refusal_json.as_ref().expect("refusal json");
-    assert_eq!(
-        refusal.export_json.as_deref(),
-        Some(refusal_json_text.as_str())
-    );
-    assert_eq!(refusal.writes_attempted, 0);
-    assert_eq!(refusal.a1_frames, 0);
-    assert!(refusal.export_csv.is_none());
-    assert_no_host_paths("auto eq refusal", &refusal);
-    assert_zero_device_accounting_response(&service, "auto_eq refusal", baseline);
 
     // Wrong measurement kind (WAV) -> structured incompatibility error.
     let wav = import_wav(
@@ -1084,4 +1096,86 @@ fn acoustic_ta_proposal_refusal_and_measurement_block_paths() {
         block_response.status.as_str(),
         "proposal" | "refused"
     ));
+}
+
+#[test]
+fn studio_auto_eq_rejects_calibration_claims_and_forces_uncalibrated_output() {
+    let service = StudioService::new();
+    let baseline = trace_accounting(&service);
+    let imported = import_csv(&service, CSV_RESPONSE);
+
+    for (calibrated_spl, calibration_validated) in [(true, false), (false, true), (true, true)] {
+        let mut request_json = auto_eq_request_json(&imported.id);
+        request_json["measurementFlags"]["calibratedSpl"] = json!(calibrated_spl);
+        request_json["measurementFlags"]["calibrationValidated"] = json!(calibration_validated);
+        let request: AutoEqRequest =
+            serde_json::from_value(request_json).expect("calibration claim request");
+        let error = service
+            .auto_eq_propose(request)
+            .expect_err("Studio must reject calibration claims");
+        assert_eq!(error.code, "calibration_validation_unsupported");
+        let details = error.details.as_ref().expect("structured details");
+        assert_eq!(details["reason"], "calibration_validation_unsupported");
+        assert_eq!(details["unsupported"], "CalibrationValidationUnsupported");
+        let rendered = serde_json::to_string(&error).expect("serialize error");
+        assert!(!rendered.contains("calibratedSpl"));
+        assert!(!rendered.contains("calibrationValidated"));
+        assert_no_host_paths("calibration rejection", &error);
+        assert_zero_device_accounting_response(&service, "calibration rejection", baseline);
+    }
+
+    // Any accepted Studio Auto EQ request is constructed uncalibrated and
+    // always emits calibrated_spl=false plus the uncalibrated warning, even
+    // when flags are omitted or explicitly false.
+    for flags in [
+        Some(json!({
+            "calibratedSpl": false,
+            "calibrationValidated": false,
+            "phoneMic": false,
+            "clippingDetected": false,
+            "lowSnrOrNoiseFloorFailure": false
+        })),
+        None,
+    ] {
+        let mut request_json = auto_eq_request_json(&imported.id);
+        if let Some(flags) = flags {
+            request_json["measurementFlags"] = flags;
+        } else {
+            request_json
+                .as_object_mut()
+                .expect("object")
+                .remove("measurementFlags");
+        }
+        let response = service
+            .auto_eq_propose(serde_json::from_value(request_json).expect("request"))
+            .expect("uncalibrated proposal");
+        assert_eq!(response.status, "proposal");
+        let summary = response.summary.as_ref().expect("summary");
+        assert!(!summary.calibrated_spl);
+        assert!(summary.uncalibrated_relative);
+        assert!(!summary.flags.input_calibrated_spl);
+        assert!(
+            summary
+                .warnings
+                .iter()
+                .any(|warning| warning == "uncalibrated_relative_input")
+        );
+        let proposal_json = response.proposal_json.as_ref().expect("proposal json");
+        let parsed: Value = serde_json::from_str(proposal_json).expect("proposal json");
+        assert_eq!(
+            parsed["effective_measurement"]["calibrated_spl"],
+            Value::Bool(false)
+        );
+        assert_eq!(
+            parsed["effective_measurement"]["flags"]["calibrated_spl"],
+            Value::Bool(false)
+        );
+        assert_eq!(
+            parsed["effective_measurement"]["flags"]["calibration_validated"],
+            Value::Bool(false)
+        );
+        assert_eq!(parsed["flags"]["input_calibrated_spl"], Value::Bool(false));
+        assert_no_host_paths("studio auto eq proposal", &response);
+        assert_zero_device_accounting_response(&service, "studio auto eq proposal", baseline);
+    }
 }

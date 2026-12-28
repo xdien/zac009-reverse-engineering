@@ -1460,7 +1460,6 @@ export interface AutoEqResponse {
   hardwareValidated: false;
   proposalJson: string | null;
   refusalJson: string | null;
-  exportJson: string | null;
   exportCsv: string | null;
   diagnosticsCsv: string | null;
   refusalReasons: string[];
@@ -1578,7 +1577,6 @@ export interface AutoTaManualResponse {
   hardwareValidated: false;
   proposalJson: string | null;
   refusalJson: string | null;
-  exportJson: string | null;
   exportCsv: string | null;
   refusalReasons: string[];
   refusal: RefusalSummaryDto | null;
@@ -1737,7 +1735,6 @@ export interface AutoTaAcousticResponse {
   hardwareValidated: false;
   proposalJson: string | null;
   refusalJson: string | null;
-  exportJson: string | null;
   exportCsv: string | null;
   repeatDiagnosticsCsv: string | null;
   refusalReasons: string[];

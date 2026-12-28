@@ -835,3 +835,26 @@ fn acoustic_ta_proposal_and_refusal_contracts_match_goldens() {
         .expect("acoustic refusal");
     check_analysis_contract("auto_ta_acoustic_refusal", &to_value(&refusal));
 }
+
+#[test]
+fn auto_eq_calibration_claim_contract_rejects_without_payload_echo() {
+    let service = StudioService::new();
+    let id = import_csv_contract(&service, "contract-calibration.csv");
+    let mut request = auto_eq_contract_request(&id, false);
+    request["measurementFlags"]["calibratedSpl"] = serde_json::json!(true);
+    request["measurementFlags"]["calibrationValidated"] = serde_json::json!(true);
+    let error = service
+        .auto_eq_propose(serde_json::from_value(request).expect("request"))
+        .expect_err("Studio must reject calibration claims");
+    let value = to_value(&error);
+    assert_eq!(value["code"], "calibration_validation_unsupported");
+    assert_eq!(
+        value["details"]["unsupported"],
+        "CalibrationValidationUnsupported"
+    );
+    let rendered = serde_json::to_string(&value).expect("serialize");
+    assert!(!rendered.contains("/home/"));
+    assert!(!rendered.contains("calibratedSpl"));
+    assert!(!rendered.contains("calibrationValidated"));
+    assert!(!rendered.contains("measurementFlags"));
+}

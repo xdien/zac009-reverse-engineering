@@ -373,6 +373,21 @@ impl StudioError {
         Self::new("invalid_analysis_request", message).with_details(json!({ "reason": reason }))
     }
 
+    /// Error for a Studio Auto EQ request that claims calibrated SPL or a
+    /// validated calibration chain. ZAC Studio has no calibration workflow and
+    /// never attests calls; the message/details deliberately echo no payload.
+    #[must_use]
+    pub fn calibration_validation_unsupported() -> Self {
+        Self::new(
+            "calibration_validation_unsupported",
+            "ZAC Studio does not implement or validate any SPL/microphone calibration chain; Auto EQ proposals are always uncalibrated relative-only. Remove calibration claims and rerun.",
+        )
+        .with_details(json!({
+            "reason": "calibration_validation_unsupported",
+            "unsupported": "CalibrationValidationUnsupported",
+        }))
+    }
+
     /// Error when generated proposal/export output exceeds the bounded IPC cap.
     #[must_use]
     pub fn analysis_output_too_large(reason: &'static str, size: usize, max: usize) -> Self {
