@@ -390,32 +390,73 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   sharp cliffs) count toward the peak-to-sidelobe/second-peak ratio gate
   (minimum ratio default 6 dB), and a centrally refined peak whose adjacent
   samples are equal is grouped into the primary plateau rather than treated as
-  a second arrival. Monotonic main-lobe shoulders are not peaks, so clean
-  narrowband band-limited pulses (e.g. bandwidth 0.125/0.0625) remain accepted
-  while close comparable peaks/plateaus are refused as `AmbiguousPeak`.
-  Fractional peak location uses windowed-sinc interpolation (Blackman-Harris,
-  default half-width 24 samples) with a 0.01-sample coarse scan plus bounded
-  ternary refinement within +-0.5 sample of the integer peak; accuracy is
-  limited by input bandwidth, noise and dispersion. `AmbiguityDiagnostics::
-  conclusive` is derived from the per-repeat correlation/ratio gates (not
-  hardcoded), and returned proposals only exist when all gates passed.
+  a second arrival. The plateau comparability floor is derived from the
+  **integer** peak magnitude (not the windowed-sinc-interpolated peak), so
+  interpolation overshoot on a discontinuous adjacent shoulder cannot raise
+  the floor above the shoulder; adjacent non-local-maximum cliff-bounded
+  shoulder samples (e.g. a discrete secondary arrival one sample from the
+  primary) count toward the reported second-peak magnitude/lag and are refused
+  as `AmbiguousPeak` whenever the ratio is below 6 dB. PSLR is reported
+  against a non-overshooting peak reference; when such a discrete adjacent
+  secondary is detected, the contaminated windowed-sinc refinement is skipped
+  and the primary integer lag/magnitude is reported honestly. Monotonic
+  main-lobe shoulders of smooth band-limited pulses are not cliff-bounded and
+  are not flagged, so clean narrowband band-limited pulses (e.g. bandwidth
+  0.25/0.125/0.0625) remain accepted while close comparable peaks/plateaus
+  are refused as `AmbiguousPeak`. Fractional peak location uses windowed-sinc
+  interpolation (Blackman-Harris, default half-width 24 samples) with a
+  0.01-sample coarse scan plus bounded ternary refinement within +-0.5 sample
+  of the integer peak; accuracy is limited by input bandwidth, noise and
+  dispersion. `AmbiguityDiagnostics::conclusive` is derived from the
+  per-repeat correlation/ratio gates (not hardcoded), and returned proposals
+  only exist when all gates passed.
+- **Resolution limit / tradeoffs (documented, not deconvolved):**
+  - Overlapping band-limited equal arrivals closer than the correlation main
+    lobe (e.g. bandwidth 0.125 sinc pulses separated by 1-7 samples, or
+    Gaussian pulses within ~3 samples) merge into a single correlation main
+    lobe with no discrete local maximum; the estimator can return a
+    conclusive proposal at the merged midpoint delay with high PSLR. This is
+    the known resolution limit of peak cross-correlation, not a deconvolution
+    result, and is not hidden by the 6 dB PSLR gate; arrival separations
+    below the main-lobe width cannot be resolved.
+  - A clean very-wideband half-sample Gaussian (`sigma = 0.5`) aliases into
+    two equal adjacent samples and is conservatively refused `AmbiguousPeak`.
+  - Measurement blocks: delta and wideband chirp/noise-block inputs with a
+    5-sample shift are accepted (delays within ~0.1 sample; PSLR can be lower
+    than for an impulse, e.g. ~9-20 dB for typical synthetic chirp/noise
+    blocks), while band-limited sinc test inputs deconvolve to band-limited
+    impulse responses whose autocorrelation sidelobes can trip
+    `AmbiguousPeak` (roughly 4.3-5.75 dB). This is the documented PSLR
+    threshold tradeoff; the Studio UI only shows the refusal and limits note
+    and has no configuration override.
 - **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
-  (declared and/or estimated SNR outside the peak exclusion radius; exactly
-  zero outside-window samples mean no noise floor above zero for a long
-  noiseless synthetic trace, while a trace with **no** samples outside the
-  exclusion window or a short trace without a measurable noise floor is refused
-  as `SnrNotMeasurable` rather than silently skipping the SNR gate),
+  (declared and/or estimated SNR outside the peak exclusion radius),
   `min_peak_correlation = 0.5`, `min_peak_to_sidelobe_ratio_db =
   6.0`, `max_repeat_spread_ms = 0.25` (mean/min/max/spread/population-std-dev
   across repeats; aggregate is the arithmetic mean), `max_samples_per_trace =
   262144`, `max_channels = 32`, `max_repeats = 16`, optional
   `max_lag_samples`, and optional nominal `distance_speed_of_sound_mps`
-  (default 343.0 m/s at 20 degC) for equivalent distance. Sequential capture
+  (default 343.0 m/s at 20 degC) for equivalent distance. **Noiseless-floor
+  SNR rule:** when every sample outside the peak exclusion window is exactly
+  zero, the trace is accepted only if there are at least
+  `2 * peak_exclusion_radius_samples + 1` outside-window samples (default
+  **9**); such a trace is explicitly labeled with
+  `AcousticTraceDiagnostics::noiseless_floor_assumed = true` and reports
+  `estimated_snr_db = None` (not a silent skip). A trace with no outside-window
+  samples, or fewer than that minimum (e.g. 9-, 10- or 12-sample peaks),
+  is refused `SnrNotMeasurable` even if a declared SNR is supplied. Long clean
+  synthetic delta impulses keep working. Sequential capture
   (`sequential_capture = true`) requires at least **2 repeats per channel** so
   drift can be measured; a single-repeat sequential capture is refused as
   `SequentialDriftUnmeasurable` and never reports `drift_within_bound = true`
-  from an unmeasurable spread. Invalid configuration fields return
-  `InvalidConfig`. All lengths are bounded and correlation FFT length is
+  from an unmeasurable spread. **Reference-channel drift is N/A:** each repeat
+  is aligned to its own reference, so the reference row's
+  `measured_repeat_spread_ms` is always `0.0` by construction (a sentinel, not
+  a measured spread). For repeated captures (`repeat_count >= 2`) the
+  reference row sets `drift_within_bound = false` (not applicable/not assessed)
+  and the proposal includes the `reference_drift_not_applicable` warning;
+  single-repeat captures keep the legacy row. Invalid configuration fields
+  return `InvalidConfig`. All lengths are bounded and correlation FFT length is
   checked against `MAX_FFT_LENGTH`.
 - **Refused conditions (typed `AutoTaRefusalReason`, no guessed delay, no
   clamp):** no channels, empty/duplicate label, missing reference, no repeats,
@@ -442,10 +483,13 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   separation, SNRs, RMS/peak diagnostics, boundary flag), aggregate
   `AcousticConfidenceMetrics` (repeat spread/std-dev, peak/ratio/SNR summaries),
   `ambiguity_diagnostics`, `drift_diagnostics`, `reference_latency`,
-  `trace_diagnostics`, raw mappings (`core_48k_raw`, `dcp680_raw`,
-  `selected_raw`) and `apply_policy_valid`. The reference channel row has
-  register delay zero, `is_reference = true`, no correlation confidence, and
-  the same raw-policy check. `crossover_group_delay_separated = false`:
+  `trace_diagnostics` (including the Rust-side `noiseless_floor_assumed`
+  diagnostic; the JSON export schema is unchanged for contract stability),
+  raw mappings (`core_48k_raw`, `dcp680_raw`, `selected_raw`) and
+  `apply_policy_valid`. The reference channel row has register delay zero,
+  `is_reference = true`, no correlation confidence, and the same raw-policy
+  check; its drift fields are labeled N/A for repeated capture as described
+  above. `crossover_group_delay_separated = false`:
   measured relative arrival includes whatever crossover/loudspeaker/room
   group delay is in the supplied traces and cannot be separated from
   propagation delay by this estimator.

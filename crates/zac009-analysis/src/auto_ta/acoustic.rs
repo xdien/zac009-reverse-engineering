@@ -39,6 +39,10 @@ const PLATEAU_TIE_RELATIVE_TOLERANCE: f64 = 1.0e-6;
 /// Outward-neighbor cliff ratio below which a comparable plateau is treated as
 /// an isolated multi-arrival plateau rather than a smooth main-lobe shape.
 const ISOLATED_PLATEAU_CLIFF_FRACTION: f64 = 0.2;
+/// Minimum shoulder magnitude relative to the integer correlation peak for an
+/// adjacent cliff-bounded sample to count as a discrete secondary arrival.
+/// Rejects FFT roundoff/noise-level residuals on clean single-arrival traces.
+const SHOULDER_MIN_RELATIVE_MAGNITUDE: f64 = 1.0e-6;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -916,6 +920,10 @@ pub enum AutoTaWarning {
     Dcp680HypothesisNotLiveVerified,
     /// Bluetooth latency guard satisfied by loopback calibration.
     BluetoothLatencyGuardLoopbackCalibrated,
+    /// Reference-channel repeat drift is not applicable/not assessed: each
+    /// repeat is aligned to its own reference, so reference repeat spread is
+    /// zero by construction and is reported with `drift_within_bound = false`.
+    ReferenceDriftNotApplicable,
 }
 
 impl AutoTaWarning {
@@ -945,6 +953,7 @@ impl AutoTaWarning {
             Self::BluetoothLatencyGuardLoopbackCalibrated => {
                 "bluetooth_latency_guard_loopback_calibrated"
             }
+            Self::ReferenceDriftNotApplicable => "reference_drift_not_applicable",
         }
     }
 }
@@ -1046,9 +1055,17 @@ pub struct AcousticTraceDiagnostics {
     /// Trace peak absolute sample.
     pub peak_abs: f64,
     /// Estimated SNR outside the peak exclusion radius (`None` when the
-    /// outside-window samples are all exactly zero; traces with no samples
-    /// outside the exclusion window are refused as `SnrNotMeasurable`).
+    /// outside-window samples are all exactly zero and the trace has at least
+    /// `2 * peak_exclusion_radius + 1` outside-window samples; such a trace is
+    /// explicitly labeled by `noiseless_floor_assumed = true`. Traces with no
+    /// samples or too few samples outside the exclusion window are refused as
+    /// `SnrNotMeasurable`).
     pub estimated_snr_db: Option<f64>,
+    /// Whether `estimated_snr_db` is `None` because every outside-window
+    /// sample was exactly zero (noiseless synthetic floor assumed). Never
+    /// true for a refused trace; a non-noiseless trace with a measurable floor
+    /// reports `estimated_snr_db = Some(..)`.
+    pub noiseless_floor_assumed: bool,
     /// Caller-declared SNR if supplied.
     pub declared_snr_db: Option<f64>,
     /// Minimum of declared/estimated SNR values present.
@@ -1167,11 +1184,18 @@ pub struct DriftDiagnostics {
     pub sequential_capture: bool,
     /// Declared sequential drift bound in ms.
     pub sequential_drift_bound_ms: Option<f64>,
-    /// Measured max-min spread in ms (0 for reference).
+    /// Measured max-min spread in ms. For the reference row this is `0.0` by
+    /// construction (not a measured spread: each repeat is aligned to its own
+    /// reference); when `repeat_count >= 2` the reference row sets
+    /// `drift_within_bound = false` and the proposal emits the
+    /// `reference_drift_not_applicable` warning instead of claiming a bound
+    /// was satisfied.
     pub measured_repeat_spread_ms: f64,
     /// Configured max repeat spread in ms.
     pub max_repeat_spread_ms: f64,
-    /// Whether spread is within the declared bound/config.
+    /// Whether spread is within the declared bound/config. `false` on the
+    /// reference row of a repeated capture because reference drift is not
+    /// applicable/not assessed, not because a measured drift failed.
     pub drift_within_bound: bool,
 }
 
@@ -1345,7 +1369,8 @@ enum TraceSnrEstimate {
     Measured(f64),
     /// Samples exist outside the peak window and are all exactly zero
     /// (noiseless synthetic trace): there is no noise floor above zero.
-    NoNoiseEnergy,
+    /// Carries the number of outside-window samples available for the floor.
+    NoNoiseEnergy { outside_samples: usize },
     /// Every sample lies inside the peak exclusion window, so no noise floor
     /// can be estimated; callers must refuse rather than silently skip gating.
     NoSamplesOutsideExclusion,
@@ -1353,7 +1378,7 @@ enum TraceSnrEstimate {
 
 fn estimate_trace_snr(samples: &[f64], peak_abs: f64, exclusion_radius: usize) -> TraceSnrEstimate {
     if peak_abs <= 0.0 {
-        return TraceSnrEstimate::NoNoiseEnergy;
+        return TraceSnrEstimate::NoNoiseEnergy { outside_samples: 0 };
     }
     let mut peak_index = 0usize;
     let mut best = 0.0_f64;
@@ -1378,17 +1403,23 @@ fn estimate_trace_snr(samples: &[f64], peak_abs: f64, exclusion_radius: usize) -
         return TraceSnrEstimate::NoSamplesOutsideExclusion;
     }
     if sum_sq == 0.0 {
-        return TraceSnrEstimate::NoNoiseEnergy;
+        return TraceSnrEstimate::NoNoiseEnergy {
+            outside_samples: count,
+        };
     }
     let noise_rms = (sum_sq / (count as f64)).sqrt();
     if noise_rms <= 0.0 || !noise_rms.is_finite() {
-        return TraceSnrEstimate::NoNoiseEnergy;
+        return TraceSnrEstimate::NoNoiseEnergy {
+            outside_samples: count,
+        };
     }
     let snr = -20.0 * noise_rms.log10();
     if snr.is_finite() {
         TraceSnrEstimate::Measured(snr)
     } else {
-        TraceSnrEstimate::NoNoiseEnergy
+        TraceSnrEstimate::NoNoiseEnergy {
+            outside_samples: count,
+        }
     }
 }
 
@@ -1398,6 +1429,7 @@ struct PreparedTrace {
     rms: f64,
     peak_abs: f64,
     estimated_snr_db: Option<f64>,
+    noiseless_floor_assumed: bool,
     effective_snr_db: Option<f64>,
     declared_snr_db: Option<f64>,
     from_measurement_block: bool,
@@ -1878,21 +1910,29 @@ fn prepare_trace(
         return None;
     }
 
+    let mut noiseless_floor_assumed = false;
     let estimated_snr_db =
         match estimate_trace_snr(&ir, peak_abs, config.peak_exclusion_radius_samples) {
             TraceSnrEstimate::Measured(value) => Some(value),
-            TraceSnrEstimate::NoNoiseEnergy => {
-                // A noiseless zero floor is only trusted for traces long enough
-                // to span beyond the peak window (clean synthetic impulses).
-                // Short traces with no measurable noise samples are refused
+            TraceSnrEstimate::NoNoiseEnergy { outside_samples } => {
+                // A noiseless zero floor is only trusted when at least as many
+                // outside-window samples as the peak-window width are present
+                // (`2 * peak_exclusion_radius_samples + 1`, default 9). Short
+                // traces with too few/zero noise-floor samples are refused
                 // conservatively rather than silently skipping SNR gating.
-                if ir.len() <= 2 * config.peak_exclusion_radius_samples + 1 {
+                let min_outside = config
+                    .peak_exclusion_radius_samples
+                    .saturating_mul(2)
+                    .saturating_add(1);
+                if outside_samples < min_outside {
                     reasons.push(AutoTaRefusalReason::SnrNotMeasurable {
                         channel: channel.to_owned(),
                         repeat: repeat_index,
                     });
                     return None;
                 }
+                // Accepted noiseless synthetic trace: label explicitly.
+                noiseless_floor_assumed = true;
                 None
             }
             TraceSnrEstimate::NoSamplesOutsideExclusion => {
@@ -1945,6 +1985,7 @@ fn prepare_trace(
         rms,
         peak_abs,
         estimated_snr_db,
+        noiseless_floor_assumed,
         effective_snr_db,
         declared_snr_db,
         from_measurement_block,
@@ -2260,12 +2301,12 @@ fn correlate_and_estimate(
             field: "fractional_peak_value",
         });
     }
-    let peak_correlation_abs = signed_peak.abs();
-    if peak_correlation_abs == 0.0 {
+    let interpolated_peak_abs = signed_peak.abs();
+    if interpolated_peak_abs == 0.0 {
         return Err(AutoTaRefusalReason::NoClearPeak {
             channel: channel.to_owned(),
             repeat: repeat_index,
-            peak_correlation: peak_correlation_abs,
+            peak_correlation: interpolated_peak_abs,
             min_correlation: config.min_peak_correlation,
         });
     }
@@ -2274,16 +2315,19 @@ fn correlate_and_estimate(
     // maximum found across the full search range.
     let mut ambiguity_second_abs = second_peak_abs;
     let mut ambiguity_second_lag = second_peak_index.map(|index| (lag_min as f64) + (index as f64));
+    let mut discrete_adjacent_secondary = false;
 
     // Detect an isolated discrete plateau/shoulder: a run of >= 2 samples at
-    // or above the configured comparability floor (relative to the refined
-    // peak) whose immediate outward neighbors fall sharply compared to the
-    // run itself. This catches equal/close adjacent arrivals whose correlation
-    // is a two-sample plateau with near-zero shoulders, while a smooth
-    // band-limited main lobe (narrowband or half-sample offset) has
-    // substantial smooth shoulders and is not flagged.
+    // or above the configured comparability floor whose immediate outward
+    // neighbors fall sharply compared to the run itself. The floor is derived
+    // from the **integer** peak magnitude: windowed-sinc interpolation can
+    // overshoot on a discontinuous adjacent shoulder, which would otherwise
+    // raise the floor above the shoulder sample and hide it. This catches
+    // equal/close adjacent arrivals whose correlation is a short cliff-bound
+    // plateau, while a smooth band-limited main lobe (narrowband or
+    // half-sample offset) has substantial smooth shoulders and is not flagged.
     let comparable_floor =
-        peak_correlation_abs * 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
+        peak_abs_integer * 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
     let mut run_start = peak_index;
     while run_start > start_index && corr[run_start - 1].abs() >= comparable_floor {
         run_start -= 1;
@@ -2312,6 +2356,7 @@ fn correlate_and_estimate(
             }
         }
         if has_side && all_sides_cliff {
+            discrete_adjacent_secondary = true;
             // Report the largest plateau sample other than the integer peak.
             let mut plateau_second_abs = 0.0_f64;
             let mut plateau_second_index: Option<usize> = None;
@@ -2333,8 +2378,64 @@ fn correlate_and_estimate(
         }
     }
 
+    // Adjacent non-local-maximum shoulder samples directly bordering the
+    // primary lobe: a discrete second arrival exactly one sample away is a
+    // monotonic shoulder (not a local maximum), so the local-maximum scan
+    // cannot see it. Count such shoulder samples when the next outward sample
+    // falls below the cliff fraction of the shoulder itself; a smooth
+    // band-limited main lobe decays gradually and is not flagged. This also
+    // yields an honest second-peak magnitude/lag for PSLR above the gate
+    // (e.g. a -8 dB adjacent arrival), instead of a ~1e-16 FFT residual. The
+    // low relative floor rejects roundoff on clean single-arrival traces.
+    let shoulder_floor = peak_abs_integer * SHOULDER_MIN_RELATIVE_MAGNITUDE;
+    let side_candidates = [
+        (primary_start.checked_sub(1), primary_start.checked_sub(2)),
+        (primary_end.checked_add(1), primary_end.checked_add(2)),
+    ];
+    for (shoulder_candidate, outward_candidate) in side_candidates {
+        let Some(shoulder_index) = shoulder_candidate else {
+            continue;
+        };
+        if shoulder_index < start_index || shoulder_index > end_index {
+            continue;
+        }
+        let magnitude = corr[shoulder_index].abs();
+        if magnitude < shoulder_floor {
+            continue;
+        }
+        let outward = outward_candidate
+            .filter(|index| *index < corr.len())
+            .map_or(0.0, |index| corr[index].abs());
+        if outward >= ISOLATED_PLATEAU_CLIFF_FRACTION * magnitude {
+            continue;
+        }
+        discrete_adjacent_secondary = true;
+        if magnitude > ambiguity_second_abs {
+            ambiguity_second_abs = magnitude;
+            ambiguity_second_lag = Some((lag_min as f64) + (shoulder_index as f64));
+        }
+    }
+
+    // When a discrete adjacent secondary arrival was detected, the windowed-
+    // sinc refinement is pulled toward that neighbor (an overshoot artifact
+    // on a discontinuous multi-arrival correlation). Report the primary
+    // integer lag/magnitude honestly instead, and compute PSLR against that
+    // non-overshooting primary reference. Smooth narrowband pulses or clean
+    // single arrivals are unaffected.
+    let (reported_signed_peak, peak_correlation_abs) = if discrete_adjacent_secondary {
+        (corr[peak_index], peak_abs_integer)
+    } else {
+        (signed_peak, interpolated_peak_abs)
+    };
+    let peak_reference_abs =
+        if discrete_adjacent_secondary && interpolated_peak_abs > peak_abs_integer {
+            peak_abs_integer
+        } else {
+            interpolated_peak_abs
+        };
+
     let ratio_db = if ambiguity_second_abs > 0.0 {
-        let ratio = 20.0 * (peak_correlation_abs / ambiguity_second_abs).log10();
+        let ratio = 20.0 * (peak_reference_abs / ambiguity_second_abs).log10();
         if !ratio.is_finite() {
             return Err(AutoTaRefusalReason::NonFiniteResult {
                 field: "peak_to_sidelobe_ratio",
@@ -2344,7 +2445,12 @@ fn correlate_and_estimate(
     } else {
         None
     };
-    let lag_samples = (lag_min as f64) + (peak_index as f64) + delta;
+    let lag_delta = if discrete_adjacent_secondary {
+        0.0
+    } else {
+        delta
+    };
+    let lag_samples = (lag_min as f64) + (peak_index as f64) + lag_delta;
     if !lag_samples.is_finite() {
         return Err(AutoTaRefusalReason::NonFiniteResult {
             field: "lag_samples",
@@ -2386,7 +2492,7 @@ fn correlate_and_estimate(
         lag_samples,
         delay_ms,
         peak_correlation_abs,
-        peak_correlation_signed: signed_peak,
+        peak_correlation_signed: reported_signed_peak,
         peak_to_sidelobe_ratio_db: ratio_db,
         second_peak_correlation_abs: ambiguity_second_abs,
         second_peak_lag_samples: ambiguity_second_lag,
@@ -2421,6 +2527,7 @@ fn build_trace_diagnostics(
             rms: trace.rms,
             peak_abs: trace.peak_abs,
             estimated_snr_db: trace.estimated_snr_db,
+            noiseless_floor_assumed: trace.noiseless_floor_assumed,
             declared_snr_db: trace.declared_snr_db,
             effective_snr_db: trace.effective_snr_db,
             from_measurement_block: trace.from_measurement_block,
@@ -2579,9 +2686,15 @@ pub fn estimate_auto_time_alignment(input: &AutoTaInput) -> AutoTaResult {
                 drift_diagnostics: DriftDiagnostics {
                     sequential_capture: input.calibration.sequential_capture,
                     sequential_drift_bound_ms: input.calibration.sequential_drift_bound_ms,
+                    // Reference repeats are each aligned to their own reference:
+                    // 0.0 is a sentinel (not a measured spread). With repeated
+                    // captures the reference row is not assessed for drift, so
+                    // `drift_within_bound` is false (not applicable) and a
+                    // proposal warning labels it; single-repeat captures keep
+                    // the legacy `true` (no drift bound exercised).
                     measured_repeat_spread_ms: 0.0,
                     max_repeat_spread_ms: config.max_repeat_spread_ms,
-                    drift_within_bound: true,
+                    drift_within_bound: repeat_count < 2,
                 },
                 reference_latency: reference_latency.clone(),
                 trace_diagnostics,
@@ -2861,6 +2974,9 @@ pub fn estimate_auto_time_alignment(input: &AutoTaInput) -> AutoTaResult {
     }
     if repeat_count > 1 {
         warnings.push(AutoTaWarning::RepeatedMeasurementSpreadChecked);
+        // Reference repeats have no independent delay estimate (each repeat is
+        // aligned to its own reference), so reference repeat drift is N/A.
+        warnings.push(AutoTaWarning::ReferenceDriftNotApplicable);
     }
     if config.distance_speed_of_sound_mps.is_some() {
         warnings.push(AutoTaWarning::EquivalentDistanceNominalSpeedAssumption);

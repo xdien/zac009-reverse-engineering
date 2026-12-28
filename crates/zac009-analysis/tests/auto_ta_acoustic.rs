@@ -978,6 +978,71 @@ fn measurement_blocks_are_converted_and_relative_delay_recovered() {
 }
 
 #[test]
+fn measurement_block_wideband_noise_and_chirp_blocks_are_accepted() {
+    // Reviewer observation: delta and wideband chirp/noise-block measurement
+    // inputs with a 5-sample relative shift must remain accepted after the
+    // adjacent-shoulder detection fix (documented PSLR/measurement tradeoff).
+    let noise_block = deterministic_noise(128, 9_001, 0.8);
+    let chirp_total_seconds = 128.0 / FS;
+    let chirp_block: Vec<f64> = (0..128)
+        .map(|index| {
+            let t = index as f64 / FS;
+            let phase =
+                2.0 * PI * (500.0 * t + 0.5 * (16_000.0 - 500.0) * t * t / chirp_total_seconds);
+            phase.sin() * 0.8
+        })
+        .collect();
+    let shift = |block: &[f64], samples: usize| {
+        let mut out = vec![0.0_f64; block.len()];
+        out[samples..].copy_from_slice(&block[..block.len() - samples]);
+        out
+    };
+    for (label, block) in [("noise", noise_block), ("chirp", chirp_block)] {
+        let input = default_input(vec![
+            AcousticChannelInput {
+                channel: REF.to_owned(),
+                repeats: vec![AcousticRepeat {
+                    sample_rate_hz: FS,
+                    signal: AcousticSignal::MeasurementBlock {
+                        test_input: block.clone(),
+                        measured_output: shift(&block, 10),
+                    },
+                    declared_snr_db: None,
+                }],
+            },
+            AcousticChannelInput {
+                channel: "SPK".to_owned(),
+                repeats: vec![AcousticRepeat {
+                    sample_rate_hz: FS,
+                    signal: AcousticSignal::MeasurementBlock {
+                        test_input: block.clone(),
+                        measured_output: shift(&block, 5),
+                    },
+                    declared_snr_db: None,
+                }],
+            },
+        ]);
+        let proposal = expect_proposal(&input);
+        let row = proposal.channel("SPK").expect("SPK");
+        assert_close(
+            row.estimated_relative_delay_ms,
+            5.0 / FS * 1000.0,
+            0.1 / FS * 1000.0,
+        );
+        let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+        assert!(
+            repeat
+                .peak_to_sidelobe_ratio_db
+                .is_none_or(|ratio| ratio >= 6.0),
+            "{label}: expected PSLR >= 6 dB, got {:?}",
+            repeat.peak_to_sidelobe_ratio_db
+        );
+        let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+        assert!(ambiguity.conclusive);
+    }
+}
+
+#[test]
 fn equivalent_distance_encoding_models_and_negative_mappings() {
     let input = two_channel_input(delta_impulse(LEN, 100, 1.0), delta_impulse(LEN, 76, 1.0));
     let proposal = expect_proposal(&input);
@@ -1213,7 +1278,7 @@ fn clean_narrowband_bandlimited_pulses_are_accepted_with_unimodal_peak() {
     // Narrowband clean single-arrival pulses have a wide smooth main lobe
     // extending past the exclusion radius. They must not be falsely refused by
     // main-lobe shoulders being misread as secondary peaks.
-    for bandwidth in [0.125_f64, 0.0625] {
+    for bandwidth in [0.25_f64, 0.125, 0.0625] {
         for offset in [0.0_f64, 0.5] {
             let reference = sinc_pulse(LEN, REF_CENTER, 24, bandwidth);
             let speaker = sinc_pulse(LEN, REF_CENTER - 5.0 - offset, 24, bandwidth);
@@ -1281,6 +1346,188 @@ fn short_traces_without_noise_samples_have_unmeasurable_snr_refused() {
         reason,
         AutoTaRefusalReason::SnrNotMeasurable { .. }
     )));
+}
+
+#[test]
+fn adjacent_unequal_secondary_arrival_respects_pslr_gate_and_reports_honest_pslr() {
+    // Reviewer R1 regression matrix: an adjacent secondary arrival one sample
+    // from the primary delta is a monotonic shoulder, not a local maximum.
+    // Ratios below the 6 dB gate must be refused `AmbiguousPeak` with an
+    // honest ratio; ratios above the gate may propose only with honest PSLR,
+    // honest second-peak magnitude/lag and the primary integer lag (the
+    // windowed-sinc refinement is contaminated by the adjacent arrival).
+    let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
+    for side in [1_i64, -1_i64] {
+        for amplitude in [0.40_f64, 0.50, 0.51, 0.52, 0.53, 0.54] {
+            for with_noise in [false, true] {
+                let secondary_index = (123_i64 + side) as usize;
+                let mut speaker = delta_impulse(LEN, 123, 1.0);
+                speaker[secondary_index] = amplitude;
+                let mut reference = delta_impulse(LEN, 128, 1.0);
+                if with_noise {
+                    reference = add_noise(&reference, &deterministic_noise(LEN, 7_101, 1e-4));
+                    speaker = add_noise(&speaker, &deterministic_noise(LEN, 7_202, 1e-4));
+                }
+                let input = two_channel_input(reference, speaker);
+                let true_pslr_db = -20.0 * amplitude.log10();
+                let secondary_lag = 128.0 - secondary_index as f64;
+                if amplitude > gate_ratio {
+                    let refusal = expect_refusal(&input);
+                    assert!(
+                        has_reason(&refusal, |reason| matches!(
+                            reason,
+                            AutoTaRefusalReason::AmbiguousPeak {
+                                channel,
+                                repeat: 0,
+                                peak_to_sidelobe_ratio_db,
+                                min_ratio_db,
+                            } if channel == "SPK"
+                                && *min_ratio_db == 6.0
+                                && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                                && (*peak_to_sidelobe_ratio_db - true_pslr_db).abs() <= 0.5
+                        )),
+                        "side={side} A={amplitude} noise={with_noise}: expected AmbiguousPeak near {true_pslr_db} dB, got {:?}",
+                        refusal.reasons
+                    );
+                } else {
+                    let proposal = expect_proposal(&input);
+                    let row = proposal.channel("SPK").expect("SPK");
+                    let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+                    let pslr = repeat
+                        .peak_to_sidelobe_ratio_db
+                        .expect("honest second-peak PSLR");
+                    assert!(
+                        (pslr - true_pslr_db).abs() <= 0.5,
+                        "side={side} A={amplitude} noise={with_noise}: expected PSLR ~{true_pslr_db} dB, got {pslr}"
+                    );
+                    assert!(
+                        pslr < 100.0,
+                        "side={side} A={amplitude} noise={with_noise}: spurious PSLR {pslr} dB"
+                    );
+                    assert_close(repeat.lag_samples, 5.0, 1e-9);
+                    assert_close(
+                        repeat.second_peak_lag_samples.expect("second peak lag"),
+                        secondary_lag,
+                        1e-9,
+                    );
+                    assert!(repeat.second_peak_correlation_abs > 0.0);
+                    assert_close(
+                        repeat
+                            .second_peak_separation_samples
+                            .expect("second peak separation"),
+                        1.0,
+                        1e-9,
+                    );
+                    let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+                    assert!(ambiguity.conclusive);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn noiseless_trace_requires_enough_outside_window_samples_and_labels_assumption() {
+    // Default exclusion radius is 4: a noiseless zero outside-window floor is
+    // only trusted with at least 2*4+1 = 9 outside-window samples.
+    let mut nine = vec![0.0_f64; 9];
+    nine[0] = 1.0;
+    let refusal = expect_refusal(&two_channel_input(nine.clone(), nine.clone()));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { channel, repeat: 0 } if channel == REF
+    )));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { channel, repeat: 0 } if channel == "SPK"
+    )));
+
+    // 10-sample delta at index 5 leaves only one zero outside-window sample.
+    let ten = delta_impulse(10, 5, 1.0);
+    let refusal = expect_refusal(&two_channel_input(ten.clone(), ten.clone()));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { channel, repeat: 0 } if channel == "SPK"
+    )));
+
+    // A declared SNR does not bypass the insufficient-noise-floor refusal.
+    let mut declared = two_channel_input(ten.clone(), ten.clone());
+    declared.channels[0].repeats[0].declared_snr_db = Some(40.0);
+    declared.channels[1].repeats[0].declared_snr_db = Some(40.0);
+    let refusal = expect_refusal(&declared);
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { .. }
+    )));
+
+    // 12-sample peak + in-window shoulder leaves three zero outside samples.
+    let mut twelve = delta_impulse(12, 5, 1.0);
+    twelve[6] = 0.35;
+    let refusal = expect_refusal(&two_channel_input(twelve.clone(), twelve));
+    assert!(has_reason(&refusal, |reason| matches!(
+        reason,
+        AutoTaRefusalReason::SnrNotMeasurable { channel, repeat: 0 } if channel == "SPK"
+    )));
+
+    // A clean long synthetic delta still passes and is explicitly labeled as
+    // assuming a noiseless floor (never silently skipped).
+    let input = two_channel_input(delta_impulse(LEN, 100, 1.0), delta_impulse(LEN, 95, 1.0));
+    let proposal = expect_proposal(&input);
+    for label in [REF, "SPK"] {
+        let row = proposal.channel(label).expect("channel");
+        assert_eq!(row.trace_diagnostics.len(), 1);
+        let trace = &row.trace_diagnostics[0];
+        assert!(trace.estimated_snr_db.is_none());
+        assert!(trace.noiseless_floor_assumed);
+        assert!(trace.effective_snr_db.is_none());
+    }
+}
+
+#[test]
+fn reference_drift_is_not_applicable_for_repeated_capture() {
+    for sequential in [false, true] {
+        let mut input = default_input(vec![
+            channel(
+                REF,
+                vec![delta_impulse(LEN, 100, 1.0), delta_impulse(LEN, 100, 1.0)],
+            ),
+            channel(
+                "SPK",
+                vec![delta_impulse(LEN, 95, 1.0), delta_impulse(LEN, 95, 1.0)],
+            ),
+        ]);
+        if sequential {
+            input.calibration.sequential_capture = true;
+            input.calibration.sequential_drift_bound_ms = Some(0.1);
+        }
+        let proposal = expect_proposal(&input);
+        let reference = proposal.channel(REF).expect("REF");
+        assert_eq!(reference.repeat_count, 2);
+        // 0.0 is a sentinel for the reference row, not a measured spread;
+        // drift_within_bound is false (N/A) and a warning labels it.
+        assert_eq!(reference.drift_diagnostics.measured_repeat_spread_ms, 0.0);
+        assert!(!reference.drift_diagnostics.drift_within_bound);
+        assert!(
+            proposal
+                .warnings
+                .contains(&AutoTaWarning::ReferenceDriftNotApplicable)
+        );
+        let speaker = proposal.channel("SPK").expect("SPK");
+        assert!(speaker.drift_diagnostics.drift_within_bound);
+        assert!(auto_ta_proposal_to_json(&proposal).contains("\"reference_drift_not_applicable\""));
+    }
+
+    // Single-repeat capture keeps the legacy row and does not emit the N/A
+    // warning (contract-compatible).
+    let single = two_channel_input(delta_impulse(LEN, 100, 1.0), delta_impulse(LEN, 95, 1.0));
+    let proposal = expect_proposal(&single);
+    let reference = proposal.channel(REF).expect("REF");
+    assert!(reference.drift_diagnostics.drift_within_bound);
+    assert!(
+        !proposal
+            .warnings
+            .contains(&AutoTaWarning::ReferenceDriftNotApplicable)
+    );
 }
 
 #[test]
