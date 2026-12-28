@@ -81,10 +81,17 @@ const COHERENT_CANDIDATE_SCREEN_SIGMA: f64 = 3.0;
 /// amplitude covariance and collinearity ridge drift); clean zero-noise fits
 /// carry zero statistical uncertainty and are gated on their exact ratio.
 const GATE_CONFIDENCE_K_MAX: f64 = 5.0;
-/// One-sided ~95% confidence margin applied to the reported coherent
-/// secondary ratio of accepted noisy multi-arrivals so the accepted PSLR is
-/// a conservative lower bound rather than an optimistic point estimate.
+/// Minimum conservative reporting margin (in joint-covariance ratio standard
+/// deviations) applied to accepted noisy multi-arrival ratios so the reported
+/// PSLR is a conservative lower bound rather than an optimistic point
+/// estimate. The margin adapts upward with the relative uncertainty (dB per
+/// ratio sigma) to keep the conditional-on-acceptance overstatement tail at
+/// or below `ACCEPTED_PSLR_OVERSTATEMENT_DB` at `ACCEPTED_PSLR_TAIL_SIGMA`.
 const ACCEPTED_PSLR_CONFIDENCE_K: f64 = 1.645;
+/// Maximum tolerated optimistic PSLR tail used to size the adaptive margin.
+const ACCEPTED_PSLR_OVERSTATEMENT_DB: f64 = 0.1;
+/// Tail-sigma target for the adaptive accepted-PSLR reporting bound.
+const ACCEPTED_PSLR_TAIL_SIGMA: f64 = 3.15;
 /// Robust reference-conditioning threshold in estimated per-sample noise
 /// standard deviations. Samples at or below this are discarded from the
 /// reference used to build matched-filter atoms when the trace has a
@@ -105,18 +112,48 @@ const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
 /// (prevents tiny far-outside-tail atoms from fitting numerical mismatch).
 const MIN_ATOM_OVERLAP_ENERGY_FRACTION: f64 = 0.01;
 
-/// Conservative lower bound on the orthogonalized energy fraction of an
-/// unmodeled second arrival that is truncated by the observation window.
-/// The candidate screen requires at least `MIN_ATOM_OVERLAP_ENERGY_FRACTION`
-/// of the reference energy, so admitted truncated atoms are never weaker than
-/// this floor.
-const HIDDEN_TRUNCATED_OVERLAP_FRACTION: f64 = MIN_ATOM_OVERLAP_ENERGY_FRACTION;
+/// Near-primary separations (in samples, both signs) evaluated when bounding
+/// the orthogonalized atom energy of a hidden second arrival. The minimum
+/// separation matches the 0.35-sample tap-separation guard; the grid covers
+/// the near-collinear delay/amplitude ridge and pulse-scale overlaps. The
+/// orthogonalized energy is always computed from the actual truncated atom
+/// (never a fixed overlap-energy floor).
+const HIDDEN_SCAN_OFFSETS: [f64; 12] = [
+    0.35, 0.4, 0.5, 0.6, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, 8.0,
+];
 
-/// Near-primary separations (in samples both sides) evaluated when bounding
-/// the minimum orthogonalized atom energy for a hidden second arrival. The
-/// guard matches the 0.35-sample tap-separation limit; the extra points cover
-/// the near-collinear delay/amplitude ridge and pulse-scale overlaps.
-const HIDDEN_NEAR_COLLINEAR_SEPARATIONS: [f64; 3] = [0.35, 0.5, 1.0];
+/// Denser separation grid used for the cheap analytic delta-sinc hidden scan
+/// (includes the fractional offsets where edge-truncated sinc atoms approach
+/// zero raw energy and the orthogonalized energy dips most strongly).
+const HIDDEN_DELTA_SCAN_OFFSETS: [f64; 34] = [
+    0.24, 0.26, 0.28, 0.3, 0.32, 0.34, 0.35, 0.38, 0.4, 0.42, 0.45, 0.48, 0.5, 0.55, 0.6, 0.65,
+    0.7, 0.75, 0.8, 0.85, 0.9, 0.93, 0.95, 1.0, 1.1, 1.2, 1.4, 1.7, 2.0, 2.5, 3.0, 4.0, 5.0, 8.0,
+];
+
+/// Minimum separation (samples) from the fitted single tap probed by the
+/// delta-sinc hidden-arrival bound. A true 0.35-sample arrival can absorb into
+/// the fitted delay/amplitude ridge and shift the fitted delay toward it, so
+/// the conservative bound also covers the absorbed separation range while the
+/// extraction separation guard stays at `MIN_TAP_SEPARATION_SAMPLES`.
+const HIDDEN_DELTA_MIN_SEPARATION: f64 = 0.24;
+
+/// Fractional offsets (in samples) beyond each observation edge probed for
+/// edge-truncated delta-sinc atoms whose raw atom energy remains admissible.
+const HIDDEN_DELTA_EDGE_FRACTIONS: [f64; 10] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, 8.5, 9.5];
+
+/// Normalized atom-pair correlation above which a noisy multi-tap fit is
+/// treated as near-collinear/ambiguous and refused `AmbiguousPeak` instead of
+/// emitting a conclusive proposal (the delay/amplitude ridge can redistribute
+/// energy between overlapping taps).
+const NEAR_COLLINEAR_RHO_LIMIT: f64 = 0.05;
+
+/// Relative residual-noise threshold below which a fit is treated as clean
+/// (noiseless) for near-collinear ambiguity gating.
+const CLEAN_FIT_RELATIVE_NOISE_LIMIT: f64 = 1.0e-9;
+
+/// Relative noise floor below which the hidden-tap geometry bound is skipped
+/// as numerically zero (well below any physically meaningful trace noise).
+const HIDDEN_GEOMETRY_NOISE_FLOOR: f64 = 1.0e-12;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -2416,6 +2453,16 @@ fn sinc_derivative(x: f64) -> f64 {
     (px * px.cos() - px.sin()) / (PI * x * x)
 }
 
+/// Second derivative of `sinc(x)` (used only for the errors-in-variables
+/// derivative covariance correction on dense noisy references).
+fn sinc_second_derivative(x: f64) -> f64 {
+    if x.abs() < 1.0e-4 {
+        return -PI * PI / 3.0 + PI.powi(4) * x * x / 10.0;
+    }
+    let px = PI * x;
+    (-PI * px.sin() - 2.0 * sinc_derivative(x)) / x
+}
+
 struct AtomModel {
     reference: Vec<f64>,
     observation_len: usize,
@@ -2649,6 +2696,167 @@ fn invert_dense(matrix: &[Vec<f64>]) -> Option<Vec<Vec<f64>>> {
     Some(inverse)
 }
 
+/// Errors-in-variables noise covariance kernel between two model basis
+/// vectors of the given kinds (`0` = atom, `1` = delay derivative), expressed
+/// in the reference-noise-fraction units used by `AtomModel`.
+fn noise_kernel(model: &AtomModel, kind_a: u8, delay_a: f64, kind_b: u8, delay_b: f64) -> f64 {
+    let fraction = model.reference_noise_fraction;
+    if fraction <= 0.0 {
+        return 0.0;
+    }
+    let delta = delay_b - delay_a;
+    match (kind_a, kind_b) {
+        (0, 0) => fraction * sinc(delta),
+        (0, 1) => fraction * sinc_derivative(delta),
+        (1, 0) => -fraction * sinc_derivative(delta),
+        (1, 1) => -fraction * sinc_second_derivative(delta),
+        _ => 0.0,
+    }
+}
+
+fn corrected_dot(
+    model: &AtomModel,
+    kind_a: u8,
+    delay_a: f64,
+    vector_a: &[f64],
+    kind_b: u8,
+    delay_b: f64,
+    vector_b: &[f64],
+) -> f64 {
+    dot(vector_a, vector_b) - noise_kernel(model, kind_a, delay_a, kind_b, delay_b)
+}
+
+/// Shared orthogonalization basis: every fitted atom together with its delay
+/// derivative, with errors-in-variables corrected Gram matrix. Candidate
+/// scoring, extraction significance and the hidden-tap geometry bound all use
+/// this same subspace so a near-collinear arrival absorbed into a fitted
+/// tap's delay/amplitude ridge is never treated as orthogonal noise.
+struct OrthBasis {
+    delays: Vec<f64>,
+    atoms: Vec<Vec<f64>>,
+    derivs: Vec<Vec<f64>>,
+    gram_inv: Option<Vec<Vec<f64>>>,
+}
+
+impl OrthBasis {
+    fn new(model: &AtomModel, delays: &[f64]) -> Result<Self, ResidualError> {
+        let mut atoms = Vec::with_capacity(delays.len());
+        let mut derivs = Vec::with_capacity(delays.len());
+        for &delay in delays {
+            let (atom, deriv) = model.atom_and_deriv(delay)?;
+            atoms.push(atom);
+            derivs.push(deriv);
+        }
+        let k = delays.len();
+        let m = 2 * k;
+        let mut gram = vec![vec![0.0_f64; m]; m];
+        for i in 0..k {
+            for j in 0..k {
+                gram[i][j] = corrected_dot(model, 0, delays[i], &atoms[i], 0, delays[j], &atoms[j]);
+                gram[i][k + j] =
+                    corrected_dot(model, 0, delays[i], &atoms[i], 1, delays[j], &derivs[j]);
+                gram[k + i][j] =
+                    corrected_dot(model, 1, delays[i], &derivs[i], 0, delays[j], &atoms[j]);
+                gram[k + i][k + j] =
+                    corrected_dot(model, 1, delays[i], &derivs[i], 1, delays[j], &derivs[j]);
+            }
+        }
+        let jitter = if model.reference_noise_fraction > 0.0 {
+            1.0e-8
+        } else {
+            1.0e-12
+        };
+        for (index, row) in gram.iter_mut().enumerate() {
+            row[index] += jitter;
+        }
+        let gram_inv = invert_dense(&gram);
+        Ok(Self {
+            delays: delays.to_vec(),
+            atoms,
+            derivs,
+            gram_inv,
+        })
+    }
+}
+
+struct OrthogonalizedAtom {
+    atom: Vec<f64>,
+    atom_dot: f64,
+    perp: f64,
+    coords: Vec<f64>,
+}
+
+fn orthogonalize_atom(
+    model: &AtomModel,
+    basis: &OrthBasis,
+    delay: f64,
+) -> Result<Option<OrthogonalizedAtom>, ResidualError> {
+    if !delay.is_finite() {
+        return Ok(None);
+    }
+    let atom = model.atom(delay)?;
+    let atom_dot = dot(&atom, &atom);
+    if !atom_dot.is_finite() || atom_dot <= 1.0e-12 {
+        return Ok(None);
+    }
+    let signal_norm = atom_dot - noise_kernel(model, 0, delay, 0, delay);
+    if !signal_norm.is_finite() || signal_norm <= 1.0e-12 {
+        return Ok(None);
+    }
+    let k = basis.delays.len();
+    let m = 2 * k;
+    let Some(gram_inv) = basis.gram_inv.as_ref() else {
+        return Ok(None);
+    };
+    if m == 0 || gram_inv.len() != m || gram_inv.iter().any(|row| row.len() != m) {
+        return Ok(None);
+    }
+    let mut bvec = vec![0.0_f64; m];
+    for index in 0..k {
+        bvec[index] = corrected_dot(
+            model,
+            0,
+            delay,
+            &atom,
+            0,
+            basis.delays[index],
+            &basis.atoms[index],
+        );
+        bvec[k + index] = corrected_dot(
+            model,
+            0,
+            delay,
+            &atom,
+            1,
+            basis.delays[index],
+            &basis.derivs[index],
+        );
+    }
+    let mut coords = vec![0.0_f64; m];
+    for row in 0..m {
+        let mut sum = 0.0_f64;
+        for column in 0..m {
+            sum += gram_inv[row][column] * bvec[column];
+        }
+        coords[row] = sum;
+    }
+    let projection: f64 = bvec
+        .iter()
+        .zip(&coords)
+        .map(|(value, coord)| value * coord)
+        .sum();
+    let perp = signal_norm - projection;
+    if !perp.is_finite() {
+        return Ok(None);
+    }
+    Ok(Some(OrthogonalizedAtom {
+        atom,
+        atom_dot,
+        perp: perp.max(0.0),
+        coords,
+    }))
+}
+
 fn robust_noise_sigma(trace: &[f64], noise_energy_fraction: f64) -> f64 {
     if trace.is_empty() {
         return 0.0;
@@ -2756,7 +2964,6 @@ fn ratio_uncertainty_joint(fit: &CoherentFit, primary_index: usize, sigma_eff: f
 struct CoherentFit {
     delays: Vec<f64>,
     coefs: Vec<f64>,
-    gram_inv: Vec<Vec<f64>>,
     cost: f64,
     reference_error_sigma: f64,
     /// Residual-derived per-sample noise estimate of the normalized
@@ -2776,6 +2983,13 @@ struct CoherentFit {
     /// the actual extraction threshold (4.5 sigma delta-like, 8 sigma
     /// non-delta). Zero when noiseless.
     hidden_tap_ratio: f64,
+    /// Maximum normalized correlation between fitted atom pairs on the
+    /// signal-corrected Gram inner product (near-collinear ambiguity metric).
+    max_atom_correlation: f64,
+    /// True when the greedy extraction encountered a credible candidate whose
+    /// joint fit was ill-conditioned/near-collinear (ambiguous ridge) but was
+    /// not accepted as a separably resolved tap; the fit must fail closed.
+    ambiguous_trial: bool,
     /// Optional integer-lattice report fit (direct impulse responses only),
     /// accepted only within the documented noise-cost tolerance and small
     /// delay drift. Used solely to report an honest refusal ratio after the
@@ -2788,7 +3002,6 @@ impl CoherentFit {
         Self {
             delays: Vec::new(),
             coefs: Vec::new(),
-            gram_inv: Vec::new(),
             cost,
             reference_error_sigma: 0.0,
             noise_sigma: 0.0,
@@ -2796,6 +3009,8 @@ impl CoherentFit {
             residual_coherent_delay: None,
             joint_cov: None,
             hidden_tap_ratio: 0.0,
+            max_atom_correlation: 0.0,
+            ambiguous_trial: false,
             snapped_coefs: None,
         }
     }
@@ -2866,11 +3081,9 @@ fn fit_fixed_delays(
     if !cost.is_finite() {
         return Err(ResidualError::NonFinite("residual_cost"));
     }
-    let gram_inv = invert_dense(&solve_matrix).ok_or(ResidualError::Singular)?;
     Ok(CoherentFit {
         delays: delays.to_vec(),
         coefs,
-        gram_inv,
         cost,
         reference_error_sigma: 0.0,
         noise_sigma: 0.0,
@@ -2878,6 +3091,8 @@ fn fit_fixed_delays(
         residual_coherent_delay: None,
         joint_cov: None,
         hidden_tap_ratio: 0.0,
+        max_atom_correlation: 0.0,
+        ambiguous_trial: false,
         snapped_coefs: None,
     })
 }
@@ -3004,64 +3219,28 @@ struct CandidateScore {
 fn candidate_score(
     model: &AtomModel,
     residual: &[f64],
-    existing_atoms: &[Vec<f64>],
-    existing_delays: &[f64],
+    basis: &OrthBasis,
     existing_coefs: &[f64],
-    gram_inv: &[Vec<f64>],
     delay: f64,
     sigma_eff: f64,
 ) -> Result<Option<CandidateScore>, ResidualError> {
-    if !delay.is_finite() {
+    let Some(orth) = orthogonalize_atom(model, basis, delay)? else {
         return Ok(None);
-    }
-    let atom = model.atom(delay)?;
-    let atom_dot = dot(&atom, &atom);
-    if !atom_dot.is_finite()
-        || atom_dot <= 1.0e-12
-        || atom_dot < MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy
-    {
-        return Ok(None);
-    }
-    let k = existing_atoms.len();
-    let reference_noise_fraction = model.reference_noise_fraction;
-    let signal_atom_dot = if reference_noise_fraction > 0.0 {
-        atom_dot - reference_noise_fraction
-    } else {
-        atom_dot
     };
-    if !signal_atom_dot.is_finite() || signal_atom_dot <= 1.0e-12 {
+    if orth.atom_dot < MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy {
         return Ok(None);
     }
-    let mut proj = 0.0_f64;
-    if k > 0 {
-        let mut overlap = vec![0.0_f64; k];
-        for index in 0..k {
-            let observed = dot(&atom, &existing_atoms[index]);
-            overlap[index] = if reference_noise_fraction > 0.0 {
-                observed - reference_noise_fraction * sinc(delay - existing_delays[index])
-            } else {
-                observed
-            };
-        }
-        let mut quad = 0.0_f64;
-        for i in 0..k {
-            let mut row_proj = 0.0_f64;
-            for j in 0..k {
-                row_proj += gram_inv[i][j] * overlap[j];
-            }
-            quad += overlap[i] * row_proj;
-        }
-        proj = quad;
-    }
-    let perp_sq = signal_atom_dot - proj;
-    if !perp_sq.is_finite() || perp_sq <= 1.0e-10 * atom_dot {
+    if orth.perp <= 1.0e-10 * orth.atom_dot {
         return Ok(None);
     }
-    let mut numerator = dot(residual, &atom);
+    let reference_noise_fraction = model.reference_noise_fraction;
+    let mut numerator = dot(residual, &orth.atom);
     if reference_noise_fraction > 0.0 {
         let mut correction = 0.0_f64;
-        for index in 0..k {
-            correction += existing_coefs[index] * sinc(delay - existing_delays[index]);
+        for (index, &existing_delay) in basis.delays.iter().enumerate() {
+            if let Some(&coefficient) = existing_coefs.get(index) {
+                correction += coefficient * sinc(delay - existing_delay);
+            }
         }
         numerator += reference_noise_fraction * correction;
     }
@@ -3069,11 +3248,11 @@ fn candidate_score(
     if !numerator.is_finite() {
         return Err(ResidualError::NonFinite("matched_filter_candidate"));
     }
-    let z = numerator / (sigma_eff * perp_sq.sqrt());
+    let z = numerator / (sigma_eff * orth.perp.sqrt());
     if !z.is_finite() {
         return Ok(None);
     }
-    let coefficient_abs = numerator / perp_sq;
+    let coefficient_abs = numerator / orth.perp;
     if !coefficient_abs.is_finite() {
         return Ok(None);
     }
@@ -3088,10 +3267,8 @@ fn candidate_score(
 fn best_secondary_candidate(
     model: &AtomModel,
     residual: &[f64],
-    existing_atoms: &[Vec<f64>],
-    existing_delays: &[f64],
+    basis: &OrthBasis,
     existing_coefs: &[f64],
-    gram_inv: &[Vec<f64>],
     sigma_eff: f64,
     center_lag: f64,
     search_half_width: usize,
@@ -3238,16 +3415,9 @@ fn best_secondary_candidate(
             let mut local_best: Option<CandidateScore> = None;
             for step in -10_i32..=10 {
                 let delay = lag as f64 + f64::from(step) * 0.05;
-                if let Some(score) = candidate_score(
-                    model,
-                    residual,
-                    existing_atoms,
-                    existing_delays,
-                    existing_coefs,
-                    gram_inv,
-                    delay,
-                    sigma_eff,
-                )? {
+                if let Some(score) =
+                    candidate_score(model, residual, basis, existing_coefs, delay, sigma_eff)?
+                {
                     if local_best
                         .as_ref()
                         .is_none_or(|current| score.z > current.z)
@@ -3264,10 +3434,8 @@ fn best_secondary_candidate(
         } else if let Some(score) = candidate_score(
             model,
             residual,
-            existing_atoms,
-            existing_delays,
+            basis,
             existing_coefs,
-            gram_inv,
             refined_delay,
             sigma_eff,
         )? {
@@ -3338,65 +3506,145 @@ fn compute_joint_covariance(model: &AtomModel, fit: &CoherentFit) -> Option<Vec<
     invert_dense(&jittered)
 }
 
-/// Minimum orthogonalized energy (absolute, in the normalized observation
-/// units) of an admissible unmodeled atom against the existing fitted atoms
-/// and their delay derivatives. Orthogonalizing against the delay derivative
-/// accounts for a near-collinear secondary being absorbed by the single-tap
-/// fit's delay/amplitude ridge; the truncated-overlap floor bounds
-/// edge-truncated atoms. The minimum is floored at zero and returned as a
-/// positive value.
-fn hidden_tap_orthogonal_energy_min(
+/// Maximum normalized signal-corrected correlation between fitted atom pairs.
+fn max_pair_atom_correlation(model: &AtomModel, fit: &CoherentFit) -> Result<f64, ResidualError> {
+    let k = fit.delays.len();
+    if k < 2 {
+        return Ok(0.0);
+    }
+    let mut atoms = Vec::with_capacity(k);
+    let mut signal_norms = Vec::with_capacity(k);
+    for &delay in &fit.delays {
+        let atom = model.atom(delay)?;
+        let signal_norm = dot(&atom, &atom) - noise_kernel(model, 0, delay, 0, delay);
+        atoms.push(atom);
+        signal_norms.push(signal_norm);
+    }
+    let mut max_correlation = 0.0_f64;
+    for i in 0..k {
+        if !signal_norms[i].is_finite() || signal_norms[i] <= 1.0e-12 {
+            continue;
+        }
+        for j in (i + 1)..k {
+            if !signal_norms[j].is_finite() || signal_norms[j] <= 1.0e-12 {
+                continue;
+            }
+            let correlation = corrected_dot(
+                model,
+                0,
+                fit.delays[i],
+                &atoms[i],
+                0,
+                fit.delays[j],
+                &atoms[j],
+            );
+            let normalized =
+                correlation.abs() / (signal_norms[i].max(0.0) * signal_norms[j].max(0.0)).sqrt();
+            if normalized.is_finite() && normalized > max_correlation {
+                max_correlation = normalized;
+            }
+        }
+    }
+    Ok(max_correlation)
+}
+
+/// Conservative upper bound on the true secondary/primary amplitude ratio of
+/// an unmodeled hidden arrival consistent with a single-tap fit. Uses the
+/// actual orthogonalized/truncated atom energy of every admissible hidden
+/// delay (projected against the fitted atom plus delay derivative) and a
+/// primary lower bound reduced by the worst collinear absorption coupling.
+fn hidden_tap_ratio_bound(
     model: &AtomModel,
     fit: &CoherentFit,
+    gate_noise_sigma: f64,
+    threshold: f64,
 ) -> Result<f64, ResidualError> {
-    let truncated_floor = HIDDEN_TRUNCATED_OVERLAP_FRACTION * model.reference_energy;
-    // Delta atoms are analytic sinc kernels whose worst orthogonalized energy
-    // at the 0.35-sample guard stays above the truncated-overlap floor (and
-    // edge-truncated atoms are covered by that floor), so no per-delay FFT
-    // scan is needed for the delta model.
-    if model.delta.is_some() {
-        return Ok(truncated_floor.max(1.0e-12));
+    if fit.coefs.len() != 1 {
+        return Ok(0.0);
     }
-    let mut min_perp = truncated_floor;
+    let primary_abs = fit.coefs[0].abs();
+    if !primary_abs.is_finite() || primary_abs <= RESIDUAL_RATIO_EPSILON {
+        return Ok(0.0);
+    }
+    let basis = OrthBasis::new(model, &fit.delays)?;
+    if basis.gram_inv.is_none() {
+        return Ok(f64::INFINITY);
+    }
     let min_admissible_energy = MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy;
-    for &base_delay in &fit.delays {
-        let (base_atom, base_deriv) = model.atom_and_deriv(base_delay)?;
-        let base_norm = dot(&base_atom, &base_atom);
-        let deriv_norm = dot(&base_deriv, &base_deriv);
-        let cross = dot(&base_atom, &base_deriv);
-        let det = base_norm * deriv_norm - cross * cross;
-        for &separation in &HIDDEN_NEAR_COLLINEAR_SEPARATIONS {
-            for sign in [-1.0_f64, 1.0] {
-                let delay = base_delay + sign * separation;
-                let atom = model.atom(delay)?;
-                let atom_norm = dot(&atom, &atom);
-                if !atom_norm.is_finite() || atom_norm < min_admissible_energy {
-                    continue;
-                }
-                let b_atom = dot(&atom, &base_atom);
-                let b_deriv = dot(&atom, &base_deriv);
-                let projected = if det.is_finite()
-                    && det > 1.0e-18 * base_norm.max(1.0) * deriv_norm.max(1.0)
-                {
-                    (b_atom * b_atom * deriv_norm - 2.0 * b_atom * b_deriv * cross
-                        + b_deriv * b_deriv * base_norm)
-                        / det
-                } else if base_norm > 1.0e-18 {
-                    b_atom * b_atom / base_norm
-                } else {
-                    0.0
-                };
-                if !projected.is_finite() {
-                    continue;
-                }
-                let perp = (atom_norm - projected).max(0.0);
-                if perp.is_finite() && perp < min_perp {
-                    min_perp = perp;
+    let mut max_ratio = 0.0_f64;
+    let mut candidate_delays = Vec::new();
+    let offsets: &[f64] = if model.delta.is_some() {
+        &HIDDEN_DELTA_SCAN_OFFSETS
+    } else {
+        &HIDDEN_SCAN_OFFSETS
+    };
+    for &base_delay in &basis.delays {
+        for &offset in offsets {
+            candidate_delays.push(base_delay - offset);
+            candidate_delays.push(base_delay + offset);
+        }
+        if model.delta.is_some() {
+            for &extra in &HIDDEN_SCAN_OFFSETS {
+                if !offsets.iter().any(|value| (value - extra).abs() < 1.0e-12) {
+                    candidate_delays.push(base_delay - extra);
+                    candidate_delays.push(base_delay + extra);
                 }
             }
         }
     }
-    Ok(min_perp.max(1.0e-12))
+    if let Some((position, _)) = model.delta {
+        let position = position as f64;
+        let last = (model.observation_len as f64) - 1.0;
+        for &fraction in &HIDDEN_DELTA_EDGE_FRACTIONS {
+            candidate_delays.push(position + fraction);
+            candidate_delays.push(position - (last + fraction));
+        }
+    }
+    let lag_min = -((model.observation_len as f64) - 1.0);
+    let lag_max = (model.reference.len() as f64) - 1.0;
+    for delay in candidate_delays {
+        if !delay.is_finite() || delay < lag_min || delay > lag_max {
+            continue;
+        }
+        let min_separation = if model.delta.is_some() {
+            HIDDEN_DELTA_MIN_SEPARATION
+        } else {
+            MIN_TAP_SEPARATION_SAMPLES
+        };
+        if basis
+            .delays
+            .iter()
+            .any(|base| (delay - base).abs() < min_separation)
+        {
+            continue;
+        }
+        let Some(orth) = orthogonalize_atom(model, &basis, delay)? else {
+            continue;
+        };
+        if orth.atom_dot < min_admissible_energy {
+            continue;
+        }
+        if !orth.perp.is_finite() || orth.perp <= 0.0 {
+            return Ok(f64::INFINITY);
+        }
+        let amplitude_bound = threshold * gate_noise_sigma / orth.perp.sqrt();
+        if !amplitude_bound.is_finite() {
+            return Ok(f64::INFINITY);
+        }
+        let coupling = orth.coords.first().map_or(0.0, |value| value.abs());
+        let primary_lower = primary_abs - amplitude_bound * coupling;
+        if !primary_lower.is_finite() || primary_lower <= RESIDUAL_RATIO_EPSILON {
+            return Ok(f64::INFINITY);
+        }
+        let ratio = amplitude_bound / primary_lower;
+        if !ratio.is_finite() {
+            return Ok(f64::INFINITY);
+        }
+        if ratio > max_ratio {
+            max_ratio = ratio;
+        }
+    }
+    Ok(max_ratio)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3432,15 +3680,19 @@ fn fit_coherent_arrivals(
     let y_norm_sq: f64 = channel_trace.iter().map(|value| value * value).sum();
     let sigma_floor = 1.0e-9_f64.max((y_norm_sq / observation_len.max(1) as f64).sqrt() * 1.0e-4);
     let mut fit = fit_lm(&model, channel_trace, &[center_lag], 120)?;
+    let mut ambiguous_trial_detected = false;
     for _ in 1..MAX_COHERENT_TAPS {
         if fit.cost <= EXACT_RESIDUAL_RELATIVE_FLOOR * y_norm_sq {
             break;
         }
-        let existing_atoms = atoms_at(&model, &fit.delays)?;
-        let residual = residual_after_fit(channel_trace, &existing_atoms, &fit.coefs);
+        let basis = OrthBasis::new(&model, &fit.delays)?;
+        let existing_atoms = &basis.atoms;
+        let residual = residual_after_fit(channel_trace, existing_atoms, &fit.coefs);
         let residual_sigma = residual_rms_sigma(fit.cost, observation_len, fit.delays.len());
         let sigma_eff = if skip_reference_conditioning {
             residual_sigma.max(sigma_floor)
+        } else if model.delta.is_some() {
+            mad_noise_sigma(&residual).max(sigma_floor)
         } else {
             let combined = combined_trace_sigma.max(sigma_floor);
             if combined > 0.0 {
@@ -3453,10 +3705,8 @@ fn fit_coherent_arrivals(
         if let Some(residual_candidate) = best_secondary_candidate(
             &model,
             &residual,
-            &existing_atoms,
-            &fit.delays,
+            &basis,
             &fit.coefs,
-            &fit.gram_inv,
             sigma_eff,
             center_lag,
             interpolation_half_width,
@@ -3472,21 +3722,13 @@ fn fit_coherent_arrivals(
                 {
                     continue;
                 }
-                let atom = model.atom(raw_delay)?;
-                let atom_norm_sq = dot(&atom, &atom);
-                if !atom_norm_sq.is_finite()
-                    || atom_norm_sq < MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy
-                {
+                let Some(score) =
+                    candidate_score(&model, &residual, &basis, &fit.coefs, raw_delay, sigma_eff)?
+                else {
                     continue;
-                }
-                let raw_z = dot(channel_trace, &atom).abs() / (sigma_eff * atom_norm_sq.sqrt());
-                if raw_z.is_finite() && raw_z >= COHERENT_CANDIDATE_SCREEN_SIGMA {
-                    let coefficient_abs = dot(channel_trace, &atom).abs() / atom_norm_sq;
-                    candidates.push(CandidateScore {
-                        delay: raw_delay,
-                        z: raw_z,
-                        coefficient_abs,
-                    });
+                };
+                if score.z.is_finite() && score.z >= COHERENT_CANDIDATE_SCREEN_SIGMA {
+                    candidates.push(score);
                 }
             }
         }
@@ -3504,6 +3746,7 @@ fn fit_coherent_arrivals(
             sigma_eff
         };
         let mut accepted_fit: Option<CoherentFit> = None;
+        let mut iteration_ambiguous = false;
         for candidate in &candidates {
             if candidate.z < COHERENT_CANDIDATE_SCREEN_SIGMA {
                 continue;
@@ -3551,6 +3794,12 @@ fn fit_coherent_arrivals(
             } else {
                 sigma_eff
             };
+            // Significance of the added arrival is the full joint-model
+            // residual-energy reduction (the LM fit optimizes every delay and
+            // amplitude against the fitted atoms and their delay derivatives).
+            // The marginal coefficient standard error at a near-collinear
+            // ridge is not identifiable and must not override a real likelihood
+            // improvement.
             let new_significance = if !skip_reference_conditioning
                 && noise_energy_fraction_chan <= 0.0
                 && conditioned.sigma_after_norm <= 0.0
@@ -3561,16 +3810,15 @@ fn fit_coherent_arrivals(
                 } else {
                     0.0
                 }
+            } else if check_sigma > 0.0 && cost_improvement.is_finite() {
+                cost_improvement.max(0.0).sqrt() / check_sigma
             } else {
-                let standard_error =
-                    check_sigma * trial.gram_inv[new_index][new_index].max(0.0).sqrt();
-                if standard_error > 0.0 {
-                    trial.coefs[new_index].abs() / standard_error
-                } else {
-                    0.0
-                }
+                0.0
             };
             if new_significance < significance_threshold {
+                if max_pair_atom_correlation(&model, &trial)? > NEAR_COLLINEAR_RHO_LIMIT {
+                    iteration_ambiguous = true;
+                }
                 continue;
             }
             if accepted_fit
@@ -3581,6 +3829,9 @@ fn fit_coherent_arrivals(
             }
         }
         let Some(trial) = accepted_fit else {
+            if iteration_ambiguous {
+                ambiguous_trial_detected = true;
+            }
             break;
         };
         fit = trial;
@@ -3675,13 +3926,12 @@ fn fit_coherent_arrivals(
         COHERENT_NON_DELTA_SIGMA_THRESHOLD
     };
     let scan_sigma = gate_noise_sigma.max(sigma_floor);
+    let final_basis = OrthBasis::new(&model, &fit.delays)?;
     let residual_coherent = best_secondary_candidate(
         &model,
         &final_residual,
-        &final_atoms,
-        &fit.delays,
+        &final_basis,
         &fit.coefs,
-        &fit.gram_inv,
         scan_sigma,
         center_lag,
         interpolation_half_width,
@@ -3693,23 +3943,18 @@ fn fit_coherent_arrivals(
         _ => (0.0, None),
     };
     let joint_cov = compute_joint_covariance(&model, &fit);
+    let max_atom_correlation = max_pair_atom_correlation(&model, &fit)?;
     // The conservative hidden-tap bound is consumed by the single-arrival
     // branch; multi-arrival fits use their joint covariance/cumulative ratio
-    // gate instead, so only evaluate the geometry scan for a single tap.
+    // gate plus near-collinear ambiguity refusal instead.
     let hidden_tap_ratio =
-        if fit.coefs.len() == 1 && gate_noise_sigma > 0.0 && gate_noise_sigma.is_finite() {
-            let max_coef = fit.coefs[0].abs();
-            if max_coef > RESIDUAL_RATIO_EPSILON {
-                let perp_min = hidden_tap_orthogonal_energy_min(&model, &fit)?;
-                let ratio =
-                    significance_threshold * gate_noise_sigma / (max_coef * perp_min.sqrt());
-                if ratio.is_finite() {
-                    ratio
-                } else {
-                    f64::INFINITY
-                }
-            } else {
+        if fit.coefs.len() == 1 && gate_noise_sigma.is_finite() && gate_noise_sigma > 0.0 {
+            let primary_abs = fit.coefs[0].abs();
+            let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
+            if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
                 0.0
+            } else {
+                hidden_tap_ratio_bound(&model, &fit, gate_noise_sigma, significance_threshold)?
             }
         } else {
             0.0
@@ -3720,6 +3965,8 @@ fn fit_coherent_arrivals(
     fit.residual_coherent_delay = residual_coherent_delay;
     fit.joint_cov = joint_cov;
     fit.hidden_tap_ratio = hidden_tap_ratio;
+    fit.max_atom_correlation = max_atom_correlation;
+    fit.ambiguous_trial = ambiguous_trial_detected;
     fit.snapped_coefs = snapped_coefs;
     Ok(fit)
 }
@@ -4126,7 +4373,15 @@ fn correlate_and_estimate(
         let structural_ratio = energy_ratio.max(peak_ratio);
         let ratio_point_gate = ratio_point.hypot(structural_ratio);
         let sigma_ratio_opt = ratio_uncertainty_joint(&fit, primary_index, fit.noise_sigma);
-        let mut force_refusal = fit.joint_cov.is_none() || raw_output_low_snr;
+        let noisy_fit = fit.noise_sigma.is_finite()
+            && fit.noise_sigma > CLEAN_FIT_RELATIVE_NOISE_LIMIT * primary_abs.max(1.0);
+        let near_collinear_ambiguous = fit.delays.len() >= 2
+            && noisy_fit
+            && fit.max_atom_correlation > NEAR_COLLINEAR_RHO_LIMIT;
+        let mut force_refusal = fit.joint_cov.is_none()
+            || raw_output_low_snr
+            || near_collinear_ambiguous
+            || fit.ambiguous_trial;
         let sigma_ratio = match sigma_ratio_opt {
             Some(value) if value.is_finite() => value,
             _ => {
@@ -4197,10 +4452,19 @@ fn correlate_and_estimate(
         let noise_ratio = fit.noise_sigma / primary_abs;
         let reported_ratio =
             if fit.noise_sigma > 0.0 && sigma_ratio > 0.0 && sigma_ratio.is_finite() {
-                ratio_point_gate + ACCEPTED_PSLR_CONFIDENCE_K * sigma_ratio
+                let db_per_sigma = 20.0 / std::f64::consts::LN_10 * sigma_ratio
+                    / ratio_point_gate.max(RESIDUAL_RATIO_EPSILON);
+                let adaptive_k = if db_per_sigma.is_finite() && db_per_sigma > 0.0 {
+                    (ACCEPTED_PSLR_TAIL_SIGMA - ACCEPTED_PSLR_OVERSTATEMENT_DB / db_per_sigma)
+                        .max(ACCEPTED_PSLR_CONFIDENCE_K)
+                } else {
+                    ACCEPTED_PSLR_CONFIDENCE_K
+                };
+                (ratio_point_gate + adaptive_k * sigma_ratio).min(gate_ratio)
             } else {
-                ratio_point_gate
+                ratio_point_gate.min(gate_ratio)
             };
+
         let primary_lag = reported_lag(fit.delays[primary_index], noise_ratio);
         let second_lag = reported_lag(fit.delays[second_index], noise_ratio);
         (
@@ -4258,14 +4522,17 @@ fn correlate_and_estimate(
         let peak_ratio = fit.residual_coherent_coefficient_abs / primary_coef;
         let structural_ratio = energy_ratio.max(peak_ratio);
         let hidden_ratio = fit.hidden_tap_ratio;
-        let hidden_tap_bound =
-            (hidden_ratio.is_finite() && hidden_ratio >= gate_ratio) || raw_output_low_snr;
+        let hidden_tap_bound = !hidden_ratio.is_finite()
+            || hidden_ratio >= gate_ratio
+            || raw_output_low_snr
+            || fit.ambiguous_trial;
         let fitted_single_ratio = noise_ratio.hypot(structural_ratio);
         let single_ratio = fitted_single_ratio.max(if hidden_ratio.is_finite() {
             hidden_ratio
         } else {
             gate_ratio
         });
+
         let conservative_single = single_ratio + 3.0 * noise_ratio;
         if conservative_single.is_finite()
             && (conservative_single >= gate_ratio || hidden_tap_bound)
@@ -4862,4 +5129,127 @@ pub fn estimate_auto_time_alignment(input: &AutoTaInput) -> AutoTaResult {
         all_channels_apply_policy_valid,
         warnings,
     }))
+}
+
+#[cfg(test)]
+mod r7_geometry_tests {
+    use super::*;
+
+    fn delta_model(len: usize, center: usize) -> AtomModel {
+        let mut reference = vec![0.0_f64; len];
+        reference[center] = 1.0;
+        let norm = reference.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let normalized: Vec<f64> = reference.iter().map(|v| v / norm).collect();
+        let conditioned = condition_reference_trace(&normalized, 0.0, false);
+        AtomModel::new(&conditioned, len).ok().unwrap()
+    }
+
+    fn exact_perp_against_base(
+        len: usize,
+        center: f64,
+        base_delay: f64,
+        delay: f64,
+    ) -> (f64, f64, f64, f64) {
+        let atom = |d: f64| -> Vec<f64> { (0..len).map(|n| sinc(n as f64 + d - center)).collect() };
+        let deriv = |d: f64| -> Vec<f64> {
+            (0..len)
+                .map(|n| sinc_derivative(n as f64 + d - center))
+                .collect()
+        };
+        let base_a = atom(base_delay);
+        let base_d = deriv(base_delay);
+        let cand = atom(delay);
+        let g00 = dot(&base_a, &base_a);
+        let g01 = dot(&base_a, &base_d);
+        let g11 = dot(&base_d, &base_d);
+        let b0 = dot(&cand, &base_a);
+        let b1 = dot(&cand, &base_d);
+        let det = g00 * g11 - g01 * g01;
+        let c0 = (b0 * g11 - b1 * g01) / det;
+        let c1 = (b1 * g00 - b0 * g01) / det;
+        let perp = dot(&cand, &cand) - b0 * c0 - b1 * c1;
+        (perp, c0, c1, det)
+    }
+
+    #[test]
+    fn delta_edge_orthogonalized_energy_matches_exact_truncated_sum() {
+        let len = 300usize;
+        let center = 150usize;
+        let model = delta_model(len, center);
+        let cases = [
+            (150.0_f64, 150.35_f64),
+            (150.0, 149.65),
+            (149.65, 150.0),
+            (150.35, 150.0),
+            (-149.0, -149.35),
+            (-149.0, -148.65),
+        ];
+        for (base_delay, delay) in cases {
+            let basis = OrthBasis::new(&model, &[base_delay]).ok().unwrap();
+            let orth = orthogonalize_atom(&model, &basis, delay)
+                .ok()
+                .unwrap()
+                .expect("admissible atom");
+            let (exact_perp, exact_c0, exact_c1, _) =
+                exact_perp_against_base(len, center as f64, base_delay, delay);
+            assert!(
+                (orth.perp - exact_perp).abs() <= 1.0e-10,
+                "base={base_delay} delay={delay}: helper perp {} vs exact {exact_perp}",
+                orth.perp
+            );
+            assert!(
+                (orth.coords[0] - exact_c0).abs() <= 1.0e-9
+                    && (orth.coords[1] - exact_c1).abs() <= 1.0e-9,
+                "base={base_delay} delay={delay}: coords {:?} vs exact ({exact_c0}, {exact_c1})",
+                orth.coords
+            );
+            assert!(exact_perp >= 0.0 && exact_perp.is_finite());
+        }
+        // Edge-truncated delta atoms have orthogonalized energy below the
+        // removed 0.01 floor; the bound must use the exact truncated value.
+        let basis = OrthBasis::new(&model, &[150.0]).ok().unwrap();
+        for delay in [150.35, 149.65] {
+            let orth = orthogonalize_atom(&model, &basis, delay)
+                .ok()
+                .unwrap()
+                .expect("admissible atom");
+            assert!(
+                orth.perp > 0.0
+                    && orth.perp < MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy,
+                "edge delay={delay} perp={} not below removed floor",
+                orth.perp
+            );
+        }
+    }
+
+    #[test]
+    fn delta_hidden_ratio_bound_accounts_for_edge_and_absorption() {
+        let len = 300usize;
+        let model = delta_model(len, 150);
+        // An edge-truncated single fit with noise must produce a hidden-tap
+        // ratio bound at/above the gate for the above-gate fractional edge
+        // case, with the exact geometry (not a floor estimate).
+        let fit = CoherentFit {
+            delays: vec![150.0],
+            coefs: vec![1.0],
+            cost: 0.004,
+            reference_error_sigma: 0.0,
+            noise_sigma: 0.005,
+            residual_coherent_coefficient_abs: 0.0,
+            residual_coherent_delay: None,
+            joint_cov: None,
+            hidden_tap_ratio: 0.0,
+            max_atom_correlation: 0.0,
+            ambiguous_trial: false,
+            snapped_coefs: None,
+        };
+        let ratio = hidden_tap_ratio_bound(&model, &fit, fit.noise_sigma, 4.5)
+            .ok()
+            .unwrap();
+        let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
+        assert!(
+            ratio >= gate_ratio,
+            "delta edge hidden bound {ratio} below gate {gate_ratio}"
+        );
+    }
 }

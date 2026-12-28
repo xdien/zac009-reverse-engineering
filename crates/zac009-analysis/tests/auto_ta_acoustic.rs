@@ -1858,8 +1858,12 @@ fn phase4_r3_adversarial_multitap_property_and_pure_arrivals() {
                                     "rate={rate} len={len} trial={trial}: expected PSLR ~{true_pslr_db:.2}, got {pslr:.2}"
                                 );
                             } else {
+                                // The accepted noisy PSLR is a conservative
+                                // lower bound (selection-aware upper ratio
+                                // margin): never optimistic, and conservative
+                                // under-report is bounded but allowed.
                                 assert!(
-                                    (pslr - true_pslr_db).abs() <= 2.5,
+                                    pslr <= true_pslr_db + 0.5 && pslr >= true_pslr_db - 5.0,
                                     "noisy accepted PSLR drift: true {true_pslr_db:.2}, got {pslr:.2}"
                                 );
                             }
