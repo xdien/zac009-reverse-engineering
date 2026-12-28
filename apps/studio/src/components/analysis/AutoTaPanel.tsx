@@ -16,10 +16,15 @@ import type {
 import {
   AnalysisErrorPanel,
   AnalysisExports,
+  AnalysisNotes,
   ProposalPolicyBadges,
   RefusalPanel,
+  TechnicalDetails,
 } from "./AnalysisShared";
 import {
+  MAX_ACOUSTIC_CHANNELS,
+  MAX_ACOUSTIC_REPEATS_PER_CHANNEL,
+  MAX_MANUAL_TA_CHANNELS,
   formatFixed,
   formatNumber,
   parseFiniteNumberInput,
@@ -62,6 +67,15 @@ export function AutoTaPanel({
   measurements: MeasurementSummaryDto[];
 }) {
   const [section, setSection] = useState<AutoTaSection>("manual");
+  const [mountedSections, setMountedSections] = useState<
+    Record<AutoTaSection, boolean>
+  >({ manual: true, acoustic: false });
+  const activateSection = (next: AutoTaSection) => {
+    setSection(next);
+    setMountedSections((current) =>
+      current[next] ? current : { ...current, [next]: true },
+    );
+  };
   const [tabFocus, setTabFocus] = useState(0);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -81,7 +95,7 @@ export function AutoTaPanel({
             ? 1
             : 0;
     setTabFocus(next);
-    setSection(next === 0 ? "manual" : "acoustic");
+    activateSection(next === 0 ? "manual" : "acoustic");
     tabRefs.current[next]?.focus();
   };
 
@@ -106,7 +120,7 @@ export function AutoTaPanel({
             tabIndex={section === "manual" ? 0 : -1}
             onClick={() => {
               setTabFocus(0);
-              setSection("manual");
+              activateSection("manual");
             }}
             onKeyDown={onTabKeyDown}
           >
@@ -125,7 +139,7 @@ export function AutoTaPanel({
             tabIndex={section === "acoustic" ? 0 : -1}
             onClick={() => {
               setTabFocus(1);
-              setSection("acoustic");
+              activateSection("acoustic");
             }}
             onKeyDown={onTabKeyDown}
           >
@@ -140,7 +154,7 @@ export function AutoTaPanel({
         hidden={section !== "manual"}
         tabIndex={0}
       >
-        {section === "manual" && (
+        {mountedSections.manual && (
           <ManualTaSection client={client} measurements={measurements} />
         )}
       </div>
@@ -151,7 +165,7 @@ export function AutoTaPanel({
         hidden={section !== "acoustic"}
         tabIndex={0}
       >
-        {section === "acoustic" && (
+        {mountedSections.acoustic && (
           <AcousticTaSection client={client} measurements={measurements} />
         )}
       </div>
@@ -250,6 +264,9 @@ function ManualTaSection({
     const errors: Record<string, string> = {};
     if (rows.length === 0) {
       errors.rows = "Add at least one channel row.";
+    }
+    if (rows.length > MAX_MANUAL_TA_CHANNELS) {
+      errors.rows = `Manual Auto TA accepts at most ${MAX_MANUAL_TA_CHANNELS} channel rows.`;
     }
     const seen = new Set<string>();
     const channels: Array<{ channel: string; distance: number }> = [];
@@ -459,12 +476,16 @@ function ManualTaSection({
                 {fieldErrors.rows}
               </p>
             )}
+            <p className="muted small">
+              {rows.length} / {MAX_MANUAL_TA_CHANNELS} channel rows (bridge
+              cap). Rows are local geometry inputs only.
+            </p>
             <div className="actions">
               <button
                 type="button"
                 className="button"
                 onClick={addRow}
-                disabled={busy || rows.length >= 64}
+                disabled={busy || rows.length >= MAX_MANUAL_TA_CHANNELS}
               >
                 Add channel row
               </button>
@@ -661,15 +682,23 @@ function ManualTaSection({
 function RawMappingSummary({
   label,
   mapping,
+  selected = false,
 }: {
   label: string;
   mapping: RawDelayMappingSummaryDto;
+  selected?: boolean;
 }) {
   return (
     <div className="ta-raw-block">
       <h5>
         {label}: <code>{mapping.model}</code>{" "}
         <span className="badge badge-neutral">{mapping.evidenceLabel}</span>
+        {selected && (
+          <>
+            {" "}
+            <span className="badge badge-readonly">Selected for proposal</span>
+          </>
+        )}
       </h5>
       <p className="muted small">{mapping.modelLabel}</p>
       <dl className="kv-list kv-list--compact">
@@ -702,6 +731,13 @@ function RawMappingSummary({
   );
 }
 
+function channelPolicyIssueList(
+  issues: string[],
+  selectedIssues: string[],
+): string[] {
+  return Array.from(new Set([...issues, ...selectedIssues]));
+}
+
 function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
   const { summary } = response;
   if (response.status === "refused" || !summary) {
@@ -722,31 +758,33 @@ function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
           }
           autoApply={response.refusal?.autoApply}
           extra={
-            <AnalysisExports
-              title="Refusal exports (returned strings only)"
-              items={[
-                {
-                  key: "exportJson",
-                  label: "Export JSON (refusal)",
-                  filename: "auto-ta-manual-refusal.json",
-                  mimeType: "application/json",
-                  content: response.exportJson,
-                },
-                {
-                  key: "exportCsv",
-                  label: "Export CSV (refusal)",
-                  filename: "auto-ta-manual-refusal.csv",
-                  mimeType: "text/csv",
-                  content: response.exportCsv,
-                },
-              ]}
-              note="Invalid inputs are refused, not clamped; no proposal values exist."
-            />
+            <>
+              <AnalysisExports
+                title="Refusal exports (returned strings only)"
+                items={[
+                  {
+                    key: "refusalJson",
+                    label: "Refusal JSON",
+                    filename: "auto-ta-manual-refusal.json",
+                    mimeType: "application/json",
+                    content: response.refusalJson,
+                  },
+                  {
+                    key: "exportCsv",
+                    label: "Refusal CSV",
+                    filename: "auto-ta-manual-refusal.csv",
+                    mimeType: "text/csv",
+                    content: response.exportCsv,
+                  },
+                ]}
+                note="Invalid inputs are refused, not clamped; no proposal values exist. Copy/download runs in the browser; no backend file write."
+              />
+              <AnalysisNotes
+                warnings={response.warnings}
+                limitations={response.limitations}
+              />
+            </>
           }
-        />
-        <ResponseLimitationsBlock
-          warnings={response.warnings}
-          limitations={response.limitations}
         />
       </section>
     );
@@ -794,9 +832,12 @@ function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
         </dd>
         <dt>Encoding model</dt>
         <dd>
-          <code>{summary.encodingModel}</code>{" "}
-          <span className="badge badge-neutral">INFERRED</span> · verified
-          policy set {POLICY_SET_LABEL}
+          {summary.encodingModel === "core48k"
+            ? "Core 48 kHz"
+            : summary.encodingModel === "dcp680"
+              ? "DCP680 formatter hypothesis"
+              : summary.encodingModel}{" "}
+          (INFERRED) · verified policy set {POLICY_SET_LABEL}
         </dd>
         <dt>Apply policy</dt>
         <dd>
@@ -810,17 +851,30 @@ function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
             </span>
           )}
         </dd>
-        <dt>Flags</dt>
+        <dt>Proposal safety</dt>
         <dd>
-          proposalOnly: {String(summary.flags.proposalOnly)} · autoApply:{" "}
-          {String(summary.flags.autoApply)} · hardwareGateRequired:{" "}
-          {String(summary.flags.hardwareGateRequired)} ·
-          measuredBeforeAfter: {String(summary.flags.measuredBeforeAfter)} ·
-          dspEffectVerified: {String(summary.flags.dspEffectVerified)} ·
-          hardwareValidated: {String(summary.flags.hardwareValidated)} ·
-          model: <code>{summary.flags.modelLabel}</code>
+          Proposal only · no auto-apply · hardware gate required · not measured
+          before/after · not DSP-verified · not hardware-validated
         </dd>
       </dl>
+      <TechnicalDetails summary="Technical details (raw flags & model codes)">
+        <dl className="kv-list kv-list--compact">
+          <dt>Flags</dt>
+          <dd>
+            proposalOnly: {String(summary.flags.proposalOnly)} · autoApply:{" "}
+            {String(summary.flags.autoApply)} · hardwareGateRequired:{" "}
+            {String(summary.flags.hardwareGateRequired)} ·
+            measuredBeforeAfter: {String(summary.flags.measuredBeforeAfter)} ·
+            dspEffectVerified: {String(summary.flags.dspEffectVerified)} ·
+            hardwareValidated: {String(summary.flags.hardwareValidated)} ·
+            model: <code>{summary.flags.modelLabel}</code>
+          </dd>
+          <dt>Encoding model (raw)</dt>
+          <dd>
+            <code>{summary.encodingModel}</code>
+          </dd>
+        </dl>
+      </TechnicalDetails>
 
       <h3>Per-channel proposal ({summary.channels.length})</h3>
       <ul className="ta-result-grid">
@@ -888,45 +942,56 @@ function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
                   quantity
                 </dd>
               </dl>
-              {channel.issues.length > 0 && (
+              {channelPolicyIssueList(
+                channel.issues,
+                channel.selectedRaw.issues,
+              ).filter(
+                (issue) =>
+                  !channel.core48kRaw.issues.includes(issue) &&
+                  !channel.dcp680Raw.issues.includes(issue),
+              ).length > 0 && (
                 <div className="alert-panel alert-panel--warn">
-                  <strong>Policy issues (never clamped):</strong>
+                  <strong>Additional policy issues (never clamped):</strong>
                   <ul className="bullet-list">
-                    {channel.issues.map((issue, index) => (
-                      <li key={`${index}-${issue}`}>{issue}</li>
-                    ))}
+                    {channelPolicyIssueList(
+                      channel.issues,
+                      channel.selectedRaw.issues,
+                    )
+                      .filter(
+                        (issue) =>
+                          !channel.core48kRaw.issues.includes(issue) &&
+                          !channel.dcp680Raw.issues.includes(issue),
+                      )
+                      .map((issue, index) => (
+                        <li key={`${index}-${issue}`}>{issue}</li>
+                      ))}
                   </ul>
                 </div>
               )}
               <RawMappingSummary
-                label={`Selected raw (${channel.selectedRaw.model})`}
+                label={
+                  channel.selectedRaw.model === channel.core48kRaw.model
+                    ? "Core 48 kHz candidate"
+                    : "DCP680 hypothesis candidate"
+                }
                 mapping={channel.selectedRaw}
+                selected
               />
-              <RawMappingSummary
-                label="Core 48 kHz candidate"
-                mapping={channel.core48kRaw}
-              />
-              <RawMappingSummary
-                label="DCP680 hypothesis candidate"
-                mapping={channel.dcp680Raw}
-              />
+              {channel.selectedRaw.model === channel.core48kRaw.model ? (
+                <RawMappingSummary
+                  label="DCP680 hypothesis candidate"
+                  mapping={channel.dcp680Raw}
+                />
+              ) : (
+                <RawMappingSummary
+                  label="Core 48 kHz candidate"
+                  mapping={channel.core48kRaw}
+                />
+              )}
             </article>
           </li>
         ))}
       </ul>
-
-      {summary.warnings.length > 0 && (
-        <>
-          <h3>Warnings</h3>
-          <ul className="bullet-list" aria-label="Manual Auto TA warnings">
-            {summary.warnings.map((warning) => (
-              <li key={warning}>
-                <code>{warning}</code>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
 
       <AnalysisExports
         title="Manual Auto TA exports (returned strings only)"
@@ -939,13 +1004,6 @@ function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
             content: response.proposalJson,
           },
           {
-            key: "exportJson",
-            label: "Export JSON",
-            filename: "auto-ta-manual-export.json",
-            mimeType: "application/json",
-            content: response.exportJson,
-          },
-          {
             key: "exportCsv",
             label: "Export CSV",
             filename: "auto-ta-manual.csv",
@@ -953,10 +1011,11 @@ function ManualTaOutcome({ response }: { response: AutoTaManualResponse }) {
             content: response.exportCsv,
           },
         ]}
-        note="Copy/download transfers only the returned strings; no filesystem plugin or device write."
+        note="Copy/download transfers only the returned strings in the browser (the browser may save a downloaded file where you choose); no Tauri filesystem plugin or backend file write/device write."
       />
-      <ResponseLimitationsBlock
-        warnings={response.warnings}
+      <AnalysisNotes
+        warningsLabel="Manual Auto TA warnings"
+        warnings={[...response.warnings, ...summary.warnings]}
         limitations={response.limitations}
       />
     </section>
@@ -1035,9 +1094,12 @@ function AcousticTaSection({
   };
 
   const addRow = () => {
+    if (rows.length >= MAX_ACOUSTIC_CHANNELS) {
+      return;
+    }
     const used = new Set(rows.map((row) => row.label.trim()));
     let label = "";
-    for (let index = 1; index <= 64; index += 1) {
+    for (let index = 1; index <= MAX_ACOUSTIC_CHANNELS; index += 1) {
       if (!used.has(`CH${index}`)) {
         label = `CH${index}`;
         break;
@@ -1085,6 +1147,9 @@ function AcousticTaSection({
     if (rows.length === 0) {
       errors.rows = "Add at least one channel row.";
     }
+    if (rows.length > MAX_ACOUSTIC_CHANNELS) {
+      errors.rows = `Acoustic Auto TA accepts at most ${MAX_ACOUSTIC_CHANNELS} channel rows (library default max_channels).`;
+    }
     const labels = new Set<string>();
     const idToRow = new Map<string, string>();
     const seenIds = new Set<string>();
@@ -1102,6 +1167,10 @@ function AcousticTaSection({
       if (row.measurementIds.length === 0) {
         errors[`measurements-${row.id}`] =
           `Row ${index + 1} (${label || "unlabeled"}): select at least one WAV repeat measurement.`;
+      }
+      if (row.measurementIds.length > MAX_ACOUSTIC_REPEATS_PER_CHANNEL) {
+        errors[`measurements-${row.id}`] =
+          `Row ${index + 1} (${label || "unlabeled"}): at most ${MAX_ACOUSTIC_REPEATS_PER_CHANNEL} repeat measurements per channel (library default max_repeats).`;
       }
       for (const id of row.measurementIds) {
         if (!measurementById.has(id)) {
@@ -1335,6 +1404,19 @@ function AcousticTaSection({
               refuses mismatches). The reference channel label is taken from
               the row containing the selected reference measurement.
             </p>
+            <p className="muted small">
+              Limits aligned with library defaults: up to{" "}
+              <strong>{MAX_ACOUSTIC_CHANNELS} channel rows</strong> (
+              <code>max_channels=32</code>) and up to{" "}
+              <strong>
+                {MAX_ACOUSTIC_REPEATS_PER_CHANNEL} repeat WAVs per channel
+              </strong>{" "}
+              (<code>max_repeats=16</code>). Library defaults also gate min SNR
+              20 dB, peak exclusion radius 4 samples and min peak-to-sidelobe
+              ratio 6 dB; the library is the authority and refuses
+              narrowband/ambiguous/short/sequential-single-repeat inputs rather
+              than guessing.
+            </p>
             {fieldErrors.rows && (
               <p className="field-error" role="alert">
                 {fieldErrors.rows}
@@ -1423,7 +1505,9 @@ function AcousticTaSection({
                       aria-label={`WAV measurements for row ${index + 1}`}
                     >
                       <p className="field-label acoustic-repeat-label">
-                        Repeats (select one or more WAV measurements)
+                        Repeats (select one or more WAV measurements) —{" "}
+                        {row.measurementIds.length} /{" "}
+                        {MAX_ACOUSTIC_REPEATS_PER_CHANNEL}
                       </p>
                       {wavMeasurements.length === 0 ? (
                         <p className="muted small">
@@ -1448,7 +1532,12 @@ function AcousticTaSection({
                                         event.target.checked,
                                       )
                                     }
-                                    disabled={busy}
+                                    disabled={
+                                      busy ||
+                                      (!checked &&
+                                        row.measurementIds.length >=
+                                          MAX_ACOUSTIC_REPEATS_PER_CHANNEL)
+                                    }
                                   />
                                   <span>
                                     <strong>{measurement.measurementId}</strong>{" "}
@@ -1478,12 +1567,15 @@ function AcousticTaSection({
                 );
               })}
             </ul>
+            <p className="muted small">
+              {rows.length} / {MAX_ACOUSTIC_CHANNELS} acoustic channel rows.
+            </p>
             <div className="actions">
               <button
                 type="button"
                 className="button"
                 onClick={addRow}
-                disabled={busy || rows.length >= 64}
+                disabled={busy || rows.length >= MAX_ACOUSTIC_CHANNELS}
               >
                 Add acoustic channel row
               </button>
@@ -1505,7 +1597,7 @@ function AcousticTaSection({
                     }
                     disabled={busy}
                   />
-                  <span>referenceValidated — reference trace/position validated</span>
+                  <span>Reference trace/position validated (referenceValidated)</span>
                 </label>
                 <label className="checkbox-label">
                   <input
@@ -1516,7 +1608,7 @@ function AcousticTaSection({
                     }
                     disabled={busy}
                   />
-                  <span>commonClockSession — captures share one clock/session</span>
+                  <span>Captures share one clock/session (commonClockSession)</span>
                 </label>
                 <label className="checkbox-label">
                   <input
@@ -1528,7 +1620,7 @@ function AcousticTaSection({
                     disabled={busy}
                   />
                   <span>
-                    loopbackCalibrated — closed loopback/common path calibrated
+                    Closed loopback/common path calibrated (loopbackCalibrated)
                   </span>
                 </label>
                 <label className="checkbox-label">
@@ -1540,7 +1632,7 @@ function AcousticTaSection({
                     }
                     disabled={busy}
                   />
-                  <span>sequentialCapture — captures were sequential</span>
+                  <span>Captures were sequential (sequentialCapture)</span>
                 </label>
                 <label className="checkbox-label">
                   <input
@@ -1552,7 +1644,7 @@ function AcousticTaSection({
                     disabled={busy}
                   />
                   <span>
-                    bluetoothPath — Bluetooth/wireless path involved (requires
+                    Bluetooth/wireless path involved (bluetoothPath; requires
                     loopback calibration)
                   </span>
                 </label>
@@ -1663,7 +1755,7 @@ function AcousticTaSection({
                   }
                   disabled={busy}
                 />
-                <span>clippingDetected</span>
+                <span>Clipping detected (clippingDetected)</span>
               </label>
               <label className="checkbox-label">
                 <input
@@ -1674,7 +1766,9 @@ function AcousticTaSection({
                   }
                   disabled={busy}
                 />
-                <span>lowSnrOrNoiseFloorFailure</span>
+                <span>
+                  Low SNR / noise-floor failure (lowSnrOrNoiseFloorFailure)
+                </span>
               </label>
               <label className="checkbox-label">
                 <input
@@ -1685,7 +1779,7 @@ function AcousticTaSection({
                   }
                   disabled={busy}
                 />
-                <span>referenceUnreliable</span>
+                <span>Reference flagged unreliable (referenceUnreliable)</span>
               </label>
               <label className="checkbox-label">
                 <input
@@ -1696,7 +1790,9 @@ function AcousticTaSection({
                   }
                   disabled={busy}
                 />
-                <span>sampleRateMismatchFlagged</span>
+                <span>
+                  Sample-rate mismatch flagged (sampleRateMismatchFlagged)
+                </span>
               </label>
             </div>
           </fieldset>
@@ -1787,28 +1883,28 @@ function AcousticTaOutcome({
                 title="Refusal exports (returned strings only)"
                 items={[
                   {
-                    key: "exportJson",
-                    label: "Export JSON (refusal)",
+                    key: "refusalJson",
+                    label: "Refusal JSON",
                     filename: "auto-ta-acoustic-refusal.json",
                     mimeType: "application/json",
-                    content: response.exportJson,
+                    content: response.refusalJson,
                   },
                   {
                     key: "exportCsv",
-                    label: "Export CSV (refusal)",
+                    label: "Refusal CSV",
                     filename: "auto-ta-acoustic-refusal.csv",
                     mimeType: "text/csv",
                     content: response.exportCsv,
                   },
                 ]}
-                note="Refusal responses contain no proposal, delay rows or repeat diagnostics."
+                note="Refusal responses contain no proposal, delay rows or repeat diagnostics. Copy/download runs in the browser; no backend file write."
+              />
+              <AnalysisNotes
+                warnings={response.warnings}
+                limitations={response.limitations}
               />
             </>
           }
-        />
-        <ResponseLimitationsBlock
-          warnings={response.warnings}
-          limitations={response.limitations}
         />
       </section>
     );
@@ -1848,9 +1944,12 @@ function AcousticTaOutcome({
         <dd>{formatNumber(summary.sampleRateHz, 3)} Hz</dd>
         <dt>Encoding model</dt>
         <dd>
-          <code>{summary.encodingModel}</code>{" "}
-          <span className="badge badge-neutral">INFERRED</span> · verified
-          policy set {POLICY_SET_LABEL}
+          {summary.encodingModel === "core48k"
+            ? "Core 48 kHz"
+            : summary.encodingModel === "dcp680"
+              ? "DCP680 formatter hypothesis"
+              : summary.encodingModel}{" "}
+          (INFERRED) · verified policy set {POLICY_SET_LABEL}
         </dd>
         <dt>Apply policy</dt>
         <dd>
@@ -1864,18 +1963,31 @@ function AcousticTaOutcome({
             </span>
           )}
         </dd>
-        <dt>Flags</dt>
+        <dt>Proposal safety</dt>
         <dd>
-          proposalOnly: {String(summary.flags.proposalOnly)} · autoApply:{" "}
-          {String(summary.flags.autoApply)} · hardwareGateRequired:{" "}
-          {String(summary.flags.hardwareGateRequired)} ·
-          measuredBeforeAfter: {String(summary.flags.measuredBeforeAfter)} ·
-          dspEffectVerified: {String(summary.flags.dspEffectVerified)} ·
-          hardwareValidated: {String(summary.flags.hardwareValidated)} ·
-          model: <code>{summary.flags.modelLabel}</code> · hypothesis:{" "}
-          <code>{summary.flags.hypothesisLabel}</code>
+          Proposal only · no auto-apply · hardware gate required · not measured
+          before/after · not DSP-verified · not hardware-validated
         </dd>
       </dl>
+      <TechnicalDetails summary="Technical details (raw flags, model & hypothesis codes)">
+        <dl className="kv-list kv-list--compact">
+          <dt>Flags</dt>
+          <dd>
+            proposalOnly: {String(summary.flags.proposalOnly)} · autoApply:{" "}
+            {String(summary.flags.autoApply)} · hardwareGateRequired:{" "}
+            {String(summary.flags.hardwareGateRequired)} ·
+            measuredBeforeAfter: {String(summary.flags.measuredBeforeAfter)} ·
+            dspEffectVerified: {String(summary.flags.dspEffectVerified)} ·
+            hardwareValidated: {String(summary.flags.hardwareValidated)} ·
+            model: <code>{summary.flags.modelLabel}</code> · hypothesis:{" "}
+            <code>{summary.flags.hypothesisLabel}</code>
+          </dd>
+          <dt>Encoding model (raw)</dt>
+          <dd>
+            <code>{summary.encodingModel}</code>
+          </dd>
+        </dl>
+      </TechnicalDetails>
 
       <h3 id="acoustic-calibration-heading">
         Calibration &amp; reference-latency diagnostics
@@ -1887,16 +1999,18 @@ function AcousticTaOutcome({
         <dl className="kv-list kv-list--compact">
           <dt>Calibration mode</dt>
           <dd>
-            <code>{summary.calibration.calibrationMode}</code> · loopbackCalibrated:{" "}
+            {summary.calibration.calibrationMode === "loopback_calibrated"
+              ? "Loopback calibrated"
+              : summary.calibration.calibrationMode}{" "}
+            · Loopback calibrated:{" "}
             {String(summary.calibration.loopbackCalibrated)} · loopback latency{" "}
             {formatNumber(summary.calibration.loopbackLatencyMs, 4)} ms
           </dd>
-          <dt>Reference/timebase</dt>
+          <dt>Reference / timebase</dt>
           <dd>
-            referenceValidated:{" "}
-            {String(summary.calibration.referenceValidated)} ·
-            commonClockSession:{" "}
-            {String(summary.calibration.commonClockSession)}
+            Reference validated:{" "}
+            {String(summary.calibration.referenceValidated)} · common
+            clock/session: {String(summary.calibration.commonClockSession)}
           </dd>
           <dt>Latency uncertainty</dt>
           <dd>
@@ -1906,22 +2020,50 @@ function AcousticTaOutcome({
           </dd>
           <dt>Sequential capture</dt>
           <dd>
-            sequentialCapture:{" "}
+            Sequential capture:{" "}
             {String(summary.calibration.sequentialCapture)} · drift bound{" "}
             {formatNumber(summary.calibration.sequentialDriftBoundMs, 4)} ms
           </dd>
           <dt>Bluetooth / absolute latency</dt>
           <dd>
-            bluetoothPath: {String(summary.calibration.bluetoothPath)} ·
-            commonPathLatencyCancelsInRelativeDifference:{" "}
+            Bluetooth/wireless path:{" "}
+            {String(summary.calibration.bluetoothPath)} · common-path latency
+            cancels in relative difference:{" "}
             {String(
               summary.calibration
                 .commonPathLatencyCancelsInRelativeDifference,
             )}{" "}
-            · absoluteLatencyClaimed:{" "}
+            · absolute latency claimed:{" "}
             {String(summary.calibration.absoluteLatencyClaimed)}
           </dd>
         </dl>
+        <TechnicalDetails summary="Technical details (raw calibration field names)">
+          <dl className="kv-list kv-list--compact">
+            <dt>Calibration mode</dt>
+            <dd>
+              <code>{summary.calibration.calibrationMode}</code>
+            </dd>
+            <dt>Flags</dt>
+            <dd>
+              loopbackCalibrated:{" "}
+              {String(summary.calibration.loopbackCalibrated)} ·
+              referenceValidated:{" "}
+              {String(summary.calibration.referenceValidated)} ·
+              commonClockSession:{" "}
+              {String(summary.calibration.commonClockSession)} ·
+              sequentialCapture:{" "}
+              {String(summary.calibration.sequentialCapture)} · bluetoothPath:{" "}
+              {String(summary.calibration.bluetoothPath)} ·
+              commonPathLatencyCancelsInRelativeDifference:{" "}
+              {String(
+                summary.calibration
+                  .commonPathLatencyCancelsInRelativeDifference,
+              )}{" "}
+              · absoluteLatencyClaimed:{" "}
+              {String(summary.calibration.absoluteLatencyClaimed)}
+            </dd>
+          </dl>
+        </TechnicalDetails>
       </div>
 
       <h3>Per-channel estimated delays ({summary.channels.length})</h3>
@@ -1983,28 +2125,52 @@ function AcousticTaOutcome({
                   {String(channel.crossoverGroupDelaySeparated)})
                 </dd>
               </dl>
-              {channel.issues.length > 0 && (
+              {channelPolicyIssueList(
+                channel.issues,
+                channel.selectedRaw.issues,
+              ).filter(
+                (issue) =>
+                  !channel.core48kRaw.issues.includes(issue) &&
+                  !channel.dcp680Raw.issues.includes(issue),
+              ).length > 0 && (
                 <div className="alert-panel alert-panel--warn">
-                  <strong>Policy issues (never clamped):</strong>
+                  <strong>Additional policy issues (never clamped):</strong>
                   <ul className="bullet-list">
-                    {channel.issues.map((issue, index) => (
-                      <li key={`${index}-${issue}`}>{issue}</li>
-                    ))}
+                    {channelPolicyIssueList(
+                      channel.issues,
+                      channel.selectedRaw.issues,
+                    )
+                      .filter(
+                        (issue) =>
+                          !channel.core48kRaw.issues.includes(issue) &&
+                          !channel.dcp680Raw.issues.includes(issue),
+                      )
+                      .map((issue, index) => (
+                        <li key={`${index}-${issue}`}>{issue}</li>
+                      ))}
                   </ul>
                 </div>
               )}
               <RawMappingSummary
-                label={`Selected raw (${channel.selectedRaw.model})`}
+                label={
+                  channel.selectedRaw.model === channel.core48kRaw.model
+                    ? "Core 48 kHz candidate"
+                    : "DCP680 hypothesis candidate"
+                }
                 mapping={channel.selectedRaw}
+                selected
               />
-              <RawMappingSummary
-                label="Core 48 kHz candidate"
-                mapping={channel.core48kRaw}
-              />
-              <RawMappingSummary
-                label="DCP680 hypothesis candidate"
-                mapping={channel.dcp680Raw}
-              />
+              {channel.selectedRaw.model === channel.core48kRaw.model ? (
+                <RawMappingSummary
+                  label="DCP680 hypothesis candidate"
+                  mapping={channel.dcp680Raw}
+                />
+              ) : (
+                <RawMappingSummary
+                  label="Core 48 kHz candidate"
+                  mapping={channel.core48kRaw}
+                />
+              )}
               <div className="analysis-subcard">
                 <h5>Confidence diagnostics</h5>
                 {channel.confidence === null ? (
@@ -2116,7 +2282,7 @@ function AcousticTaOutcome({
                             4,
                           )}
                         </dd>
-                        <dt>PSLR gate</dt>
+                        <dt>Peak-to-sidelobe ratio gate</dt>
                         <dd>
                           worst{" "}
                           {formatNumber(
@@ -2171,19 +2337,6 @@ function AcousticTaOutcome({
         ))}
       </ul>
 
-      {summary.warnings.length > 0 && (
-        <>
-          <h3>Warnings</h3>
-          <ul className="bullet-list" aria-label="Acoustic Auto TA warnings">
-            {summary.warnings.map((warning) => (
-              <li key={warning}>
-                <code>{warning}</code>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
       <AnalysisExports
         title="Acoustic Auto TA exports (returned strings only)"
         items={[
@@ -2193,13 +2346,6 @@ function AcousticTaOutcome({
             filename: "auto-ta-acoustic-proposal.json",
             mimeType: "application/json",
             content: response.proposalJson,
-          },
-          {
-            key: "exportJson",
-            label: "Export JSON",
-            filename: "auto-ta-acoustic-export.json",
-            mimeType: "application/json",
-            content: response.exportJson,
           },
           {
             key: "exportCsv",
@@ -2216,7 +2362,7 @@ function AcousticTaOutcome({
             content: response.repeatDiagnosticsCsv,
           },
         ]}
-        note="Copy/download transfers only the returned strings; no filesystem plugin or device write."
+        note="Copy/download transfers only the returned strings in the browser (the browser may save a downloaded file where you choose); no Tauri filesystem plugin or backend file write/device write."
       />
       {response.repeatDiagnosticsCsv && (
         <details className="disclosure">
@@ -2226,49 +2372,11 @@ function AcousticTaOutcome({
           </pre>
         </details>
       )}
-      <ResponseLimitationsBlock
-        warnings={response.warnings}
+      <AnalysisNotes
+        warningsLabel="Acoustic Auto TA warnings"
+        warnings={[...response.warnings, ...summary.warnings]}
         limitations={response.limitations}
       />
     </section>
-  );
-}
-
-function ResponseLimitationsBlock({
-  warnings,
-  limitations,
-}: {
-  warnings: string[];
-  limitations: string[];
-}) {
-  if (warnings.length === 0 && limitations.length === 0) {
-    return null;
-  }
-  return (
-    <details className="disclosure">
-      <summary>Response warnings &amp; limitations</summary>
-      {warnings.length > 0 && (
-        <>
-          <h4>Warnings</h4>
-          <ul className="bullet-list">
-            {warnings.map((warning) => (
-              <li key={warning}>
-                <code>{warning}</code>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {limitations.length > 0 && (
-        <>
-          <h4>Limitations</h4>
-          <ul className="bullet-list">
-            {limitations.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </>
-      )}
-    </details>
   );
 }

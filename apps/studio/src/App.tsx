@@ -60,7 +60,7 @@ export function App({ client = tauriStudioClient }: AppProps) {
       activeView === "presets"
         ? `Navigated to ${label}. Device reads stay read-only; simulator writes require explicit confirmation.`
         : activeView === "analysis"
-          ? `Navigated to ${label}. Offline analysis only: zero device reads or writes; proposal-only outputs.`
+          ? `Navigated to ${label}. Offline analysis commands perform zero device/simulator reads or writes; proposal-only outputs.`
           : `Navigated to ${label}. Device reads remain read-only; no write command runs on this screen.`,
     );
     mainRef.current?.focus();
@@ -120,18 +120,26 @@ export function App({ client = tauriStudioClient }: AppProps) {
             {connection.status === "ready" && (
               <>
                 <span className="badge badge-sim">Offline Demo · Simulator</span>
-                <span className="badge badge-readonly">
-                  Device reads: read-only
-                </span>
-                {activeView === "presets" && (
-                  <span className="badge badge-neutral">
-                    Simulator writes: explicit confirm
-                  </span>
-                )}
-                {activeView === "analysis" && (
-                  <span className="badge badge-neutral">
-                    Offline analysis: no device writes
-                  </span>
+                {activeView === "analysis" ? (
+                  <>
+                    <span className="badge badge-readonly">
+                      Analysis commands: zero device/simulator I/O
+                    </span>
+                    <span className="badge badge-neutral">
+                      Other screens: device reads read-only
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="badge badge-readonly">
+                      Device reads: read-only
+                    </span>
+                    {activeView === "presets" && (
+                      <span className="badge badge-neutral">
+                        Simulator writes: explicit confirm
+                      </span>
+                    )}
+                  </>
                 )}
               </>
             )}

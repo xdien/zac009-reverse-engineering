@@ -559,6 +559,7 @@ describe("P4-04a measurement and analysis contract goldens", () => {
     assertNoTruthyProofClaims(proposal, "auto eq proposal");
     expect(proposal.status).toBe("proposal");
     expect(proposal.proposalJson).toBeTypeOf("string");
+    expect((proposal as Record<string, unknown>).exportJson).toBeUndefined();
     expect(proposal.refusalJson).toBeNull();
     expect(proposal.refusal).toBeNull();
     expect(proposal.writesAttempted).toBe(0);

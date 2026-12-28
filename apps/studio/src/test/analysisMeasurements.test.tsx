@@ -76,6 +76,22 @@ describe("Analysis Measurements workspace", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Analysis" }),
     ).toBeInTheDocument();
+    const page = screen.getByRole("region", { name: "Analysis" });
+    expect(page).toHaveTextContent(
+      /Analysis commands perform zero device\/simulator reads or writes/i,
+    );
+    expect(page).toHaveTextContent(
+      /read locally in the browser renderer \(FileReader\/file picker\)/i,
+    );
+    expect(page).toHaveTextContent(/browser Copy\/Download only/i);
+    expect(page).toHaveTextContent(
+      /browser may save a downloaded file where you choose/i,
+    );
+    expect(page).not.toHaveTextContent(/no filesystem/i);
+    expect(page).not.toHaveTextContent(/no file system write/i);
+    expect(page).toHaveTextContent(
+      /SPL calibration validation is not implemented in this offline build/i,
+    );
     expect(screen.getByText("Proposal only")).toBeInTheDocument();
     expect(screen.getByText("No device writes")).toBeInTheDocument();
     expect(screen.getByText("Hardware gate required")).toBeInTheDocument();
@@ -520,6 +536,41 @@ describe("Analysis Measurements workspace", () => {
     expect(
       screen.getByText(/No audio playback or capture/i),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/the browser may save the file where you choose/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/no file system write/i),
+    ).toBeNull();
+  });
+
+  it("preserves measurement form and preview state across Analysis sub-tab switches", async () => {
+    const user = userEvent.setup();
+    const measurementPreview = vi.fn(async () => makeMeasurementPreviewCsv());
+    renderAndWait({
+      measurementList: vi.fn(async () => listWith([csvMeasurement])),
+      measurementPreview,
+    });
+    await waitForListCount(1);
+
+    await user.click(screen.getByLabelText(/CSV source name \(optional\)/i));
+    await user.paste("kept-source.csv");
+    await user.click(screen.getByRole("button", { name: "Preview m1" }));
+    await screen.findByRole("img", {
+      name: /CSV frequency response preview/i,
+    });
+
+    await user.click(screen.getByRole("tab", { name: "Auto EQ" }));
+    await screen.findByRole("heading", { name: "Auto EQ workspace" });
+    await user.click(screen.getByRole("tab", { name: "Measurements" }));
+    expect(
+      screen.getByRole("img", { name: /CSV frequency response preview/i }),
+    ).toBeInTheDocument();
+    expect(
+      (
+        screen.getByLabelText(/CSV source name \(optional\)/i) as HTMLInputElement
+      ).value,
+    ).toBe("kept-source.csv");
   });
 
   it("shows preview errors and ignores stale slow preview responses (race guard)", async () => {

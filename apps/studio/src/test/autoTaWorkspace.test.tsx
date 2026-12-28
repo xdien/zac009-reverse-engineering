@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -204,11 +204,24 @@ describe("Auto TA manual calculator", () => {
     expect(manualOutcome).toHaveTextContent(/proposalOnly: true · autoApply: false/);
 
     expect(
-      screen.getByRole("button", { name: "Copy Proposal JSON" }),
+      screen.getAllByRole("button", { name: "Copy Proposal JSON" }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Copy Export CSV" }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: /Export JSON/i }),
+    ).toBeNull();
+    expect(
+      screen.queryByText(/Selected raw/i),
+    ).toBeNull();
+    // Deduplicated warning summary once, raw code once in technical details.
+    expect(
+      screen.getByText(/Crossover\/loudspeaker group delay is not modeled/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Copy Export CSV" }),
-    ).toBeInTheDocument();
+      screen.getAllByText("crossover_group_delay_not_modeled"),
+    ).toHaveLength(1);
     expect(
       screen.queryByRole("button", { name: /apply|stage|scheduling/i }),
     ).toBeNull();
@@ -230,11 +243,14 @@ describe("Auto TA manual calculator", () => {
     expect(screen.queryByRole("heading", { name: "Manual Auto TA proposal" })).toBeNull();
     expect(screen.queryByRole("heading", { level: 4, name: /H1/ })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Copy Export JSON (refusal)" }),
+      screen.queryByRole("button", { name: /Export JSON/i }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Copy Export CSV (refusal)" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Refusal JSON" }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Copy Refusal CSV" }),
+    ).toHaveLength(1);
     expect(
       screen.queryByRole("button", { name: /apply|stage|scheduling/i }),
     ).toBeNull();
@@ -330,10 +346,13 @@ describe("Auto TA manual calculator", () => {
     });
   });
 
-  it("shows structured request errors and guards stale slow manual responses", async () => {
+  it("preserves manual form state and in-flight response across inner-tab switches and shows structured errors", async () => {
     const pending = deferred<AutoTaManualResponse>();
     const autoTaManual = vi.fn((_request: AutoTaManualRequest) => pending.promise);
     const { user } = await renderAutoTa({ autoTaManual });
+    const temp = screen.getByLabelText(/Temperature/);
+    await user.clear(temp);
+    await user.type(temp, "25");
     await user.click(
       screen.getByRole("button", { name: /Calculate manual Auto TA/ }),
     );
@@ -352,12 +371,14 @@ describe("Auto TA manual calculator", () => {
     await screen.findByRole("heading", {
       name: "Manual distance delay calculator",
     });
+    expect(
+      (screen.getByLabelText(/Temperature/) as HTMLInputElement).value,
+    ).toBe("25");
     pending.resolve(makeAutoTaManualProposal());
     await waitFor(() => expect(autoTaManual).toHaveBeenCalledTimes(1));
-    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(
-      screen.queryByRole("heading", { name: "Manual Auto TA proposal" }),
-    ).toBeNull();
+      await screen.findByRole("heading", { name: "Manual Auto TA proposal" }),
+    ).toBeInTheDocument();
 
     autoTaManual.mockRejectedValueOnce(
       structuredError("invalid_analysis_request", "Request rejected.", {
@@ -392,10 +413,10 @@ describe("Auto TA acoustic estimator", () => {
       /loopbackCalibrated/,
       /sequentialCapture/,
       /bluetoothPath/,
-      "clippingDetected",
-      "lowSnrOrNoiseFloorFailure",
-      "referenceUnreliable",
-      "sampleRateMismatchFlagged",
+      /clippingDetected/,
+      /lowSnrOrNoiseFloorFailure/,
+      /referenceUnreliable/,
+      /sampleRateMismatchFlagged/,
     ]) {
       expect(screen.getByRole("checkbox", { name })).not.toBeChecked();
     }
@@ -477,11 +498,14 @@ describe("Auto TA acoustic estimator", () => {
     ).toBeNull();
     expect(screen.queryByRole("heading", { level: 4, name: /^REF/ })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Copy Export JSON (refusal)" }),
+      screen.queryByRole("button", { name: /Export JSON/i }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Copy Export CSV (refusal)" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Refusal JSON" }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Copy Refusal CSV" }),
+    ).toHaveLength(1);
     expect(
       screen.queryByRole("button", { name: /apply|stage|play|record/i }),
     ).toBeNull();
@@ -569,18 +593,28 @@ describe("Auto TA acoustic estimator", () => {
     expect(spkCard).toHaveTextContent(/rawInTransportRange: true/);
 
     expect(
-      screen.getByRole("button", { name: "Copy Repeat diagnostics CSV" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Repeat diagnostics CSV" }),
+    ).toHaveLength(1);
     expect(
-      screen.getByRole("button", {
+      screen.getAllByRole("button", {
         name: /Download Repeat diagnostics CSV \(auto-ta-acoustic-repeats\.csv\)/,
       }),
-    ).toBeInTheDocument();
+    ).toHaveLength(1);
     expect(
-      screen.getByRole("button", { name: "Copy Proposal JSON" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Proposal JSON" }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: /Export JSON/i }),
+    ).toBeNull();
     expect(screen.getByText(/channel,repeat_index,lag_samples/))
       .toBeInTheDocument();
+    // Warnings deduplicated: human text visible, raw code once.
+    expect(
+      screen.getAllByText("raw_mapping_inferred"),
+    ).toHaveLength(1);
+    expect(
+      screen.getByText(/Device raw delay mapping is INFERRED/i),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /apply|stage|play|record/i }),
     ).toBeNull();
@@ -807,7 +841,7 @@ describe("Auto TA acoustic estimator", () => {
     expect(autoTaAcoustic).not.toHaveBeenCalled();
   });
 
-  it("guards slow acoustic responses after inner-tab remount", async () => {
+  it("preserves acoustic form state and resolves in-flight responses across inner-tab switches", async () => {
     const pending = deferred<AutoTaAcousticResponse>();
     const autoTaAcoustic = vi.fn((_request: AutoTaAcousticRequest) => pending.promise);
     const { user } = await renderAutoTa({ autoTaAcoustic });
@@ -833,11 +867,177 @@ describe("Auto TA acoustic estimator", () => {
 
     await user.click(screen.getByRole("tab", { name: "Manual calculator" }));
     await openAcousticTab(user);
+    // Form state survives the switch.
+    expect(
+      (screen.getByLabelText(/Reference WAV measurement/i) as HTMLSelectElement)
+        .value,
+    ).toBe("m2");
+    expect(
+      screen.getByRole("checkbox", { name: /referenceValidated/ }),
+    ).toBeChecked();
     pending.resolve(makeAutoTaAcousticProposal());
-    await waitFor(() => expect(autoTaAcoustic).toHaveBeenCalledTimes(1));
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await screen.findByRole("heading", { name: "Acoustic Auto TA proposal" });
+    expect(autoTaAcoustic).toHaveBeenCalledTimes(1);
+  });
+
+  it("enforces library-aligned repeat and channel caps with visible limits", async () => {
+    const wavMeasurements: MeasurementSummaryDto[] = Array.from(
+      { length: 17 },
+      (_, index) => ({
+        ...refWav,
+        measurementId: `m${index + 2}`,
+        channelLabel: index === 0 ? "REF" : `SPK${index}`,
+        sourceName: `SYNTHETIC-repeat-${index + 1}.wav`,
+      }),
+    );
+    const autoTaAcoustic = vi.fn();
+    const user = userEvent.setup();
+    const mocks = makeWriteClient({
+      measurementList: vi.fn(async () =>
+        listWith([csvMeasurement, ...wavMeasurements]),
+      ),
+      autoTaAcoustic,
+    });
+    render(<AnalysisScreen client={mocks.client} />);
+    await screen.findByText("18 / 32");
+    await user.click(screen.getByRole("tab", { name: "Auto TA" }));
+    await openAcousticTab(user);
+
+    const limitsNote = screen
+      .getByText(/Limits aligned with library defaults/i)
+      .closest("p") as HTMLElement;
+    expect(limitsNote).toHaveTextContent(/up to 32 channel rows/i);
+    expect(limitsNote).toHaveTextContent(/16 repeat WAVs per channel/i);
+    expect(limitsNote).toHaveTextContent(
+      /library defaults also gate min SNR 20 dB/i,
+    );
+
+    const row2 = screen.getByRole("group", {
+      name: "WAV measurements for row 2",
+    });
+    const checkboxes = within(row2).getAllByRole("checkbox");
+    expect(checkboxes).toHaveLength(17);
+    for (let index = 0; index < 16; index += 1) {
+      fireEvent.click(checkboxes[index]);
+    }
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("group", { name: "WAV measurements for row 2" })
+          .closest(".acoustic-channel-card"),
+      ).toHaveTextContent("16 / 16"),
+    );
+    expect(checkboxes[16]).toBeDisabled();
+    await user.click(checkboxes[16]);
+    expect(checkboxes[16]).not.toBeChecked();
+    expect(autoTaAcoustic).not.toHaveBeenCalled();
+  });
+
+  it("caps acoustic channel rows at the library default of 32", async () => {
+    const autoTaAcoustic = vi.fn();
+    const user = userEvent.setup();
+    const mocks = makeWriteClient({
+      measurementList: vi.fn(async () => listWith([csvMeasurement, refWav, spkWav])),
+      autoTaAcoustic,
+    });
+    render(<AnalysisScreen client={mocks.client} />);
+    await screen.findByText("3 / 32");
+    await user.click(screen.getByRole("tab", { name: "Auto TA" }));
+    await openAcousticTab(user);
+
+    const addButton = screen.getByRole("button", {
+      name: "Add acoustic channel row",
+    });
+    for (let index = 0; index < 30; index += 1) {
+      fireEvent.click(addButton);
+    }
+    await waitFor(() =>
+      expect(addButton).toBeDisabled(),
+    );
+    expect(
+      screen.getByText("32 / 32 acoustic channel rows."),
+    ).toBeInTheDocument();
+    expect(autoTaAcoustic).not.toHaveBeenCalled();
+  });
+
+  it("renders new acoustic refusal reasons safely with human wording and raw details", async () => {
+    const reasons = [
+      "SPK repeat[0] has no samples outside the peak exclusion window; SNR cannot be measured",
+      "sequential capture requires at least 2 repeats per channel to measure drift; got 1",
+      "SPK repeat[0] ambiguous peak: peak-to-sidelobe 0.03 dB < 6 dB",
+    ];
+    const autoTaAcoustic = vi.fn(async (_request: AutoTaAcousticRequest) =>
+      makeAutoTaAcousticRefusal({
+        refusalReasons: reasons,
+        refusal: {
+          reasons,
+          proposalCreated: false,
+          hardwareWriteAttempted: false,
+          autoApply: false,
+          policyNote:
+            "No acoustic time-alignment proposal created; unreliable/invalid inputs refused with reasons, no guessed delay, no clamping; no hardware write attempted.",
+        },
+        exportCsv:
+          "reason_index,reason\n0,SPK repeat[0] has no samples outside the peak exclusion window; SNR cannot be measured\n",
+      }),
+    );
+    const { user } = await renderAutoTa({ autoTaAcoustic });
+    await openAcousticTab(user);
+    await assignAcousticMeasurements(user);
+    await user.click(
+      screen.getByRole("button", { name: /Estimate acoustic Auto TA/ }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: /Acoustic Auto TA refused — no proposal created/i,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/SNR not measurable — the trace is too short/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sequential drift not measurable — at least 2 repeats/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ambiguous acoustic peak — competing\/close arrivals/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /SPK repeat\[0\] has no samples outside the peak exclusion window/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/SPK repeat\[0\] ambiguous peak: peak-to-sidelobe 0\.03 dB/i),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: "Acoustic Auto TA proposal" }),
     ).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Copy Refusal JSON" }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Copy Refusal CSV" }),
+    ).toHaveLength(1);
+  });
+
+  it("preserves manual and acoustic inner-section form state across switches", async () => {
+    const { user } = await renderAutoTa();
+    const temp = screen.getByLabelText(/Temperature/);
+    await user.clear(temp);
+    await user.type(temp, "21.5");
+    await openAcousticTab(user);
+    await user.selectOptions(
+      screen.getByLabelText(/Reference WAV measurement/i),
+      "m2",
+    );
+    await user.click(screen.getByRole("tab", { name: "Manual calculator" }));
+    expect((screen.getByLabelText(/Temperature/) as HTMLInputElement).value).toBe(
+      "21.5",
+    );
+    await openAcousticTab(user);
+    expect(
+      (screen.getByLabelText(/Reference WAV measurement/i) as HTMLSelectElement)
+        .value,
+    ).toBe("m2");
   });
 });

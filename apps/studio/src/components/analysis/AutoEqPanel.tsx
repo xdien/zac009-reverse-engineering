@@ -17,11 +17,16 @@ import type {
 import {
   AnalysisErrorPanel,
   AnalysisExports,
+  AnalysisNotes,
   ProposalPolicyBadges,
   RefusalPanel,
+  TechnicalDetails,
 } from "./AnalysisShared";
 import {
   DEFAULT_ANALYSIS_GRID_TEXT,
+  describeAutoEqStatus,
+  describeResidualReason,
+  describeStopReason,
   extractAutoEqPerRegions,
   formatFixed,
   formatNumber,
@@ -208,8 +213,6 @@ export function AutoEqPanel({
   const [clippingDetected, setClippingDetected] = useState(false);
   const [lowSnrOrNoiseFloorFailure, setLowSnrOrNoiseFloorFailure] =
     useState(false);
-  const [calibratedSpl, setCalibratedSpl] = useState(false);
-  const [calibrationValidated, setCalibrationValidated] = useState(false);
   const [phoneMic, setPhoneMic] = useState(false);
 
   const [constraintValues, setConstraintValues] =
@@ -451,8 +454,8 @@ export function AutoEqPanel({
         measurementIds: selectedIds,
         positionAveraging,
         measurementFlags: {
-          calibratedSpl,
-          calibrationValidated,
+          calibratedSpl: false,
+          calibrationValidated: false,
           phoneMic,
           clippingDetected,
           lowSnrOrNoiseFloorFailure,
@@ -845,10 +848,12 @@ export function AutoEqPanel({
           <fieldset className="analysis-fieldset">
             <legend>Measurement flags (caller-declared, default false)</legend>
             <p className="alert-panel alert-panel--warn">
-              <strong>Uncalibrated warning:</strong> imported measurements are
-              relative/uncalibrated. Flags default to false and calibration is
-              never auto-marked as validated; claiming calibrated SPL without a
-              validated chain is refused by the backend.
+              <strong>Calibration not validated:</strong> SPL calibration
+              validation is not implemented in this offline build; imported
+              measurements and proposals are treated as uncalibrated relative
+              dB. ZAC Studio provides no calibration-chain controls and always
+              sends <code>calibratedSpl: false</code> and{" "}
+              <code>calibrationValidated: false</code>.
             </p>
             <div className="analysis-checkbox-grid">
               <label className="checkbox-label">
@@ -872,28 +877,6 @@ export function AutoEqPanel({
                   disabled={busy}
                 />
                 <span>Low SNR / noise-floor failure</span>
-              </label>
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={calibratedSpl}
-                  onChange={(event) =>
-                    setCalibratedSpl(event.target.checked)
-                  }
-                  disabled={busy}
-                />
-                <span>Calibrated SPL claimed (unvalidated unless validated)</span>
-              </label>
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={calibrationValidated}
-                  onChange={(event) =>
-                    setCalibrationValidated(event.target.checked)
-                  }
-                  disabled={busy}
-                />
-                <span>Calibration chain explicitly validated</span>
               </label>
               <label className="checkbox-label">
                 <input
@@ -1036,6 +1019,15 @@ export function AutoEqPanel({
 
       {result.status === "error" && (
         <section className="card" aria-label="Auto EQ request error">
+          {result.error.code === "calibration_validation_unsupported" && (
+            <p className="alert-panel alert-panel--warn" role="alert">
+              SPL calibration validation is not implemented in this offline
+              build; imported measurements and proposals are treated as
+              uncalibrated relative dB. The backend rejected a calibration
+              claim — rerun without calibration claims (this UI never sets
+              them).
+            </p>
+          )}
           <AnalysisErrorPanel
             title="Auto EQ request failed"
             error={result.error}
@@ -1078,44 +1070,32 @@ function AutoEqOutcome({ response }: { response: AutoEqResponse }) {
                   displayed.
                 </p>
               )}
-              {response.warnings.length > 0 && (
-                <>
-                  <h3>Warnings</h3>
-                  <ul className="bullet-list">
-                    {response.warnings.map((warning) => (
-                      <li key={warning}>
-                        <code>{warning}</code>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
               <AnalysisExports
                 title="Refusal exports (returned strings only)"
                 items={[
                   {
-                    key: "exportJson",
-                    label: "Export JSON (refusal)",
+                    key: "refusalJson",
+                    label: "Refusal JSON",
                     filename: "auto-eq-refusal.json",
                     mimeType: "application/json",
-                    content: response.exportJson,
+                    content: response.refusalJson,
                   },
                   {
                     key: "exportCsv",
-                    label: "Export CSV (refusal)",
+                    label: "Refusal CSV",
                     filename: "auto-eq-refusal.csv",
                     mimeType: "text/csv",
                     content: response.exportCsv,
                   },
                 ]}
-                note="No proposal or band values are present in a refusal."
+                note="No proposal or band values are present in a refusal. Copy/download runs in the browser; no backend file write."
+              />
+              <AnalysisNotes
+                warnings={response.warnings}
+                limitations={response.limitations}
               />
             </>
           }
-        />
-        <ResponseLimitations
-          warnings={[]}
-          limitations={response.limitations}
         />
       </section>
     );
@@ -1152,48 +1132,79 @@ function AutoEqOutcome({ response }: { response: AutoEqResponse }) {
         <dd>{formatNumber(summary.sampleRateHz, 3)} Hz</dd>
         <dt>Status / stop reason</dt>
         <dd>
-          {summary.status} · <code>{summary.stopReason}</code>
+          {describeAutoEqStatus(summary.status)} ·{" "}
+          {describeStopReason(summary.stopReason)}
         </dd>
         <dt>Target</dt>
         <dd>
-          source <code>{summary.targetSource}</code>
-          {summary.targetLabel ? ` · label "${summary.targetLabel}"` : ""} ·
-          targetOverridesGlobal:{" "}
-          <strong>{String(summary.targetOverridesGlobal)}</strong>
           {summary.targetOverridesGlobal
-            ? " (user-edited target overrides the global target)"
-            : " (global target)"}
+            ? "User-edited control points override the global target"
+            : "Global flat target"}{" "}
+          ({summary.targetSource})
+          {summary.targetLabel ? ` · label "${summary.targetLabel}"` : ""}
         </dd>
-        <dt>Model / classification</dt>
+        <dt>Model</dt>
         <dd>
-          {summary.flags.modelLabel} ·{" "}
-          <code>{summary.flags.modelClassification}</code> · RBJ nominal model
-          only
+          {summary.flags.modelLabel} · nominal RBJ model only (not measured)
         </dd>
         <dt>Calibration</dt>
         <dd>
-          calibratedSpl: {String(summary.calibratedSpl)} ·
-          uncalibratedRelative: {String(summary.uncalibratedRelative)} ·
-          inputCalibratedSpl:{" "}
-          {String(summary.flags.inputCalibratedSpl)}
+          Uncalibrated relative dB — SPL calibration validation is not
+          implemented in this offline build.
         </dd>
-        <dt>Proposal flags</dt>
+        <dt>Proposal safety</dt>
         <dd>
-          proposalOnly: {String(summary.flags.proposalOnly)} · autoApply:{" "}
-          {String(summary.flags.autoApply)} · hardwareGateRequired:{" "}
-          {String(summary.flags.hardwareGateRequired)} ·
-          measuredBeforeAfter:{" "}
-          {String(summary.flags.measuredBeforeAfter)} · dspEffectVerified:{" "}
-          {String(summary.flags.dspEffectVerified)} · hardwareValidated:{" "}
-          {String(summary.flags.hardwareValidated)}
+          Proposal only · no auto-apply · hardware gate required · not measured
+          before/after · not DSP-verified · not hardware-validated
         </dd>
         <dt>Uncertainty</dt>
         <dd>
-          <code>{summary.uncertaintyConfidence}</code>
+          {summary.uncertaintyConfidence === "uncertainty_not_supplied"
+            ? "Uncertainty not supplied"
+            : summary.uncertaintyConfidence}
         </dd>
         <dt>Filter count</dt>
         <dd>{summary.filterCount}</dd>
       </dl>
+
+      <TechnicalDetails summary="Technical details (raw codes, flags & calibration fields)">
+        <dl className="kv-list kv-list--compact">
+          <dt>Status / stop reason (raw)</dt>
+          <dd>
+            {summary.status} · <code>{summary.stopReason}</code>
+          </dd>
+          <dt>Target (raw)</dt>
+          <dd>
+            source <code>{summary.targetSource}</code> · targetOverridesGlobal:{" "}
+            {String(summary.targetOverridesGlobal)}
+          </dd>
+          <dt>Model classification</dt>
+          <dd>
+            <code>{summary.flags.modelClassification}</code>
+          </dd>
+          <dt>Calibration fields</dt>
+          <dd>
+            calibratedSpl: {String(summary.calibratedSpl)} ·
+            uncalibratedRelative: {String(summary.uncalibratedRelative)} ·
+            inputCalibratedSpl:{" "}
+            {String(summary.flags.inputCalibratedSpl)}
+          </dd>
+          <dt>Proposal flags</dt>
+          <dd>
+            proposalOnly: {String(summary.flags.proposalOnly)} · autoApply:{" "}
+            {String(summary.flags.autoApply)} · hardwareGateRequired:{" "}
+            {String(summary.flags.hardwareGateRequired)} ·
+            measuredBeforeAfter:{" "}
+            {String(summary.flags.measuredBeforeAfter)} · dspEffectVerified:{" "}
+            {String(summary.flags.dspEffectVerified)} · hardwareValidated:{" "}
+            {String(summary.flags.hardwareValidated)}
+          </dd>
+          <dt>Uncertainty (raw)</dt>
+          <dd>
+            <code>{summary.uncertaintyConfidence}</code>
+          </dd>
+        </dl>
+      </TechnicalDetails>
 
       <h3>Proposed bands ({summary.bands.length})</h3>
       {summary.bands.length === 0 ? (
@@ -1288,11 +1299,22 @@ function AutoEqOutcome({ response }: { response: AutoEqResponse }) {
         <dd>{formatFixed(metrics.maxAbsImprovementDb, 3)} dB</dd>
         <dt>Headroom / boost budget</dt>
         <dd>
-          totalPositiveGainDb: {formatFixed(metrics.totalPositiveGainDb, 3)} ·
-          predictedMaxBoostDb: {formatFixed(metrics.predictedMaxBoostDb, 3)} ·
-          proposal only (not device capability verified)
+          Total positive gain {formatFixed(metrics.totalPositiveGainDb, 3)} dB
+          · predicted max boost{" "}
+          {formatFixed(metrics.predictedMaxBoostDb, 3)} dB · proposal only (not
+          device capability verified)
         </dd>
       </dl>
+      <TechnicalDetails summary="Technical details (headroom field names)">
+        <dl className="kv-list kv-list--compact">
+          <dt>Headroom / boost budget (raw)</dt>
+          <dd>
+            totalPositiveGainDb: {formatFixed(metrics.totalPositiveGainDb, 3)} ·
+            predictedMaxBoostDb:{" "}
+            {formatFixed(metrics.predictedMaxBoostDb, 3)}
+          </dd>
+        </dl>
+      </TechnicalDetails>
 
       <h3>Per-region residuals</h3>
       {regions.length === 0 ? (
@@ -1376,26 +1398,19 @@ function AutoEqOutcome({ response }: { response: AutoEqResponse }) {
                   </td>
                   <td>{formatFixed(issue.regionWidthOct, 3)}</td>
                   <td>
-                    <code>{issue.reason}</code>
+                    {describeResidualReason(issue.reason)}
+                    {describeResidualReason(issue.reason) !== issue.reason && (
+                      <>
+                        {" "}
+                        <code>{issue.reason}</code>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      )}
-
-      {summary.warnings.length > 0 && (
-        <>
-          <h3>Proposal warnings</h3>
-          <ul className="bullet-list" aria-label="Auto EQ proposal warnings">
-            {summary.warnings.map((warning) => (
-              <li key={warning}>
-                <code>{warning}</code>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
 
       <AnalysisExports
@@ -1407,13 +1422,6 @@ function AutoEqOutcome({ response }: { response: AutoEqResponse }) {
             filename: "auto-eq-proposal.json",
             mimeType: "application/json",
             content: response.proposalJson,
-          },
-          {
-            key: "exportJson",
-            label: "Export JSON",
-            filename: "auto-eq-export.json",
-            mimeType: "application/json",
-            content: response.exportJson,
           },
           {
             key: "exportCsv",
@@ -1430,52 +1438,14 @@ function AutoEqOutcome({ response }: { response: AutoEqResponse }) {
             content: response.diagnosticsCsv,
           },
         ]}
-        note="Copy/download only the returned strings; no filesystem plugin or backend file write is used."
+        note="Copy/download runs in the browser over only the returned strings (the browser may save a downloaded file where you choose); no Tauri filesystem plugin or backend file write is used."
       />
 
-      <ResponseLimitations
-        warnings={response.warnings}
+      <AnalysisNotes
+        warningsLabel="Auto EQ proposal warnings"
+        warnings={[...response.warnings, ...summary.warnings]}
         limitations={response.limitations}
       />
     </section>
-  );
-}
-
-function ResponseLimitations({
-  warnings,
-  limitations,
-}: {
-  warnings: string[];
-  limitations: string[];
-}) {
-  if (warnings.length === 0 && limitations.length === 0) {
-    return null;
-  }
-  return (
-    <details className="disclosure">
-      <summary>Response warnings &amp; limitations</summary>
-      {warnings.length > 0 && (
-        <>
-          <h4>Warnings</h4>
-          <ul className="bullet-list">
-            {warnings.map((warning) => (
-              <li key={warning}>
-                <code>{warning}</code>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {limitations.length > 0 && (
-        <>
-          <h4>Limitations</h4>
-          <ul className="bullet-list">
-            {limitations.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </>
-      )}
-    </details>
   );
 }

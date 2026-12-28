@@ -1,15 +1,163 @@
 /**
  * Pure client-side helpers for the offline Analysis workspace.
  *
- * No filesystem, network, audio capture/playback or device access is used
- * here. File inputs are read locally in the renderer (FileReader) and their
- * text/base64 payload is sent only to the bounded offline analysis commands.
+ * The offline analysis commands perform zero device/simulator reads or writes
+ * and have no backend filesystem, network or audio access. Local file inputs
+ * are read by the browser renderer (FileReader/file picker); exports use
+ * browser Clipboard/Blob download only (the browser may save a downloaded file
+ * where the user chooses). No Tauri filesystem plugin or path command is used.
  */
 
 export const MAX_CSV_CONTENT_BYTES = 2 * 1024 * 1024;
 export const MAX_WAV_BASE64_BYTES = 4 * 1024 * 1024;
+
+/** UI caps aligned with library/bridge bounds (no false client gating beyond them). */
+export const MAX_MANUAL_TA_CHANNELS = 64;
+export const MAX_ACOUSTIC_CHANNELS = 32;
+export const MAX_ACOUSTIC_REPEATS_PER_CHANNEL = 16;
+
 export const ANALYTICS_STORAGE_NOTE =
-  "Measurements are held only in memory for this application session; nothing is persisted to disk and all imported measurements are lost when the session ends.";
+  "Measurements are held only in memory for this application session; they are not persisted by the app and all imported measurements are lost when the session ends.";
+
+const KNOWN_WARNING_TEXT: Record<string, string> = {
+  uncalibrated_relative_input:
+    "Input measurements are uncalibrated/relative (not calibrated SPL).",
+  calibration_claim_self_declared_unvalidated:
+    "A self-declared calibration claim is not validated by ZAC Studio.",
+  nominal_model_unmeasured:
+    "Proposal is a nominal RBJ model, not a hardware measurement.",
+  no_measured_before_after: "No measured before/after result exists.",
+  uncertainty_not_supplied:
+    "Measurement uncertainty was not supplied; confidence is unverified.",
+  cuts_only_mode: "Cuts-only mode was active (no positive-gain bands).",
+  boost_budget_limited: "Boost budget/cap limited the proposal.",
+  electronic_delay_not_acoustic_arrival:
+    "Proposed electronic delay is a model value, not a measured acoustic arrival.",
+  crossover_group_delay_not_separated:
+    "Crossover/loudspeaker group delay is not separated or modeled.",
+  isolated_per_channel_test_signal_context_only:
+    "Context is an isolated per-channel test signal only.",
+  common_timebase_assumed:
+    "A common capture timebase was assumed from caller-declared flags.",
+  raw_mapping_inferred:
+    "Device raw delay mapping is INFERRED (not runtime-verified for every value).",
+  hardware_mapping_not_verified: "Hardware raw mapping has not been verified.",
+  uncalibrated_relative_only_hypothesis:
+    "Result is an uncalibrated relative-only hypothesis (no loopback calibration).",
+  loopback_common_path_latency_cancels_in_relative_difference:
+    "Loopback common-path latency cancels in relative channel differences.",
+  sequential_drift_bound_applied:
+    "Sequential-capture drift bound was applied to the repeat spread check.",
+  repeated_measurement_spread_checked:
+    "Repeated-measurement spread was checked against the configured bound.",
+  equivalent_distance_nominal_speed_assumption:
+    "Equivalent distance assumes the nominal configured speed of sound.",
+  measurement_block_deconvolution_used:
+    "Stereo measurement blocks were converted to impulse responses.",
+  dcp680_hypothesis_not_live_verified:
+    "DCP680 formatter hypothesis is legacy/unverified for ZAC-009.",
+  bluetooth_latency_guard_loopback_calibrated:
+    "Bluetooth latency guard satisfied by loopback calibration.",
+  crossover_group_delay_not_modeled:
+    "Crossover/loudspeaker group delay is not modeled by the geometric calculator.",
+  electronic_delay_is_local_proposal:
+    "Electronic delay is a local geometric model proposal, not a device read/write.",
+  acoustic_arrival_propagation_only:
+    "Acoustic arrival offset covers geometric propagation only.",
+  display_rounding_presentation_only:
+    "Display rounding is presentation-only; calculations use unrounded values.",
+};
+
+/** Human-readable text for a warning code; unknown codes fall back to the raw code. */
+export function describeWarning(code: string): string {
+  return KNOWN_WARNING_TEXT[code] ?? code;
+}
+
+const KNOWN_STOP_REASON_TEXT: Record<string, string> = {
+  converged: "Weighted RMS reached the convergence tolerance.",
+  no_improving_candidate: "No further improving filter candidate was found.",
+  filter_limit: "Maximum filter count reached.",
+  boost_budget: "Boost budget/cap reached.",
+  cut_only: "Cuts-only mode active.",
+  no_correction_needed: "No correction was needed within tolerance.",
+  iteration_limit: "Maximum iteration count reached.",
+};
+
+/** Human-readable text for an Auto EQ stop reason; falls back to the raw code. */
+export function describeStopReason(code: string): string {
+  return KNOWN_STOP_REASON_TEXT[code] ?? code;
+}
+
+const KNOWN_STATUS_TEXT: Record<string, string> = {
+  correction_proposed: "Correction proposed",
+  no_correction_needed: "No correction needed",
+  no_improving_band_found: "No improving band found",
+};
+
+/** Human-readable text for an Auto EQ status code; falls back to the raw code. */
+export function describeAutoEqStatus(code: string): string {
+  return KNOWN_STATUS_TEXT[code] ?? code;
+}
+
+const KNOWN_RESIDUAL_REASON_TEXT: Record<string, string> = {
+  deep_cancellation_not_filled:
+    "Deep cancellation/notch not filled (safety/regularization).",
+  boost_budget_exhausted: "Boost budget exhausted.",
+  boost_cap_limit: "Boost cap limited correction.",
+  cut_cap_limit: "Cut cap limited correction.",
+  narrow_notch_boost_excluded:
+    "Narrow-notch boost excluded by bandwidth/boost policy.",
+  cut_only_mode: "Cuts-only mode prevented a boost.",
+  filter_count_limit: "Filter-count limit reached.",
+  min_separation_constraint: "Minimum band-separation constraint prevented placement.",
+  no_improving_candidate: "No improving candidate was available.",
+  residual_excess_not_corrected: "Residual excess could not be corrected within constraints.",
+};
+
+/** Human-readable text for an Auto EQ residual reason; falls back to the raw code. */
+export function describeResidualReason(code: string): string {
+  return KNOWN_RESIDUAL_REASON_TEXT[code] ?? code;
+}
+
+export interface RefusalReasonDisplay {
+  summary: string;
+  raw: string;
+  mapped: boolean;
+}
+
+const REFUSAL_REASON_HINTS: Array<{ pattern: RegExp; summary: string }> = [
+  {
+    pattern:
+      /no samples outside the peak exclusion window|SnrNotMeasurable/i,
+    summary:
+      "SNR not measurable — the trace is too short to leave noise-floor samples outside the peak exclusion window.",
+  },
+  {
+    pattern:
+      /repeats per channel to measure drift|SequentialDriftUnmeasurable/i,
+    summary:
+      "Sequential drift not measurable — at least 2 repeats per channel are required to check drift.",
+  },
+  {
+    pattern: /ambiguous peak|AmbiguousPeak/i,
+    summary:
+      "Ambiguous acoustic peak — competing/close arrivals fail the peak-to-sidelobe gate; refused rather than guessing.",
+  },
+];
+
+/**
+ * Provide a concise human-readable description for known acoustic refusal
+ * reasons while keeping the exact backend reason string available as raw detail
+ * (including close-equal-peak, unmeasurable-SNR and single-repeat drift cases).
+ */
+export function describeRefusalReason(reason: string): RefusalReasonDisplay {
+  for (const hint of REFUSAL_REASON_HINTS) {
+    if (hint.pattern.test(reason)) {
+      return { summary: hint.summary, raw: reason, mapped: true };
+    }
+  }
+  return { summary: reason, raw: reason, mapped: false };
+}
 
 export const SYNTHETIC_DEMO_CSV = `# source: SYNTHETIC-demo-response-not-hardware-capture
 # provenance: synthetic-nominal-grid-not-measured
@@ -328,8 +476,10 @@ export function sanitizeExportFilename(filename: string): string {
 }
 
 /**
- * Browser-side download of a returned export string. No backend file write or
- * filesystem plugin is involved. Returns a human-readable status message.
+ * Browser-side download of a returned export string via a Blob/anchor click.
+ * No backend file write or Tauri filesystem plugin is involved; the browser
+ * may save the downloaded file where the user chooses. Returns a human-readable
+ * status message.
  */
 export function downloadTextExport(
   filename: string,

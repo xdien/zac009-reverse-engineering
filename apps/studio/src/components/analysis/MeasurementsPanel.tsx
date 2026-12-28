@@ -360,7 +360,8 @@ export function MeasurementsPanel({
         <div className="card-header">
           <div>
             <p className="card-kicker">
-              Offline import · no device reads/writes · no playback/capture
+              Offline import · zero device/simulator reads or writes by analysis
+              commands · no playback/capture
             </p>
             <h2 id="measurements-import-heading">Import measurements</h2>
           </div>
@@ -621,9 +622,10 @@ export function MeasurementsPanel({
           </div>
         </div>
         <p className="muted small">
-          {ANALYTICS_STORAGE_NOTE} Imported rows show cached "calibrated SPL"
-          and "calibration validated" as false — calibration is never
-          auto-claimed.
+          {ANALYTICS_STORAGE_NOTE} SPL calibration validation is not implemented
+          in this offline build; imported measurements are treated as
+          uncalibrated relative dB and rows show "calibrated SPL" and
+          "calibration validated" as false.
         </p>
 
         {listState.status === "loading" && (
@@ -1043,7 +1045,7 @@ function PreviewContent({ data }: { data: MeasurementPreviewResponse }) {
       <AnalysisExports
         title="Preview metadata export"
         items={csvExports}
-        note="Copies/downloads only the returned metadata string; no file system write."
+        note="Copies/downloads only the returned metadata string browser-side (browser Copy/Download; the browser may save the file where you choose); no backend file write."
       />
     </div>
   );

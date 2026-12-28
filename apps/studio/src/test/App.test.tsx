@@ -513,7 +513,10 @@ describe("ZAC Studio connection shell", () => {
     const nav = screen.getByRole("navigation", { name: /studio sections/i });
     expect(
       within(nav).getByRole("button", { name: /Connection/ }),
-    ).toHaveTextContent("Active");
+    ).toHaveTextContent("Default");
+    expect(
+      within(nav).getByRole("button", { name: /Connection/ }),
+    ).not.toHaveTextContent(/\bActive\b/i);
     expect(
       within(nav).getByRole("button", { name: /Overview/ }),
     ).toHaveTextContent("Ready");
@@ -534,6 +537,9 @@ describe("ZAC Studio connection shell", () => {
     ).toHaveTextContent("Ready");
     expect(
       within(nav).getByRole("button", { name: /Diagnostics/ }),
+    ).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /Analysis/ }),
     ).toHaveTextContent("Ready");
     expect(within(nav).queryByText(/live/i)).toBeNull();
     expect(screen.queryByText("Live")).toBeNull();

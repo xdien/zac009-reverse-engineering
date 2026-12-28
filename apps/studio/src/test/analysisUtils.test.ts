@@ -3,12 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 import autoEqProposalGolden from "../../contracts/auto_eq_proposal.json";
 import {
   ANALYTICS_STORAGE_NOTE,
+  MAX_ACOUSTIC_CHANNELS,
+  MAX_ACOUSTIC_REPEATS_PER_CHANNEL,
   MAX_CSV_CONTENT_BYTES,
+  MAX_MANUAL_TA_CHANNELS,
   MAX_WAV_BASE64_BYTES,
   SYNTHETIC_DEMO_CSV,
   arrayBufferToBase64,
   base64EncodedLength,
   copyTextToClipboard,
+  describeAutoEqStatus,
+  describeRefusalReason,
+  describeResidualReason,
+  describeStopReason,
+  describeWarning,
   downloadTextExport,
   encodePcm16MonoWav,
   extractAutoEqPerRegions,
@@ -145,6 +153,51 @@ describe("analysis client utilities", () => {
     expect(extractAutoEqPerRegions(null)).toEqual([]);
     expect(extractAutoEqPerRegions("not-json")).toEqual([]);
     expect(extractAutoEqPerRegions("{}")).toEqual([]);
+  });
+
+  it("exposes human-readable wording for warnings, stop reasons and new refusal reasons", () => {
+    expect(MAX_ACOUSTIC_CHANNELS).toBe(32);
+    expect(MAX_ACOUSTIC_REPEATS_PER_CHANNEL).toBe(16);
+    expect(MAX_MANUAL_TA_CHANNELS).toBe(64);
+    expect(describeWarning("uncalibrated_relative_input")).toMatch(
+      /uncalibrated\/relative/i,
+    );
+    expect(describeWarning("unknown_code")).toBe("unknown_code");
+    expect(describeStopReason("no_improving_candidate")).toMatch(
+      /no further improving/i,
+    );
+    expect(describeStopReason("no_improving_candidate")).not.toBe(
+      "no_improving_candidate",
+    );
+    expect(describeAutoEqStatus("correction_proposed")).toBe(
+      "Correction proposed",
+    );
+    expect(describeResidualReason("cut_cap_limit")).toMatch(/cut cap/i);
+    expect(describeResidualReason("other")).toBe("other");
+
+    const snr = describeRefusalReason(
+      "SPK repeat[0] has no samples outside the peak exclusion window; SNR cannot be measured",
+    );
+    expect(snr.mapped).toBe(true);
+    expect(snr.summary).toMatch(/SNR not measurable/i);
+    expect(snr.raw).toMatch(/no samples outside the peak exclusion window/i);
+
+    const drift = describeRefusalReason(
+      "sequential capture requires at least 2 repeats per channel to measure drift; got 1",
+    );
+    expect(drift.mapped).toBe(true);
+    expect(drift.summary).toMatch(/Sequential drift not measurable/i);
+
+    const ambiguous = describeRefusalReason(
+      "SPK repeat[0] ambiguous peak: peak-to-sidelobe 0.03 dB < 6 dB",
+    );
+    expect(ambiguous.mapped).toBe(true);
+    expect(ambiguous.summary).toMatch(/Ambiguous acoustic peak/i);
+    expect(ambiguous.raw).toMatch(/ambiguous peak/i);
+
+    const generic = describeRefusalReason("reference channel was not explicitly validated");
+    expect(generic.mapped).toBe(false);
+    expect(generic.summary).toBe("reference channel was not explicitly validated");
   });
 
   it("contains clearly labeled synthetic CSV metadata", () => {

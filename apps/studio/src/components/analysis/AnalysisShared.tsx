@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { StudioError } from "../../api/types";
 import { StudioErrorPanel } from "../PresetShared";
 import {
   copyTextToClipboard,
+  describeRefusalReason,
+  describeWarning,
   downloadTextExport,
   sanitizeExportFilename,
   textByteLength,
@@ -38,8 +40,10 @@ interface CopyStatus {
 }
 
 /**
- * Copy/download controls over strings returned by a backend command. No
- * filesystem plugin, path command or extra backend call is involved.
+ * Copy/download controls over strings returned by a backend command. Copy
+ * uses the browser clipboard and Download uses a browser Blob/anchor download
+ * (the browser may save the file where the user chooses). No Tauri filesystem
+ * plugin, path command or extra backend call is involved.
  */
 export function AnalysisExports({
   title,
@@ -167,13 +171,14 @@ export function RefusalPanel({
   autoApply?: boolean;
   extra?: ReactNode;
 }) {
+  const headingId = useId();
   return (
     <section
       className="result-panel result-panel--danger analysis-refusal"
-      aria-labelledby="analysis-refusal-heading"
+      aria-labelledby={headingId}
     >
       <div className="result-head">
-        <h2 id="analysis-refusal-heading">{title}</h2>
+        <h2 id={headingId}>{title}</h2>
         <span className="badge badge-danger">Refused — no proposal created</span>
       </div>
       <p className="alert-panel alert-panel--warn">
@@ -191,9 +196,21 @@ export function RefusalPanel({
       <h3>Refusal reasons</h3>
       {reasons.length > 0 ? (
         <ul className="bullet-list" aria-label="Refusal reasons">
-          {reasons.map((reason, index) => (
-            <li key={`${index}-${reason}`}>{reason}</li>
-          ))}
+          {reasons.map((reason, index) => {
+            const described = describeRefusalReason(reason);
+            return (
+              <li key={`${index}-${reason}`}>
+                {described.summary}
+                {described.mapped && (
+                  <span className="muted small">
+                    {" "}
+                    <span aria-hidden="true">·</span> raw reason:{" "}
+                    <code>{described.raw}</code>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="muted small">No refusal reason was returned.</p>
@@ -201,6 +218,83 @@ export function RefusalPanel({
       {policyNote && <p className="callout-note">{policyNote}</p>}
       {extra}
     </section>
+  );
+}
+
+/**
+ * Collapsed secondary technical details (raw codes/flags). Safety info stays
+ * discoverable without duplicating visible human-readable summaries.
+ */
+export function TechnicalDetails({
+  summary,
+  children,
+}: {
+  summary: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="disclosure analysis-technical-details">
+      <summary>{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
+/**
+ * Single deduplicated warnings/limitations block for an outcome. Warnings are
+ * shown once as concise human-readable text; raw warning codes and returned
+ * limitations live in one collapsed technical details area.
+ */
+export function AnalysisNotes({
+  warnings,
+  limitations,
+  warningsLabel = "Warnings",
+}: {
+  warnings: string[];
+  limitations: string[];
+  warningsLabel?: string;
+}) {
+  const uniqueWarnings = Array.from(new Set(warnings));
+  if (uniqueWarnings.length === 0 && limitations.length === 0) {
+    return null;
+  }
+  return (
+    <div className="analysis-notes">
+      {uniqueWarnings.length > 0 && (
+        <>
+          <h3>{warningsLabel}</h3>
+          <ul className="bullet-list" aria-label={warningsLabel}>
+            {uniqueWarnings.map((warning) => (
+              <li key={warning}>{describeWarning(warning)}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <TechnicalDetails summary="Technical details (raw warning codes & limitations)">
+        {uniqueWarnings.length > 0 && (
+          <>
+            <h4>Raw warning codes</h4>
+            <ul className="bullet-list" aria-label="Raw warning codes">
+              {uniqueWarnings.map((warning) => (
+                <li key={warning}>
+                  <code>{warning}</code>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {limitations.length > 0 && (
+          <>
+            <h4>Returned limitations</h4>
+            <ul className="bullet-list">
+              {limitations.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </TechnicalDetails>
+    </div>
   );
 }
 

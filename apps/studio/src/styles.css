@@ -220,6 +220,12 @@ code {
   min-width: 0;
 }
 
+.header-status .badge {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -319,7 +325,7 @@ code {
   white-space: nowrap;
 }
 
-.nav-tag--active,
+.nav-tag--start,
 .nav-tag--ready {
   color: var(--signal);
   border-color: rgba(95, 224, 200, 0.4);

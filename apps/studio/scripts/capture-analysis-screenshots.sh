@@ -38,10 +38,19 @@ XVFB_PID=""
 APP_PID=""
 WORK=""
 cleanup() {
-  [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null || true
-  [ -n "$APP_PID" ] && wait "$APP_PID" 2>/dev/null || true
-  [ -n "$XVFB_PID" ] && kill "$XVFB_PID" 2>/dev/null || true
-  [ -n "$WORK" ] && rm -rf "$WORK"
+  local status=$?
+  trap - EXIT
+  if [ -n "$APP_PID" ]; then
+    kill "$APP_PID" 2>/dev/null || true
+    wait "$APP_PID" 2>/dev/null || true
+  fi
+  if [ -n "$XVFB_PID" ]; then
+    kill "$XVFB_PID" 2>/dev/null || true
+  fi
+  if [ -n "$WORK" ]; then
+    rm -rf "$WORK" || true
+  fi
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -75,10 +84,14 @@ launch() {
 }
 
 stop_app() {
-  [ -n "$APP_PID" ] && kill "$APP_PID" 2>/dev/null || true
-  [ -n "$APP_PID" ] && wait "$APP_PID" 2>/dev/null || true
+  if [ -n "$APP_PID" ]; then
+    kill "$APP_PID" 2>/dev/null || true
+    wait "$APP_PID" 2>/dev/null || true
+  fi
   APP_PID=""
-  rm -rf "$WORK"
+  if [ -n "$WORK" ]; then
+    rm -rf "$WORK" || true
+  fi
   WORK=""
 }
 
@@ -131,102 +144,102 @@ PY
 # ---------------- Desktop Analysis (1280 px) ----------------
 launch
 tall 1280 4500
-click_at 120 505 1.2
+click_at 120 521 1.2
 # Measurements tab: synthetic CSV (m1) then synthetic impulse pair (m2 REF, m3 SPK)
-click_at 486 1206 0.8
-click_at 391 1257 1.5
-click_at 1000 1125 2.0
+click_at 484 1367 0.8
+click_at 391 1417 1.5
+click_at 980 1272 2.0
 fullshot 1280 desktop-analysis-measurements 4500
 tall 1280 4500
-click_at 348 1830 1.5
+click_at 352 2008 1.5
 fullshot 1280 desktop-analysis-measurements-csv-preview 4500
 tall 1280 4500
-click_at 348 2102 1.5
+click_at 352 2291 1.5
 fullshot 1280 desktop-analysis-measurements-wav-preview 4500
 
 # Auto EQ proposal then refusal (clipping flag declared true)
 tall 1280 4500
-click_at 467 503 1.5
-click_at 318 718 0.5
-click_at 490 1628 2.5
+click_at 464 613 1.5
+click_at 313 844 0.5
+click_at 488 1690 2.5
 fullshot 1280 desktop-analysis-auto-eq-proposal 5000
 tall 1280 5000
-click_at 318 1401 0.5
-click_at 490 1628 2.5
+click_at 313 1523 0.5
+click_at 488 1690 2.5
 fullshot 1280 desktop-analysis-auto-eq-refusal 5000
 
 # Auto TA manual proposal (synthetic default 300 cm / 100 cm example inputs)
 tall 1280 5000
-click_at 560 503 1.5
-click_at 497 1423 2.5
+click_at 555 618 1.5
+click_at 500 1572 2.5
 fullshot 1280 desktop-analysis-auto-ta-manual 4500
 
 # Auto TA acoustic: default unvalidated refusal, then gated proposal
 tall 1280 6000
-click_at 511 568 1.5
-click_at 339 1148 0.4
-click_at 339 1443 0.4
-click_at 760 910 0.5
+click_at 524 682 1.5
+click_at 338 1313 0.4
+click_at 338 1623 0.4
+click_at 760 1035 0.5
 xdotool key Down; sleep 0.3; xdotool key Return; sleep 0.6
-click_at 500 2124 2.5
+click_at 504 2318 2.5
 fullshot 1280 desktop-analysis-auto-ta-acoustic-refusal 5000
 tall 1280 7000
-click_at 318 1640 0.4
-click_at 318 1684 0.4
-click_at 990 1730 0.4
+click_at 320 1833 0.4
+click_at 320 1877 0.4
+click_at 990 1916 0.4
 xdotool type --delay 80 "0.1"; sleep 0.4
-click_at 500 2124 2.5
+click_at 504 2318 2.5
 fullshot 1280 desktop-analysis-auto-ta-acoustic-proposal 6500
 stop_app
 
 # ---------------- Mobile Analysis (390 px) ----------------
 launch
 tall 390 7000
-click_at 60 358 1.2
+click_at 60 360 1.2
 # Synthetic impulse pair (m1 REF, m2 SPK) then synthetic CSV (m3)
-click_at 188 2613 2.0
-click_at 195 2002 0.8
-click_at 116 2063 1.5
+click_at 195 2822 2.0
+click_at 195 2224 0.8
+click_at 116 2278 1.5
 fullshot 390 mobile-analysis-measurements 7000
 tall 390 7000
-click_at 117 3718 1.5
+click_at 117 3950 1.5
 fullshot 390 mobile-analysis-measurements-wav-preview 7000
 tall 390 7000
-click_at 117 4761 1.5
+click_at 117 4995 1.5
 fullshot 390 mobile-analysis-measurements-csv-preview 7000
 
 # Auto EQ proposal then refusal
 tall 390 8000
-click_at 212 1067 1.5
-click_at 44 1498 0.5
-click_at 195 2805 2.5
+click_at 212 1271 1.5
+click_at 44 1695 0.5
+click_at 195 2928 2.5
 fullshot 390 mobile-analysis-auto-eq-proposal 9000
 tall 390 8000
-click_at 44 2484 0.5
-click_at 195 2805 2.5
+click_at 44 2701 0.5
+click_at 195 2928 2.5
 fullshot 390 mobile-analysis-auto-eq-refusal 8000
 
 # Auto TA manual proposal
 tall 390 8000
-click_at 319 1067 1.5
-click_at 195 2533 2.5
+click_at 322 1271 1.5
+click_at 195 2768 2.5
 fullshot 390 mobile-analysis-auto-ta-manual 9000
 
 # Auto TA acoustic: default unvalidated refusal, then gated proposal
 tall 390 9000
-click_at 286 1133 1.5
-click_at 65 2142 0.4
-click_at 65 2590 0.4
-click_at 195 1684 0.5
+click_at 280 1330 1.5
+click_at 65 2490 0.4
+click_at 65 2941 0.4
+click_at 195 1898 0.5
 xdotool key Down; sleep 0.3; xdotool key Return; sleep 0.6
-click_at 195 3775 2.5
+click_at 195 4153 2.5
 fullshot 390 mobile-analysis-auto-ta-acoustic-refusal 9000
 tall 390 12000
-click_at 44 2838 0.4
-click_at 44 2884 0.4
-click_at 195 3193 0.4
+click_at 44 3211 0.4
+click_at 44 3262 0.4
+click_at 195 3555 0.4
 xdotool type --delay 80 "0.1"; sleep 0.4
-click_at 195 3775 2.5
+click_at 195 4153 2.5
 fullshot 390 mobile-analysis-auto-ta-acoustic-proposal 12000
 stop_app
 

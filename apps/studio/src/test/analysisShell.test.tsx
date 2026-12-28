@@ -21,6 +21,12 @@ describe("Analysis navigation shell", () => {
     expect(analysisButton).toHaveTextContent("09");
     expect(analysisButton).toHaveTextContent("Analysis");
     expect(analysisButton).toHaveTextContent("Ready");
+    expect(
+      within(nav).getByRole("button", { name: /Connection/ }),
+    ).toHaveTextContent("Default");
+    expect(
+      within(nav).getByRole("button", { name: /Connection/ }),
+    ).not.toHaveTextContent(/\bActive\b/i);
     expect(within(nav).queryByText(/LIVE/i)).toBeNull();
     expect(
       within(nav).getByText(/Phase 3–4 · offline & simulator/i),
@@ -31,18 +37,33 @@ describe("Analysis navigation shell", () => {
       await screen.findByRole("heading", { level: 1, name: "Analysis" }),
     ).toBeInTheDocument();
     expect(analysisButton).toHaveAttribute("aria-current", "page");
+    // Only the selected page has active state; Connection never carries a
+    // static "Active" tag/indicator.
+    expect(
+      within(nav).getByRole("button", { name: /Connection/ }),
+    ).not.toHaveAttribute("aria-current");
+    expect(
+      within(nav).getByRole("button", { name: /Overview/ }),
+    ).not.toHaveAttribute("aria-current");
     await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
 
     const banner = screen.getByRole("banner");
-    expect(within(banner).getByText("Device reads: read-only")).toBeInTheDocument();
     expect(
-      within(banner).getByText("Offline analysis: no device writes"),
+      within(banner).getByText(
+        "Analysis commands: zero device/simulator I/O",
+      ),
     ).toBeInTheDocument();
+    expect(
+      within(banner).getByText("Other screens: device reads read-only"),
+    ).toBeInTheDocument();
+    expect(
+      within(banner).queryByText("Device reads: read-only"),
+    ).toBeNull();
     expect(
       within(banner).queryByText("Simulator writes: explicit confirm"),
     ).toBeNull();
     expect(document.getElementById("view-announcement")).toHaveTextContent(
-      /Navigated to Analysis\. Offline analysis only: zero device reads or writes; proposal-only outputs\./i,
+      /Navigated to Analysis\. Offline analysis commands perform zero device\/simulator reads or writes; proposal-only outputs\./i,
     );
   });
 

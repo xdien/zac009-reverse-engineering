@@ -21,6 +21,17 @@ const TABS: Array<{ id: AnalysisTab; label: string }> = [
 
 export function AnalysisScreen({ client }: { client: StudioBackendClient }) {
   const [activeTab, setActiveTab] = useState<AnalysisTab>("measurements");
+  const [mountedTabs, setMountedTabs] = useState<Record<AnalysisTab, boolean>>({
+    measurements: true,
+    "auto-eq": false,
+    "auto-ta": false,
+  });
+  const activateTab = (tab: AnalysisTab) => {
+    setActiveTab(tab);
+    setMountedTabs((current) =>
+      current[tab] ? current : { ...current, [tab]: true },
+    );
+  };
   const [listState, setListState] = useState<
     LoadState<MeasurementListResponse>
   >({ status: "loading" });
@@ -79,7 +90,7 @@ export function AnalysisScreen({ client }: { client: StudioBackendClient }) {
           : event.key === "ArrowRight"
             ? (index + 1) % TABS.length
             : (index - 1 + TABS.length) % TABS.length;
-    setActiveTab(TABS[nextIndex].id);
+    activateTab(TABS[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   };
 
@@ -87,36 +98,42 @@ export function AnalysisScreen({ client }: { client: StudioBackendClient }) {
     <section className="page analysis-page" aria-labelledby="analysis-heading">
       <div className="page-header">
         <p className="eyebrow">
-          Offline Analysis · imported/synthetic measurements · zero device
-          writes
+          Offline Analysis · imported/synthetic measurements · zero
+          device/simulator reads or writes by analysis commands
         </p>
         <h1 id="analysis-heading">Analysis</h1>
         <p className="lede">
           Import measurement CSV/WAV files into session memory, preview bounded
           frequency-response/waveform charts, and compute nominal Auto EQ or
-          Auto Time Alignment proposals for explicit review and export. This
-          area is completely offline: zero device/simulator reads or writes,
-          zero A1/A2 frames, no filesystem, network, audio playback/capture or
-          hardware access. No proposal is ever applied, staged or saved to a
-          preset.
+          Auto Time Alignment proposals for explicit review and export.
+          Analysis commands perform zero device/simulator reads or writes, zero
+          A1/A2 frames, and no backend filesystem, network, audio
+          playback/capture or hardware access. Imported CSV/WAV files are read
+          locally in the browser renderer (FileReader/file picker) and exports
+          use browser Copy/Download only (the browser may save a downloaded
+          file where you choose). Analysis runs in memory/session-only; no
+          proposal is ever applied, staged or saved to a preset.
         </p>
       </div>
 
       <section className="card analysis-scope-card" aria-label="Analysis scope">
         <div className="tag-row">
-          <span className="badge badge-readonly">Offline analysis</span>
-          <span className="badge badge-neutral">Zero device writes</span>
+          <span className="badge badge-readonly">Analysis commands offline</span>
+          <span className="badge badge-neutral">
+            Zero device/simulator reads or writes
+          </span>
           <span className="badge badge-neutral">
             Session-only measurements (not persisted)
           </span>
         </div>
         <ProposalPolicyBadges />
         <p className="muted small">
-          Imported measurements and synthetic demo inputs are uncalibrated /
-          relative unless explicitly declared, and calibration is never
-          auto-marked. Proposal models are nominal or INFERRED; hardware gate
-          approval is required before any separate device write path could ever
-          exist.
+          <strong>SPL calibration validation is not implemented in this
+          offline build;</strong> imported measurements and proposals are
+          treated as uncalibrated relative dB (<code>calibratedSpl: false</code>,{" "}
+          <code>calibrationValidated: false</code>). Proposal models are nominal
+          or INFERRED; hardware gate approval is required before any separate
+          device write path could ever exist.
         </p>
       </section>
 
@@ -134,7 +151,7 @@ export function AnalysisScreen({ client }: { client: StudioBackendClient }) {
             aria-selected={activeTab === tab.id}
             aria-controls={`analysis-panel-${tab.id}`}
             tabIndex={activeTab === tab.id ? 0 : -1}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => activateTab(tab.id)}
             onKeyDown={(event) => onTabKeyDown(event, index)}
           >
             {tab.label}
@@ -152,17 +169,17 @@ export function AnalysisScreen({ client }: { client: StudioBackendClient }) {
           hidden={activeTab !== tab.id}
           className="analysis-tabpanel"
         >
-          {activeTab === "measurements" && tab.id === "measurements" && (
+          {tab.id === "measurements" && mountedTabs.measurements && (
             <MeasurementsPanel
               client={client}
               listState={listState}
               onRefresh={loadMeasurements}
             />
           )}
-          {activeTab === "auto-eq" && tab.id === "auto-eq" && (
+          {tab.id === "auto-eq" && mountedTabs["auto-eq"] && (
             <AutoEqPanel client={client} measurements={measurements} />
           )}
-          {activeTab === "auto-ta" && tab.id === "auto-ta" && (
+          {tab.id === "auto-ta" && mountedTabs["auto-ta"] && (
             <AutoTaPanel client={client} measurements={measurements} />
           )}
         </div>

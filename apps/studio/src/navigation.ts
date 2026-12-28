@@ -9,7 +9,7 @@ export type ViewId =
   | "diagnostics"
   | "analysis";
 
-export type NavItemKind = "active" | "ready" | "scaffold" | "planned";
+export type NavItemKind = "start" | "ready" | "scaffold" | "planned";
 
 export interface NavItem {
   id: ViewId;
@@ -19,7 +19,7 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: "connection", code: "01", label: "Connection", kind: "active" },
+  { id: "connection", code: "01", label: "Connection", kind: "start" },
   { id: "overview", code: "02", label: "Overview", kind: "ready" },
   { id: "mixer", code: "03", label: "Mixer", kind: "ready" },
   { id: "peq", code: "04", label: "PEQ", kind: "ready" },
@@ -31,7 +31,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NAV_TAG_LABELS: Record<NavItemKind, string> = {
-  active: "Active",
+  start: "Default",
   ready: "Ready",
   scaffold: "Scaffold",
   planned: "Planned",

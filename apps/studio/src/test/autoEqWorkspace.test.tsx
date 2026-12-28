@@ -67,6 +67,10 @@ const expectedConstraints = {
   cutsOnly: false,
 };
 
+function autoEqPanel(): HTMLElement {
+  return screen.getByRole("tabpanel", { name: "Auto EQ" });
+}
+
 const expectedRegularization = {
   filterCountPenalty: 0.01,
   boostPenaltyPerDb2: 0.01,
@@ -92,23 +96,42 @@ describe("Auto EQ workspace", () => {
       screen.getByRole("checkbox", { name: /Low SNR \/ noise-floor failure/ }),
     ).not.toBeChecked();
     expect(
-      screen.getByRole("checkbox", { name: /Calibrated SPL claimed/ }),
-    ).not.toBeChecked();
+      screen.queryByRole("checkbox", { name: /Calibrated SPL claimed/ }),
+    ).toBeNull();
     expect(
-      screen.getByRole("checkbox", { name: /Calibration chain explicitly validated/ }),
-    ).not.toBeChecked();
+      screen.queryByRole("checkbox", {
+        name: /Calibration chain explicitly validated/,
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByText(/Calibrated SPL claimed/i),
+    ).toBeNull();
+    expect(
+      screen.queryByText(/Calibration chain explicitly validated/i),
+    ).toBeNull();
     expect(
       screen.getByRole("checkbox", { name: /Phone microphone/ }),
     ).not.toBeChecked();
     expect(
-      (screen.getByLabelText(/Target source/i) as HTMLSelectElement).value,
+      (autoEqPanel().querySelector(
+        "#auto-eq-target-source",
+      ) as HTMLSelectElement).value,
     ).toBe("global");
     expect(
       (screen.getByLabelText(/Sample rate \(Hz\)/i) as HTMLInputElement).value,
     ).toBe("48000");
     expect(
-      screen.getByText(/Flags default to false and calibration is never auto-marked/i),
+      within(autoEqPanel()).getByText(
+        /SPL calibration validation is not implemented in this offline build/i,
+      ),
     ).toBeInTheDocument();
+    expect(
+      within(autoEqPanel())
+        .getByText(/Calibration not validated:/i)
+        .closest("p"),
+    ).toHaveTextContent(
+      /always sends calibratedSpl: false and calibrationValidated: false/i,
+    );
     expect(
       screen.getByText(/WAV — backend will reject/i),
     ).toBeInTheDocument();
@@ -178,12 +201,13 @@ describe("Auto EQ workspace", () => {
       .getByRole("heading", { name: "Auto EQ proposal" })
       .closest("section") as HTMLElement;
     expect(
-      within(outcomeSection).getByText(/targetOverridesGlobal:/i).closest("dd"),
-    ).toHaveTextContent("targetOverridesGlobal: false");
-    expect(
-      within(outcomeSection).getByText(/targetOverridesGlobal:/i).closest("dd"),
-    ).toHaveTextContent("source global");
-    expect(within(outcomeSection).getByText("global")).toBeInTheDocument();
+      within(outcomeSection).getByText(/Global flat target \(global\)/i),
+    ).toBeInTheDocument();
+    const rawTargetDd = within(outcomeSection)
+      .getByText(/targetOverridesGlobal: false/i)
+      .closest("dd");
+    expect(rawTargetDd).toHaveTextContent("targetOverridesGlobal: false");
+    expect(rawTargetDd).toHaveTextContent("source global");
 
     const bandsTable = screen.getByRole("table", {
       name: /Proposed PEQ bands/i,
@@ -209,24 +233,29 @@ describe("Auto EQ workspace", () => {
     expect(screen.getByText("No residual issue regions reported.")).toBeInTheDocument();
     expect(screen.getByText(/no_improving_candidate/)).toBeInTheDocument();
     expect(screen.getByText(/totalPositiveGainDb:/i)).toBeInTheDocument();
+    // Warnings are deduplicated: human-readable text once, raw code once in
+    // the collapsed technical details.
     expect(
-      screen.getAllByText("uncalibrated_relative_input").length,
-    ).toBeGreaterThan(0);
+      screen.getAllByText("uncalibrated_relative_input"),
+    ).toHaveLength(1);
+    expect(
+      screen.getByText(/Input measurements are uncalibrated\/relative/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/nominal-unmeasured/)).toBeInTheDocument();
     expect(screen.getByText(/INFERRED_NOMINAL_MODEL/)).toBeInTheDocument();
 
     expect(
-      screen.getByRole("button", { name: "Copy Proposal JSON" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Proposal JSON" }),
+    ).toHaveLength(1);
     expect(
-      screen.queryByRole("button", { name: "Copy Export JSON" }),
+      screen.queryByRole("button", { name: /Export JSON/i }),
     ).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Copy Export CSV (bands)" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Export CSV (bands)" }),
+    ).toHaveLength(1);
     expect(
-      screen.getByRole("button", { name: "Copy Diagnostics CSV" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("button", { name: "Copy Diagnostics CSV" }),
+    ).toHaveLength(1);
     expect(
       screen.getByRole("button", {
         name: /Download Export CSV \(bands\) \(auto-eq-bands\.csv\)/,
@@ -336,7 +365,13 @@ describe("Auto EQ workspace", () => {
     ).toBeNull();
     expect(screen.queryByRole("heading", { name: "Auto EQ proposal" })).toBeNull();
     expect(
-      screen.queryByRole("button", { name: "Copy Export JSON (refusal)" }),
+      screen.queryByRole("button", { name: /Export JSON/i }),
+    ).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Copy Refusal JSON" }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: /Refusal CSV/i }),
     ).toBeNull();
     expect(
       screen.queryByRole("button", { name: /apply|stage|save.*preset/i }),
@@ -394,8 +429,13 @@ describe("Auto EQ workspace", () => {
       name: "Auto EQ proposal",
     })).closest("section") as HTMLElement;
     expect(
-      within(outcome).getByText(/targetOverridesGlobal:/i).closest("dd"),
-    ).toHaveTextContent("targetOverridesGlobal: true");
+      within(outcome).getByText(
+        /User-edited control points override the global target/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(outcome).getByText(/targetOverridesGlobal: true/i),
+    ).toBeInTheDocument();
   });
 
   it("validates target control points (finite, monotonic, minimum count)", async () => {
@@ -463,7 +503,9 @@ describe("Auto EQ workspace", () => {
     expect(autoEqPropose).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("checkbox", { name: /m1 · csv_response/ }));
-    await user.clear(screen.getByLabelText(/Channel label/i));
+    await user.clear(
+      within(autoEqPanel()).getByLabelText(/^Channel label$/i),
+    );
     await user.clear(screen.getByLabelText(/Sample rate \(Hz\)/i));
     await user.type(screen.getByLabelText(/Sample rate \(Hz\)/i), "abc");
     await user.clear(screen.getByLabelText(/Analysis grid/i));
@@ -485,7 +527,10 @@ describe("Auto EQ workspace", () => {
     ).toBeInTheDocument();
     expect(autoEqPropose).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText(/Channel label/i), "H1");
+    await user.type(
+      within(autoEqPanel()).getByLabelText(/^Channel label$/i),
+      "H1",
+    );
     await user.clear(screen.getByLabelText(/Sample rate \(Hz\)/i));
     await user.type(screen.getByLabelText(/Sample rate \(Hz\)/i), "0");
     await user.clear(screen.getByLabelText(/Analysis grid/i));
@@ -638,11 +683,18 @@ describe("Auto EQ workspace", () => {
     expect(screen.queryByRole("heading", { name: "Auto EQ proposal" })).toBeNull();
   });
 
-  it("disables while busy and ignores stale slow responses after remounting", async () => {
+  it("preserves form/result state across tab switches and resolves an in-flight request", async () => {
     const pending = deferred<AutoEqResponse>();
     const autoEqPropose = vi.fn((_request: AutoEqRequest) => pending.promise);
     const { user } = await renderAutoEq({ autoEqPropose });
     await user.click(screen.getByRole("checkbox", { name: /m1 · csv_response/ }));
+    await user.clear(
+      within(autoEqPanel()).getByLabelText(/^Channel label$/i),
+    );
+    await user.type(
+      within(autoEqPanel()).getByLabelText(/^Channel label$/i),
+      "KEPT",
+    );
     await user.click(
       screen.getByRole("button", { name: /Run Auto EQ proposal/ }),
     );
@@ -654,16 +706,52 @@ describe("Auto EQ workspace", () => {
       screen.getByRole("heading", { name: "Computing nominal Auto EQ proposal…" }),
     ).toBeInTheDocument();
 
-    // Leave and re-enter the workspace while the old request is pending.
+    // Leave and re-enter the workspace while the request is pending: panels
+    // stay mounted hidden, so state and the in-flight response are preserved.
     await user.click(screen.getByRole("tab", { name: "Measurements" }));
     await user.click(screen.getByRole("tab", { name: "Auto EQ" }));
     await screen.findByRole("heading", { name: "Auto EQ workspace" });
+    expect(
+      (within(autoEqPanel()).getByLabelText(/^Channel label$/i) as HTMLInputElement)
+        .value,
+    ).toBe("KEPT");
     pending.resolve(makeAutoEqProposal());
-    await waitFor(() => expect(autoEqPropose).toHaveBeenCalledTimes(1));
-    // Give React a turn to flush any late state update.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await screen.findByRole("heading", { name: "Auto EQ proposal" });
+    expect(autoEqPropose).toHaveBeenCalledTimes(1);
+    expect(autoEqPropose.mock.calls[0][0].channelLabel).toBe("KEPT");
+  });
+
+  it("renders a safe user-facing error if a stale API returns calibration_validation_unsupported", async () => {
+    const autoEqPropose = vi.fn(async (_request: AutoEqRequest) => {
+      throw structuredError(
+        "calibration_validation_unsupported",
+        "ZAC Studio does not implement or validate any SPL/microphone calibration chain.",
+        { reason: "calibration_validation_unsupported" },
+      );
+    });
+    const { user } = await renderAutoEq({ autoEqPropose });
+    await user.click(screen.getByRole("checkbox", { name: /m1 · csv_response/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Run Auto EQ proposal/ }),
+    );
+    expect(
+      await within(autoEqPanel()).findByText(
+        /The backend rejected a calibration claim/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(autoEqPanel()).getAllByText(
+        /SPL calibration validation is not implemented in this offline build/i,
+      ).length,
+    ).toBeGreaterThan(0);
     expect(
       screen.queryByRole("heading", { name: "Auto EQ proposal" }),
     ).toBeNull();
+    // The UI never sends true calibration flags even on a stale error path.
+    expect(autoEqPropose).toHaveBeenCalledTimes(1);
+    expect(autoEqPropose.mock.calls[0][0].measurementFlags).toMatchObject({
+      calibratedSpl: false,
+      calibrationValidated: false,
+    });
   });
 });
