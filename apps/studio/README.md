@@ -178,7 +178,17 @@ preset-save path. No hardware path exists in this build.
   (`max_repeats=16`), and up to 64 manual rows (bridge cap); it also documents
   the default min SNR 20 dB, 4-sample peak exclusion radius and 6 dB minimum
   peak-to-sidelobe ratio and the resulting narrowband/ambiguous/short-input
-  false-refusal tradeoff. The library remains the authority. Warnings are
+  false-refusal tradeoff. Known acoustic resolution limits are documented and
+  not deconvolved: overlapping band-limited equal arrivals closer than the
+  correlation main lobe (e.g. bandwidth 0.125 sinc pulses separated by 1-7
+  samples, or Gaussian pulses within ~3 samples) can merge into one
+  conclusive midpoint proposal; a clean wideband half-sample Gaussian
+  (`sigma = 0.5`) aliases into two equal adjacent samples and is conservatively
+  refused `AmbiguousPeak`; and band-limited sinc measurement-block inputs can
+  deconvolve to responses whose sidelobes trip `AmbiguousPeak` while delta and
+  wideband chirp/noise blocks are accepted (documented PSLR/threshold
+  tradeoff). The UI only shows the refusal and limits note; it exposes no
+  acoustic configuration override. The library remains the authority. Warnings are
   deduplicated into one human-readable list with raw warning codes and returned
   limitations in a single collapsed technical-details area; per-channel raw
   mappings show the selected candidate once (marked `Selected for proposal`)
@@ -950,14 +960,14 @@ capability was added.
 | Frontend unit/contract/screen/math/staging/apply/restore/diagnostics/analysis/a11y | `npm test -- --run` (in `apps/studio`) | **18 files, 186 tests passed**, 0 failed (~17 s; includes contract/UI/staging/apply/restore tests, diagnostics trace/export, persisted preset load→restore, race guards, keyboard/focus, P4-04b Analysis tests plus remediation assertions for scoped offline copy/header badges, calibration-control removal/fixed notice/stale-error handling, new acoustic refusal states, library-aligned limits, canonical exports/warning dedupe, tab/sub-section state preservation, and axe-core 0 violations across the 8 existing screens + loaded preset/diagnostics states + Analysis Measurements/preview/auto-EQ/refusal/Auto TA manual/acoustic refusal+proposal states) |
 | Frontend build + typecheck | `npm run build` | `tsc --noEmit` + Vite production build OK; `dist` JS 579.60 kB (gzip 151.84 kB) with the accepted Vite >500 kB chunk warning (offline local desktop bundle; no code-splitting restructuring) |
 | Backend tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --offline` (in `apps/studio/src-tauri`) | **96 passed**, 0 failed (1 lib + 13 analysis_service + 6 boundary + 28 contracts + 6 ipc_commands + 16 presets_ops + 13 remediation + 13 service; see backend section) |
-| Root Rust tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --workspace --offline` (repo root) | **281 passed**, 0 failed (unchanged; no root crates modified) |
+| Root Rust tests | `CARGO_TARGET_DIR=/tmp/zac-studio-target cargo test --workspace --offline` (repo root) | **285 passed**, 0 failed (baseline 281 + 4 new Phase 4 r2 acoustic regression tests in `zac009-analysis`; no other root crates changed) |
 | Root Python tests | `PYTHONPATH=python-zac009 python3 -m unittest discover -s python-zac009/tests -q` | **Ran 308 tests — OK (skipped=7)** (unchanged) |
 | Backend lint | `cargo clippy --all-targets --offline -- -D warnings` | clean, no exceptions |
 | Backend format | `cargo fmt --all -- --check` | clean |
 | Desktop binary build | `CARGO_TARGET_DIR=/tmp/zac-studio-target npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol` | rebuilt debug binary with remediated Analysis frontend embedded (Linux; custom-protocol embeds `dist/`) |
 | Runtime smoke / screenshots | rebuilt debug binary under Xvfb + `xdotool` + `import` with scratch `XDG_DATA_HOME`/`ZAC_STUDIO_PRESET_DIR` | P3 flows (diagnostics, presets/apply/verify/restore/restart/error) plus Analysis runtime smoke: synthetic-labelled CSV + impulse-pair imports/list, CSV + WAV previews, Auto EQ proposal + clipping refusal, Auto TA manual out-of-policy proposal, acoustic default refusal + gated proposal; all 16 Analysis captures regenerated from the remediated UI (corrected scoped copy, no calibration-claim controls, canonical exports, deduped warnings, aligned limits); `scripts/capture-analysis-screenshots.sh` exit **0** on success (cleanup trap fixed) and scratch dirs removed; screenshots described in `screenshots/README.md` |
 | Accessibility automation | included in `npm test -- --run` (`src/test/accessibility.test.tsx`) | axe-core WCAG 2 A/AA (color-contrast disabled in jsdom) 0 violations across Connection, Overview, Mixer, PEQ, Crossover, Time Alignment, Presets (library + loaded snapshot), Diagnostics (trace/export/channel), and Analysis (Measurements list/preview, Auto EQ form/proposal/refusal, Auto TA manual proposal, acoustic form/refusal/proposal); dark-theme token contrast checked manually |
-| Root offline CI | `scripts/ci.sh` (repo root) | unchanged by this app (root crates/Python/fixtures untouched) |
+| Root offline CI | `scripts/ci.sh` (repo root) | fixtures `73 fixtures, 6 metadata, 26 protocol entries`; Python 308 OK (skipped=7); root Rust fmt/clippy/tests pass (285 passed after the 4 acoustic regression tests) |
 
 Disk note: the host `/` volume is tight, so backend commands and the debug
 binary use `CARGO_TARGET_DIR=/tmp/zac-studio-target` (tmpfs); stale
@@ -1037,13 +1047,29 @@ Windows/macOS runtime behavior and packaging remain untested.
 - Backend gap: `PresetSummaryDto` list entries expose snapshot ids and bank
   digests but no byte sizes; the UI therefore shows byte sizes in snapshot
   capture and the read-only preset detail panel, not in the list summary row.
-- Residual backend wording (out of scope for UI remediation, reported for
-  backend/contract coordination): `apps/studio/src-tauri/src/measurements.rs`
-  `ANALYSIS_NO_DEVICE_NOTE` still includes the legacy absolute wording
-  "no filesystem" in response `limitations` and contract goldens. UI copy is
-  scoped (analysis commands have no backend filesystem access; local file
-  reads/exports are browser-side), and the returned limitations text is left
-  untouched because `src-tauri/**` and `contracts/**` are owned by backend.
+- `apps/studio/src-tauri/src/measurements.rs` `ANALYSIS_NO_DEVICE_NOTE`
+  (fixed in `e2fa308`) uses the scoped Analysis wording: analysis commands
+  perform zero device/simulator reads or writes with no backend
+  filesystem/network/audio/hardware access, while imported CSV/WAV files are
+  read locally in the browser renderer and exports use browser copy/download.
+  All 12 analysis contract goldens carry this scoped text; no legacy "no
+  filesystem" wording remains in response `limitations` or contracts.
+- Acoustic reference-row drift is not applicable for repeated captures: each
+  repeat is aligned to its own reference, so the reference row keeps
+  `measured_repeat_spread_ms = 0.0` as a sentinel (not a measured spread), sets
+  `drift_within_bound = false` when `repeat_count >= 2`, and the proposal
+  emits the `reference_drift_not_applicable` warning (no new/changed response
+  fields; single-repeat captures keep the legacy `true` row). UI handoff: the
+  existing drift card renders `driftWithinBound` directly and warning-code text
+  falls back to the raw code; adding a friendly label for
+  `reference_drift_not_applicable` and an N/A presentation for the reference
+  drift row is a frontend-only follow-up outside this docs/analysis scope.
+- Acoustic noiseless-floor SNR rule: a trace with all-zero outside-window
+  samples is accepted only with at least `2 * peak_exclusion_radius + 1`
+  outside-window samples (default 9), otherwise refused `SnrNotMeasurable`;
+  accepted traces carry the Rust-side `noiseless_floor_assumed = true`
+  diagnostic (JSON export schema unchanged). The existing `SnrNotMeasurable`
+  refusal text and raw reason rendering remain accurate for short traces.
 - Accepted frontend bundle warning: Vite reports the single JS chunk is over
   500 kB (579.60 kB minified / 151.84 kB gzip) for this offline local desktop
   bundle. No code-splitting restructuring or speed claim is made; the warning
