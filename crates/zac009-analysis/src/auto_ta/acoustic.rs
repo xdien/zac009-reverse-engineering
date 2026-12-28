@@ -19,13 +19,20 @@
 //!    interpolation.
 //! 5. Resolve coherent arrivals with a residual matched-filter / greedy OMP
 //!    model over fractional shifted-reference atoms: fit the primary arrival,
-//!    correlate the residual over a bounded local lag neighborhood, extract
-//!    statistically significant coherent secondary taps (iteratively refitting
-//!    all delays/amplitudes), and compare the total fitted secondary/primary
-//!    amplitude ratio against the 6 dB PSLR gate with an adaptive noise-aware
-//!    confidence margin. Single-arrival fits report a documented noise/model
-//!    residual-limited PSLR; smooth noisy references use errors-in-variables
-//!    Gram correction and sparse noisy references are noise-conditioned.
+//!    scan the residual over the entire valid linear lag range (including
+//!    truncated trace edges with per-lag atom-energy normalization and a
+//!    minimum overlap-energy guard), extract coherent secondary taps only when
+//!    both the post-fit coefficient significance and the residual-energy
+//!    reduction are significant, and compare the total secondary/primary
+//!    amplitude ratio against the 6 dB PSLR gate using the joint
+//!    delay+amplitude covariance and a conservative noise margin (fail-closed
+//!    for near-gate noisy or ill-conditioned fits). Single-arrival fits are
+//!    gated against both noise and full-range residual coherence and report a
+//!    documented noise/model-residual-limited PSLR; smooth noisy references use
+//!    errors-in-variables Gram correction and sparse noisy references are
+//!    noise-conditioned. Raw measurement blocks estimate output-domain noise
+//!    directly from the normalized observation/fit residual; integer snapping
+//!    is never used for gating.
 //! 6. For repeated measurements, compute per-repeat estimates and gate on
 //!    spread and sequential drift bounds; aggregate by arithmetic mean.
 //!
@@ -47,11 +54,6 @@ use std::fmt;
 const PLATEAU_TIE_RELATIVE_TOLERANCE: f64 = 1.0e-6;
 /// Lower bound used when normalizing residual ratios and signal fractions.
 const RESIDUAL_RATIO_EPSILON: f64 = 1.0e-12;
-/// Maximum separation (samples) searched around the primary arrival for
-/// coherent secondary taps. The search is a bounded local neighborhood rather
-/// than the full trace so the multiple-comparison significance threshold stays
-/// defensible and deterministic.
-const SECONDARY_SEARCH_MAX_SEPARATION: f64 = 32.0;
 /// Upper bound on extracted coherent arrivals (primary plus secondaries).
 const MAX_COHERENT_TAPS: usize = 8;
 /// Minimum separation (samples) between distinct coherent arrivals. Closer
@@ -59,9 +61,9 @@ const MAX_COHERENT_TAPS: usize = 8;
 /// resolution limit and are not split into ill-conditioned atoms.
 const MIN_TAP_SEPARATION_SAMPLES: f64 = 0.35;
 /// Matched-filter extraction threshold in coefficient standard deviations.
-/// Over the bounded lag neighborhood this controls the family-wise false
-/// extraction rate for pure single arrivals while retaining coherent taps
-/// whose SNR is well above the policy gate in the tested SNR range.
+/// Applied over the full valid lag range together with a residual-energy
+/// reduction test, controlling false extraction for pure single arrivals while
+/// retaining coherent taps whose SNR is well above the policy gate.
 const COHERENT_TAP_SIGMA_THRESHOLD: f64 = 4.5;
 /// Stricter post-fit tap significance for general (non-delta) reference
 /// waveforms: smooth/noisy reference conditioning can leave coherent shape
@@ -73,31 +75,31 @@ const COHERENT_NON_DELTA_SIGMA_THRESHOLD: f64 = 8.0;
 /// post-fit significance test; a single-delay residual projection can dilute a
 /// true adjacent arrival when the initial single-arrival fit drifts toward it.
 const COHERENT_CANDIDATE_SCREEN_SIGMA: f64 = 3.0;
-/// Maximum confidence margin `k` (in coefficient-ratio standard deviations)
-/// added to the point secondary/primary ratio before comparing with the gate.
-/// The margin shrinks for low-SNR traces so a pure single's noise-only
-/// matched-filter maximum cannot trigger a false refusal when the gate itself
-/// is only a few sigma above zero; the cap keeps high-SNR near-threshold
-/// arrivals conservative.
-const GATE_CONFIDENCE_K_MAX: f64 = 3.0;
-/// Multiple-comparison guard in sigma units: `k = gate/σ − guard` so the
-/// conservative refusal threshold (`gate − k·σ`) stays at least `guard·σ`
-/// above zero for noisy traces.
-const GATE_CONFIDENCE_GUARD_SIGMA: f64 = 4.6;
+/// Confidence margin `k` (in joint-covariance ratio standard deviations) added
+/// to the point secondary/primary ratio before comparing with the gate. Under
+/// noise this full conservative margin is always applied (including delay/
+/// amplitude covariance and collinearity ridge drift); clean zero-noise fits
+/// carry zero statistical uncertainty and are gated on their exact ratio.
+const GATE_CONFIDENCE_K_MAX: f64 = 5.0;
 /// Robust reference-conditioning threshold in estimated per-sample noise
 /// standard deviations. Samples at or below this are discarded from the
 /// reference used to build matched-filter atoms when the trace has a
 /// measurable sparse-signal noise floor (never applied to dense/measurement
 /// traces).
 const REFERENCE_CONDITION_SIGMA: f64 = 5.0;
-/// Integer-lattice snap acceptance: integer-snapped delays replace freely
-/// refined delays when the residual-cost increase is within this many channel
-/// noise variance units (roughly a chi-square confidence region for the
-/// refined delay degrees of freedom).
+/// Report-only integer-lattice fit tolerance in noise-variance units. A
+/// snapped fixed-delay fit within this residual-cost tolerance is used only to
+/// report a bounded refusal PSLR / defensible lag after the gate decision; it
+/// never gates or accepts a proposal (gating always uses the unsnapped
+/// fractional fit).
 const INTEGER_SNAP_SIGMA_SQUARED_FACTOR: f64 = 3.0;
 /// Relative residual-energy floor below which the coherent model is treated
 /// as exact and no additional taps are sought.
 const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
+/// Minimum fraction of the reference energy an atom must retain after
+/// truncation to the observation window to be considered a viable arrival
+/// (prevents tiny far-outside-tail atoms from fitting numerical mismatch).
+const MIN_ATOM_OVERLAP_ENERGY_FRACTION: f64 = 0.01;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -1145,12 +1147,13 @@ pub struct AcousticRepeatEstimate {
     pub peak_correlation_signed: f64,
     /// Peak-to-sidelobe (secondary/primary amplitude) ratio in dB derived
     /// from the extracted coherent arrivals: `-20 log10(sqrt(sum a_j^2) /
-    /// |a_primary|)` over the fitted secondary taps. For refusals the reported
-    /// value is the honest point ratio when it is already below threshold, or
-    /// the documented conservative noise-aware bound otherwise (always below
-    /// `min_peak_to_sidelobe_ratio_db`). For single-arrival fits this is the
-    /// noise/model-residual-limited PSLR (or the legacy deterministic
-    /// diagnostic on clean noiseless single arrivals).
+    /// |a_primary|)` over the fitted secondary taps plus residual coherent
+    /// energy. For refusals the reported value is the honest fitted point
+    /// PSLR when it is below threshold, otherwise clamped below
+    /// `min_peak_to_sidelobe_ratio_db` (conservative joint-covariance bounds
+    /// drive refusal but never report an above-gate value). For single-arrival
+    /// fits this is the noise/model-residual-limited PSLR (or the legacy
+    /// deterministic diagnostic on clean noiseless single arrivals).
     pub peak_to_sidelobe_ratio_db: Option<f64>,
     /// Magnitude of the largest secondary arrival in normalized trace units
     /// (`0` when none). In the coherent matched-filter fits this is the
@@ -2403,6 +2406,7 @@ struct AtomModel {
     padded_len: usize,
     spectrum: Vec<Complex>,
     reference_noise_fraction: f64,
+    reference_energy: f64,
 }
 
 impl AtomModel {
@@ -2413,6 +2417,7 @@ impl AtomModel {
         if observation_len == 0 || conditioned.signal.is_empty() {
             return Err(ResidualError::NonFinite("atom_model_length"));
         }
+        let reference_energy: f64 = conditioned.signal.iter().map(|value| value * value).sum();
         if conditioned.delta.is_some() {
             return Ok(Self {
                 reference: conditioned.signal.clone(),
@@ -2421,6 +2426,7 @@ impl AtomModel {
                 padded_len: 0,
                 spectrum: Vec::new(),
                 reference_noise_fraction: conditioned.noise_fraction_correction,
+                reference_energy,
             });
         }
         let reference_len = conditioned.signal.len();
@@ -2446,6 +2452,7 @@ impl AtomModel {
             padded_len,
             spectrum,
             reference_noise_fraction: conditioned.noise_fraction_correction,
+            reference_energy,
         })
     }
 
@@ -2657,13 +2664,40 @@ fn robust_noise_sigma(trace: &[f64], noise_energy_fraction: f64) -> f64 {
     }
 }
 
-fn ratio_uncertainty(fit: &CoherentFit, primary_index: usize, sigma_eff: f64) -> f64 {
-    if sigma_eff <= 0.0 || !sigma_eff.is_finite() || primary_index >= fit.coefs.len() {
+fn mad_noise_sigma(trace: &[f64]) -> f64 {
+    if trace.is_empty() {
         return 0.0;
+    }
+    let mut abs_values: Vec<f64> = trace.iter().copied().map(f64::abs).collect();
+    abs_values.sort_by(f64::total_cmp);
+    let middle = abs_values.len() / 2;
+    let median = if abs_values.len() % 2 == 0 {
+        abs_values[middle - 1].midpoint(abs_values[middle])
+    } else {
+        abs_values[middle]
+    };
+    if median.is_finite() && median > 0.0 {
+        median / 0.6745
+    } else {
+        0.0
+    }
+}
+
+fn ratio_uncertainty_joint(fit: &CoherentFit, primary_index: usize, sigma_eff: f64) -> Option<f64> {
+    if sigma_eff <= 0.0 || !sigma_eff.is_finite() {
+        return Some(0.0);
+    }
+    let k = fit.coefs.len();
+    if k == 0 || primary_index >= k {
+        return Some(0.0);
+    }
+    let cov = fit.joint_cov.as_ref()?;
+    if cov.len() != 2 * k || cov.iter().any(|row| row.len() != 2 * k) {
+        return None;
     }
     let primary = fit.coefs[primary_index];
     if primary.abs() <= RESIDUAL_RATIO_EPSILON {
-        return 0.0;
+        return Some(0.0);
     }
     let mut secondary_energy = 0.0_f64;
     for (index, &coef) in fit.coefs.iter().enumerate() {
@@ -2673,28 +2707,33 @@ fn ratio_uncertainty(fit: &CoherentFit, primary_index: usize, sigma_eff: f64) ->
     }
     let secondary_norm = secondary_energy.sqrt();
     let ratio = secondary_norm / primary.abs();
-    let k = fit.coefs.len();
-    let mut gradient = vec![0.0_f64; k];
+    let mut gradient = vec![0.0_f64; 2 * k];
     for (index, &coef) in fit.coefs.iter().enumerate() {
         if index != primary_index && secondary_norm > RESIDUAL_RATIO_EPSILON {
-            gradient[index] = coef / (secondary_norm * primary.abs());
+            gradient[k + index] = coef / (secondary_norm * primary.abs());
         }
     }
-    gradient[primary_index] = -ratio / primary;
+    gradient[k + primary_index] = -ratio / primary;
     let mut quadratic = 0.0_f64;
-    for i in 0..k {
+    for i in 0..(2 * k) {
         let mut row_sum = 0.0_f64;
-        for j in 0..k {
-            row_sum += fit.gram_inv[i][j] * gradient[j];
+        for j in 0..(2 * k) {
+            row_sum += cov[i][j] * gradient[j];
         }
         quadratic += gradient[i] * row_sum;
     }
-    let variance = sigma_eff * sigma_eff * quadratic.max(0.0);
-    if variance.is_finite() && variance > 0.0 {
-        variance.sqrt()
-    } else {
-        0.0
+    if !quadratic.is_finite() || quadratic < -1.0e-9 {
+        return None;
     }
+    let variance = sigma_eff * sigma_eff * quadratic.max(0.0);
+    if !variance.is_finite() {
+        return None;
+    }
+    let sigma = variance.sqrt();
+    if !sigma.is_finite() {
+        return None;
+    }
+    Some(sigma)
 }
 
 struct CoherentFit {
@@ -2703,6 +2742,40 @@ struct CoherentFit {
     gram_inv: Vec<Vec<f64>>,
     cost: f64,
     reference_error_sigma: f64,
+    /// Residual-derived per-sample noise estimate of the normalized
+    /// observation for the final gate (never derived from a trace-SNR total
+    /// that can count coherent arrivals as noise).
+    noise_sigma: f64,
+    /// Largest coherent residual projection not absorbed into the fit, if the
+    /// full-range residual scan found one at/above the extraction threshold.
+    residual_coherent_coefficient_abs: f64,
+    residual_coherent_delay: Option<f64>,
+    /// Joint delay+amplitude inverse normal matrix `(J^T J)^{-1}` at the final
+    /// fit (used to propagate delay/amplitude covariance into the ratio gate).
+    /// `None` when the fit is singular/ill-conditioned.
+    joint_cov: Option<Vec<Vec<f64>>>,
+    /// Optional integer-lattice report fit (direct impulse responses only),
+    /// accepted only within the documented noise-cost tolerance and small
+    /// delay drift. Used solely to report an honest refusal ratio after the
+    /// gate decision; never for accepting or gating.
+    snapped_coefs: Option<Vec<f64>>,
+}
+
+impl CoherentFit {
+    fn empty_with_cost(cost: f64) -> Self {
+        Self {
+            delays: Vec::new(),
+            coefs: Vec::new(),
+            gram_inv: Vec::new(),
+            cost,
+            reference_error_sigma: 0.0,
+            noise_sigma: 0.0,
+            residual_coherent_coefficient_abs: 0.0,
+            residual_coherent_delay: None,
+            joint_cov: None,
+            snapped_coefs: None,
+        }
+    }
 }
 
 fn atoms_at(model: &AtomModel, delays: &[f64]) -> Result<Vec<Vec<f64>>, ResidualError> {
@@ -2731,13 +2804,9 @@ fn fit_fixed_delays(
 ) -> Result<CoherentFit, ResidualError> {
     let k = delays.len();
     if k == 0 {
-        return Ok(CoherentFit {
-            delays: Vec::new(),
-            coefs: Vec::new(),
-            gram_inv: Vec::new(),
-            cost: y.iter().map(|value| value * value).sum(),
-            reference_error_sigma: 0.0,
-        });
+        return Ok(CoherentFit::empty_with_cost(
+            y.iter().map(|value| value * value).sum(),
+        ));
     }
     let atoms = atoms_at(model, delays)?;
     let mut gram = vec![vec![0.0_f64; k]; k];
@@ -2781,6 +2850,11 @@ fn fit_fixed_delays(
         gram_inv,
         cost,
         reference_error_sigma: 0.0,
+        noise_sigma: 0.0,
+        residual_coherent_coefficient_abs: 0.0,
+        residual_coherent_delay: None,
+        joint_cov: None,
+        snapped_coefs: None,
     })
 }
 
@@ -2899,6 +2973,7 @@ fn fit_lm(
 struct CandidateScore {
     delay: f64,
     z: f64,
+    coefficient_abs: f64,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2917,7 +2992,10 @@ fn candidate_score(
     }
     let atom = model.atom(delay)?;
     let atom_dot = dot(&atom, &atom);
-    if !atom_dot.is_finite() || atom_dot <= 1.0e-12 {
+    if !atom_dot.is_finite()
+        || atom_dot <= 1.0e-12
+        || atom_dot < MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy
+    {
         return Ok(None);
     }
     let k = existing_atoms.len();
@@ -2971,7 +3049,15 @@ fn candidate_score(
     if !z.is_finite() {
         return Ok(None);
     }
-    Ok(Some(CandidateScore { delay, z }))
+    let coefficient_abs = numerator / perp_sq;
+    if !coefficient_abs.is_finite() {
+        return Ok(None);
+    }
+    Ok(Some(CandidateScore {
+        delay,
+        z,
+        coefficient_abs,
+    }))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3033,11 +3119,53 @@ fn best_secondary_candidate(
         }
         correlation.push(value);
     }
-    let search_min = ((center_lag - SECONDARY_SEARCH_MAX_SEPARATION).ceil() as isize).max(lag_min);
-    let search_max = ((center_lag + SECONDARY_SEARCH_MAX_SEPARATION).floor() as isize).min(lag_max);
+    let _ = center_lag;
+    // Full linear lag range: every arrival representable in the observation
+    // window is searched, including arrivals truncated at the trace edges.
+    let search_min = lag_min;
+    let search_max = lag_max;
     if search_min > search_max {
         return Ok(None);
     }
+    // Approximate per-lag atom energy used only to rank local maxima so a
+    // truncated edge atom is not masked by interior noise peaks. Exact
+    // normalization and orthogonalization happen in `candidate_score`.
+    let ref_energy_prefix: Vec<f64> = {
+        let mut prefix = Vec::with_capacity(reference_len + 1);
+        prefix.push(0.0_f64);
+        let mut sum = 0.0_f64;
+        for &value in &model.reference {
+            sum += value * value;
+            prefix.push(sum);
+        }
+        prefix
+    };
+    let sinc_edge_window = (search_half_width as f64).max(32.0);
+    let atom_energy_approx = |lag: isize| -> f64 {
+        if let Some((center, amplitude)) = model.delta {
+            let p = center as f64 - lag as f64;
+            let len = observation_len;
+            if p >= sinc_edge_window && p <= (len as f64 - 1.0 - sinc_edge_window) {
+                return amplitude * amplitude;
+            }
+            let lo = ((p - sinc_edge_window).floor() as isize).max(0);
+            let hi = ((p + sinc_edge_window).ceil() as isize).min(len as isize - 1);
+            let mut energy = 0.0_f64;
+            for n in lo..=hi {
+                let value = sinc(n as f64 - p);
+                energy += value * value;
+            }
+            amplitude * amplitude * energy
+        } else {
+            let start = lag.max(0);
+            let end = (lag + observation_len as isize).min(reference_len as isize);
+            if end <= start {
+                0.0
+            } else {
+                ref_energy_prefix[end as usize] - ref_energy_prefix[start as usize]
+            }
+        }
+    };
     let mut integer_peaks: Vec<(isize, f64)> = Vec::new();
     for lag in search_min..=search_max {
         let index = (lag - lag_min) as usize;
@@ -3056,7 +3184,12 @@ fn best_secondary_candidate(
             f64::NEG_INFINITY
         };
         if magnitude >= left && magnitude >= right {
-            integer_peaks.push((lag, magnitude));
+            let energy = atom_energy_approx(lag);
+            if energy.is_finite()
+                && energy >= MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy
+            {
+                integer_peaks.push((lag, magnitude / energy.sqrt()));
+            }
         }
     }
     if integer_peaks.is_empty() {
@@ -3123,6 +3256,65 @@ fn best_secondary_candidate(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn residual_rms_sigma(cost: f64, observation_len: usize, tap_count: usize) -> f64 {
+    if !cost.is_finite() || cost <= 0.0 || observation_len == 0 {
+        return 0.0;
+    }
+    let dof = observation_len
+        .saturating_sub(tap_count.saturating_mul(2))
+        .max(1);
+    (cost / dof as f64).sqrt()
+}
+
+fn compute_joint_covariance(model: &AtomModel, fit: &CoherentFit) -> Option<Vec<Vec<f64>>> {
+    let k = fit.delays.len();
+    if k == 0 || fit.coefs.len() != k {
+        return None;
+    }
+    let mut atoms = Vec::with_capacity(k);
+    let mut derivs = Vec::with_capacity(k);
+    for &delay in &fit.delays {
+        let (atom, deriv) = model.atom_and_deriv(delay).ok()?;
+        atoms.push(atom);
+        derivs.push(deriv);
+    }
+    let n = atoms.first().map_or(0, Vec::len);
+    if n == 0 {
+        return None;
+    }
+    let param_count = 2 * k;
+    let mut hessian = vec![vec![0.0_f64; param_count]; param_count];
+    for i in 0..k {
+        for j in 0..k {
+            let mut h_dd = 0.0_f64;
+            let mut h_dc = 0.0_f64;
+            let mut h_cc = 0.0_f64;
+            for sample in 0..n {
+                h_dd += fit.coefs[i] * derivs[i][sample] * fit.coefs[j] * derivs[j][sample];
+                h_dc += fit.coefs[i] * derivs[i][sample] * atoms[j][sample];
+                h_cc += atoms[i][sample] * atoms[j][sample];
+            }
+            hessian[i][j] = h_dd;
+            hessian[i][k + j] = h_dc;
+            hessian[k + j][i] = h_dc;
+            hessian[k + i][k + j] = h_cc;
+        }
+    }
+    if hessian
+        .iter()
+        .enumerate()
+        .any(|(index, row)| !row[index].is_finite())
+    {
+        return None;
+    }
+    let mut jittered = hessian;
+    for (index, row) in jittered.iter_mut().enumerate() {
+        row[index] += 1.0e-12 * row[index].abs().max(1.0e-12);
+    }
+    invert_dense(&jittered)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn fit_coherent_arrivals(
     reference_trace: &[f64],
     channel_trace: &[f64],
@@ -3140,22 +3332,20 @@ fn fit_coherent_arrivals(
     );
     let observation_len = channel_trace.len();
     let model = AtomModel::new(&conditioned, observation_len)?;
-    let channel_sigma = if skip_reference_conditioning {
-        if noise_energy_fraction_chan > 0.0 && observation_len > 0 {
-            (noise_energy_fraction_chan / observation_len as f64).sqrt()
-        } else {
-            0.0
-        }
+    // Raw measurement blocks are analyzed in the output domain, so their
+    // per-sample noise is estimated from the fit residual itself (the
+    // deconvolved-IR noise fraction is in a different domain/scale and must
+    // not be reused here). Direct impulse responses retain the robust trace
+    // noise estimate so clean smooth-pulse model mismatch is not mistaken for
+    // noise/taps.
+    let trace_channel_sigma = if skip_reference_conditioning {
+        0.0
     } else {
         robust_noise_sigma(channel_trace, noise_energy_fraction_chan)
     };
-    let combined_sigma = channel_sigma.hypot(conditioned.sigma_after_norm);
-    let sigma_eff = if combined_sigma > 0.0 {
-        combined_sigma
-    } else {
-        1.0e-9
-    };
+    let combined_trace_sigma = trace_channel_sigma.hypot(conditioned.sigma_after_norm);
     let y_norm_sq: f64 = channel_trace.iter().map(|value| value * value).sum();
+    let sigma_floor = 1.0e-9_f64.max((y_norm_sq / observation_len.max(1) as f64).sqrt() * 1.0e-4);
     let mut fit = fit_lm(&model, channel_trace, &[center_lag], 120)?;
     for _ in 1..MAX_COHERENT_TAPS {
         if fit.cost <= EXACT_RESIDUAL_RELATIVE_FLOOR * y_norm_sq {
@@ -3163,6 +3353,17 @@ fn fit_coherent_arrivals(
         }
         let existing_atoms = atoms_at(&model, &fit.delays)?;
         let residual = residual_after_fit(channel_trace, &existing_atoms, &fit.coefs);
+        let residual_sigma = residual_rms_sigma(fit.cost, observation_len, fit.delays.len());
+        let sigma_eff = if skip_reference_conditioning {
+            residual_sigma.max(sigma_floor)
+        } else {
+            let combined = combined_trace_sigma.max(sigma_floor);
+            if combined > 0.0 {
+                combined
+            } else {
+                residual_sigma.max(sigma_floor)
+            }
+        };
         let mut candidates: Vec<CandidateScore> = Vec::new();
         if let Some(residual_candidate) = best_secondary_candidate(
             &model,
@@ -3188,14 +3389,18 @@ fn fit_coherent_arrivals(
                 }
                 let atom = model.atom(raw_delay)?;
                 let atom_norm_sq = dot(&atom, &atom);
-                if atom_norm_sq <= 1.0e-12 || !atom_norm_sq.is_finite() {
+                if !atom_norm_sq.is_finite()
+                    || atom_norm_sq < MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy
+                {
                     continue;
                 }
                 let raw_z = dot(channel_trace, &atom).abs() / (sigma_eff * atom_norm_sq.sqrt());
                 if raw_z.is_finite() && raw_z >= COHERENT_CANDIDATE_SCREEN_SIGMA {
+                    let coefficient_abs = dot(channel_trace, &atom).abs() / atom_norm_sq;
                     candidates.push(CandidateScore {
                         delay: raw_delay,
                         z: raw_z,
+                        coefficient_abs,
                     });
                 }
             }
@@ -3207,6 +3412,11 @@ fn fit_coherent_arrivals(
             COHERENT_TAP_SIGMA_THRESHOLD
         } else {
             COHERENT_NON_DELTA_SIGMA_THRESHOLD
+        };
+        let cost_check_sigma = if skip_reference_conditioning {
+            residual_sigma.max(sigma_floor)
+        } else {
+            sigma_eff
         };
         let mut accepted_fit: Option<CoherentFit> = None;
         for candidate in &candidates {
@@ -3236,23 +3446,45 @@ fn fit_coherent_arrivals(
             if !separated {
                 continue;
             }
+            // Require an actually-significant residual-energy reduction. A
+            // near-collinear LM permutation can reassign the new index to a
+            // large coefficient while barely lowering the cost; gating that as
+            // "significant" is a false extraction.
+            let cost_improvement = fit.cost - trial.cost;
+            let cost_threshold_sigma = COHERENT_TAP_SIGMA_THRESHOLD;
+            let required_improvement =
+                cost_threshold_sigma * cost_threshold_sigma * cost_check_sigma * cost_check_sigma;
+            if !cost_improvement.is_finite()
+                || cost_improvement <= 0.0
+                || cost_improvement < required_improvement
+            {
+                continue;
+            }
             let new_index = trial.delays.len() - 1;
-            let new_significance =
-                if noise_energy_fraction_chan <= 0.0 && conditioned.sigma_after_norm <= 0.0 {
-                    if trial.coefs[new_index].abs() > 1.0e-12 {
-                        1.0e12
-                    } else {
-                        0.0
-                    }
+            let check_sigma = if skip_reference_conditioning {
+                residual_rms_sigma(trial.cost, observation_len, trial.delays.len()).max(sigma_floor)
+            } else {
+                sigma_eff
+            };
+            let new_significance = if !skip_reference_conditioning
+                && noise_energy_fraction_chan <= 0.0
+                && conditioned.sigma_after_norm <= 0.0
+                && trace_channel_sigma <= 0.0
+            {
+                if trial.coefs[new_index].abs() > 1.0e-12 {
+                    1.0e12
                 } else {
-                    let standard_error =
-                        sigma_eff * trial.gram_inv[new_index][new_index].max(0.0).sqrt();
-                    if standard_error > 0.0 {
-                        trial.coefs[new_index].abs() / standard_error
-                    } else {
-                        0.0
-                    }
-                };
+                    0.0
+                }
+            } else {
+                let standard_error =
+                    check_sigma * trial.gram_inv[new_index][new_index].max(0.0).sqrt();
+                if standard_error > 0.0 {
+                    trial.coefs[new_index].abs() / standard_error
+                } else {
+                    0.0
+                }
+            };
             if new_significance < significance_threshold {
                 continue;
             }
@@ -3287,35 +3519,101 @@ fn fit_coherent_arrivals(
             }
         }
     }
-    // Integer-lattice snap when the freely refined delays improve the fit only
-    // within channel-noise uncertainty (prevents noise-driven delay drift and
-    // amplitude inflation for integer taps, while keeping clean fractional
-    // offsets).
-    if !fit.delays.is_empty() {
+    let snapped_coefs = if fit.delays.is_empty() {
+        None
+    } else {
         let snapped: Vec<f64> = fit.delays.iter().map(|delay| delay.round()).collect();
+        let max_drift = if skip_reference_conditioning {
+            0.5
+        } else {
+            0.25
+        };
+        let drift_ok = fit
+            .delays
+            .iter()
+            .zip(&snapped)
+            .all(|(delay, snapped_delay)| (delay - snapped_delay).abs() <= max_drift);
         let distinct_ok = snapped.iter().enumerate().all(|(i, &di)| {
             snapped
                 .iter()
                 .enumerate()
                 .all(|(j, &dj)| i == j || (di - dj).abs() >= MIN_TAP_SEPARATION_SAMPLES)
         });
-        if distinct_ok {
+        if drift_ok && distinct_ok {
             if let Ok(snapped_fit) = fit_fixed_delays(&model, channel_trace, &snapped) {
-                let tolerance = if channel_sigma > 0.0 {
+                let snap_sigma = if skip_reference_conditioning {
+                    residual_rms_sigma(fit.cost, observation_len, fit.delays.len())
+                } else {
+                    trace_channel_sigma
+                };
+                let tolerance = if snap_sigma > 0.0 {
                     INTEGER_SNAP_SIGMA_SQUARED_FACTOR
                         * (2.0 * snapped.len() as f64).max(1.0)
-                        * channel_sigma
-                        * channel_sigma
+                        * snap_sigma
+                        * snap_sigma
                 } else {
                     1.0e-8 * y_norm_sq
                 };
                 if snapped_fit.cost <= fit.cost + tolerance {
-                    fit = snapped_fit;
+                    Some(snapped_fit.coefs)
+                } else {
+                    None
                 }
+            } else {
+                None
             }
+        } else {
+            None
         }
-    }
+    };
+    let final_atoms = atoms_at(&model, &fit.delays)?;
+    let final_residual = residual_after_fit(channel_trace, &final_atoms, &fit.coefs);
+    let residual_rms = residual_rms_sigma(fit.cost, observation_len, fit.delays.len());
+    let y_rms = (y_norm_sq / observation_len.max(1) as f64)
+        .sqrt()
+        .max(1.0e-30);
+    let residual_mad = mad_noise_sigma(&final_residual);
+    let gate_noise_sigma = if skip_reference_conditioning {
+        residual_rms
+    } else if residual_mad > 0.0 {
+        residual_mad.hypot(conditioned.sigma_after_norm)
+    } else if residual_rms > 1.0e-4 * y_rms {
+        // Noiseless but structured residual remains: do not relabel it as
+        // noise. Leave noise at zero so the structural energy gate sees it.
+        conditioned.sigma_after_norm
+    } else {
+        residual_rms.hypot(conditioned.sigma_after_norm)
+    };
+    let significance_threshold = if model.delta.is_some() {
+        COHERENT_TAP_SIGMA_THRESHOLD
+    } else {
+        COHERENT_NON_DELTA_SIGMA_THRESHOLD
+    };
+    let scan_sigma = gate_noise_sigma.max(sigma_floor);
+    let residual_coherent = best_secondary_candidate(
+        &model,
+        &final_residual,
+        &final_atoms,
+        &fit.delays,
+        &fit.coefs,
+        &fit.gram_inv,
+        scan_sigma,
+        center_lag,
+        interpolation_half_width,
+    )?;
+    let (residual_coherent_coefficient_abs, residual_coherent_delay) = match residual_coherent {
+        Some(candidate) if candidate.z >= significance_threshold => {
+            (candidate.coefficient_abs, Some(candidate.delay))
+        }
+        _ => (0.0, None),
+    };
+    let joint_cov = compute_joint_covariance(&model, &fit);
     fit.reference_error_sigma = conditioned.sigma_after_norm;
+    fit.noise_sigma = gate_noise_sigma;
+    fit.residual_coherent_coefficient_abs = residual_coherent_coefficient_abs;
+    fit.residual_coherent_delay = residual_coherent_delay;
+    fit.joint_cov = joint_cov;
+    fit.snapped_coefs = snapped_coefs;
     Ok(fit)
 }
 
@@ -3592,13 +3890,9 @@ fn correlate_and_estimate(
         spk_norm.len()
     };
     let observation = &spk_norm[..observation_len];
-    let y_norm_sq: f64 = observation.iter().map(|value| value * value).sum();
     let raw_peak_candidates: Vec<f64> = {
-        let center_search = (SECONDARY_SEARCH_MAX_SEPARATION.round() as isize)
-            .clamp(0, (corr.len() as isize).max(1));
-        let peak_lag = lag_min + peak_index as isize;
-        let search_min = (peak_lag - center_search).max(lag_min);
-        let search_max = (peak_lag + center_search).min(lag_max);
+        let search_min = lag_min;
+        let search_max = lag_max;
         let mut peaks: Vec<(isize, f64)> = Vec::new();
         for lag in search_min..=search_max {
             let Some(index) = usize::try_from(lag - lag_min).ok() else {
@@ -3620,7 +3914,7 @@ fn correlate_and_estimate(
         });
         peaks
             .into_iter()
-            .take(10)
+            .take(12)
             .map(|(lag, _)| lag as f64)
             .collect()
     };
@@ -3635,17 +3929,37 @@ fn correlate_and_estimate(
         &raw_peak_candidates,
     )
     .map_err(|error| map_residual_error(error, channel, repeat_index))?;
-    let robust_sigma = if skip_conditioning {
-        if channel_trace.noise_energy_fraction > 0.0 && observation_len > 0 {
-            (channel_trace.noise_energy_fraction / observation_len as f64).sqrt()
-        } else {
-            0.0
-        }
-    } else {
-        robust_noise_sigma(observation, channel_trace.noise_energy_fraction)
-    };
     let gate_ratio = 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
     let mut gated_refusal_db: Option<f64> = None;
+    let n_obs = observation_len.max(1) as f64;
+    let noise_bound_energy = if fit.noise_sigma > 0.0 && fit.noise_sigma.is_finite() {
+        n_obs * fit.noise_sigma * fit.noise_sigma * (1.0 + 5.0 * (2.0 / n_obs).sqrt() + 5.0 / n_obs)
+    } else {
+        0.0
+    };
+    let structural_excess = (fit.cost - noise_bound_energy).max(0.0);
+    let reported_lag = |delay: f64, noise_ratio: f64| -> f64 {
+        if (delay - delay.round()).abs() <= 1.0e-9
+            || (noise_ratio.is_finite()
+                && noise_ratio > 1.0e-6
+                && (delay - delay.round()).abs() <= 0.05)
+        {
+            delay.round()
+        } else {
+            delay
+        }
+    };
+    let reported_refusal_db = |ratio: f64, min_db: f64| -> Option<f64> {
+        let value = -20.0 * ratio.max(RESIDUAL_RATIO_EPSILON).log10();
+        if !value.is_finite() {
+            return None;
+        }
+        Some(if value >= min_db {
+            min_db - 1.0e-9
+        } else {
+            value
+        })
+    };
 
     let (
         reported_signed_peak,
@@ -3687,50 +4001,110 @@ fn correlate_and_estimate(
                 field: "secondary_ratio",
             });
         }
-        let sigma_ratio = ratio_uncertainty(&fit, primary_index, robust_sigma);
-        let k_margin = if robust_sigma > 0.0 && sigma_ratio > 0.0 && sigma_ratio.is_finite() {
-            (gate_ratio / sigma_ratio - GATE_CONFIDENCE_GUARD_SIGMA)
-                .clamp(0.0, GATE_CONFIDENCE_K_MAX)
-        } else {
-            GATE_CONFIDENCE_K_MAX
+        let energy_ratio = structural_excess.sqrt() / primary_abs;
+        let peak_ratio = fit.residual_coherent_coefficient_abs / primary_abs;
+        let structural_ratio = energy_ratio.max(peak_ratio);
+        let ratio_point_gate = ratio_point.hypot(structural_ratio);
+        let sigma_ratio_opt = ratio_uncertainty_joint(&fit, primary_index, fit.noise_sigma);
+        let mut force_refusal = fit.joint_cov.is_none();
+        let sigma_ratio = match sigma_ratio_opt {
+            Some(value) if value.is_finite() => value,
+            _ => {
+                // Singular/ill-conditioned joint fit: no defensible ratio bound.
+                force_refusal = true;
+                0.0
+            }
         };
-        let conservative_ratio = ratio_point + k_margin * sigma_ratio;
+        let k_margin = if fit.noise_sigma > 0.0 && sigma_ratio > 0.0 && sigma_ratio.is_finite() {
+            // Under noise the joint delay/amplitude covariance margin is always
+            // applied in full: a point ratio that drifts below the gate must
+            // not become a conclusive proposal.
+            GATE_CONFIDENCE_K_MAX
+        } else {
+            0.0
+        };
+        let mut conservative_ratio = ratio_point_gate + k_margin * sigma_ratio;
+        if force_refusal {
+            conservative_ratio = gate_ratio;
+        }
         if conservative_ratio.is_finite() && conservative_ratio >= gate_ratio {
-            let reported_ratio = if ratio_point >= gate_ratio {
-                ratio_point
-            } else {
-                conservative_ratio
-            };
-            let mut reported_db = -20.0 * reported_ratio.max(RESIDUAL_RATIO_EPSILON).log10();
+            // Honest reported PSLR is the fitted point ratio; if noise bias
+            // pushed that point below the gate, the refusal contract still
+            // requires a value below the configured gate rather than an
+            // inflated conservative ratio.
+            let snapped_ratio = fit.snapped_coefs.as_ref().and_then(|coefs| {
+                if coefs.len() != fit.coefs.len() || coefs.is_empty() {
+                    return None;
+                }
+                let mut snapped_primary_index = 0usize;
+                let mut snapped_primary = coefs[0].abs();
+                for (index, &coef) in coefs.iter().enumerate().skip(1) {
+                    if coef.abs() > snapped_primary {
+                        snapped_primary = coef.abs();
+                        snapped_primary_index = index;
+                    }
+                }
+                if snapped_primary <= RESIDUAL_RATIO_EPSILON {
+                    return None;
+                }
+                let mut snapped_secondary_energy = 0.0_f64;
+                for (index, &coef) in coefs.iter().enumerate() {
+                    if index != snapped_primary_index {
+                        snapped_secondary_energy += coef * coef;
+                    }
+                }
+                let snapped_ratio =
+                    (snapped_secondary_energy / (snapped_primary * snapped_primary)).sqrt();
+                if snapped_ratio.is_finite() && snapped_ratio > 0.0 {
+                    Some(snapped_ratio.hypot(structural_ratio))
+                } else {
+                    None
+                }
+            });
+            let honest_ratio = snapped_ratio.unwrap_or(ratio_point_gate);
+            let reported_db = -20.0 * honest_ratio.max(RESIDUAL_RATIO_EPSILON).log10();
             if !reported_db.is_finite() {
                 return Err(AutoTaRefusalReason::NonFiniteResult {
                     field: "peak_to_sidelobe_ratio",
                 });
             }
-            if reported_db >= config.min_peak_to_sidelobe_ratio_db {
-                reported_db = config.min_peak_to_sidelobe_ratio_db - 1.0e-9;
-            }
-            gated_refusal_db = Some(reported_db);
+            gated_refusal_db = Some(if reported_db >= config.min_peak_to_sidelobe_ratio_db {
+                config.min_peak_to_sidelobe_ratio_db - 1.0e-9
+            } else {
+                reported_db
+            });
         }
-        let primary_lag = fit.delays[primary_index];
-        let second_lag = fit.delays[second_index];
+        let noise_ratio = fit.noise_sigma / primary_abs;
+        let primary_lag = reported_lag(fit.delays[primary_index], noise_ratio);
+        let second_lag = reported_lag(fit.delays[second_index], noise_ratio);
         (
             corr[peak_index],
             peak_abs_integer,
             primary_lag,
             second_abs,
             Some(second_lag),
-            residual_ratio_to_db(ratio_point),
+            residual_ratio_to_db(ratio_point_gate),
         )
     } else if reference.noiseless_floor_assumed && channel_trace.noiseless_floor_assumed {
         let legacy_ratio_db = if legacy_second_abs > 0.0 {
-            let ratio = 20.0 * (interpolated_peak_abs / legacy_second_abs).log10();
-            if !ratio.is_finite() {
+            let pslr = 20.0 * (interpolated_peak_abs / legacy_second_abs).log10();
+            if !pslr.is_finite() {
                 return Err(AutoTaRefusalReason::NonFiniteResult {
                     field: "peak_to_sidelobe_ratio",
                 });
             }
-            Some(ratio)
+            let legacy_ratio =
+                legacy_second_abs / interpolated_peak_abs.max(RESIDUAL_RATIO_EPSILON);
+            if legacy_ratio >= gate_ratio {
+                gated_refusal_db =
+                    reported_refusal_db(legacy_ratio, config.min_peak_to_sidelobe_ratio_db);
+                if gated_refusal_db.is_none() {
+                    return Err(AutoTaRefusalReason::NonFiniteResult {
+                        field: "peak_to_sidelobe_ratio",
+                    });
+                }
+            }
+            Some(pslr)
         } else {
             None
         };
@@ -3744,21 +4118,42 @@ fn correlate_and_estimate(
         )
     } else {
         let primary_coef = fit.coefs.first().map_or(0.0, |coef| coef.abs());
-        let combined_sigma = robust_sigma.hypot(fit.reference_error_sigma);
-        let noise_ratio = if combined_sigma > 0.0 && primary_coef > RESIDUAL_RATIO_EPSILON {
-            combined_sigma / primary_coef
+        if !primary_coef.is_finite() || primary_coef <= RESIDUAL_RATIO_EPSILON {
+            return Err(AutoTaRefusalReason::NonFiniteResult {
+                field: "primary_tap_amplitude",
+            });
+        }
+        let noise_ratio = if fit.noise_sigma > 0.0 && fit.noise_sigma.is_finite() {
+            fit.noise_sigma / primary_coef
         } else {
             0.0
         };
-        let expected_noise_energy = observation.len() as f64 * combined_sigma * combined_sigma;
-        let structural_excess = (fit.cost - expected_noise_energy).max(0.0);
-        let main_energy = (y_norm_sq - fit.cost).max(RESIDUAL_RATIO_EPSILON);
-        let structural_ratio = (structural_excess / main_energy).sqrt();
+        let energy_ratio = structural_excess.sqrt() / primary_coef;
+        let peak_ratio = fit.residual_coherent_coefficient_abs / primary_coef;
+        let structural_ratio = energy_ratio.max(peak_ratio);
         let single_ratio = noise_ratio.hypot(structural_ratio);
+        let conservative_single = single_ratio + 3.0 * noise_ratio;
+        let hidden_tap_bound = noise_ratio * COHERENT_TAP_SIGMA_THRESHOLD >= gate_ratio;
+        if conservative_single.is_finite()
+            && (conservative_single >= gate_ratio || hidden_tap_bound)
+        {
+            let reported_ratio = if single_ratio >= gate_ratio {
+                single_ratio
+            } else {
+                conservative_single.max(gate_ratio)
+            };
+            gated_refusal_db =
+                reported_refusal_db(reported_ratio, config.min_peak_to_sidelobe_ratio_db);
+            if gated_refusal_db.is_none() {
+                return Err(AutoTaRefusalReason::NonFiniteResult {
+                    field: "peak_to_sidelobe_ratio",
+                });
+            }
+        }
         (
             signed_peak,
             interpolated_peak_abs,
-            fractional_lag,
+            reported_lag(fractional_lag, noise_ratio),
             0.0,
             None,
             residual_ratio_to_db(single_ratio),

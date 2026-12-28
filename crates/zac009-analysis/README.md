@@ -395,63 +395,91 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   half-width 24 samples) with a 0.01-sample coarse scan plus bounded ternary
   refinement within +-0.5 sample of the integer peak; accuracy is limited by
   input bandwidth, noise and dispersion.
-- **Coherent residual matched-filter/OMP gate (Phase 4 r4):** ambiguity is
-  resolved from coherent arrivals rather than full-trace residual energy or a
-  hard per-sample residual mask. Unit-L2 normalized traces are conditioned as
-  follows: a noisy sparse reference whose significant samples collapse to a
-  single peak after a 5-sigma threshold (sigma is the minimum of the
-  outside-window noise estimate and a robust MAD/0.6745 estimate) is
-  hard-thresholded and renormalized for exact delta-like temporal localization;
-  a noisy smooth reference keeps its observed waveform and uses an
-  errors-in-variables signal-Gram correction `G_s = G_obs - f_x * sinc(delay_i
-  - delay_j)` (white reference-noise covariance `f_x * sinc`), with the
-  reference-noise per-sample variance added in quadrature to the channel noise
-  variance; clean/noiseless, dense and measurement references are unmodified.
+- **Coherent residual matched-filter/OMP gate (Phase 4 r5, fail-closed):**
+  ambiguity is resolved from coherent arrivals rather than full-trace residual
+  energy, a hard per-sample residual mask, or trace-SNR "noise" accounting.
+  Unit-L2 normalized traces are conditioned as follows: a noisy sparse
+  reference whose significant samples collapse to a single peak after a
+  5-sigma threshold (sigma is the minimum of the outside-window noise estimate
+  and a robust MAD/0.6745 estimate) is hard-thresholded and renormalized for
+  exact delta-like temporal localization; a noisy smooth reference keeps its
+  observed waveform and uses an errors-in-variables signal-Gram correction
+  `G_s = G_obs - f_x * sinc(delay_i - delay_j)` (white reference-noise
+  covariance `f_x * sinc`), with the reference-noise per-sample variance added
+  in quadrature to the channel noise variance; clean/noiseless, dense and
+  measurement references are unmodified.
   The primary arrival is fit by least squares; its residual is correlated
-  against normalized shifted-reference atoms over a bounded local lag
-  neighborhood (main lag +/-32 samples, zero-padded integer FFT correlation plus
-  fractional refinement including 0.01/0.25/0.5/0.75 offsets), then coherent
-  secondary taps are extracted greedily (at most 8 taps, >=0.35-sample
-  separation) with joint Levenberg-Marquardt refinement of every delay and
-  amplitude. Candidate scoring orthogonalizes against already-selected atoms;
-  the matched-filter screen is 3 sigma, post-fit tap significance is 4.5 sigma
-  for delta-like references and 8 sigma for smooth non-delta references (which
-  have coherent shape-mismatch risk and much higher multi-sample pulse SNR).
-  Channel per-sample noise is the trace noise energy fraction divided by length
-  (or robust MAD where smaller), and coefficient covariance is
-  `sigma_eff^2 * G^{-1}`. Coherent total secondary amplitude is
-  `sqrt(sum_j a_j^2) / |a_primary|` relative to the dominant fitted tap (the
-  previous orthogonal/integer residual fallback is removed); integer-lattice
-  snapping replaces refined delays only when the residual-cost increase is
-  within `6*K` channel-noise variance units for K fitted taps (or a small clean numerical floor),
-  which preserves clean fractional delays and keeps integer multi-tap lags
-  unblended. Multiple below-gate shoulders are summed in quadrature before
-  gating (e.g. `[1,0.40,0.20]` -> 6.99 dB accepted; `[1,0.4,0.4]` -> 4.95 dB
-  refused).
-- **Gate/delay policy with noise-aware confidence:** the PSLR threshold is
-  `gate_ratio = 10^(-min_peak_to_sidelobe_ratio_db/20)` (default 6 dB). For a
-  resolved multi-arrival, refusal is `ratio_point + k*sigma_ratio >=
-  gate_ratio`, where `sigma_ratio` is propagated from the fitted coefficient
-  covariance and `k = clamp(gate_ratio/sigma_ratio - 4.6, 0, 3)` is an adaptive
-  conservative confidence margin: the 4.6-sigma guard keeps the effective
-  refusal threshold above the noise-only matched-filter extreme over the
-  bounded lag search for low-SNR traces, while the 3-sigma cap keeps
-  near-threshold high-SNR arrivals conservative (near-threshold small-noise
-  seeds refuse). Refusal reports the honest point PSLR when the point ratio is
-  already at/above threshold, otherwise the conservative bound, always below
-  the configured threshold; accepted multi-arrivals report the fitted-tap
-  point PSLR. A single-arrival fit reports a noise/model-residual-limited PSLR
-  `hypot(combined_sigma/|a|, sqrt(max(residual_cost -
-  L*combined_sigma^2, 0)/main_energy))` (honest finite noise-limited value;
-  never a fabricated 300 dB value) while clean noiseless single delta arrivals
-  preserve the legacy deterministic diagnostic fields (including roundoff-level
-  local peaks) and contract goldens unchanged.
+  against normalized shifted-reference atoms over the **entire valid linear
+  lag range** (including arrivals truncated at the trace edges, ranked with
+  per-lag truncated atom-energy normalization and a minimum `1%` atom overlap
+  energy so tiny far-outside tails cannot fit numerical mismatch; zero-padded
+  integer FFT correlation plus fractional refinement including
+  0.01/0.25/0.5/0.75 offsets). Coherent secondary taps are extracted greedily
+  (at most 8 taps, >=0.35-sample separation) with joint Levenberg-Marquardt
+  refinement of every delay and amplitude. Candidate scoring orthogonalizes
+  against already-selected atoms; the matched-filter screen is 3 sigma,
+  post-fit tap significance is 4.5 sigma for delta-like references and 8 sigma
+  for smooth non-delta references, and each added tap must also reduce the
+  residual energy by at least `4.5^2 * sigma^2` (rejects near-collinear LM
+  permutations / noise overfit that barely lower cost). Multiple below-gate
+  shoulders are summed in quadrature before gating (e.g. `[1,0.40,0.20]` ->
+  6.99 dB accepted; `[1,0.4,0.4]` -> 4.95 dB refused; three equal taps gate on
+  their combined ratio).
+- **Noise model and residual accounting (Phase 4 r5):** the gate never derives
+  a noise energy that can be inflated by coherent off-peak arrivals and never
+  subtracts such energy to whitelist a residual as noise. Direct impulse
+  responses keep a robust trace/MAD noise estimate for extraction and use a
+  residual-derived per-sample noise for gating (residual MAD/0.6745 when
+  nonzero, otherwise residual RMS, with the conditioned reference error added
+  in quadrature); a noiseless but structured residual is not relabelled as
+  noise. For shared-test-input raw measurement blocks, the normalized raw
+  measured output is analyzed directly and the channel noise variance is
+  estimated in that output domain from the fit residual itself (never from the
+  deconvolved-IR noise fraction, which has a different domain/scale and could
+  vanish for raw outputs); reference-side noise is included consistently
+  through the fit residual. Pure noisy measurement singles therefore acquire no
+  deterministic fake second taps and report a finite noise-limited PSLR.
+- **Gate/delay policy with conservative joint covariance:** the PSLR threshold
+  is `gate_ratio = 10^(-min_peak_to_sidelobe_ratio_db/20)` (default 6 dB).
+  For a resolved multi-arrival, the total coherent secondary amplitude is
+  `sqrt(sum_j a_j^2) / |a_primary|` relative to the dominant fitted tap, plus
+  any residual coherent energy above an upper noise confidence bound and any
+  full-range residual matched-filter peak at/above the extraction threshold.
+  `sigma_ratio` is propagated from the **joint delay+amplitude** inverse normal
+  matrix `(J^T J)^{-1}` (not only fixed-delay coefficient covariance), and
+  under noise refusal is `ratio + 5*sigma_ratio >= gate_ratio`; a singular or
+  ill-conditioned joint fit (no defensible covariance) is refused
+  `AmbiguousPeak` rather than accepted, and multi-tap cumulative sub-gate
+  energies are combined before gating. This covers the near-collinear
+  fractional/chirp delay-amplitude ridge that noise could otherwise use to
+  redistribute amplitude below the gate. Refusals report the honest fitted
+  PSLR when it is below threshold, otherwise a value clamped below the
+  configured gate (never an above-gate "conclusive" PSLR); accepted
+  multi-arrivals report the fitted point PSLR.
+  The single-arrival branch is gated too: refusal is
+  `single_ratio + 3*noise_ratio >= gate_ratio` where `single_ratio` combines
+  `noise_ratio = sigma/|a|` with the residual structural/coherent ratio, and a
+  hidden-tap fail-closed bound refuses when `noise_ratio *
+  4.5 >= gate_ratio` (any sub-threshold coherent tap could otherwise exceed the
+  gate). Accepted singles report an honest finite noise/residual-limited PSLR
+  and no synthetic second tap. Clean noiseless single delta arrivals preserve
+  the legacy deterministic diagnostic fields (including roundoff-level local
+  peaks) and contract goldens, gated against the legacy non-primary local peak.
   The secondary-lag diagnostic is the lag of the largest non-primary fitted
   tap; `second_peak_correlation_abs` is the normalized magnitude of that
   largest secondary fitted coefficient (matching the legacy cross-correlation
   magnitude on clean delta multi-taps; the legacy clean noiseless
   single-arrival branch keeps the worst non-primary correlation local-peak
   magnitude). JSON/CSV contract shapes and fields are unchanged.
+- **Snapping policy (Phase 4 r5):** the gate decision and accepted PSLR always
+  use the unsnapped fractional fit; noise-enabled integer snapping never
+  decides the gate. A report-only integer-lattice fixed-delay fit (direct
+  impulse responses, or noisy measurement refusal reporting) is used only
+  after the gate decision, bounded by a drift limit and residual-cost tolerance
+  within the noise variance, to keep clean/negligible-noise integer lags
+  unblended and to report a bounded refusal PSLR. Clean fractional offsets are
+  preserved (their snap cost far exceeds the numerical tolerance) and accepted
+  below-gate fractional lags remain unconfused.
 - **Resolution limits and tradeoffs (documented, not deconvolved):**
   - Fractionally shifted discrete multi-taps are resolved by the joint
     fractional-delay matched-filter/OMP fit (including offsets 0.01-0.75,
@@ -459,30 +487,41 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     the earlier destructive integer-lag residual interference and any
     "conservative integer fallback" claim are no longer part of the estimator.
   - Sub-sample overlapping arrivals closer than the 0.35-sample tap-separation
-    guard (e.g. separation 0.25) are merged into a single-arrival least-squares
-    fit; the reported PSLR is the single-model residual/noise-limited bound
-    (model-relative, not an exact hidden-tap ratio). Overlapping band-limited
-    smooth/narrowband arrivals within the correlation main lobe (e.g.
-    bandwidth 0.125 sinc pulses separated by 1-7 samples, or Gaussian pulses
-    within the main lobe) likewise remain a resolution-limit class rather than
-    a deconvolution claim; narrowband smooth references use the stricter
-    8-sigma non-delta significance and errors-in-variables correction.
+    guard (e.g. separation 0.20-0.27) are merged into a single model-relative
+    fit rather than deconvolved into exact hidden taps; any reported PSLR there
+    is model-relative, not an exact hidden-tap ratio. Clean merged/narrowband
+    single-model fits may still be returned conclusively with a model-relative
+    PSLR above the gate because the exact-tap model sees no second coherent
+    atom; that reported value does not mean the hidden or overlapping taps were
+    resolved or that an exact-tap gate was satisfied, and conservative refusals
+    are preferred where the model indicates ill-conditioning. Overlapping
+    band-limited smooth/narrowband arrivals within the correlation main lobe
+    (e.g. bandwidth 0.125 sinc pulses separated by 1-7 samples, or Gaussian
+    pulses within the main lobe) likewise remain a resolution-limit class;
+    narrowband smooth references use the stricter 8-sigma non-delta
+    significance and errors-in-variables correction.
   - Noisy smooth (non-delta) references retain shape-preserving error-in-
     variables correction instead of hard truncation, avoiding shape-mismatch
     false taps; noisy sparse/delta references use noise conditioning. Under
-    very high noise where the signal energy is comparable to the noise energy,
-    coherent matched filtering averages noise over the waveform support and the
-    adaptive confidence margin is conservative (possible conservative refusals
-    of below-gate noisy multi-taps, while pure single arrivals that pass the
-    trace SNR/correlation gates are accepted and report a noise-limited PSLR).
-    A clean very-wideband half-sample Gaussian (sigma=0.5) aliases into two
-    adjacent samples and is conservatively refused `AmbiguousPeak`.
+    very high noise or near-gate fractional/chirp collinearity the joint
+    covariance margin and hidden-tap bound deliberately fail closed
+    (conservative `AmbiguousPeak` refusals are preferred over false
+    confidence). Pure single arrivals that pass the trace SNR/correlation and
+    residual gates are accepted and report a noise-limited PSLR; the L2
+    Gaussian-pulse pure case is refused or accepted with an honest >=gate PSLR,
+    never returned as a low-PSLR inconclusive proposal. A clean very-wideband
+    half-sample Gaussian (sigma=0.5) aliases into two adjacent samples and is
+    conservatively refused `AmbiguousPeak`.
   - Measurement blocks: deconvolution remains the validation/SNR/fallback path;
     shared-test-input raw-output analysis excludes the finite-block tail
-    truncation margin and measures chirp/noise-block multi-tap ratios honestly
-    (e.g. `[1,0.6]` -> 4.44 dB instead of the old 7.33 dB), while band-limited
-    sinc test inputs remain subject to the documented reference-pulse
-    resolution/PSLR tradeoff.
+    truncation margin and estimates output-domain noise directly from the fit
+    residual. Clean chirp singles and below-gate clean multi-taps are accepted
+    with honest PSLR, clean above-gate multi-taps refuse honestly (e.g.
+    `[1,0.6]` -> 4.44 dB), and noisy speaker-only/reference-only/both-channel
+    multi-taps are conservatively refused `AmbiguousPeak` with bounded refusal
+    PSLR across seeds instead of the old 7.3/8.8 dB false acceptances; pure
+    noisy singles keep no fake second tap. Band-limited sinc test inputs remain
+    subject to the documented reference-pulse resolution/PSLR tradeoff.
 - **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
   (declared and/or estimated SNR outside the peak exclusion radius),
   `min_peak_correlation = 0.5`, `min_peak_to_sidelobe_ratio_db =
@@ -604,7 +643,18 @@ honest PSLR and unblended fractional lags, triple-tap fractional cases,
 cumulative-energy shoulders), R3 Gaussian-sigma-0.08 and one-sided
 exact-zero-reference pure-single acceptance, clean fractional delta singles,
 field-semantics checks for `second_peak_correlation_abs`, and a randomized
-length/sample-rate/noise-type/above-gate/low-tap property matrix.
+length/sample-rate/noise-type/above-gate/low-tap property matrix. Phase 4 r5
+(`tests/auto_ta_phase4_r5_remediation.rs`) adds the fail-closed regressions:
+full-range/out-of-window far separations (32-50 both sides), edge samples
+`0/N-1` and fractional edge truncation, lengths 100-1000, noisy far taps,
+measurement raw-output noise sweeps (30-seed pure noisy singles with no fake
+second taps, uniform/Gaussian multi-taps A=.51/.52/.6/.9/1.0 refused with
+bounded PSLR, reference-only/both-channel noise, longer chirp), fractional
+near-threshold near-integer seed sweeps (`off .01/.05/.1/.25/.5/.75`,
+A=.5012-.6), clean fractional/r2-sep1/equal-close/narrowband/smooth-singleton
+controls, L2 Gaussian-pulse/delta pure-single fail-closed checks, and a
+randomized length/rate/noise/far/fractional adversarial property matrix
+including cumulative multi-tap ratios and pure singletons.
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position
