@@ -511,7 +511,12 @@ fn r5_r2_measurement_raw_noise_gating_and_pure_single_no_fake_taps() {
     );
 
     // Pure noisy measurement singles: 30 deterministic seeds per noise level
-    // must not gain fake second taps or a below-gate/low-PSLR proposal.
+    // must never gain fake second taps or a below-gate/low-PSLR proposal.
+    // Under the r6 raw-domain/orthogonalized hidden-tap confidence bound,
+    // higher-noise pure singles are conservatively refused AmbiguousPeak;
+    // low-noise singles stay accepted with honest conclusions.
+    let mut pure_proposals = 0usize;
+    let mut pure_refusals = 0usize;
     for (kind, amplitude) in [
         ("uniform", 0.005_f64),
         ("uniform", 0.01),
@@ -528,24 +533,42 @@ fn r5_r2_measurement_raw_noise_gating_and_pure_single_no_fake_taps() {
             };
             let speaker = add_noise(&primary, &noise);
             let input = measurement_input(block.clone(), reference_output.clone(), speaker);
-            let proposal = expect_proposal(&input);
-            let repeat = speaker_repeat(&proposal);
-            assert!(
-                proposal
-                    .channel(SPK)
-                    .expect("SPK")
-                    .ambiguity_diagnostics
-                    .as_ref()
-                    .expect("ambiguity")
-                    .conclusive
-            );
-            assert_no_fake_second_tap(
-                repeat,
-                false,
-                &format!("measurement pure {kind} {amplitude} seed {seed}"),
-            );
+            let label = format!("measurement pure {kind} {amplitude} seed {seed}");
+            match estimate_auto_time_alignment(&input) {
+                AutoTaResult::Proposal(proposal) => {
+                    pure_proposals += 1;
+                    let repeat = speaker_repeat(&proposal);
+                    assert!(
+                        proposal
+                            .channel(SPK)
+                            .expect("SPK")
+                            .ambiguity_diagnostics
+                            .as_ref()
+                            .expect("ambiguity")
+                            .conclusive,
+                        "{label}: inconclusive proposal"
+                    );
+                    assert_no_fake_second_tap(repeat, false, &label);
+                }
+                AutoTaResult::Refused(refusal) => {
+                    pure_refusals += 1;
+                    let pslr = ambiguous_pslr(&refusal).unwrap_or_else(|| {
+                        panic!(
+                            "{label}: expected honest AmbiguousPeak, got {:?}",
+                            refusal.reasons
+                        )
+                    });
+                    assert!(pslr < GATE_DB, "{label}: refusal PSLR {pslr}");
+                    assert_refused_safely(&input, &label);
+                }
+            }
         }
     }
+    assert_eq!(pure_proposals + pure_refusals, 180, "pure accounting");
+    assert!(
+        pure_proposals >= 60,
+        "pure noisy measurement proposals {pure_proposals}/180"
+    );
 
     // Noisy above-gate multi-taps are conservatively refused across many
     // deterministic seeds (uniform and Gaussian noise, several amplitudes).
@@ -841,8 +864,11 @@ fn r5_clean_controls_r2_sep1_equal_close_and_l2_pure_singles() {
     }
     // L2 pure noisy single: no fake second taps across direct-delta Gaussian
     // seeds and the Gaussian-pulse seed6 variants (must not return a low-PSLR
-    // proposal; refusal or an honest >=gate PSLR is required).
+    // proposal; refusal or an honest >=gate PSLR is required). Under the r6
+    // hidden-tap confidence bound the sigma=0.08 seeds are conservatively
+    // refused AmbiguousPeak; low-noise delta seeds remain accepted.
     let mut proposal_count = 0usize;
+    let mut conservative_refusals = 0usize;
     for seed in 1_u64..=60 {
         let noisy_ref = add_noise(&delta(100, 50, 1.0), &noise_gaussian(100, 500 + seed, 0.08));
         let noisy_spk = add_noise(
@@ -859,11 +885,50 @@ fn r5_clean_controls_r2_sep1_equal_close_and_l2_pure_singles() {
                 false,
                 &format!("L2 delta seed {seed}"),
             );
+        } else {
+            let refusal = expect_refusal(&input);
+            let low_snr_only = refusal
+                .reasons
+                .iter()
+                .all(|reason| matches!(reason, AutoTaRefusalReason::LowSnr { .. }));
+            assert!(
+                low_snr_only || ambiguous_pslr(&refusal).is_some(),
+                "L2 delta seed {seed}: conservative refusal must be AmbiguousPeak or LowSnr: {:?}",
+                refusal.reasons
+            );
+            conservative_refusals += 1;
+        }
+    }
+    assert_eq!(
+        proposal_count + conservative_refusals,
+        60,
+        "L2 delta accounting"
+    );
+    let mut low_proposal_count = 0usize;
+    for seed in 1_u64..=30 {
+        let noisy_ref = add_noise(
+            &delta(100, 50, 1.0),
+            &noise_gaussian(100, 500 + seed, 0.005),
+        );
+        let noisy_spk = add_noise(
+            &delta(100, 45, 1.0),
+            &noise_gaussian(100, 1000 + seed, 0.005),
+        );
+        let input = impulse_input(noisy_ref, noisy_spk);
+        if let Some(proposal) =
+            assert_any_proposal_is_fail_closed(&input, &format!("L2 low delta seed {seed}"))
+        {
+            low_proposal_count += 1;
+            assert_no_fake_second_tap(
+                speaker_repeat(&proposal),
+                false,
+                &format!("L2 low delta seed {seed}"),
+            );
         }
     }
     assert!(
-        proposal_count >= 20,
-        "L2 delta pure proposals {proposal_count}"
+        low_proposal_count >= 20,
+        "L2 low-noise delta pure proposals {low_proposal_count}/30"
     );
     let len2 = 256usize;
     let reference_pulse = gaussian_pulse(len2, 128.0, 1.5, 1.0);
@@ -1107,8 +1172,11 @@ fn r5_property_adversarial_matrix_and_cumulative_taps() {
     }
 
     // Pure singletons across lengths/rates/noise positions: accepted proposals
-    // never contain a fake second tap and always report >=gate PSLR.
+    // never contain a fake second tap and always report >=gate PSLR; noisy
+    // pure singles may be conservatively refused AmbiguousPeak under the r6
+    // hidden-tap confidence bound.
     let mut pure_accepted = 0usize;
+    let mut pure_conservatively_refused = 0usize;
     for _ in 0..60usize {
         let len = lengths[(next_lcg(&mut state) % lengths.len() as u64) as usize];
         let rate = rates[(next_lcg(&mut state) % rates.len() as u64) as usize];
@@ -1161,7 +1229,20 @@ fn r5_property_adversarial_matrix_and_cumulative_taps() {
             if noise_amp == 0.0 {
                 assert_close(repeat.lag_samples, 5.0 + offset, 0.05, &label);
             }
+        } else {
+            let refusal = expect_refusal(&input);
+            assert!(
+                ambiguous_pslr(&refusal).is_some(),
+                "{label}: conservative refusal must be AmbiguousPeak: {:?}",
+                refusal.reasons
+            );
+            pure_conservatively_refused += 1;
         }
     }
-    assert!(pure_accepted >= 40, "pure_accepted={pure_accepted}");
+    assert_eq!(
+        pure_accepted + pure_conservatively_refused,
+        60,
+        "pure accounting"
+    );
+    assert!(pure_accepted >= 10, "pure_accepted={pure_accepted}");
 }

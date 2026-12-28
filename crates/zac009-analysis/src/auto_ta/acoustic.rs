@@ -81,6 +81,10 @@ const COHERENT_CANDIDATE_SCREEN_SIGMA: f64 = 3.0;
 /// amplitude covariance and collinearity ridge drift); clean zero-noise fits
 /// carry zero statistical uncertainty and are gated on their exact ratio.
 const GATE_CONFIDENCE_K_MAX: f64 = 5.0;
+/// One-sided ~95% confidence margin applied to the reported coherent
+/// secondary ratio of accepted noisy multi-arrivals so the accepted PSLR is
+/// a conservative lower bound rather than an optimistic point estimate.
+const ACCEPTED_PSLR_CONFIDENCE_K: f64 = 1.645;
 /// Robust reference-conditioning threshold in estimated per-sample noise
 /// standard deviations. Samples at or below this are discarded from the
 /// reference used to build matched-filter atoms when the trace has a
@@ -100,6 +104,19 @@ const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
 /// truncation to the observation window to be considered a viable arrival
 /// (prevents tiny far-outside-tail atoms from fitting numerical mismatch).
 const MIN_ATOM_OVERLAP_ENERGY_FRACTION: f64 = 0.01;
+
+/// Conservative lower bound on the orthogonalized energy fraction of an
+/// unmodeled second arrival that is truncated by the observation window.
+/// The candidate screen requires at least `MIN_ATOM_OVERLAP_ENERGY_FRACTION`
+/// of the reference energy, so admitted truncated atoms are never weaker than
+/// this floor.
+const HIDDEN_TRUNCATED_OVERLAP_FRACTION: f64 = MIN_ATOM_OVERLAP_ENERGY_FRACTION;
+
+/// Near-primary separations (in samples both sides) evaluated when bounding
+/// the minimum orthogonalized atom energy for a hidden second arrival. The
+/// guard matches the 0.35-sample tap-separation limit; the extra points cover
+/// the near-collinear delay/amplitude ridge and pulse-scale overlaps.
+const HIDDEN_NEAR_COLLINEAR_SEPARATIONS: [f64; 3] = [0.35, 0.5, 1.0];
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -2754,6 +2771,11 @@ struct CoherentFit {
     /// fit (used to propagate delay/amplitude covariance into the ratio gate).
     /// `None` when the fit is singular/ill-conditioned.
     joint_cov: Option<Vec<Vec<f64>>>,
+    /// Conservative upper bound on a hidden secondary/primary amplitude ratio
+    /// from the model's minimum orthogonalized (and truncated) atom energy and
+    /// the actual extraction threshold (4.5 sigma delta-like, 8 sigma
+    /// non-delta). Zero when noiseless.
+    hidden_tap_ratio: f64,
     /// Optional integer-lattice report fit (direct impulse responses only),
     /// accepted only within the documented noise-cost tolerance and small
     /// delay drift. Used solely to report an honest refusal ratio after the
@@ -2773,6 +2795,7 @@ impl CoherentFit {
             residual_coherent_coefficient_abs: 0.0,
             residual_coherent_delay: None,
             joint_cov: None,
+            hidden_tap_ratio: 0.0,
             snapped_coefs: None,
         }
     }
@@ -2854,6 +2877,7 @@ fn fit_fixed_delays(
         residual_coherent_coefficient_abs: 0.0,
         residual_coherent_delay: None,
         joint_cov: None,
+        hidden_tap_ratio: 0.0,
         snapped_coefs: None,
     })
 }
@@ -3314,6 +3338,67 @@ fn compute_joint_covariance(model: &AtomModel, fit: &CoherentFit) -> Option<Vec<
     invert_dense(&jittered)
 }
 
+/// Minimum orthogonalized energy (absolute, in the normalized observation
+/// units) of an admissible unmodeled atom against the existing fitted atoms
+/// and their delay derivatives. Orthogonalizing against the delay derivative
+/// accounts for a near-collinear secondary being absorbed by the single-tap
+/// fit's delay/amplitude ridge; the truncated-overlap floor bounds
+/// edge-truncated atoms. The minimum is floored at zero and returned as a
+/// positive value.
+fn hidden_tap_orthogonal_energy_min(
+    model: &AtomModel,
+    fit: &CoherentFit,
+) -> Result<f64, ResidualError> {
+    let truncated_floor = HIDDEN_TRUNCATED_OVERLAP_FRACTION * model.reference_energy;
+    // Delta atoms are analytic sinc kernels whose worst orthogonalized energy
+    // at the 0.35-sample guard stays above the truncated-overlap floor (and
+    // edge-truncated atoms are covered by that floor), so no per-delay FFT
+    // scan is needed for the delta model.
+    if model.delta.is_some() {
+        return Ok(truncated_floor.max(1.0e-12));
+    }
+    let mut min_perp = truncated_floor;
+    let min_admissible_energy = MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy;
+    for &base_delay in &fit.delays {
+        let (base_atom, base_deriv) = model.atom_and_deriv(base_delay)?;
+        let base_norm = dot(&base_atom, &base_atom);
+        let deriv_norm = dot(&base_deriv, &base_deriv);
+        let cross = dot(&base_atom, &base_deriv);
+        let det = base_norm * deriv_norm - cross * cross;
+        for &separation in &HIDDEN_NEAR_COLLINEAR_SEPARATIONS {
+            for sign in [-1.0_f64, 1.0] {
+                let delay = base_delay + sign * separation;
+                let atom = model.atom(delay)?;
+                let atom_norm = dot(&atom, &atom);
+                if !atom_norm.is_finite() || atom_norm < min_admissible_energy {
+                    continue;
+                }
+                let b_atom = dot(&atom, &base_atom);
+                let b_deriv = dot(&atom, &base_deriv);
+                let projected = if det.is_finite()
+                    && det > 1.0e-18 * base_norm.max(1.0) * deriv_norm.max(1.0)
+                {
+                    (b_atom * b_atom * deriv_norm - 2.0 * b_atom * b_deriv * cross
+                        + b_deriv * b_deriv * base_norm)
+                        / det
+                } else if base_norm > 1.0e-18 {
+                    b_atom * b_atom / base_norm
+                } else {
+                    0.0
+                };
+                if !projected.is_finite() {
+                    continue;
+                }
+                let perp = (atom_norm - projected).max(0.0);
+                if perp.is_finite() && perp < min_perp {
+                    min_perp = perp;
+                }
+            }
+        }
+    }
+    Ok(min_perp.max(1.0e-12))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn fit_coherent_arrivals(
     reference_trace: &[f64],
@@ -3451,7 +3536,7 @@ fn fit_coherent_arrivals(
             // large coefficient while barely lowering the cost; gating that as
             // "significant" is a false extraction.
             let cost_improvement = fit.cost - trial.cost;
-            let cost_threshold_sigma = COHERENT_TAP_SIGMA_THRESHOLD;
+            let cost_threshold_sigma = significance_threshold;
             let required_improvement =
                 cost_threshold_sigma * cost_threshold_sigma * cost_check_sigma * cost_check_sigma;
             if !cost_improvement.is_finite()
@@ -3608,11 +3693,33 @@ fn fit_coherent_arrivals(
         _ => (0.0, None),
     };
     let joint_cov = compute_joint_covariance(&model, &fit);
+    // The conservative hidden-tap bound is consumed by the single-arrival
+    // branch; multi-arrival fits use their joint covariance/cumulative ratio
+    // gate instead, so only evaluate the geometry scan for a single tap.
+    let hidden_tap_ratio =
+        if fit.coefs.len() == 1 && gate_noise_sigma > 0.0 && gate_noise_sigma.is_finite() {
+            let max_coef = fit.coefs[0].abs();
+            if max_coef > RESIDUAL_RATIO_EPSILON {
+                let perp_min = hidden_tap_orthogonal_energy_min(&model, &fit)?;
+                let ratio =
+                    significance_threshold * gate_noise_sigma / (max_coef * perp_min.sqrt());
+                if ratio.is_finite() {
+                    ratio
+                } else {
+                    f64::INFINITY
+                }
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
     fit.reference_error_sigma = conditioned.sigma_after_norm;
     fit.noise_sigma = gate_noise_sigma;
     fit.residual_coherent_coefficient_abs = residual_coherent_coefficient_abs;
     fit.residual_coherent_delay = residual_coherent_delay;
     fit.joint_cov = joint_cov;
+    fit.hidden_tap_ratio = hidden_tap_ratio;
     fit.snapped_coefs = snapped_coefs;
     Ok(fit)
 }
@@ -3932,8 +4039,21 @@ fn correlate_and_estimate(
     let gate_ratio = 10.0_f64.powf(-config.min_peak_to_sidelobe_ratio_db / 20.0);
     let mut gated_refusal_db: Option<f64> = None;
     let n_obs = observation_len.max(1) as f64;
+    // Raw measurement-block output-domain SNR (diagnostic/gate): the
+    // deconvolved impulse response has chirp processing gain and can pass the
+    // trace SNR gate while raw output noise dominates. `spk_norm` is unit L2
+    // over the full raw output block, so its per-sample signal RMS is
+    // `1/sqrt(len)`; compare against the raw-domain residual noise sigma.
+    let raw_output_low_snr =
+        if use_raw_measurement && fit.noise_sigma > 0.0 && fit.noise_sigma.is_finite() {
+            let raw_len = spk_norm.len() as f64;
+            let raw_snr_db = -20.0 * (fit.noise_sigma * raw_len.sqrt()).log10();
+            raw_snr_db.is_finite() && raw_snr_db < config.min_snr_db
+        } else {
+            false
+        };
     let noise_bound_energy = if fit.noise_sigma > 0.0 && fit.noise_sigma.is_finite() {
-        n_obs * fit.noise_sigma * fit.noise_sigma * (1.0 + 5.0 * (2.0 / n_obs).sqrt() + 5.0 / n_obs)
+        n_obs * fit.noise_sigma * fit.noise_sigma * (1.0 + 2.0 * (2.0 / n_obs).sqrt() + 2.0 / n_obs)
     } else {
         0.0
     };
@@ -4006,7 +4126,7 @@ fn correlate_and_estimate(
         let structural_ratio = energy_ratio.max(peak_ratio);
         let ratio_point_gate = ratio_point.hypot(structural_ratio);
         let sigma_ratio_opt = ratio_uncertainty_joint(&fit, primary_index, fit.noise_sigma);
-        let mut force_refusal = fit.joint_cov.is_none();
+        let mut force_refusal = fit.joint_cov.is_none() || raw_output_low_snr;
         let sigma_ratio = match sigma_ratio_opt {
             Some(value) if value.is_finite() => value,
             _ => {
@@ -4075,6 +4195,12 @@ fn correlate_and_estimate(
             });
         }
         let noise_ratio = fit.noise_sigma / primary_abs;
+        let reported_ratio =
+            if fit.noise_sigma > 0.0 && sigma_ratio > 0.0 && sigma_ratio.is_finite() {
+                ratio_point_gate + ACCEPTED_PSLR_CONFIDENCE_K * sigma_ratio
+            } else {
+                ratio_point_gate
+            };
         let primary_lag = reported_lag(fit.delays[primary_index], noise_ratio);
         let second_lag = reported_lag(fit.delays[second_index], noise_ratio);
         (
@@ -4083,7 +4209,7 @@ fn correlate_and_estimate(
             primary_lag,
             second_abs,
             Some(second_lag),
-            residual_ratio_to_db(ratio_point_gate),
+            residual_ratio_to_db(reported_ratio),
         )
     } else if reference.noiseless_floor_assumed && channel_trace.noiseless_floor_assumed {
         let legacy_ratio_db = if legacy_second_abs > 0.0 {
@@ -4131,16 +4257,27 @@ fn correlate_and_estimate(
         let energy_ratio = structural_excess.sqrt() / primary_coef;
         let peak_ratio = fit.residual_coherent_coefficient_abs / primary_coef;
         let structural_ratio = energy_ratio.max(peak_ratio);
-        let single_ratio = noise_ratio.hypot(structural_ratio);
+        let hidden_ratio = fit.hidden_tap_ratio;
+        let hidden_tap_bound =
+            (hidden_ratio.is_finite() && hidden_ratio >= gate_ratio) || raw_output_low_snr;
+        let fitted_single_ratio = noise_ratio.hypot(structural_ratio);
+        let single_ratio = fitted_single_ratio.max(if hidden_ratio.is_finite() {
+            hidden_ratio
+        } else {
+            gate_ratio
+        });
         let conservative_single = single_ratio + 3.0 * noise_ratio;
-        let hidden_tap_bound = noise_ratio * COHERENT_TAP_SIGMA_THRESHOLD >= gate_ratio;
         if conservative_single.is_finite()
             && (conservative_single >= gate_ratio || hidden_tap_bound)
         {
-            let reported_ratio = if single_ratio >= gate_ratio {
-                single_ratio
+            // Refusals report the honest fitted single ratio when it is
+            // below the PSLR gate (PSLR at/above the gate), otherwise a value
+            // clamped just below the configured gate; the hidden-tap upper
+            // bound never mints an above-gate "honest" refusal value.
+            let reported_ratio = if fitted_single_ratio >= gate_ratio {
+                fitted_single_ratio
             } else {
-                conservative_single.max(gate_ratio)
+                gate_ratio
             };
             gated_refusal_db =
                 reported_refusal_db(reported_ratio, config.min_peak_to_sidelobe_ratio_db);

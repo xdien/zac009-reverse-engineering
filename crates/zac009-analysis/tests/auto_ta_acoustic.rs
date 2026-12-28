@@ -1680,9 +1680,12 @@ fn phase4_r3_noise_cliff_is_refused_and_noisy_single_arrival_is_accepted() {
         refusal.reasons
     );
 
-    // A pure noisy single arrival at the same noise level (SNR ~24.6 dB,
-    // above the 20 dB trace gate) must still be accepted, with an honest
-    // residual-limited (finite, non-fabricated) PSLR and no fake second lag.
+    // A pure noisy single arrival at this higher noise level (SNR ~24.6 dB,
+    // above the 20 dB trace gate) is conservatively gated by the hidden-tap
+    // confidence bound (an above-gate near-collinear secondary could otherwise
+    // hide under the noise) and must be refused honestly rather than accepted
+    // with an overconfident PSLR. A lower-noise pure single remains accepted
+    // with an honest noise/residual-limited PSLR and no fake second lag.
     let pure_reference = add_noise(
         &delta_impulse(LEN, 128, 1.0),
         &deterministic_noise(LEN, 7, 0.1),
@@ -1691,7 +1694,45 @@ fn phase4_r3_noise_cliff_is_refused_and_noisy_single_arrival_is_accepted() {
         &delta_impulse(LEN, 123, 1.0),
         &deterministic_noise(LEN, 24, 0.1),
     );
-    let proposal = expect_proposal(&two_channel_input(pure_reference, pure_speaker));
+    let high_noise = estimate_auto_time_alignment(&two_channel_input(pure_reference, pure_speaker));
+    match high_noise {
+        AutoTaResult::Refused(refusal) => {
+            assert!(
+                has_reason(&refusal, |reason| matches!(
+                    reason,
+                    AutoTaRefusalReason::AmbiguousPeak {
+                        channel,
+                        peak_to_sidelobe_ratio_db,
+                        min_ratio_db,
+                        ..
+                    } if channel == "SPK"
+                        && *min_ratio_db == 6.0
+                        && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                )),
+                "unexpected high-noise pure refusal {:?}",
+                refusal.reasons
+            );
+        }
+        AutoTaResult::Proposal(proposal) => {
+            let row = proposal.channel("SPK").expect("SPK");
+            let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+            assert!(repeat.second_peak_lag_samples.is_none());
+            assert!(
+                repeat
+                    .peak_to_sidelobe_ratio_db
+                    .is_some_and(|pslr| (6.0..100.0).contains(&pslr))
+            );
+        }
+    }
+    let low_reference = add_noise(
+        &delta_impulse(LEN, 128, 1.0),
+        &deterministic_noise(LEN, 7, 0.005),
+    );
+    let low_speaker = add_noise(
+        &delta_impulse(LEN, 123, 1.0),
+        &deterministic_noise(LEN, 24, 0.005),
+    );
+    let proposal = expect_proposal(&two_channel_input(low_reference, low_speaker));
     let row = proposal.channel("SPK").expect("SPK");
     let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
     let pslr = repeat
@@ -1894,22 +1935,45 @@ fn phase4_r3_adversarial_multitap_property_and_pure_arrivals() {
                             repeat.sample_rate_hz = rate;
                         }
                     }
-                    let proposal = match estimate_auto_time_alignment(&input) {
-                        AutoTaResult::Proposal(proposal) => proposal,
-                        AutoTaResult::Refused(refusal) => panic!(
-                            "pure single arrival falsely refused: rate={rate} len={len} offset={offset} noise={noise_amplitude}: {:?}",
-                            refusal.reasons
-                        ),
-                    };
-                    let row = proposal.channel("SPK").expect("SPK");
-                    let rep = &row.confidence.as_ref().expect("conf").repeats[0];
-                    if let Some(pslr) = rep.peak_to_sidelobe_ratio_db {
-                        assert!(pslr >= 6.0);
-                    }
-                    assert!(row.ambiguity_diagnostics.as_ref().expect("amb").conclusive);
-                    if noise_amplitude == 0.0 {
-                        let expected_lag = 5.0 + offset;
-                        assert_close(rep.lag_samples, expected_lag, 0.05);
+                    match estimate_auto_time_alignment(&input) {
+                        AutoTaResult::Proposal(proposal) => {
+                            let row = proposal.channel("SPK").expect("SPK");
+                            let rep = &row.confidence.as_ref().expect("conf").repeats[0];
+                            if let Some(pslr) = rep.peak_to_sidelobe_ratio_db {
+                                assert!(pslr >= 6.0);
+                            }
+                            assert!(row.ambiguity_diagnostics.as_ref().expect("amb").conclusive);
+                            if noise_amplitude == 0.0 {
+                                let expected_lag = 5.0 + offset;
+                                assert_close(rep.lag_samples, expected_lag, 0.05);
+                            }
+                        }
+                        AutoTaResult::Refused(refusal) => {
+                            // Noisy pure singles may be conservatively refused
+                            // by the hidden-tap confidence bound; clean
+                            // singles must always be accepted, and refusals
+                            // must be honest ambiguous-peak refusals.
+                            assert!(
+                                noise_amplitude > 0.0,
+                                "clean pure single falsely refused: rate={rate} len={len} offset={offset}: {:?}",
+                                refusal.reasons
+                            );
+                            assert!(
+                                has_reason(&refusal, |reason| matches!(
+                                    reason,
+                                    AutoTaRefusalReason::AmbiguousPeak {
+                                        channel,
+                                        peak_to_sidelobe_ratio_db,
+                                        min_ratio_db,
+                                        ..
+                                    } if channel == "SPK"
+                                        && *min_ratio_db == 6.0
+                                        && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                                )),
+                                "noisy pure refusal must be honest AmbiguousPeak: rate={rate} len={len} offset={offset} noise={noise_amplitude}: {:?}",
+                                refusal.reasons
+                            );
+                        }
                     }
                 }
             }

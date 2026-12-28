@@ -551,27 +551,56 @@ fn r4_r2_fractional_shifted_multi_taps_are_refused_and_low_taps_honest() {
 #[test]
 fn r4_r3_pure_single_arrivals_accept_under_noise_and_one_sided_reference() {
     // Exact R3 one-sided clean-reference case: the reference outside window is
-    // exactly zero; channel noise still gates the single arrival.
+    // exactly zero; channel noise gates the single arrival. With the r6
+    // hidden-tap confidence bound, this noise level is conservatively refused
+    // (an above-gate near-collinear secondary could hide), while a low-noise
+    // one-sided pure single remains accepted with honest PSLR.
     let len = 300usize;
     let reference = delta(len, 150, 1.0);
     let speaker = add_noise(&delta(len, 145, 1.0), &noise_uniform(len, 5, 0.05));
-    let proposal = expect_proposal(&impulse_input(reference, speaker));
+    match estimate_auto_time_alignment(&impulse_input(reference.clone(), speaker)) {
+        AutoTaResult::Proposal(proposal) => {
+            let repeat = speaker_repeat(&proposal);
+            assert_close(repeat.lag_samples, 5.0, 0.05, "one-sided pure lag");
+            assert!(repeat.second_peak_lag_samples.is_none());
+            assert!(
+                repeat
+                    .peak_to_sidelobe_ratio_db
+                    .is_some_and(|pslr| (6.0..=100.0).contains(&pslr)),
+                "one-sided pure PSLR {:?}",
+                repeat.peak_to_sidelobe_ratio_db
+            );
+        }
+        AutoTaResult::Refused(refusal) => {
+            assert!(
+                ambiguous_pslr(&refusal).is_some(),
+                "one-sided noisy pure refusal must be AmbiguousPeak: {:?}",
+                refusal.reasons
+            );
+        }
+    }
+    let low_speaker = add_noise(&delta(len, 145, 1.0), &noise_uniform(len, 5, 0.005));
+    let proposal = expect_proposal(&impulse_input(reference, low_speaker));
     let repeat = speaker_repeat(&proposal);
-    assert_close(repeat.lag_samples, 5.0, 0.05, "one-sided pure lag");
+    assert_close(repeat.lag_samples, 5.0, 0.05, "one-sided low-noise lag");
     assert!(repeat.second_peak_lag_samples.is_none());
     assert!(
         repeat
             .peak_to_sidelobe_ratio_db
             .is_some_and(|pslr| (6.0..=100.0).contains(&pslr)),
-        "one-sided pure PSLR {:?}",
+        "one-sided low-noise pure PSLR {:?}",
         repeat.peak_to_sidelobe_ratio_db
     );
 
     // Gaussian sigma=0.08 tail seeds: if the pre-existing trace-SNR gate
-    // passes, the coherent estimator must accept non-vacuously.
+    // passes, the coherent estimator must either accept with honest fields or
+    // conservatively refuse AmbiguousPeak (no fake taps, no low-PSLR
+    // proposal). A low-noise Gaussian seed set remains accepted
+    // non-vacuously (r6 hidden-tap confidence bound).
     let len = 100usize;
     let mut accepted = 0usize;
     let mut skipped_low_snr = 0usize;
+    let mut conservative_refused = 0usize;
     for seed in 1..=20_u64 {
         let reference = add_noise(&delta(len, 50, 1.0), &noise_gaussian(len, 500 + seed, 0.08));
         let speaker = add_noise(
@@ -592,32 +621,104 @@ fn r4_r3_pure_single_arrivals_accept_under_noise_and_one_sided_reference() {
                 accepted += 1;
             }
             AutoTaResult::Refused(refusal) => {
+                if refusal
+                    .reasons
+                    .iter()
+                    .all(|reason| matches!(reason, AutoTaRefusalReason::LowSnr { .. }))
+                {
+                    skipped_low_snr += 1;
+                } else {
+                    assert!(
+                        ambiguous_pslr(&refusal).is_some(),
+                        "pure seed {seed}: unexpected refusal {:?}",
+                        refusal.reasons
+                    );
+                    conservative_refused += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(
+        accepted + skipped_low_snr + conservative_refused,
+        20,
+        "pure seed accounting"
+    );
+
+    let mut low_accepted = 0usize;
+    for seed in 1..=20_u64 {
+        let reference = add_noise(
+            &delta(len, 50, 1.0),
+            &noise_gaussian(len, 500 + seed, 0.005),
+        );
+        let speaker = add_noise(
+            &delta(len, 45, 1.0),
+            &noise_gaussian(len, 1_000 + seed, 0.005),
+        );
+        match estimate_auto_time_alignment(&impulse_input(reference, speaker)) {
+            AutoTaResult::Proposal(proposal) => {
+                let repeat = speaker_repeat(&proposal);
+                assert!(repeat.second_peak_lag_samples.is_none());
+                assert!(
+                    repeat
+                        .peak_to_sidelobe_ratio_db
+                        .is_some_and(|pslr| (6.0..=100.0).contains(&pslr)),
+                    "low pure seed {seed}: PSLR {:?}",
+                    repeat.peak_to_sidelobe_ratio_db
+                );
+                low_accepted += 1;
+            }
+            AutoTaResult::Refused(refusal) => {
                 assert!(
                     refusal
                         .reasons
                         .iter()
                         .all(|reason| matches!(reason, AutoTaRefusalReason::LowSnr { .. })),
-                    "pure seed {seed}: unexpected refusal {:?}",
+                    "low pure seed {seed}: unexpected refusal {:?}",
                     refusal.reasons
                 );
-                skipped_low_snr += 1;
             }
         }
     }
-    assert!(
-        accepted >= 8,
-        "only {accepted} accepted, {skipped_low_snr} low-SNR"
-    );
+    assert!(low_accepted >= 8, "only {low_accepted} low-noise accepted");
 
-    // Noisy fractional Gaussian pulse pure arrivals accepted.
+    // Noisy fractional Gaussian pulse pure arrivals: high noise is
+    // conservatively refused AmbiguousPeak; low noise is accepted with honest
+    // fields and no fake second taps.
     let len = 256usize;
     let reference_signal = gaussian_pulse(len, 128.0, 1.5, 1.0);
     let seed = 0x2000_u64 + (len as u64) * 13 + 5;
     let reference = add_noise(&reference_signal, &noise_uniform(len, seed, 0.05));
     for offset in [0.0_f64, 0.25, 0.5, 0.75] {
         let speaker_signal = gaussian_pulse(len, 123.0 - offset, 1.5, 1.0);
-        let speaker = add_noise(&speaker_signal, &noise_uniform(len, seed + 4_001, 0.05));
-        let proposal = expect_proposal(&impulse_input(reference.clone(), speaker));
+        let speaker = add_noise(&speaker_signal, &noise_uniform(len, seed + 4_000, 0.05));
+        match estimate_auto_time_alignment(&impulse_input(reference.clone(), speaker)) {
+            AutoTaResult::Proposal(proposal) => {
+                let repeat = speaker_repeat(&proposal);
+                assert!(repeat.second_peak_lag_samples.is_none());
+                assert!(
+                    repeat
+                        .peak_to_sidelobe_ratio_db
+                        .is_none_or(|pslr| pslr >= 6.0)
+                );
+            }
+            AutoTaResult::Refused(refusal) => {
+                assert!(
+                    ambiguous_pslr(&refusal).is_some(),
+                    "gaussian pulse noisy refusal must be AmbiguousPeak: {:?}",
+                    refusal.reasons
+                );
+            }
+        }
+    }
+    let low_seed = seed + 7;
+    let low_reference = add_noise(&reference_signal, &noise_uniform(len, low_seed, 0.0005));
+    for offset in [0.0_f64, 0.25, 0.5, 0.75] {
+        let speaker_signal = gaussian_pulse(len, 123.0 - offset, 1.5, 1.0);
+        let speaker = add_noise(
+            &speaker_signal,
+            &noise_uniform(len, low_seed + 4_001, 0.0005),
+        );
+        let proposal = expect_proposal(&impulse_input(low_reference.clone(), speaker));
         let repeat = speaker_repeat(&proposal);
         assert!(repeat.second_peak_lag_samples.is_none());
         assert!(
@@ -766,8 +867,12 @@ fn r4_second_peak_correlation_abs_semantics_and_randomized_property_matrix() {
     );
     assert!(low_snr_above < 5, "low_snr_above={low_snr_above}");
 
-    // Randomized pure single arrivals (integer/fractional pulse forms) accept.
+    // Randomized pure single arrivals (integer/fractional pulse forms): noisy
+    // pure singles may be conservatively refused AmbiguousPeak under the r6
+    // hidden-tap confidence bound, but accepted proposals must stay
+    // conclusive/honest; low-noise pure singles accept non-vacuously.
     let mut pure_accepted = 0usize;
+    let mut pure_conservative_refused = 0usize;
     for &len in &[64usize, 100, 256, 300] {
         let rate = rates[len % rates.len()];
         let center = len as f64 / 2.0;
@@ -808,19 +913,62 @@ fn r4_second_peak_correlation_abs_semantics_and_randomized_property_matrix() {
                     pure_accepted += 1;
                 }
                 AutoTaResult::Refused(refusal) => {
+                    if refusal
+                        .reasons
+                        .iter()
+                        .all(|reason| matches!(reason, AutoTaRefusalReason::LowSnr { .. }))
+                    {
+                        continue;
+                    }
                     assert!(
-                        refusal
-                            .reasons
-                            .iter()
-                            .all(|reason| matches!(reason, AutoTaRefusalReason::LowSnr { .. })),
+                        ambiguous_pslr(&refusal).is_some(),
                         "pure len={len} offset={offset}: {:?}",
                         refusal.reasons
                     );
+                    pure_conservative_refused += 1;
                 }
             }
         }
     }
-    assert!(pure_accepted >= 12, "pure_accepted={pure_accepted}");
+    assert_eq!(
+        pure_accepted + pure_conservative_refused,
+        16,
+        "pure accounting accepted={pure_accepted} refused={pure_conservative_refused}"
+    );
+    let mut low_pure_accepted = 0usize;
+    for &len in &[64usize, 100, 256, 300] {
+        let rate = rates[len % rates.len()];
+        let center = len as f64 / 2.0;
+        for offset in [0.0_f64, 0.25, 0.5, 0.75] {
+            let use_gaussian = next_lcg(&mut state) % 2 == 0;
+            let make = |center: f64| {
+                if use_gaussian {
+                    gaussian_pulse(len, center, 1.5, 1.0)
+                } else {
+                    sinc_pulse(len, center, 24, 0.25)
+                }
+            };
+            let clean_reference = make(center);
+            let clean_speaker = make(center - 5.0 - offset);
+            let noise_seed = next_lcg(&mut state);
+            let reference = add_noise(&clean_reference, &noise_uniform(len, noise_seed, 0.0005));
+            let speaker = add_noise(&clean_speaker, &noise_uniform(len, noise_seed + 17, 0.0005));
+            let input = input_with_rate(reference, speaker, rate);
+            if let AutoTaResult::Proposal(proposal) = estimate_auto_time_alignment(&input) {
+                let repeat = speaker_repeat(&proposal);
+                assert!(
+                    repeat
+                        .peak_to_sidelobe_ratio_db
+                        .is_none_or(|pslr| pslr >= 6.0)
+                );
+                low_pure_accepted += 1;
+            }
+        }
+    }
+    assert!(
+        low_pure_accepted >= 4,
+        "low_pure_accepted={low_pure_accepted}"
+    );
 
     // Accepted below-gate taps report honest PSLR (clean and light noise).
     let len = 300usize;
