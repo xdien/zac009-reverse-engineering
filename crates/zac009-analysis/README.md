@@ -503,7 +503,11 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   noisy fit** — single- and multi-tap, including strongly resolved multi-taps
   with strong far extra taps (a strong extra tap can never disable it), and
   measurement blocks and direct impulse responses alike. Zero-noise clean
-  fits skip the hidden bound and preserve exact goldens/contracts.
+  fits (zero gate noise, or fit-residual RMS at or below `2e-5` of the
+  observation RMS so clean dense-reference fractional interpolation mismatch
+  is not mistaken for noise) skip the hidden bound and preserve exact
+  goldens/contracts; physical additive noise (tested from sigma `1e-4`, about
+  `1e-3` relative residual) remains inside the bound.
   The single-arrival branch uses the same per-sample coefficient noise sigma as
   the fit/gate (raw output-domain residual noise for raw measurement blocks). A
   single arrival is refused when `single_ratio + 3*noise_ratio >= gate_ratio`
@@ -596,18 +600,19 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     regular dense hidden/absorbed scan floor is 0.10 samples from every
     **fitted** delay, which is a fitted-offset boundary rather than a
     true-separation guarantee: edge-truncated/fractional-primary absorption
-    can shift the fitted delay toward an absorbed secondary by ~0.03-0.07
-    samples, so a true separation >= 0.10 can sit below 0.10 from the fitted
-    delay (observed true 0.10-0.11 edge/fractional cases sat ~0.03-0.07 from
-    the fitted delay). For fractional/edge-truncated fitted geometry
-    (fractional fitted delay more than 0.02 samples from an integer including
-    absorption-shifted integer primaries, delta atom center within 5 samples
-    of an observation edge, or smooth atom energy below 99.5% of reference
-    energy) the scan is therefore extended densely down to 0.02 samples from
-    every fitted delay, covering those true >= 0.10 separations and failing
-    closed conservatively. Noisy overlapping/absorbed arrivals *below* the
-    applicable fitted-offset floor (below ~0.10 true separation without
-    absorption shift, or within ~0.02 of a fitted delay in covered
+    can shift the fitted delay toward an absorbed secondary by ~0.03-0.08
+    samples, so a true separation >= 0.01 (and in particular true >= 0.10) can
+    sit only ~0.001-0.02 from the fitted delay. For fractional/edge-truncated
+    fitted geometry (fractional fitted delay more than 0.02 samples from an
+    integer including absorption-shifted integer primaries, delta atom center
+    within 5 samples of an observation edge, or smooth atom energy below 99.5%
+    of reference energy) the scan is therefore extended densely down to 0.001
+    samples from every fitted delay (0.001-step from 0.001 through 0.009, then
+    0.01-step through 0.09, on top of the regular 0.10+ scan), covering true
+    separations from ~0.01 upward and failing closed conservatively. Noisy
+    overlapping/absorbed arrivals *below* the applicable fitted-offset floor
+    (below ~0.10 true separation without absorption shift on non-fractional
+    interior geometry, or within ~0.001 of a fitted delay in covered
     fractional/edge geometry) are not covered by the hidden bound and can
     still be accepted conclusively as a single merged model. Observed accepts
     in reviewer sweeps of that sub-0.10 class appeared at offsets ~0.01-0.085;
@@ -625,7 +630,7 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     (outside the sub-0.10 merged class).
   - Noisy near-collinear/absorbed arrivals under measurable noise at or above
     the applicable fitted-offset scan floor (0.10 samples from every fitted
-    delay, extended densely down to 0.02 from fitted delays for
+    delay, extended densely down to 0.001 from fitted delays for
     fractional/edge-truncated fitted geometry) are covered by the
     hidden/absorbed bound (including offsets below the old fixed 0.22 floor,
     edges, both signs, reference noise, measurement blocks, strong-far
@@ -647,7 +652,7 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     absorbed cases at/above the applicable fitted-offset scan floor (including
     noisy measurement near-collinear multi-taps, low-noise wide-pulse singles,
     and noisy delta/smooth offset 0.10-0.35 cases, plus noisy fractional/edge
-    geometry in the extended 0.02-0.10 fitted-offset range) are expected to
+    geometry in the extended 0.001-0.10 fitted-offset range) are expected to
     refuse `AmbiguousPeak` rather than accept (the sub-0.10 merged class above
     is the documented exception); some noisy
     far-separated multi-taps and pure singles at measurable noise also refuse
@@ -691,8 +696,8 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     near-collinear residuals can also yield conservative `AmbiguousPeak`
     refusals. Near-collinear noisy smooth/delta pairs (including edges,
     fractional primaries, absorbed 0.10-0.35 offsets and reference-noise
-    variants, with fractional/edge-truncated fitted geometry scanned down to
-    0.02 from fitted delays) above the true gate are deliberately refused
+    variants, with fractional/edge-truncated fitted geometry scanned densely
+    down to 0.001 from fitted delays) above the true gate are deliberately refused
     `AmbiguousPeak`
     rather than conclusively accepted, and accepted noisy near-collinear
     below-gate cases either refuse conservatively or report an honest
@@ -714,7 +719,7 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     collinear `0.35`-sample pairs, and both-channel/reference noise — are
     conservatively refused `AmbiguousPeak` by the same dense absorbed hidden
     bound as direct impulse responses (offsets down to 0.10 from fitted
-    delays, extended down to 0.02 for fractional/edge-truncated fitted
+    delays, extended down to 0.001 for fractional/edge-truncated fitted
     geometry; full threshold, observed residual amplitude) plus the
     raw-domain residual/SNR check and
     near-collinear ambiguity limit, never conclusive. Pure noisy measurement
@@ -929,7 +934,13 @@ speaker-only/reference-only/both-channel profiles with multiple seeds has zero
 above-gate conclusive proposals and zero accepted PSLR overstatement above
 +0.2 dB at sep >= 0.10, below-gate outcomes are honest or conservatively
 refused, and clean/noiseless plus low-noise far multi-tap controls remain
-accepted and honest (non-vacuous).
+accepted and honest (non-vacuous). The fractional/edge scan floor is 0.001
+samples (dense 0.001..0.009 plus 0.01..0.09); an exact regression matrix over
+true seps 0.01/0.02/0.03/0.04/0.05/0.06/0.08/0.10, fractional edge primaries
+0/0.5/1/1.5/2, amplitudes 0.51/0.6, sigma 1e-4/1e-3, both signs, seeds 1/7
+and speaker-only/reference-only/both-channel Gaussian noise asserts zero
+above-gate conclusive proposals (all 1920 cases refuse `AmbiguousPeak` below
+gate) and no accepted PSLR overstatement above +0.2 dB.
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position

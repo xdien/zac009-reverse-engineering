@@ -507,6 +507,136 @@ fn r11_fractional_edge_delta_separation_matrix_no_above_gate_or_overstatement() 
     );
 }
 
+// Exact Cartesian matrix over low true separations and fractional edge
+// primaries where absorption can leave the hidden arrival only ~0.001-0.02
+// samples from the fitted delay. Split by (amplitude, sigma) across four
+// tests so the harness runs the 1920-case exact matrix in parallel; every case
+// is above the true 6 dB gate (A=0.51/0.60) so the fail-closed expectation is
+// zero above-gate conclusive proposals and no accepted PSLR overstatement.
+const R11_EXACT_MATRIX_PRIMARIES: [f64; 5] = [0.0, 0.5, 1.0, 1.5, 2.0];
+const R11_EXACT_MATRIX_SEPS: [f64; 8] = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10];
+const R11_EXACT_MATRIX_SIGNS: [f64; 2] = [1.0, -1.0];
+const R11_EXACT_MATRIX_SEEDS: [u64; 2] = [1, 7];
+const R11_EXACT_MATRIX_MODES: [&str; 3] = ["speaker-gauss", "reference-gauss", "both-gauss"];
+
+fn r11_exact_fractional_edge_matrix(amplitude: f64, sigma: f64) {
+    let len = 100usize;
+    let true_pslr = -20.0 * amplitude.log10();
+    let mut cases = 0usize;
+    let mut proposals = 0usize;
+    let mut above_gate_conclusive = 0usize;
+    let mut overstatements = 0usize;
+    let mut max_overstatement = f64::NEG_INFINITY;
+    let mut clamped_refusals = 0usize;
+    let mut honest_refusals = 0usize;
+
+    for &primary in &R11_EXACT_MATRIX_PRIMARIES {
+        for &sep in &R11_EXACT_MATRIX_SEPS {
+            for &sign in &R11_EXACT_MATRIX_SIGNS {
+                for &seed in &R11_EXACT_MATRIX_SEEDS {
+                    for &mode in &R11_EXACT_MATRIX_MODES {
+                        let (ref_noise, spk_noise) = match mode {
+                            "speaker-gauss" => (None, Some((NoiseKind::Gauss, seed, sigma))),
+                            "reference-gauss" => {
+                                (Some((NoiseKind::Gauss, 101 + seed, sigma)), None)
+                            }
+                            _ => (
+                                Some((NoiseKind::Gauss, 101 + seed, sigma)),
+                                Some((NoiseKind::Gauss, seed, sigma)),
+                            ),
+                        };
+                        let label = format!(
+                            "r11 exact matrix p={primary} sep={sep} A={amplitude} sigma={sigma} sign={sign} seed={seed} mode={mode}"
+                        );
+                        let input = delta_pair_input(
+                            len, primary, sep, amplitude, sign, ref_noise, spk_noise,
+                        );
+                        cases += 1;
+                        match estimate_auto_time_alignment(&input) {
+                            AutoTaResult::Proposal(proposal) => {
+                                proposals += 1;
+                                let repeat = speaker_repeat(&proposal);
+                                let pslr = repeat
+                                    .peak_to_sidelobe_ratio_db
+                                    .unwrap_or_else(|| panic!("{label}: missing PSLR"));
+                                assert!(pslr.is_finite(), "{label}: non-finite PSLR");
+                                assert!(pslr >= GATE_DB, "{label}: accepted PSLR {pslr}");
+                                if amplitude >= 0.51 {
+                                    above_gate_conclusive += 1;
+                                }
+                                let over = pslr - true_pslr;
+                                max_overstatement = max_overstatement.max(over);
+                                if over > 0.2 {
+                                    overstatements += 1;
+                                }
+                            }
+                            AutoTaResult::Refused(refusal) => {
+                                assert_safe_refusal(&refusal, &label);
+                                let pslr = ambiguous_pslr(&refusal).unwrap_or_else(|| {
+                                    panic!("{label}: expected AmbiguousPeak: {:?}", refusal.reasons)
+                                });
+                                assert!(pslr.is_finite(), "{label}: non-finite refusal PSLR");
+                                assert!(
+                                    pslr < GATE_DB,
+                                    "{label}: refusal PSLR {pslr} not below gate"
+                                );
+                                if (pslr - CLAMPED_GATE_DB).abs() <= 1.0e-12 {
+                                    clamped_refusals += 1;
+                                } else {
+                                    honest_refusals += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(
+        cases, 480,
+        "r11 exact matrix bucket case accounting for A={amplitude} sigma={sigma}"
+    );
+    assert_eq!(
+        above_gate_conclusive, 0,
+        "r11 exact matrix above-gate conclusive proposals {above_gate_conclusive} A={amplitude} sigma={sigma}"
+    );
+    assert_eq!(
+        proposals, 0,
+        "r11 exact matrix proposals {proposals} A={amplitude} sigma={sigma} (all cases are above-gate)"
+    );
+    assert_eq!(
+        overstatements, 0,
+        "r11 exact matrix accepted overstatements > +0.2 dB {overstatements} A={amplitude} sigma={sigma}"
+    );
+    assert!(
+        clamped_refusals > 0,
+        "r11 exact matrix expected clamped refusals A={amplitude} sigma={sigma}"
+    );
+    println!(
+        "R11 exact matrix A={amplitude} sigma={sigma}: cases={cases} proposals={proposals} clamped={clamped_refusals} honest={honest_refusals} max_over={max_overstatement:+.3}"
+    );
+}
+
+#[test]
+fn r11_exact_fractional_edge_matrix_a051_sigma1e4() {
+    r11_exact_fractional_edge_matrix(0.51, 1.0e-4);
+}
+
+#[test]
+fn r11_exact_fractional_edge_matrix_a051_sigma1e3() {
+    r11_exact_fractional_edge_matrix(0.51, 1.0e-3);
+}
+
+#[test]
+fn r11_exact_fractional_edge_matrix_a060_sigma1e4() {
+    r11_exact_fractional_edge_matrix(0.6, 1.0e-4);
+}
+
+#[test]
+fn r11_exact_fractional_edge_matrix_a060_sigma1e3() {
+    r11_exact_fractional_edge_matrix(0.6, 1.0e-3);
+}
+
 #[test]
 fn r11_reference_and_both_channel_noise_variants_refuse() {
     let mut cases = 0usize;

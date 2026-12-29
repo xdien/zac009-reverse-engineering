@@ -136,8 +136,15 @@ const HIDDEN_SCAN_OFFSETS: [f64; 52] = [
 ];
 /// Additional sub-0.10 offsets evaluated only for fractional/edge-truncated
 /// geometries whose absorbed-primary delay shift can move a true >=0.10
-/// separation inside the regular 0.10-from-fitted scan exclusion.
-const HIDDEN_FRACTIONAL_SCAN_OFFSETS: [f64; 8] = [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09];
+/// separation inside the regular 0.10-from-fitted scan exclusion. The scan is
+/// dense right down to `HIDDEN_FRACTIONAL_MIN_SEPARATION = 0.001` (0.001-step
+/// from 0.001 through 0.009, then 0.01-step through 0.09) because a fractional
+/// absorption shift of ~0.03-0.08 samples can leave a true separation >= 0.01
+/// only ~0.001-0.02 from the fitted delay.
+const HIDDEN_FRACTIONAL_SCAN_OFFSETS: [f64; 18] = [
+    0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009, 0.01, 0.02, 0.03, 0.04, 0.05,
+    0.06, 0.07, 0.08, 0.09,
+];
 
 /// Regular minimum separation (samples) from any fitted tap probed by the
 /// hidden/absorbed-arrival bound for both delta and smooth references and for
@@ -150,11 +157,14 @@ const HIDDEN_FRACTIONAL_SCAN_OFFSETS: [f64; 8] = [0.02, 0.03, 0.04, 0.05, 0.06, 
 const HIDDEN_MIN_SEPARATION: f64 = 0.10;
 /// Lower fitted-offset scan floor used only when the fitted geometry is
 /// fractional or edge-truncated. Edge-truncated/fractional-primary absorption
-/// shifts the fitted delay toward an absorbed secondary by ~0.03-0.07 samples,
-/// so a true separation >= 0.10 can lie ~0.03-0.07 from the fitted delay
-/// (inside the regular 0.10-from-fitted exclusion); scanning down to 0.02
-/// makes the bound fail closed there instead of accepting on the fitted ratio.
-const HIDDEN_FRACTIONAL_MIN_SEPARATION: f64 = 0.02;
+/// shifts the fitted delay toward an absorbed secondary by ~0.03-0.08 samples,
+/// so a true separation >= 0.01 (and true >= 0.10) can leave the hidden delay
+/// only ~0.001-0.02 from the fitted delay (inside the regular 0.10-from-fitted
+/// exclusion); scanning densely down to 0.001 makes the bound fail closed
+/// there instead of accepting on the fitted ratio. Noisy fractional/edge
+/// geometry that cannot be certified conservatively refuses; zero-noise clean
+/// fits still bypass this bound and keep their exact goldens.
+const HIDDEN_FRACTIONAL_MIN_SEPARATION: f64 = 0.001;
 /// Fitted delay distance from an integer above which fractional-primary
 /// geometry (including absorption-shifted integer primaries) uses the low
 /// scan floor.
@@ -203,6 +213,14 @@ const CLEAN_FIT_RELATIVE_NOISE_LIMIT: f64 = 1.0e-9;
 /// Relative noise floor below which the hidden-tap geometry bound is skipped
 /// as numerically zero (well below any physically meaningful trace noise).
 const HIDDEN_GEOMETRY_NOISE_FLOOR: f64 = 1.0e-12;
+/// Relative residual RMS (fit residual / observation RMS) below which a fit is
+/// treated as clean/noiseless and skips the hidden/absorbed bound. Clean dense
+/// references (e.g. Gaussian pulses shifted by fractional atoms) carry
+/// deterministic interpolation/model mismatch of ~1e-5 relative, while the
+/// smallest physical additive noise used in regression gates (sigma 1e-4)
+/// leaves ~1e-3 relative residual; a clean single-arrival fit therefore keeps
+/// its exact golden without masking any noisy absorbed/edge secondary.
+const HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT: f64 = 2.0e-5;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -4150,6 +4168,16 @@ fn fit_coherent_arrivals(
     } else {
         COHERENT_NON_DELTA_SIGMA_THRESHOLD
     };
+    // Sparse noisy references are hard-conditioned to a clean single delta
+    // before the fit, so the observation residual alone cannot detect that
+    // reference-side noise. Require zero reference noise energy when the
+    // conditioned model is a delta before treating the fit as clean.
+    let reference_noise_free = model.delta.is_none()
+        || (noise_energy_fraction_ref.is_finite() && noise_energy_fraction_ref <= 0.0);
+    let clean_model_fit = reference_noise_free
+        && residual_rms.is_finite()
+        && y_rms.is_finite()
+        && residual_rms <= HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT * y_rms;
     let scan_sigma = gate_noise_sigma.max(sigma_floor);
     let final_basis = OrthBasis::new(&model, &fit.delays)?;
     let residual_coherent = best_secondary_candidate(
@@ -4175,33 +4203,36 @@ fn fit_coherent_arrivals(
     // dense absorbed scan. A strongly resolved far extra tap can therefore
     // never disable the near-collinear/absorbed bound, and strong multi-taps
     // are still gated by the hidden ratio as well as their fitted ratio.
-    // Clean/noiseless fits (zero gate noise) keep their exact goldens.
-    let hidden_tap_ratio = if gate_noise_sigma.is_finite() && gate_noise_sigma > 0.0 {
-        let mut primary_abs = 0.0_f64;
-        for &coef in &fit.coefs {
-            primary_abs = primary_abs.max(coef.abs());
-        }
-        let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
-        if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
-            0.0
-        } else {
-            let hidden_min_separation = if needs_fractional_absorbed_scan(&model, &fit)? {
-                HIDDEN_FRACTIONAL_MIN_SEPARATION
+    // Clean/noiseless fits (zero gate noise or negligible numerical fit
+    // residual, see HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT) keep their exact
+    // goldens; any measurable additive noise stays inside the hidden bound.
+    let hidden_tap_ratio =
+        if gate_noise_sigma.is_finite() && gate_noise_sigma > 0.0 && !clean_model_fit {
+            let mut primary_abs = 0.0_f64;
+            for &coef in &fit.coefs {
+                primary_abs = primary_abs.max(coef.abs());
+            }
+            let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
+            if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
+                0.0
             } else {
-                HIDDEN_MIN_SEPARATION
-            };
-            hidden_tap_ratio_bound(
-                &model,
-                &fit,
-                &final_residual,
-                gate_noise_sigma,
-                significance_threshold,
-                hidden_min_separation,
-            )?
-        }
-    } else {
-        0.0
-    };
+                let hidden_min_separation = if needs_fractional_absorbed_scan(&model, &fit)? {
+                    HIDDEN_FRACTIONAL_MIN_SEPARATION
+                } else {
+                    HIDDEN_MIN_SEPARATION
+                };
+                hidden_tap_ratio_bound(
+                    &model,
+                    &fit,
+                    &final_residual,
+                    gate_noise_sigma,
+                    significance_threshold,
+                    hidden_min_separation,
+                )?
+            }
+        } else {
+            0.0
+        };
     fit.reference_error_sigma = conditioned.sigma_after_norm;
     fit.noise_sigma = gate_noise_sigma;
     fit.residual_coherent_coefficient_abs = residual_coherent_coefficient_abs;
@@ -5831,7 +5862,12 @@ mod r7_geometry_tests {
                 .ok()
                 .unwrap()
         );
-        // Dense sub-0.10 offsets cover the 0.02..0.09 range.
+        // Dense sub-0.10 offsets cover the 0.001..0.09 range: 0.001-step
+        // through 0.009 and 0.01-step through 0.09.
+        assert!(
+            (HIDDEN_FRACTIONAL_MIN_SEPARATION - 0.001).abs() <= 1e-12,
+            "fractional scan floor regressed"
+        );
         assert!(
             (HIDDEN_FRACTIONAL_SCAN_OFFSETS[0] - HIDDEN_FRACTIONAL_MIN_SEPARATION).abs() <= 1e-12
         );
@@ -5840,7 +5876,19 @@ mod r7_geometry_tests {
                 .windows(2)
                 .all(|pair| pair[1] > pair[0])
         );
-        assert!((HIDDEN_FRACTIONAL_SCAN_OFFSETS[7] - 0.09).abs() <= 1e-12);
+        for (index, expected) in (1..=9).map(|milli| f64::from(milli) / 1000.0).enumerate() {
+            assert!(
+                (HIDDEN_FRACTIONAL_SCAN_OFFSETS[index] - expected).abs() <= 1e-12,
+                "fractional dense offset {index} expected {expected}"
+            );
+        }
+        for (offset, expected) in HIDDEN_FRACTIONAL_SCAN_OFFSETS[9..].iter().zip(1..=9) {
+            assert!(
+                (*offset - f64::from(expected) / 100.0).abs() <= 1e-12,
+                "fractional offset {offset} expected {expected}"
+            );
+        }
+        assert!((HIDDEN_FRACTIONAL_SCAN_OFFSETS[17] - 0.09).abs() <= 1e-12);
     }
 
     #[test]
