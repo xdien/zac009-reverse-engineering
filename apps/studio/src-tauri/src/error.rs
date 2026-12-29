@@ -275,6 +275,7 @@ impl StudioError {
             "state_changed" => "state_changed",
             "session_mismatch" => "session_mismatch",
             "predecessor_changed" => "predecessor_changed",
+            "lifecycle_invalidated" => "lifecycle_invalidated",
             _ => "stale",
         };
         let message = match reason {
@@ -289,6 +290,9 @@ impl StudioError {
             }
             "predecessor_changed" => {
                 "Plan predecessor bytes changed; create a new dry-run plan. No write was performed."
+            }
+            "lifecycle_invalidated" => {
+                "Plan was invalidated by a lifecycle change (suspend/hide/disconnect); create a new dry-run plan. No write was performed."
             }
             _ => "Plan is stale; create a new dry-run plan. No write was performed.",
         };

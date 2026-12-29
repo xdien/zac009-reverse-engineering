@@ -9,9 +9,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 use zac_studio_lib::dto_ops::{
     ApplyPlanRequest, ChangeSetRequest, CompareRequest, CompareSourceRequest,
-    CrossoverChangeRequest, ExecutePlanRequest, PeqBandChangeRequest, PlanRestoreRequest,
-    PresetIdRequest, PresetSaveRequest, RoutingLaneChangeRequest, TimeAlignmentChangeRequest,
-    VerifyStateRequest,
+    CrossoverChangeRequest, ExecutePlanRequest, LifecycleInvalidateRequest,
+    PeqBandChangeRequest, PlanRestoreRequest, PresetIdRequest, PresetSaveRequest,
+    RoutingLaneChangeRequest, TimeAlignmentChangeRequest, VerifyStateRequest,
 };
 use zac_studio_lib::mapping::{decode_hex, hex};
 use zac_studio_lib::service::StudioService;
@@ -2124,4 +2124,66 @@ fn errors_and_dtos_are_path_free_and_requests_are_strict() {
         .is_err()
     );
     cleanup(&preset_dir);
+}
+
+#[test]
+fn lifecycle_invalidation_stales_pending_plans_with_zero_writes() {
+    let (service, preset_dir) = service("lifecycle-stale");
+    let counts_before = service.simulator_frame_counts().expect("counts");
+    let plan = service
+        .plan_apply(h3_gain_request(593))
+        .expect("plan apply");
+    assert!(plan.approved_to_apply);
+
+    let invalidated = service
+        .lifecycle_invalidate(LifecycleInvalidateRequest {
+            reason: "hidden".to_owned(),
+        })
+        .expect("lifecycle invalidate");
+    assert!(invalidated.ok);
+    assert_eq!(invalidated.lifecycle_generation, 1);
+    assert_eq!(invalidated.invalidated_pending, 1);
+    assert!(!invalidated.writes_performed);
+    assert_eq!(invalidated.a1_frames, 0);
+
+    let before_execute = service.simulator_frame_counts().expect("counts");
+    let error = service
+        .execute_plan(execute_request(&plan.plan_id, Some(&plan.plan_id)))
+        .expect_err("stale plan must be rejected");
+    assert_eq!(error.code, "stale_plan");
+    assert_eq!(
+        error.details.as_ref().unwrap()["reason"],
+        json!("lifecycle_invalidated")
+    );
+    assert_eq!(
+        service.simulator_frame_counts().expect("counts after"),
+        before_execute,
+        "stale execution performs zero frames and zero writes"
+    );
+    assert_ne!(
+        service.simulator_frame_counts().expect("counts"),
+        counts_before,
+        "planning/invalidation reads happened before the stale attempt"
+    );
+
+    // A fresh plan built in the new generation still executes exactly once.
+    let fresh = service
+        .plan_apply(h3_gain_request(593))
+        .expect("fresh plan");
+    let executed = service
+        .execute_plan(execute_request(&fresh.plan_id, Some(&fresh.plan_id)))
+        .expect("fresh execution");
+    assert!(executed.ok);
+    cleanup(&preset_dir);
+}
+
+#[test]
+fn lifecycle_invalidation_rejects_unknown_request_fields() {
+    assert!(
+        serde_json::from_value::<LifecycleInvalidateRequest>(json!({
+            "reason": "hidden",
+            "extra": true
+        }))
+        .is_err()
+    );
 }

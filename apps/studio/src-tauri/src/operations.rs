@@ -25,7 +25,8 @@ use zac009_simulator::{FaultKind, FaultParams, SimulatorTransport, sha256_hex};
 use crate::diagnostics::{OperationHistoryDto, delta_u32, frame_counts};
 use crate::dto_ops::{
     ApplyPlanRequest, BlockDigestDto, ByteDiffDto, ChangeSetRequest, ExecuteFailureDto,
-    ExecutePlanRequest, ExecutePlanResponse, OperationVerificationDto, PlanDigestsDto,
+    ExecutePlanRequest, ExecutePlanResponse, LifecycleInvalidateRequest,
+    LifecycleInvalidateResponse, OperationVerificationDto, PlanDigestsDto,
     PlanResponse, PlanRestoreRequest, PlannedWriteDto, ReadbackVerificationDto, RecordExecutionDto,
     SafetyFlagsDto, SnapshotDto, VerifyByteDiffDto, VerifyRecordDiffDto, VerifyStateRequest,
     VerifyStateResponse, VerifyTargetDto,
@@ -100,6 +101,10 @@ pub struct StoredPlan {
     pub metadata_warnings: Vec<String>,
     /// One-time consumption flag.
     pub consumed: bool,
+    /// Lifecycle generation at planning time (P5-02). A suspend/hide/
+    /// disconnect invalidation bumps the service generation, making every
+    /// plan from the previous generation stale.
+    pub lifecycle_generation: u64,
 }
 
 fn ready_state(inner: &mut Inner) -> Result<&mut ReadyState, StudioError> {
@@ -816,6 +821,7 @@ impl StudioService {
             target_bank04,
             metadata_warnings: Vec::new(),
             consumed: false,
+            lifecycle_generation: state.lifecycle_generation,
         };
         state.plans.insert(plan_id, plan.clone());
         let (a1_after, a2_after) = frame_counts(&state.device);
@@ -1038,6 +1044,7 @@ impl StudioService {
             target_bank04: snapshot.bank04.clone(),
             metadata_warnings: metadata_warnings.clone(),
             consumed: false,
+            lifecycle_generation: state.lifecycle_generation,
         };
         let source_was_preset = snapshot.source_preset_id.is_some();
         state.plans.insert(plan_id, plan.clone());
@@ -1106,6 +1113,57 @@ impl StudioService {
         request: ExecutePlanRequest,
     ) -> Result<ExecutePlanResponse, StudioError> {
         self.execute_plan_common(request, "restore")
+    }
+
+    /// Invalidate every pending plan after a lifecycle event (P5-02):
+    /// app hidden/suspended, page hidden, or simulator disconnect. Bumps the
+    /// lifecycle generation so any plan created before the event returns
+    /// `stale_plan` (`lifecycle_invalidated`) with zero writes, and records a
+    /// sanitized history entry. Performs no simulator reads or writes; never
+    /// replays a queued execute.
+    ///
+    /// # Errors
+    ///
+    /// Returns the stored structured service failure when not ready.
+    pub fn lifecycle_invalidate(
+        &self,
+        request: LifecycleInvalidateRequest,
+    ) -> Result<LifecycleInvalidateResponse, StudioError> {
+        let mut inner = self.lock_inner();
+        let state = ready_state(&mut inner)?;
+        let (a1_before, a2_before) = frame_counts(&state.device);
+        state.lifecycle_generation = state.lifecycle_generation.saturating_add(1);
+        let generation = state.lifecycle_generation;
+        let invalidated = state
+            .plans
+            .values()
+            .filter(|plan| !plan.consumed && plan.lifecycle_generation < generation)
+            .count() as u64;
+        let mut entry = OperationHistoryDto::new(
+            "lifecycle_invalidate",
+            format!(
+                "lifecycle invalidation ({}) generation={}, invalidatedPending={}",
+                request.reason, generation, invalidated
+            ),
+        );
+        entry.result = Some("invalidated".to_owned());
+        entry.a1_frames = delta_u32(frame_counts(&state.device).0, a1_before);
+        entry.a2_frames = delta_u32(frame_counts(&state.device).1, a2_before);
+        entry.writes_attempted = 0;
+        entry.writes_performed = false;
+        state.record_history(entry);
+        Ok(LifecycleInvalidateResponse {
+            ok: true,
+            simulated: true,
+            transport: "simulator".to_owned(),
+            reason: request.reason,
+            lifecycle_generation: generation,
+            invalidated_pending: invalidated,
+            writes_performed: false,
+            a1_frames: delta_u32(frame_counts(&state.device).0, a1_before),
+            a2_frames: delta_u32(frame_counts(&state.device).1, a2_before),
+            verification: SafetyFlagsDto::none(),
+        })
     }
 
     fn execute_plan_common(
@@ -1206,6 +1264,17 @@ impl StudioService {
                 before,
             );
             return Err(StudioError::stale_plan("expired"));
+        }
+        if plan.lifecycle_generation != state.lifecycle_generation {
+            record_rejected_execution(
+                state,
+                action,
+                plan.kind,
+                "execution rejected: lifecycle_invalidated",
+                "stale_plan",
+                before,
+            );
+            return Err(StudioError::stale_plan("lifecycle_invalidated"));
         }
         let current_identity = state.write_session.identity();
         let session_digest = session_digest_hex(&current_identity);

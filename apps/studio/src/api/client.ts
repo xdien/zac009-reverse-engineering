@@ -16,6 +16,8 @@ import type {
   DiagnosticsTraceResponse,
   ExecutePlanRequest,
   ExecutePlanResponse,
+  LifecycleInvalidateRequest,
+  LifecycleInvalidateResponse,
   MeasurementDeleteResponse,
   MeasurementIdRequest,
   MeasurementImportCsvRequest,
@@ -63,6 +65,14 @@ export interface StudioWriteClient extends StudioClient {
   verifyState(request: VerifyStateRequest): Promise<VerifyStateResponse>;
   planRestore(request: PlanRestoreRequest): Promise<PlanResponse>;
   executeRestore(request: ExecutePlanRequest): Promise<ExecutePlanResponse>;
+  /**
+   * Invalidate every pending plan after suspend/hidden/disconnect (P5-02).
+   * Optional on older mocks: when absent, the frontend still clears local
+   * confirmation state and token-guards in-flight responses.
+   */
+  lifecycleInvalidate?(
+    request: LifecycleInvalidateRequest,
+  ): Promise<LifecycleInvalidateResponse>;
 }
 
 /**
@@ -130,6 +140,10 @@ export const tauriStudioClient: StudioBackendClient = {
     invoke<PlanResponse>("studio_plan_restore", { request }),
   executeRestore: (request: ExecutePlanRequest) =>
     invoke<ExecutePlanResponse>("studio_execute_restore", { request }),
+  lifecycleInvalidate: (request: LifecycleInvalidateRequest) =>
+    invoke<LifecycleInvalidateResponse>("studio_lifecycle_invalidate", {
+      request,
+    }),
   measurementImportCsv: (request: MeasurementImportCsvRequest) =>
     invoke<MeasurementImportResponse>("studio_measurement_import_csv", {
       request,

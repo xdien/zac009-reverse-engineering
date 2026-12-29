@@ -283,6 +283,22 @@ export function makeWriteClient(
     autoEqPropose,
     autoTaManual,
     autoTaAcoustic,
+    lifecycleInvalidate: vi.fn(async (request: { reason: string }) => ({
+      ok: true as const,
+      simulated: true as const,
+      transport: "simulator" as const,
+      reason: request.reason as "hidden" | "pagehide" | "blur" | "disconnect",
+      lifecycleGeneration: 1,
+      invalidatedPending: 0,
+      writesPerformed: false as const,
+      a1Frames: 0,
+      a2Frames: 0,
+      verification: {
+        persistedVerified: false as const,
+        dspAudioEffectVerified: false as const,
+        hardwareValidated: false as const,
+      },
+    })),
     ...overrides,
   };
 

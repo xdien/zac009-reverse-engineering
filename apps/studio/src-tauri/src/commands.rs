@@ -19,7 +19,8 @@ use crate::dto::{
 };
 use crate::dto_ops::{
     ApplyPlanRequest, CompareRequest, CompareResponse, ExecutePlanRequest, ExecutePlanResponse,
-    PlanResponse, PlanRestoreRequest, PresetDeleteResponse, PresetIdRequest, PresetListResponse,
+    LifecycleInvalidateRequest, LifecycleInvalidateResponse, PlanResponse, PlanRestoreRequest,
+    PresetDeleteResponse, PresetIdRequest, PresetListResponse,
     PresetLoadSnapshotResponse, PresetResponse, PresetSaveRequest, SnapshotDto, VerifyStateRequest,
     VerifyStateResponse,
 };
@@ -29,6 +30,9 @@ use crate::measurements::{
     MeasurementPreviewResponse,
 };
 use crate::service::StudioService;
+
+/// Lifecycle reasons accepted by `studio_lifecycle_invalidate`.
+const LIFECYCLE_REASONS: [&str; 4] = ["hidden", "pagehide", "blur", "disconnect"];
 
 /// Deserialize a strict typed request body, mapping malformed/unknown-field
 /// input to a structured path-free `invalid_request` error.
@@ -273,6 +277,29 @@ pub fn studio_execute_restore(
 ) -> Result<ExecutePlanResponse, StudioError> {
     let request: ExecutePlanRequest = parse_request("studio_execute_restore", request)?;
     service.execute_restore(request)
+}
+
+/// Invalidate every pending plan after a suspend/hidden/disconnect (P5-02).
+///
+/// Bumps the lifecycle generation so previously built plans return
+/// `stale_plan` (`lifecycle_invalidated`) with zero writes. Performs no
+/// simulator reads or writes; never replays a queued execute.
+///
+/// # Errors
+///
+/// Returns `invalid_request` for unknown reasons/fields, or the stored
+/// service failure when not ready.
+#[tauri::command]
+pub fn studio_lifecycle_invalidate(
+    service: State<'_, StudioService>,
+    request: serde_json::Value,
+) -> Result<LifecycleInvalidateResponse, StudioError> {
+    let request: LifecycleInvalidateRequest =
+        parse_request("studio_lifecycle_invalidate", request)?;
+    if !LIFECYCLE_REASONS.contains(&request.reason.as_str()) {
+        return Err(StudioError::invalid_request("studio_lifecycle_invalidate"));
+    }
+    service.lifecycle_invalidate(request)
 }
 
 /// Import a CSV response measurement into the bounded in-memory session store.

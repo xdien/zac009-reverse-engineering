@@ -1097,3 +1097,45 @@ pub struct VerifyStateResponse {
     /// Limitations.
     pub limitations: Vec<String>,
 }
+
+/// Request for `studio_lifecycle_invalidate` (P5-02).
+///
+/// The frontend fires this on suspend/hidden/disconnect so every pending
+/// dry-run plan from the previous lifecycle generation is stale and can
+/// never execute. `deny_unknown_fields` keeps malformed bodies a structured
+/// `invalid_request`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LifecycleInvalidateRequest {
+    /// Lifecycle trigger: `hidden`, `pagehide`, `blur`, or `disconnect`.
+    /// Unknown values are rejected by the command layer.
+    pub reason: String,
+}
+
+/// Response for `studio_lifecycle_invalidate` (P5-02). Zero writes, zero
+/// simulator reads: only the lifecycle generation advances.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LifecycleInvalidateResponse {
+    /// Always `true`.
+    pub ok: bool,
+    /// Explicit simulator discriminator.
+    pub simulated: bool,
+    /// Transport label.
+    pub transport: String,
+    /// Echoed lifecycle trigger.
+    pub reason: String,
+    /// New lifecycle generation; pending plans from older generations are
+    /// stale.
+    pub lifecycle_generation: u64,
+    /// Number of unconsumed pending plans invalidated by this bump.
+    pub invalidated_pending: u64,
+    /// Always `false`: invalidation never writes.
+    pub writes_performed: bool,
+    /// Always `0`: invalidation sends no A1 write frames.
+    pub a1_frames: u32,
+    /// A2 read frames observed (always `0`: invalidation performs no reads).
+    pub a2_frames: u32,
+    /// Explicit non-proof safety flags (always false).
+    pub verification: SafetyFlagsDto,
+}

@@ -1137,6 +1137,32 @@ export interface ExecutePlanResponse {
   limitations: string[];
 }
 
+/** Lifecycle triggers the backend accepts for plan invalidation (P5-02). */
+export type LifecycleInvalidateReason =
+  | "hidden"
+  | "pagehide"
+  | "blur"
+  | "disconnect";
+
+/** Request for `studio_lifecycle_invalidate` (P5-02). */
+export interface LifecycleInvalidateRequest {
+  reason: LifecycleInvalidateReason;
+}
+
+/** Response for `studio_lifecycle_invalidate` (P5-02). Zero writes/reads. */
+export interface LifecycleInvalidateResponse {
+  ok: true;
+  simulated: true;
+  transport: "simulator";
+  reason: LifecycleInvalidateReason;
+  lifecycleGeneration: number;
+  invalidatedPending: number;
+  writesPerformed: false;
+  a1Frames: number;
+  a2Frames: number;
+  verification: SafetyFlagsDto;
+}
+
 export interface VerifyTargetDto {
   kind: "snapshot" | "plan" | string;
   id: string;

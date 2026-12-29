@@ -50,10 +50,12 @@ export function RestoreFlow({
   const [confirmText, setConfirmText] = useState("");
   const [attempted, setAttempted] = useState(false);
   const planRequestRef = useRef(0);
+  const executeRequestRef = useRef(0);
   const snapshotIdRef = useRef(snapshotId);
 
   const resetRestorePlan = () => {
     planRequestRef.current += 1;
+    executeRequestRef.current += 1;
     setPlanState({ status: "idle" });
     setExecuteState({ status: "idle" });
     setConfirmText("");
@@ -63,9 +65,40 @@ export function RestoreFlow({
   useEffect(
     () => () => {
       planRequestRef.current += 1;
+      executeRequestRef.current += 1;
     },
     [],
   );
+
+  // P5-02 lifecycle safety: hidden/pagehide/focus-with-hidden clears the
+  // pending restore confirmation and token-guards in-flight responses so a
+  // stale restore plan can never execute after suspend/resume.
+  useEffect(() => {
+    const invalidate = () => {
+      resetRestorePlan();
+      client.lifecycleInvalidate?.({ reason: "hidden" }).catch(() => undefined);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        invalidate();
+      }
+    };
+    const onPageHide = () => invalidate();
+    const onBlur = () => {
+      if (document.visibilityState === "hidden") {
+        invalidate();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("blur", onBlur);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
 
   useEffect(() => {
     if (snapshotIdRef.current !== snapshotId) {
@@ -118,6 +151,8 @@ export function RestoreFlow({
     const submittedConfirmation = confirmText.trim();
     setAttempted(true);
     setExecuteState({ status: "executing" });
+    const executeRequestId = executeRequestRef.current + 1;
+    executeRequestRef.current = executeRequestId;
     void client
       .executeRestore({
         planId: plan.planId,
@@ -125,6 +160,9 @@ export function RestoreFlow({
       })
       .then(
         (response) => {
+          if (executeRequestId !== executeRequestRef.current) {
+            return;
+          }
           setExecuteState({ status: "ready", data: response });
           if (response.backupSnapshotId) {
             onBackupSnapshot(response.backupSnapshotId);
@@ -133,11 +171,15 @@ export function RestoreFlow({
             clearAll();
           }
         },
-        (error: unknown) =>
+        (error: unknown) => {
+          if (executeRequestId !== executeRequestRef.current) {
+            return;
+          }
           setExecuteState({
             status: "error",
             error: normalizeStudioError(error),
-          }),
+          });
+        },
       );
   };
 

@@ -782,3 +782,67 @@ fn analysis_and_measurement_commands_cross_ipc_with_zero_device_effects() {
         );
     }
 }
+
+#[test]
+fn ipc_lifecycle_invalidate_stales_pending_plan_and_history_records_it() {
+    let harness = Harness::new("lifecycle");
+    let plan = harness.invoke_ok("studio_plan_apply", h3_gain_plan_args(593));
+    let plan_id = plan["planId"].as_str().expect("plan id").to_owned();
+    assert_eq!(plan["approvedToApply"], json!(true));
+
+    let invalidated = harness.invoke_ok(
+        "studio_lifecycle_invalidate",
+        json!({"request": {"reason": "hidden"}}),
+    );
+    assert_eq!(invalidated["ok"], json!(true));
+    assert_eq!(invalidated["simulated"], json!(true));
+    assert_eq!(invalidated["lifecycleGeneration"], json!(1));
+    assert_eq!(invalidated["invalidatedPending"], json!(1));
+    assert_eq!(invalidated["writesPerformed"], json!(false));
+    assert_eq!(invalidated["a1Frames"], json!(0));
+    assert_eq!(invalidated["verification"]["persistedVerified"], json!(false));
+
+    let error = harness.invoke_err(
+        "studio_execute_plan",
+        json!({"request": {"planId": plan_id, "confirmPlanId": plan_id}}),
+    );
+    assert_eq!(error["code"], json!("stale_plan"));
+    assert_eq!(error["details"]["reason"], json!("lifecycle_invalidated"));
+
+    // Unknown lifecycle reasons are a structured invalid_request over IPC.
+    let rejected = harness.invoke_err(
+        "studio_lifecycle_invalidate",
+        json!({"request": {"reason": "explode"}}),
+    );
+    assert_eq!(rejected["code"], json!("invalid_request"));
+    assert_eq!(
+        rejected["details"]["scope"],
+        json!("studio_lifecycle_invalidate")
+    );
+
+    // Diagnostics trace records the invalidation and the rejected execution.
+    let trace = harness.invoke_ok("studio_diagnostics_trace", json!({}));
+    let history = trace["operationHistory"]
+        .as_array()
+        .expect("history array");
+    assert!(history.iter().any(|entry| {
+        entry["action"] == json!("lifecycle_invalidate")
+            && entry["result"] == json!("invalidated")
+            && entry["writesPerformed"] == json!(false)
+            && entry["a1Frames"] == json!(0)
+    }));
+    assert!(history.iter().any(|entry| {
+        entry["action"] == json!("execute_plan")
+            && entry["result"] == json!("rejected")
+            && entry["errorCode"] == json!("stale_plan")
+    }));
+
+    // A plan built after invalidation executes in the new generation.
+    let fresh = harness.invoke_ok("studio_plan_apply", h3_gain_plan_args(593));
+    let fresh_id = fresh["planId"].as_str().expect("fresh plan id").to_owned();
+    let executed = harness.invoke_ok(
+        "studio_execute_plan",
+        json!({"request": {"planId": fresh_id, "confirmPlanId": fresh_id}}),
+    );
+    assert_eq!(executed["ok"], json!(true));
+}

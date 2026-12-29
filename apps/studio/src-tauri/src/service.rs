@@ -87,6 +87,11 @@ pub(crate) struct ReadyState {
     pub(crate) read_calls: u64,
     pub(crate) snapshots: HashMap<String, CapturedSnapshot>,
     pub(crate) plans: HashMap<String, StoredPlan>,
+    /// Monotonic lifecycle generation (P5-02). Bumped on suspend / hidden /
+    /// disconnect; every pending plan from an older generation becomes
+    /// stale (`stale_plan` reason `lifecycle_invalidated`) and can never
+    /// execute. Plans created after the bump bind to the new generation.
+    pub(crate) lifecycle_generation: u64,
     pub(crate) history: VecDeque<OperationHistoryDto>,
     pub(crate) history_next_seq: u64,
     pub(crate) history_total: u64,
@@ -177,6 +182,7 @@ impl StudioService {
                                         read_calls: 0,
                                         snapshots: HashMap::new(),
                                         plans: HashMap::new(),
+                                        lifecycle_generation: 0,
                                         history: VecDeque::new(),
                                         history_next_seq: 0,
                                         history_total: 0,

@@ -97,6 +97,7 @@ fn registered_commands_stay_narrow_and_simulator_only() {
         "studio_auto_eq_propose",
         "studio_auto_ta_manual",
         "studio_auto_ta_acoustic",
+        "studio_lifecycle_invalidate",
     ] {
         assert!(
             lib.contains(command),

@@ -21,6 +21,7 @@ import {
   NAV_TAG_LABELS,
   type ViewId,
 } from "./navigation";
+import { useLifecycleInvalidation } from "./lifecycle";
 import { StudioDraftProvider } from "./studioDraftStore";
 
 export interface AppProps {
@@ -33,6 +34,7 @@ export function App({ client = tauriStudioClient }: AppProps) {
     status: "loading",
   });
   const [announcement, setAnnouncement] = useState("");
+  const [lifecycleNotice, setLifecycleNotice] = useState("");
   const mainRef = useRef<HTMLElement | null>(null);
   const firstViewRef = useRef(true);
 
@@ -48,6 +50,23 @@ export function App({ client = tauriStudioClient }: AppProps) {
   useEffect(() => {
     loadConnection();
   }, [loadConnection]);
+
+  // P5-02 lifecycle safety: on hidden/pagehide the backend invalidates
+  // every pending plan and ApplyFlow/RestoreFlow clear their confirmations;
+  // on resume only read-only state reloads — nothing is replayed.
+  useLifecycleInvalidation({
+    onInvalidate: (reason) => {
+      setLifecycleNotice(
+        `App ${reason === "pagehide" ? "was hidden" : "hidden"}: pending plans invalidated. Review a new dry-run plan before executing.`,
+      );
+    },
+    onResume: () => {
+      loadConnection();
+    },
+    invalidateBackend: (reason) => {
+      void client.lifecycleInvalidate?.({ reason }).catch(() => undefined);
+    },
+  });
 
   useEffect(() => {
     if (firstViewRef.current) {
@@ -192,6 +211,11 @@ export function App({ client = tauriStudioClient }: AppProps) {
         </p>
 
         <main id="main-content" className="main" tabIndex={-1} ref={mainRef}>
+          {lifecycleNotice && (
+            <p className="lifecycle-notice" role="status">
+              {lifecycleNotice}
+            </p>
+          )}
           {content}
         </main>
       </div>

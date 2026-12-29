@@ -69,6 +69,7 @@ export function ApplyFlow({
   const [confirmText, setConfirmText] = useState("");
   const [attempted, setAttempted] = useState(false);
   const planRequestRef = useRef(0);
+  const executeRequestRef = useRef(0);
 
   const selectedSummary = summaries.find(
     (summary) => summary.channel === selectedChannel && summary.canPlan,
@@ -76,6 +77,7 @@ export function ApplyFlow({
 
   const resetPlanState = () => {
     planRequestRef.current += 1;
+    executeRequestRef.current += 1;
     setPlanState({ status: "idle" });
     setExecuteState({ status: "idle" });
     setConfirmText("");
@@ -85,9 +87,40 @@ export function ApplyFlow({
   useEffect(
     () => () => {
       planRequestRef.current += 1;
+      executeRequestRef.current += 1;
     },
     [],
   );
+
+  // P5-02 lifecycle safety: hidden/pagehide/focus-with-hidden clears the
+  // pending confirmation and token-guards in-flight plan/execute responses
+  // so a stale plan can never execute after suspend/resume.
+  useEffect(() => {
+    const invalidate = () => {
+      resetPlanState();
+      client.lifecycleInvalidate?.({ reason: "hidden" }).catch(() => undefined);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        invalidate();
+      }
+    };
+    const onPageHide = () => invalidate();
+    const onBlur = () => {
+      if (document.visibilityState === "hidden") {
+        invalidate();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("blur", onBlur);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client]);
 
   useEffect(() => {
     if (
@@ -144,6 +177,8 @@ export function ApplyFlow({
     const submittedConfirmation = confirmText.trim();
     setAttempted(true);
     setExecuteState({ status: "executing" });
+    const executeRequestId = executeRequestRef.current + 1;
+    executeRequestRef.current = executeRequestId;
     void client
       .executePlan({
         planId: plan.planId,
@@ -151,6 +186,9 @@ export function ApplyFlow({
       })
       .then(
         (response) => {
+          if (executeRequestId !== executeRequestRef.current) {
+            return;
+          }
           setExecuteState({ status: "ready", data: response });
           if (response.backupSnapshotId) {
             onBackupSnapshot(response.backupSnapshotId);
@@ -162,11 +200,15 @@ export function ApplyFlow({
             setSelectedChannel("");
           }
         },
-        (error: unknown) =>
+        (error: unknown) => {
+          if (executeRequestId !== executeRequestRef.current) {
+            return;
+          }
           setExecuteState({
             status: "error",
             error: normalizeStudioError(error),
-          }),
+          });
+        },
       );
   };
 
