@@ -95,6 +95,18 @@ python3 -m zac009 export ./export-output
 - `report/protocol.md` - USB HID protocol documentation
 - `factory-reset-analysis/report.md` - Reset command investigation
 
+## ZAC Studio local release candidate (Phase 6)
+
+- User manual (install/extract/launch, simulator demo, preset backup/restore, troubleshooting):
+  [`docs/user-manual.md`](docs/user-manual.md)
+- Release report (Linux amd64 `.deb` hashes, build/smoke evidence, test counts, known limits):
+  [`docs/release-report.md`](docs/release-report.md)
+- Release-readiness audit: [`docs/architecture/phase-6-release-readiness.md`](docs/architecture/phase-6-release-readiness.md)
+
+The P6-02 candidate is a local, unsigned, simulator-only Linux build.
+It is not published, tagged, or signed; Windows/macOS/Android/iOS and
+real hardware remain untested/unsupported. Licence decision is pending.
+
 ## License
 
 Reverse engineering for personal use and compatibility analysis.
