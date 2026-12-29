@@ -2,7 +2,10 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 4 — measurement engine, Auto EQ and Auto Time Alignment (offline analysis first; 4D hardware characterization and live capture remain operator-gated).
+**Current phase:** Phase 4 complete — offline exit gate accepted at `phase-4-review-r14.md` (PASS). Next phase: Phase 5 mobile readiness and separate Bluetooth control discovery (no protocol assumption; hardware/live capture and 4D characterization remain operator-gated).
+Phase 4 offline exit gate is **accepted** after independent re-review
+(`phase-4-review-r14.md` PASS; r1–r13 remediation findings closed conservatively;
+noisy acoustic Auto TA proposals are fail-closed, clean exact controls preserved).
 Phase 3 offline exit gate is **accepted** after independent re-review
 (`phase-3-review-r2.md` PASS; prior `phase-3-review.md` CHANGES REQUIRED
 M1–M7/L1–L4 remediated in `3038da0` + `bff9afa`). Phase 3 evidence: 125 FE
