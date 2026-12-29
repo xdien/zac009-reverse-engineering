@@ -487,7 +487,14 @@ function ChannelCard({
     value: string,
   ) => void;
 }) {
+  // Default wide viewports keep the full listing; narrow (≤860px) starts
+  // collapsed so mobile users get status + summary first, one tap to detail.
+  const [expanded, setExpanded] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 861,
+  );
   const headingId = `channel-${channel.channel}-heading`;
+  const bodyId = `channel-${channel.channel}-body`;
+  const toggleId = `channel-${channel.channel}-toggle`;
   const nameInputId = `channel-${channel.channel}-local-name`;
   const roleInputId = `channel-${channel.channel}-role`;
   const displayName = label.name.trim();
@@ -514,6 +521,16 @@ function ChannelCard({
           </p>
           <h3 id={headingId}>{channel.channel}</h3>
         </div>
+        <button
+          id={toggleId}
+          type="button"
+          className="button channel-disclosure-toggle"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? `Hide ${channel.channel} detail` : `Show ${channel.channel} detail`}
+        </button>
         <div className="tag-row">
           <span
             className={
@@ -529,6 +546,7 @@ function ChannelCard({
         </div>
       </div>
 
+      <div id={bodyId} aria-labelledby={toggleId} hidden={!expanded}>
       {(displayName || displayRole) && (
         <p className="local-label-display">
           Local label: {displayName || "unnamed"}
@@ -803,6 +821,7 @@ function ChannelCard({
           <dd className="value-mono">{channel.routing.rawHex}</dd>
         </dl>
       </details>
+      </div>
     </article>
   );
 }

@@ -10,6 +10,7 @@ import { ProposalPolicyBadges } from "./analysis/AnalysisShared";
 import { AutoEqPanel } from "./analysis/AutoEqPanel";
 import { AutoTaPanel } from "./analysis/AutoTaPanel";
 import { MeasurementsPanel } from "./analysis/MeasurementsPanel";
+import { SectionJump } from "./SectionJump";
 
 type AnalysisTab = "measurements" | "auto-eq" | "auto-ta";
 
@@ -115,6 +116,14 @@ export function AnalysisScreen({ client }: { client: StudioBackendClient }) {
           proposal is ever applied, staged or saved to a preset.
         </p>
       </div>
+
+      <SectionJump
+        links={TABS.map((tab) => ({
+          href: `#analysis-panel-${tab.id}`,
+          label: tab.label,
+        }))}
+        label="Jump to analysis section"
+      />
 
       <section className="card analysis-scope-card" aria-label="Analysis scope">
         <div className="tag-row">

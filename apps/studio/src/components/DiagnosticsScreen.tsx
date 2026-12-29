@@ -15,6 +15,7 @@ import type {
   StudioError,
 } from "../api/types";
 import { StudioErrorPanel } from "./PresetShared";
+import { SectionJump } from "./SectionJump";
 
 const CHANNELS = ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10"];
 
@@ -146,6 +147,14 @@ export function DiagnosticsScreen({ client }: DiagnosticsScreenProps) {
         </p>
       </div>
 
+      <SectionJump
+        links={[
+          { href: "#channel-reader", label: "Channel reader" },
+          { href: "#diagnostics-trace", label: "Trace" },
+          { href: "#diagnostics-export", label: "Export" },
+        ]}
+      />
+
       {diagnostics.status === "loading" && (
         <div className="card status-card" role="status" aria-live="polite">
           <span className="spinner" aria-hidden="true" />
@@ -276,10 +285,14 @@ function RawLogTable({ entries }: { entries: readonly RawLogEntryDto[] }) {
     );
   }
   return (
+    <div>
+      <p className="table-scroll-hint" aria-hidden="true">
+        Scroll sideways to see the full trace row.
+      </p>
     <div
       className="table-scroll table-scroll--trace"
       role="region"
-      aria-label="Raw simulator log entries"
+      aria-label="Raw simulator log entries, scroll sideways"
       tabIndex={0}
     >
       <table className="data-table trace-table">
@@ -332,6 +345,7 @@ function RawLogTable({ entries }: { entries: readonly RawLogEntryDto[] }) {
         </tbody>
       </table>
     </div>
+    </div>
   );
 }
 
@@ -348,10 +362,14 @@ function OperationHistoryTable({
     );
   }
   return (
+    <div>
+      <p className="table-scroll-hint" aria-hidden="true">
+        Scroll sideways to see the full history row.
+      </p>
     <div
       className="table-scroll table-scroll--trace"
       role="region"
-      aria-label="Simulator operation history"
+      aria-label="Simulator operation history, scroll sideways"
       tabIndex={0}
     >
       <table className="data-table trace-table">
@@ -408,6 +426,7 @@ function OperationHistoryTable({
           ))}
         </tbody>
       </table>
+    </div>
     </div>
   );
 }

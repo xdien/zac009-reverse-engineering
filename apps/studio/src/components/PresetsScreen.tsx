@@ -19,6 +19,7 @@ import {
   type PresetDetailState,
 } from "./PresetsLibrary";
 import { type KnownSnapshot } from "./PresetShared";
+import { SectionJump } from "./SectionJump";
 import { RestoreFlow } from "./RestoreFlow";
 
 export function PresetsScreen({ client }: { client: StudioBackendClient }) {
@@ -209,6 +210,15 @@ export function PresetsScreen({ client }: { client: StudioBackendClient }) {
           persistence path exists.
         </p>
       </div>
+
+      <SectionJump
+        links={[
+          { href: "#preset-library", label: "Library" },
+          { href: "#staged-apply", label: "Apply" },
+          { href: "#restore-flow", label: "Restore" },
+          { href: "#compare", label: "Compare" },
+        ]}
+      />
 
       <section className="sim-banner" aria-label="Simulator-only apply scope">
         <div className="tag-row">

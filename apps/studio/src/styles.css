@@ -46,6 +46,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh;
   color: var(--text);
   font-family: var(--sans);
   font-size: 15px;
@@ -157,7 +158,9 @@ code {
   grid-template-columns: 246px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
+  max-width: 100%;
 }
 
 .app-header {
@@ -170,6 +173,9 @@ code {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 22px;
+  padding-left: max(22px, env(safe-area-inset-left, 0px));
+  padding-right: max(22px, env(safe-area-inset-right, 0px));
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
   border-bottom: 1px solid var(--line);
   background: rgba(7, 11, 15, 0.84);
   backdrop-filter: blur(14px);
@@ -367,7 +373,21 @@ code {
 
 .main {
   min-width: 0;
+  max-width: 100%;
   padding: 26px 28px 44px;
+  padding-left: max(28px, env(safe-area-inset-left, 0px));
+  padding-right: max(28px, env(safe-area-inset-right, 0px));
+  padding-bottom: max(44px, env(safe-area-inset-bottom, 0px));
+}
+
+.lifecycle-notice {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--amber-dim);
+  color: var(--text);
+  font-size: 0.82rem;
 }
 
 .page {
@@ -1885,6 +1905,10 @@ code {
   cursor: not-allowed;
 }
 
+.disabled-field-grid .field-label {
+  min-height: 44px;
+}
+
 .disabled-field-grid input[type="checkbox"] {
   width: 20px;
   height: 20px;
@@ -2056,8 +2080,9 @@ h5 {
 
 .checkbox-label {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
+  min-height: 44px;
   margin-top: 10px;
   color: #d6e3ed;
   font-size: 0.82rem;
@@ -2374,6 +2399,7 @@ h5 {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   color: var(--text);
   font-family: var(--sans);
   font-size: 0.92rem;
@@ -2529,6 +2555,111 @@ h5 {
 #diagnostics-export,
 #channel-reader {
   scroll-margin-top: 84px;
+}
+
+/* P5-02 narrow layouts: sticky first column, scroll hints, chart pan. */
+.routing-matrix-table th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--bg-2);
+  box-shadow: 1px 0 0 var(--line);
+}
+
+.table-scroll-hint {
+  display: none;
+}
+
+.section-jump {
+  display: none;
+}
+
+.channel-disclosure-toggle {
+  min-height: 44px;
+}
+
+@media (max-width: 560px) {
+  .app-header {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-top: max(10px, env(safe-area-inset-top, 0px));
+  }
+
+  .sidebar {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .main {
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-bottom: max(32px, env(safe-area-inset-bottom, 0px));
+  }
+
+  html,
+  body,
+  #root,
+  .app-shell,
+  .main,
+  .page {
+    max-width: 100%;
+  }
+
+  .table-scroll-hint {
+    display: block;
+    margin-top: 10px;
+    color: var(--faint);
+    font-size: 0.72rem;
+  }
+
+  .section-jump {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: rgba(7, 11, 15, 0.92);
+    backdrop-filter: blur(14px);
+  }
+
+  .section-jump-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--text);
+    font-size: 0.78rem;
+    text-decoration: none;
+  }
+
+  #preset-library,
+  #staged-apply,
+  #restore-flow,
+  #compare,
+  #diagnostics-trace,
+  #diagnostics-export,
+  #channel-reader {
+    scroll-margin-top: 64px;
+  }
+
+  .peq-figure,
+  .analysis-figure {
+    overflow-x: auto;
+    max-width: 100%;
+  }
+
+  .peq-chart-svg,
+  .analysis-chart-svg {
+    min-width: 520px;
+  }
 }
 
 .table-scroll--trace {

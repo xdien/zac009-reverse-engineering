@@ -259,6 +259,9 @@ function MixerContent({
           candidate). Any other byte is unsupported/unverified and displayed raw,
           never treated as a valid control value.
         </p>
+        <p className="table-scroll-hint" aria-hidden="true">
+          Scroll sideways to see all lanes; the Output column stays pinned.
+        </p>
         <div className="table-scroll" role="region" aria-label="Routing matrix table" tabIndex={0}>
           <table className="data-table routing-matrix-table">
             <caption>
