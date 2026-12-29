@@ -45,3 +45,6 @@ Thumbs.db
 **/target/
 node_modules/
 .scratch/
+
+# Qt build dir (apps/studio-qt/build, local artifacts only)
+apps/studio-qt/build/
