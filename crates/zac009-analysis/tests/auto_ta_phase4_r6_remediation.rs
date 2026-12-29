@@ -723,7 +723,10 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
         assert_eq!(accepted + refused, 20);
         // Conservative refusals are allowed and preferred under the unified
         // floorless absorbed hidden bound; accepted values were checked above.
-        assert!(refused <= 20, "delta sigma={sigma} refused={refused}");
+        assert_eq!(
+            refused, 20,
+            "delta sigma={sigma} must conservatively refuse (accepted={accepted}, refused={refused})"
+        );
     }
     for (sigma, tolerance) in [(0.0005_f64, 0.15_f64), (0.001, 0.15)] {
         let mut accepted = 0usize;
@@ -779,9 +782,9 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
     }
     // Delta A=.48 near-gate may conservatively refuse under the stronger
     // absorbed hidden bound; accepted values remain honest (checked above).
-    assert!(
-        delta48_accepted <= 10,
-        "delta A=.48 accounting {delta48_accepted}"
+    assert_eq!(
+        delta48_accepted, 0,
+        "delta A=.48 must conservatively refuse (accounting {delta48_accepted}/10)"
     );
     for seed in 1_u64..=10 {
         match estimate_auto_time_alignment(&smooth_input(0.48, 0.001, seed)) {

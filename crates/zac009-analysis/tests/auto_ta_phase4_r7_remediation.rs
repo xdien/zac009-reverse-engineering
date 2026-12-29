@@ -829,7 +829,10 @@ fn r7_r2_direct_delta_smooth_sweeps_report_conservative_pslr() {
                 }
             }
         }
-        assert!(accepted <= 40, "direct accounting {accepted}");
+        assert_eq!(
+            accepted, 0,
+            "direct {kind} A={amp} sigma={sigma} must conservatively refuse (accounting {accepted}/40)"
+        );
         if accepted > 0 {
             let mean = sum / accepted as f64;
             assert!(mean <= 0.0, "direct 100 {kind} mean error {mean}");
@@ -925,8 +928,8 @@ fn r7_random_adversarial_near_collinear_edge_noise_matrix() {
     // Noisy below-gate near-collinear cases may conservatively refuse under
     // the unified floorless absorbed hidden bound; accepted values were
     // checked honest above.
-    assert!(
-        below_accepted <= below_cases,
-        "below-gate accepted accounting {below_accepted}/{below_cases}"
+    assert_eq!(
+        below_accepted, 0,
+        "noisy below-gate near-collinear cases must conservatively refuse (accounting {below_accepted}/{below_cases})"
     );
 }

@@ -585,25 +585,51 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   - Sub-sample overlapping arrivals closer than the 0.35-sample tap-separation
     guard (e.g. separation 0.20-0.27) are merged into a single model-relative
     fit rather than deconvolved into exact hidden taps; any reported PSLR there
-    is model-relative, not an exact hidden-tap ratio. Clean merged/narrowband
-    single-model fits may still be returned conclusively with a model-relative
-    PSLR above the gate because the exact-tap model sees no second coherent
-    atom (documented Low merged class); that reported value does not mean the
-    hidden or overlapping taps were resolved or that an exact-tap gate was
-    satisfied, and conservative refusals are preferred where the model
-    indicates ill-conditioning. Noisy near-collinear/absorbed arrivals under
-    measurable noise are covered by the hidden/absorbed bound on the dense
-    absorbed grid from 0.10 samples from every fitted delay (including offsets
-    below the old fixed 0.22 floor, edges, both signs, reference noise,
-    measurement blocks, strong-far multi-taps, wide pulses sigma_p <= 2 and
-    delta sep 0.22/0.25), with the full threshold plus observed residual
-    amplitude and primary-inflation compensation, so an above-gate absorbed
-    secondary cannot be conclusively accepted and accepted PSLR never
-    overstates the true coherent ratio by more than the small noise tolerance.
+    is model-relative, not an exact hidden-tap ratio. Clean/noiseless merged/
+    narrowband single-model fits may still be returned conclusively with a
+    model-relative PSLR above the gate because the exact-tap model sees no
+    second coherent atom (documented Low merged class); that reported value
+    does not mean the hidden or overlapping taps were resolved or that an
+    exact-tap gate was satisfied, and conservative refusals are preferred
+    where the model indicates ill-conditioning.
+  - **Noisy sub-0.10 merged class (Low, irreducible model-relative):** the
+    dense hidden/absorbed scan floor is 0.10 samples from every fitted delay
+    by construction, so noisy overlapping/absorbed arrivals *below* 0.10
+    samples (measured accepts appear at offsets ~0.01-0.085; 0/20 accepted at
+    0.09/0.095/0.10/0.11/0.15/0.22/0.35 in the review sweep) are not covered
+    by the hidden bound and can still be accepted conclusively as a single
+    merged model. Their reported PSLR is model-relative and can overstate the
+    true coherent ratio substantially (observed overstatements up to roughly
+    +10.5/+16.7 dB for smooth len64/len300 and ~+28 dB for a delta len300
+    example: delta len64 sep 0.01 A=0.51 sigma 0.001 -> 10.99 dB vs true
+    5.85 dB; delta len300 sep 0.001 A=0.6 sigma 1e-4 -> 32.52 dB vs true
+    4.44 dB). This is the same inherently unresolved merged class as the clean
+    merged fits, not a resolved hidden-tap or gate claim; the
+    honesty/conservatism claims below apply to offsets at/above the 0.10 scan
+    floor (outside the sub-0.10 merged class).
+  - Noisy near-collinear/absorbed arrivals under measurable noise at or above
+    the 0.10-sample scan floor are covered by the hidden/absorbed bound on the
+    dense absorbed grid from 0.10 samples from every fitted delay (including
+    offsets below the old fixed 0.22 floor, edges, both signs, reference
+    noise, measurement blocks, strong-far multi-taps, wide pulses sigma_p <= 2
+    and delta sep 0.22/0.25), with the full threshold plus observed residual
+    amplitude and primary-inflation compensation, so outside the sub-0.10
+    merged class an above-gate absorbed secondary cannot be conclusively
+    accepted and accepted PSLR never overstates the true coherent ratio by
+    more than the small noise tolerance. A non-finite residual-coherent ratio
+    bound (including the infinite primary-inflation bound when the residual
+    coherent amplitude reaches the fitted primary) always fails closed as an
+    `AmbiguousPeak` refusal clamped just below the gate (`5.999999999` dB);
+    it never becomes a conclusive proposal with a missing (`None`) PSLR. Any
+    noisy/measurable-noise fit (and any multi-arrival fit) accepted must carry
+    a finite PSLR; only the clean/noiseless legacy single-arrival contract may
+    omit it.
     Because the bound is deliberately conservative, noisy near-collinear/
-    absorbed cases (including noisy measurement near-collinear multi-taps,
-    low-noise wide-pulse singles, and noisy delta/smooth offset <0.35 cases)
-    are expected to refuse `AmbiguousPeak` rather than accept; some noisy
+    absorbed cases at/above the 0.10 scan floor (including noisy measurement
+    near-collinear multi-taps, low-noise wide-pulse singles, and noisy delta/
+    smooth offset 0.10-0.35 cases) are expected to refuse `AmbiguousPeak`
+    rather than accept (the sub-0.10 merged class above is the documented
+    exception); some noisy
     far-separated multi-taps and pure singles at measurable noise also refuse
     conservatively when the absorbed bound reaches the gate, while clean/
     noiseless controls and very-low-noise below-gate far multi-taps remain
@@ -637,14 +663,15 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     gate; non-Gaussian / sparse / non-stationary noise and unresolved
     near-collinear residuals can also yield conservative `AmbiguousPeak`
     refusals. Near-collinear noisy smooth/delta pairs (including edges,
-    fractional primaries, absorbed sub-0.35 offsets and reference-noise
+    fractional primaries, absorbed 0.10-0.35 offsets and reference-noise
     variants) above the true gate are deliberately refused `AmbiguousPeak`
     rather than conclusively accepted, and accepted noisy near-collinear
     below-gate cases either refuse conservatively or report an honest
     conservative PSLR; clean/noise-free exact controls and resolved clean
-    below-gate multi-taps accept honestly. The sub-0.35 clean merged class
-    remains documented above. Conservative refusal is the intended tradeoff
-    rather than a conclusive hidden-tap claim, and is non-vacuous: clean/
+    below-gate multi-taps accept honestly. The sub-0.35 clean merged class and
+    the noisy sub-0.10 merged class remain documented above. Conservative
+    refusal is the intended tradeoff rather than a conclusive hidden-tap
+    claim, and is non-vacuous: clean/
     noiseless smooth/delta/measurement singles, clean below-gate far
     multi-taps, clean A=0.4 exact/honest proposals, and very-low-noise (e.g.
     1e-4) below-gate far multi-taps tested in r9 remain accepted.
@@ -850,8 +877,17 @@ above-gate accepts, accepted PSLR error <= +0.2 dB, refusals clamped below
 gate), low-noise accepted far-multi-tap controls (non-vacuous), clean
 merged-class / single / measurement controls, and geometry unit tests for the
 floorless dense scan, wide-pulse and strong-multi hidden bounds, residual
-inflation conversion, and observed-residual edge-merged lift. Prior r4-r8
-noisy acceptance tolerances were updated only to allow these conservative
+inflation conversion, and observed-residual edge-merged lift. Phase 4 r10
+(`tests/auto_ta_phase4_r10_remediation.rs`) adds the non-finite-ratio
+fail-closed regressions: exact F1-F6 wide-pulse edge / reference-only / both
+noise / strong-far+hidden / pure-single repros, wide-pulse edge
+sigma/reference-noise/both-noise and strong-far+hidden length/sigma matrices,
+pure-single edge/reference-noise matrices, all asserting `AmbiguousPeak`
+refusals clamped just below gate (`5.999999999`), plus clean/noiseless legacy
+single and low-noise controls and an assertion that no accepted noisy proposal
+omits a finite PSLR; prior r4-r7 relaxed bounds were tightened to exact
+conservative zero-acceptance counts. Prior r4-r8 noisy acceptance tolerances
+were updated only to allow these conservative
 `AmbiguousPeak` refusals; clean/golden/contract assertions are unchanged.
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow

@@ -4513,6 +4513,9 @@ fn correlate_and_estimate(
         })
     };
 
+    let single_noiseless_legacy = fit.delays.len() < 2
+        && reference.noiseless_floor_assumed
+        && channel_trace.noiseless_floor_assumed;
     let (
         reported_signed_peak,
         peak_correlation_abs,
@@ -4581,6 +4584,8 @@ fn correlate_and_estimate(
             || raw_output_low_snr
             || near_collinear_ambiguous
             || hidden_bound_fail
+            || !structural_ratio.is_finite()
+            || !combined_ratio.is_finite()
             || fit.ambiguous_trial;
         let sigma_ratio = match sigma_ratio_opt {
             Some(value) if value.is_finite() => value,
@@ -4602,7 +4607,7 @@ fn correlate_and_estimate(
         if force_refusal {
             conservative_ratio = gate_ratio;
         }
-        if conservative_ratio.is_finite() && conservative_ratio >= gate_ratio {
+        if !conservative_ratio.is_finite() || conservative_ratio >= gate_ratio {
             // Honest reported PSLR is the fitted point ratio; if noise bias
             // pushed that point below the gate, the refusal contract still
             // requires a value below the configured gate rather than an
@@ -4636,7 +4641,15 @@ fn correlate_and_estimate(
                     None
                 }
             });
+            // A non-finite conservative/residual ratio (e.g. an infinite
+            // primary-inflation bound) is a fail-closed refusal, never a
+            // NonFiniteResult; clamp the reported ratio below the gate.
             let honest_ratio = snapped_ratio.unwrap_or(ratio_point_gate);
+            let honest_ratio = if honest_ratio.is_finite() {
+                honest_ratio
+            } else {
+                gate_ratio
+            };
             let reported_db = -20.0 * honest_ratio.max(RESIDUAL_RATIO_EPSILON).log10();
             if !reported_db.is_finite() {
                 return Err(AutoTaRefusalReason::NonFiniteResult {
@@ -4723,11 +4736,13 @@ fn correlate_and_estimate(
             residual_coherent_ratio_bound(primary_coef, fit.residual_coherent_coefficient_abs);
         let structural_ratio = energy_ratio.max(peak_ratio);
         let hidden_ratio = fit.hidden_tap_ratio;
+        let fitted_single_ratio = noise_ratio.hypot(structural_ratio);
         let hidden_tap_bound = !hidden_ratio.is_finite()
             || hidden_ratio >= gate_ratio
             || raw_output_low_snr
-            || fit.ambiguous_trial;
-        let fitted_single_ratio = noise_ratio.hypot(structural_ratio);
+            || fit.ambiguous_trial
+            || !structural_ratio.is_finite()
+            || !fitted_single_ratio.is_finite();
         let single_ratio = fitted_single_ratio.max(if hidden_ratio.is_finite() {
             hidden_ratio
         } else {
@@ -4735,18 +4750,21 @@ fn correlate_and_estimate(
         });
 
         let conservative_single = single_ratio + 3.0 * noise_ratio;
-        if conservative_single.is_finite()
-            && (conservative_single >= gate_ratio || hidden_tap_bound)
+        if !conservative_single.is_finite() || conservative_single >= gate_ratio || hidden_tap_bound
         {
             // Refusals report the honest fitted single ratio when it is
             // below the PSLR gate (PSLR at/above the gate), otherwise a value
             // clamped just below the configured gate; the hidden-tap upper
-            // bound never mints an above-gate "honest" refusal value.
-            let reported_ratio = if fitted_single_ratio >= gate_ratio {
-                fitted_single_ratio
-            } else {
-                gate_ratio
-            };
+            // bound never mints an above-gate "honest" refusal value. A
+            // non-finite fitted ratio (e.g. an infinite primary-inflation
+            // bound) is substituted with the gate ratio so it clamps below the
+            // gate instead of flowing as NaN/infinity into refusal reporting.
+            let reported_ratio =
+                if fitted_single_ratio.is_finite() && fitted_single_ratio >= gate_ratio {
+                    fitted_single_ratio
+                } else {
+                    gate_ratio
+                };
             gated_refusal_db =
                 reported_refusal_db(reported_ratio, config.min_peak_to_sidelobe_ratio_db);
             if gated_refusal_db.is_none() {
@@ -4755,15 +4773,29 @@ fn correlate_and_estimate(
                 });
             }
         }
+        let reported_single_ratio = if single_ratio.is_finite() {
+            single_ratio
+        } else {
+            gate_ratio
+        };
         (
             signed_peak,
             interpolated_peak_abs,
             reported_lag(fractional_lag, noise_ratio),
             0.0,
             None,
-            residual_ratio_to_db(single_ratio),
+            residual_ratio_to_db(reported_single_ratio),
         )
     };
+
+    // The legacy clean/noiseless single-arrival contract is the only path that
+    // may omit a PSLR bound. Any noisy/measurable-noise fit (and any
+    // multi-arrival fit) must carry a finite PSLR bound to be accepted;
+    // otherwise fail closed as an AmbiguousPeak refusal clamped below gate.
+    if ratio_db.is_none() && !single_noiseless_legacy && gated_refusal_db.is_none() {
+        gated_refusal_db = reported_refusal_db(gate_ratio, config.min_peak_to_sidelobe_ratio_db)
+            .or(Some(config.min_peak_to_sidelobe_ratio_db - 1.0e-9));
+    }
 
     if !lag_samples.is_finite() {
         return Err(AutoTaRefusalReason::NonFiniteResult {
@@ -5216,8 +5248,20 @@ pub fn estimate_auto_time_alignment(input: &AutoTaInput) -> AutoTaResult {
             quality_label: "relative-cross-correlation-gated",
             repeats: repeat_estimates,
         };
+        let noiseless_single_model = prepared[reference_index]
+            .iter()
+            .all(|trace| trace.noiseless_floor_assumed)
+            && prepared[channel_index]
+                .iter()
+                .all(|trace| trace.noiseless_floor_assumed);
         let conclusive = min_peak >= config.min_peak_correlation
-            && worst_ratio.is_none_or(|ratio| ratio >= config.min_peak_to_sidelobe_ratio_db);
+            && match worst_ratio {
+                Some(ratio) => ratio >= config.min_peak_to_sidelobe_ratio_db,
+                // A missing PSLR bound is only conclusive for the legacy
+                // clean/noiseless single-arrival contract; noisy fits must
+                // supply a finite bound to be conclusive.
+                None => noiseless_single_model,
+            };
         let ambiguity_diagnostics = AmbiguityDiagnostics {
             min_peak_correlation_abs: min_peak,
             min_required_peak_correlation: config.min_peak_correlation,

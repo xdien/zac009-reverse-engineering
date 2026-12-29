@@ -927,12 +927,26 @@ fn r5_clean_controls_r2_sep1_equal_close_and_l2_pure_singles() {
                 false,
                 &format!("L2 low delta seed {seed}"),
             );
+        } else {
+            let refusal = expect_refusal(&input);
+            let low_snr_only = refusal
+                .reasons
+                .iter()
+                .all(|reason| matches!(reason, AutoTaRefusalReason::LowSnr { .. }));
+            assert!(
+                low_snr_only || ambiguous_pslr(&refusal).is_some(),
+                "L2 low delta seed {seed}: conservative refusal must be AmbiguousPeak or LowSnr: {:?}",
+                refusal.reasons
+            );
+            assert!(!refusal.proposal_created);
+            assert!(!refusal.hardware_write_attempted);
+            assert!(!refusal.auto_apply);
         }
     }
-    // Low-noise noisy pure singles may now be conservatively refused by the
-    // floorless absorbed-phase bound; accepted proposals stay honest.
-    assert!(
-        low_proposal_count <= 30,
+    // Low-noise noisy pure singles are conservatively refused by the
+    // floorless absorbed-phase bound.
+    assert_eq!(
+        low_proposal_count, 0,
         "L2 low-noise delta pure accounting {low_proposal_count}/30"
     );
     let len2 = 256usize;

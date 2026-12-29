@@ -690,9 +690,9 @@ fn r4_r3_pure_single_arrivals_accept_under_noise_and_one_sided_reference() {
             }
         }
     }
-    assert!(
-        low_accepted <= 20,
-        "low-noise pure accounting {low_accepted}/20"
+    assert_eq!(
+        low_accepted, 0,
+        "low-noise pure singles must conservatively refuse (accounting {low_accepted}/20)"
     );
 
     // Noisy fractional Gaussian pulse pure arrivals: high noise is
@@ -989,9 +989,9 @@ fn r4_second_peak_correlation_abs_semantics_and_randomized_property_matrix() {
             }
         }
     }
-    assert!(
-        low_pure_accepted <= 16,
-        "low_pure_accepted={low_pure_accepted}"
+    assert_eq!(
+        low_pure_accepted, 0,
+        "low-noise pure arrivals must conservatively refuse (accounting {low_pure_accepted}/16)"
     );
 
     // Accepted below-gate taps report honest PSLR (clean and light noise).
