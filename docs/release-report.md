@@ -160,7 +160,9 @@ WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 \
 
 User manual (install/extract/launch, simulator demo, preset
 backup/restore, troubleshooting, glossary):
-[`user-manual.md`](user-manual.md).
+[`user-manual.md`](user-manual.md). Maintainer process (repo map,
+firmware profiles/transports, evidence/safety invariants, release
+checklist): [`maintainer-guide.md`](maintainer-guide.md).
 
 ## Telemetry / secrets / publication
 

@@ -102,6 +102,8 @@ python3 -m zac009 export ./export-output
 - Release report (Linux amd64 `.deb` hashes, build/smoke evidence, test counts, known limits):
   [`docs/release-report.md`](docs/release-report.md)
 - Release-readiness audit: [`docs/architecture/phase-6-release-readiness.md`](docs/architecture/phase-6-release-readiness.md)
+- Maintainer guide (repo map, firmware profiles/transports/verified fields, safety invariants, tests/CI, release checklist):
+  [`docs/maintainer-guide.md`](docs/maintainer-guide.md)
 
 The P6-02 candidate is a local, unsigned, simulator-only Linux build.
 It is not published, tagged, or signed; Windows/macOS/Android/iOS and
