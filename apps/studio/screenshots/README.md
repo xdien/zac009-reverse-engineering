@@ -59,6 +59,8 @@
   collapsed technical-details area, single selected raw-mapping candidate, and
   library-aligned acoustic limits (32 channels / 16 repeats per channel).
 
+**P5-02 refresh (2026-12-29):** decoder-level note — the 16 main-screen captures below (8 desktop + 8 mobile, `connection/overview/mixer/peq/crossover/time-alignment/diagnostics/presets-library`) were re-taken on branch `feat/zac-studio-p5-02` from a debug binary built with `CARGO_TARGET_DIR=/tmp/p5-02-cargo npm run tauri -- build --debug --no-bundle --features tauri/custom-protocol` via the unmodified `scripts/capture-screenshots.sh`. They are **narrow-desktop-window (390 CSS px) evidence, not phone captures**: they prove layout at 390 CSS px only, not WebView/safe-area/touch behavior. Overview mobile height drops 24100→6700 px via the new collapsed-by-default channel disclosure; Diagnostics mobile 8300→5950 px. The remaining interaction/Analysis captures are retained historical evidence from their original dates (not re-taken). **No Android/iOS native build exists or is claimed** (toolchain absent per the P5-01 audit §2); the tested targets are the offline responsive web/simulator frontend and the Linux desktop Tauri build.
+
 ## Inventory
 
 All images are lossless PNG captures from the debug binary. `desktop-*` are
@@ -67,13 +69,13 @@ All images are lossless PNG captures from the debug binary. `desktop-*` are
 | File | State / screen | Dimensions |
 |---|---|---|
 | `desktop-connection.png` | Connection (full; updated truthful copy, scoped header badge) | 1280×2550 |
-| `desktop-overview.png` | Overview — full page including all channel cards H1–H10 | 1280×11100 |
+| `desktop-overview.png` | Overview — full page including all channel cards H1–H10 (expanded at ≥861 px) | 1280×11000 |
 | `desktop-mixer.png` | Mixer routing matrix + local draft editor | 1280×2900 |
 | `desktop-peq.png` | PEQ slots, chart, band detail + local draft | 1280×3750 |
 | `desktop-crossover.png` | Crossover current/draft/disabled fields/predicted response | 1280×2500 |
 | `desktop-time-alignment.png` | Time Alignment decode, draft, calculator | 1280×3900 |
 | `desktop-diagnostics.png` | Diagnostics with trace counts/raw log/history, generated sanitized export metadata + preview, channel read H1 | 1280×5400 |
-| `desktop-presets-library.png` | Presets page with saved local preset and jump nav | 1280×2600 |
+| `desktop-presets-library.png` | Presets page with saved local preset and jump nav | 1280×2300 |
 | `desktop-preset-inspect.png` | Read-only preset detail panel | 1280×3350 |
 | `desktop-preset-compare.png` | Read-only compare result (current vs saved preset) | 1280×3450 |
 | `desktop-preset-load-snapshot.png` | Persisted preset loaded for restore (zero-write load result/metadata/warnings) | 1280×3300 |
@@ -87,14 +89,14 @@ All images are lossless PNG captures from the debug binary. `desktop-*` are
 | `desktop-restart-preset-restore-result.png` | **Second app launch:** executed restore from persisted preset snapshot | 1280×5450 |
 | `desktop-presets-corrupt-file.png` | Real runtime corrupt local preset file diagnostics in library list | 1280×2650 |
 | `desktop-preset-load-error.png` | Real runtime `preset_not_found` error on explicit snapshot load | 1280×2850 |
-| `mobile-connection.png` | Mobile Connection | 390×5050 |
-| `mobile-overview.png` | Mobile Overview — full H1–H10 channel cards | 390×24100 |
-| `mobile-mixer.png` | Mobile Mixer | 390×5050 |
-| `mobile-peq.png` | Mobile PEQ | 390×6400 |
-| `mobile-crossover.png` | Mobile Crossover | 390×4050 |
-| `mobile-time-alignment.png` | Mobile Time Alignment | 390×8200 |
-| `mobile-diagnostics.png` | Mobile Diagnostics with trace/export/channel read | 390×8300 |
-| `mobile-presets-library.png` | Mobile Presets library + jump nav | 390×4350 |
+| `mobile-connection.png` | Mobile Connection | 390×5100 |
+| `mobile-overview.png` | Mobile Overview — collapsed H1–H10 channel detail (P5-02 disclosure; Show/Hide per channel) | 390×6700 |
+| `mobile-mixer.png` | Mobile Mixer | 390×5150 |
+| `mobile-peq.png` | Mobile PEQ | 390×6550 |
+| `mobile-crossover.png` | Mobile Crossover | 390×4100 |
+| `mobile-time-alignment.png` | Mobile Time Alignment | 390×8250 |
+| `mobile-diagnostics.png` | Mobile Diagnostics with trace/export/channel read | 390×5950 |
+| `mobile-presets-library.png` | Mobile Presets library + jump nav | 390×4200 |
 | `mobile-preset-inspect.png` | Mobile preset detail | 390×5750 |
 | `mobile-preset-compare.png` | Mobile compare result | 390×6750 |
 | `mobile-plan-review.png` | Mobile dry-run apply plan review | 390×6150 |

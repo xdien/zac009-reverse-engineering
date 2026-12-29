@@ -44,6 +44,8 @@ preset-save path. No hardware path exists in this build.
 > is offline proposal-only and never reads or writes the device/simulator.
 > Hardware gates H1/H2 remain unauthorized and no hardware validation is
 > claimed.
+>
+> **P5-02 (mobile offline UX/demo):** lifecycle invalidation (`studio_lifecycle_invalidate` bumps a backend generation so suspend/hidden/disconnect stales every pending plan with `stale_plan`/`lifecycle_invalidated` and zero writes; frontend clears confirmations and token-guards in-flight plan/execute responses; resume reloads reads only, never replays), safe-area insets + `viewport-fit=cover` + `100dvh`, ≥44px checkbox/radio label rows, sticky routing-matrix first column + scroll hints, chart pan at ≤560px, Overview channel disclosure (collapsed below 861px), and sticky section-jump bars on Presets/Diagnostics/Analysis. **Tested targets are only the offline responsive web/simulator frontend (Vitest/jsdom structural checks at 320/360/390px) and the Linux desktop Tauri build; captures are narrow-window evidence, not phone captures. No Android/iOS native build, Bluetooth, or hardware path is claimed.**
 
 ## What is guaranteed / what is not
 
@@ -996,7 +998,7 @@ from the current remediated branch (`feat/zac-studio-p4-remediate-ui`).
 Coverage includes:
 
 - All 8 existing screens at desktop and mobile, including the full Overview
-  H1–H10 page (desktop 1280×11100, mobile 390×24100) and Diagnostics with raw
+  H1–H10 page (desktop 1280×11000, mobile 390×6700 with collapsed channel detail) and Diagnostics with raw
   trace/operation history/sanitized export/channel read.
 - Presets library, inspect, compare, persisted-preset load snapshot, plan
   review/confirm, apply result, verify, restore confirm/result, and the second
