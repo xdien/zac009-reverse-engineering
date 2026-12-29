@@ -1,0 +1,90 @@
+# Deterministic offline CI for ZAC Studio (P6-01).
+#
+# Scope (honest): Linux (ubuntu-latest) only. This workflow runs the same
+# checks as the local offline entry point ./scripts/ci.sh plus the studio
+# frontend tests/build. It performs NO hardware/HID/USB/UART/Bluetooth
+# access, NO publish, NO signing and needs NO secrets.
+#
+# Windows/macOS/Android/iOS jobs are deliberately absent: those targets are
+# untested/unsupported (see docs/architecture/phase-6-release-readiness.md).
+# Do not add them without real tested evidence.
+#
+# Notes:
+# - rust-toolchain.toml pins channel=stable with clippy+rustfmt components;
+#   dtolnay/rust-toolchain@stable respects that file.
+# - package-lock.json (npm) is the frontend lockfile; pnpm is not used.
+# - axe accessibility checks run as part of the Vitest suite
+#   (src/test/accessibility.test.tsx); there is no separate axe script.
+# - "npm ci" on the GitHub runner needs network access to the npm registry
+#   by design; the --offline flag is a local-only shortcut and is NOT used
+#   here so the workflow stays runnable exactly as written.
+# - Cargo dependency fetching on the runner likewise needs network the
+#   first time (or a warmed cache); locally CARGO_NET_OFFLINE=true is used.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-offline:
+    name: Linux offline (Python + Rust + frontend)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/studio/package-lock.json
+
+      - name: Setup Rust (stable, per rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache Cargo registry/build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'crates/**/Cargo.toml', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install frontend dependencies (npm, from lockfile)
+        working-directory: apps/studio
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Frontend tests (Vitest, incl. axe accessibility suite)
+        working-directory: apps/studio
+        run: npm test -- --run
+
+      - name: Frontend build (typecheck + Vite production build)
+        working-directory: apps/studio
+        run: npm run build
+
+      - name: Offline workspace checks (./scripts/ci.sh)
+        env:
+          PYTHON_BIN: python3
+        run: ./scripts/ci.sh
