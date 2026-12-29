@@ -86,5 +86,10 @@ rendered the simulator workstation correctly (screenshot
 `apps/studio-qt/screenshots/packaged/G-gentoo-xvfb-software.png`). No desktop/GPU/Wayland or
 hardware/USB/HID access was performed; **owner acceptance remains PENDING_OWNER**.
 
-Final status: **Q0 offline PASS / Gentoo owner acceptance PENDING_OWNER / H1 not evidenced /
-H2 NOT_REQUESTED**.
+**GATE-Q0-OWNER:** **PASS (owner-reported, 2026-12-30)** — owner confirmed on Gentoo that the app
+ran and connected successfully to the real amplifier, displaying the correct firmware `MLPH-EV1.03`
+(`docs/q0-owner-acceptance.md`). This is owner-reported, not independently instrumented; full §3
+checklist lines not separately enumerated. **H1:** discovery/connection + firmware read-only
+identification owner-confirmed; full export checklist not separately recorded. **H2: NOT_REQUESTED.**
+
+Final status: **Q0 offline PASS / Gentoo owner acceptance PASS (owner-reported) / H1 connection+firmware owner-confirmed (full export not separately recorded) / H2 NOT_REQUESTED**.
