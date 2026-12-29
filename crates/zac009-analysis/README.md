@@ -593,30 +593,49 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     exact-tap gate was satisfied, and conservative refusals are preferred
     where the model indicates ill-conditioning.
   - **Noisy sub-0.10 merged class (Low, irreducible model-relative):** the
-    dense hidden/absorbed scan floor is 0.10 samples from every fitted delay
-    by construction, so noisy overlapping/absorbed arrivals *below* 0.10
-    samples (measured accepts appear at offsets ~0.01-0.085; 0/20 accepted at
-    0.09/0.095/0.10/0.11/0.15/0.22/0.35 in the review sweep) are not covered
-    by the hidden bound and can still be accepted conclusively as a single
-    merged model. Their reported PSLR is model-relative and can overstate the
-    true coherent ratio substantially (observed overstatements up to roughly
-    +10.5/+16.7 dB for smooth len64/len300 and ~+28 dB for a delta len300
-    example: delta len64 sep 0.01 A=0.51 sigma 0.001 -> 10.99 dB vs true
-    5.85 dB; delta len300 sep 0.001 A=0.6 sigma 1e-4 -> 32.52 dB vs true
-    4.44 dB). This is the same inherently unresolved merged class as the clean
-    merged fits, not a resolved hidden-tap or gate claim; the
-    honesty/conservatism claims below apply to offsets at/above the 0.10 scan
-    floor (outside the sub-0.10 merged class).
+    regular dense hidden/absorbed scan floor is 0.10 samples from every
+    **fitted** delay, which is a fitted-offset boundary rather than a
+    true-separation guarantee: edge-truncated/fractional-primary absorption
+    can shift the fitted delay toward an absorbed secondary by ~0.03-0.07
+    samples, so a true separation >= 0.10 can sit below 0.10 from the fitted
+    delay (observed true 0.10-0.11 edge/fractional cases sat ~0.03-0.07 from
+    the fitted delay). For fractional/edge-truncated fitted geometry
+    (fractional fitted delay more than 0.02 samples from an integer including
+    absorption-shifted integer primaries, delta atom center within 5 samples
+    of an observation edge, or smooth atom energy below 99.5% of reference
+    energy) the scan is therefore extended densely down to 0.02 samples from
+    every fitted delay, covering those true >= 0.10 separations and failing
+    closed conservatively. Noisy overlapping/absorbed arrivals *below* the
+    applicable fitted-offset floor (below ~0.10 true separation without
+    absorption shift, or within ~0.02 of a fitted delay in covered
+    fractional/edge geometry) are not covered by the hidden bound and can
+    still be accepted conclusively as a single merged model. Observed accepts
+    in reviewer sweeps of that sub-0.10 class appeared at offsets ~0.01-0.085;
+    a 0/20 result at 0.09/0.095/0.10/0.11/0.15/0.22/0.35 was specific to one
+    cited sweep/geometry (other seeds and geometries can still accept below
+    0.10, e.g. delta len64 p=27 sep 0.09 A=0.51 sigma 0.001). Their reported
+    PSLR is model-relative and can overstate the true coherent ratio
+    substantially (observed overstatements up to roughly +10.5/+16.7 dB for
+    smooth len64/len300 and ~+28 dB for a delta len300 example: delta len64
+    sep 0.01 A=0.51 sigma 0.001 -> 10.99 dB vs true 5.85 dB; delta len300 sep
+    0.001 A=0.6 sigma 1e-4 -> 32.52 dB vs true 4.44 dB). This is the same
+    inherently unresolved merged class as the clean merged fits, not a
+    resolved hidden-tap or gate claim; the honesty/conservatism claims below
+    apply only to offsets at/above the applicable fitted-offset scan floor
+    (outside the sub-0.10 merged class).
   - Noisy near-collinear/absorbed arrivals under measurable noise at or above
-    the 0.10-sample scan floor are covered by the hidden/absorbed bound on the
-    dense absorbed grid from 0.10 samples from every fitted delay (including
-    offsets below the old fixed 0.22 floor, edges, both signs, reference
-    noise, measurement blocks, strong-far multi-taps, wide pulses sigma_p <= 2
-    and delta sep 0.22/0.25), with the full threshold plus observed residual
-    amplitude and primary-inflation compensation, so outside the sub-0.10
-    merged class an above-gate absorbed secondary cannot be conclusively
-    accepted and accepted PSLR never overstates the true coherent ratio by
-    more than the small noise tolerance. A non-finite residual-coherent ratio
+    the applicable fitted-offset scan floor (0.10 samples from every fitted
+    delay, extended densely down to 0.02 from fitted delays for
+    fractional/edge-truncated fitted geometry) are covered by the
+    hidden/absorbed bound (including offsets below the old fixed 0.22 floor,
+    edges, both signs, reference noise, measurement blocks, strong-far
+    multi-taps, wide pulses sigma_p <= 2 and delta sep 0.22/0.25), with the
+    full threshold plus observed residual amplitude and primary-inflation
+    compensation. Thus for covered geometry an above-gate absorbed secondary
+    cannot be conclusively accepted and accepted PSLR stays within the small
+    noise tolerance of the true coherent ratio; outside that fitted-offset
+    scope the sub-0.10/noise-merged class above remains the documented
+    exception. A non-finite residual-coherent ratio
     bound (including the infinite primary-inflation bound when the residual
     coherent amplitude reaches the fitted primary) always fails closed as an
     `AmbiguousPeak` refusal clamped just below the gate (`5.999999999` dB);
@@ -625,11 +644,12 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     a finite PSLR; only the clean/noiseless legacy single-arrival contract may
     omit it.
     Because the bound is deliberately conservative, noisy near-collinear/
-    absorbed cases at/above the 0.10 scan floor (including noisy measurement
-    near-collinear multi-taps, low-noise wide-pulse singles, and noisy delta/
-    smooth offset 0.10-0.35 cases) are expected to refuse `AmbiguousPeak`
-    rather than accept (the sub-0.10 merged class above is the documented
-    exception); some noisy
+    absorbed cases at/above the applicable fitted-offset scan floor (including
+    noisy measurement near-collinear multi-taps, low-noise wide-pulse singles,
+    and noisy delta/smooth offset 0.10-0.35 cases, plus noisy fractional/edge
+    geometry in the extended 0.02-0.10 fitted-offset range) are expected to
+    refuse `AmbiguousPeak` rather than accept (the sub-0.10 merged class above
+    is the documented exception); some noisy
     far-separated multi-taps and pure singles at measurable noise also refuse
     conservatively when the absorbed bound reaches the gate, while clean/
     noiseless controls and very-low-noise below-gate far multi-taps remain
@@ -638,7 +658,14 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     (e.g. bandwidth 0.125 sinc pulses separated by 1-7 samples, or Gaussian
     pulses within the main lobe) likewise remain a resolution-limit class;
     narrowband smooth references use the stricter 8-sigma non-delta
-    significance and errors-in-variables correction.
+    significance and errors-in-variables correction. Defensive notes (no
+    contract change): `residual_coherent_ratio_bound` returns an infinite
+    (fail-closed) bound for non-finite inputs, though that branch is
+    unreachable through the current API because callers pre-check primary
+    finiteness and candidate scoring rejects non-finite coefficients; legacy
+    clean/noiseless single-arrival diagnostic fields (roundoff-level local
+    peaks) are intentionally preserved unchanged for contract/golden
+    compatibility.
   - Noisy smooth (non-delta) references retain shape-preserving error-in-
     variables correction instead of hard truncation, avoiding shape-mismatch
     false taps; noisy sparse/delta references use noise conditioning. Under
@@ -664,7 +691,9 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     near-collinear residuals can also yield conservative `AmbiguousPeak`
     refusals. Near-collinear noisy smooth/delta pairs (including edges,
     fractional primaries, absorbed 0.10-0.35 offsets and reference-noise
-    variants) above the true gate are deliberately refused `AmbiguousPeak`
+    variants, with fractional/edge-truncated fitted geometry scanned down to
+    0.02 from fitted delays) above the true gate are deliberately refused
+    `AmbiguousPeak`
     rather than conclusively accepted, and accepted noisy near-collinear
     below-gate cases either refuse conservatively or report an honest
     conservative PSLR; clean/noise-free exact controls and resolved clean
@@ -684,8 +713,10 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     multi-taps — including absorbed sub-0.5/sub-0.35 chirp arrivals, near-
     collinear `0.35`-sample pairs, and both-channel/reference noise — are
     conservatively refused `AmbiguousPeak` by the same dense absorbed hidden
-    bound as direct impulse responses (offsets down to 0.10, full threshold,
-    observed residual amplitude) plus the raw-domain residual/SNR check and
+    bound as direct impulse responses (offsets down to 0.10 from fitted
+    delays, extended down to 0.02 for fractional/edge-truncated fitted
+    geometry; full threshold, observed residual amplitude) plus the
+    raw-domain residual/SNR check and
     near-collinear ambiguity limit, never conclusive. Pure noisy measurement
     singles keep no fake second tap; under the unified bound the tested noisy
     measurement singles (e.g. uniform >=0.005 or Gaussian >=0.05 on the
@@ -889,6 +920,16 @@ omits a finite PSLR; prior r4-r7 relaxed bounds were tightened to exact
 conservative zero-acceptance counts. Prior r4-r8 noisy acceptance tolerances
 were updated only to allow these conservative
 `AmbiguousPeak` refusals; clean/golden/contract assertions are unchanged.
+Phase 4 r11 (`tests/auto_ta_phase4_r11_remediation.rs` plus geometry unit
+tests) closes the edge/fractional absorbed-offset gap: exact r11 edge/
+fractional repros refuse `AmbiguousPeak` (clamped or honest below gate), a
+delta fractional/edge-primary matrix across both ends, seps 0.10/0.105/0.11/
+0.12/0.15, amplitudes 0.4/0.51/0.6, both signs, Gaussian/uniform noise and
+speaker-only/reference-only/both-channel profiles with multiple seeds has zero
+above-gate conclusive proposals and zero accepted PSLR overstatement above
++0.2 dB at sep >= 0.10, below-gate outcomes are honest or conservatively
+refused, and clean/noiseless plus low-noise far multi-tap controls remain
+accepted and honest (non-vacuous).
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position

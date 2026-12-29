@@ -113,34 +113,57 @@ const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
 const MIN_ATOM_OVERLAP_ENERGY_FRACTION: f64 = 0.01;
 
 /// Near-primary separations (in samples, both signs) evaluated when bounding
-/// the orthogonalized atom energy of a hidden second arrival. The scan has no
-/// fixed 0.22 floor: it starts at the physically/derivation-consistent
-/// `HIDDEN_MIN_SEPARATION` (0.10 = roughly the 0.15-sample merged-class true
-/// separation divided by `1 + gate_ratio`, i.e. the closest fitted offset an
-/// above-gate absorbed arrival can occupy for that geometry) and is dense
-/// (0.01-sample steps) across the entire absorbed range 0.10..=0.35, then
-/// grows progressively coarser out to 8 samples. The extraction separation
-/// guard stays at 0.35; the hidden/absorbed bound covers every arrival that
-/// can merge into a fitted tap's delay/amplitude ridge, including sub-0.35
-/// merged-class arrivals under measurable noise. The orthogonalized energy is
-/// always computed from the actual truncated atom (never a fixed
-/// overlap-energy floor).
+/// the orthogonalized atom energy of a hidden second arrival. The regular
+/// scan starts at `HIDDEN_MIN_SEPARATION` (0.10 from every fitted delay) and
+/// is dense (0.01-sample steps) across the absorbed range 0.10..=0.35, then
+/// grows progressively coarser out to 8 samples. The 0.10-from-fitted floor is
+/// a fitted-offset boundary, not a true-separation guarantee: edge-truncated
+/// or fractional-primary absorption can shift the fitted delay toward a
+/// hidden secondary by ~0.03-0.07 samples, so a true >=0.10 separation can sit
+/// below 0.10 from the fitted delay. For those fitted geometries the scan is
+/// additionally extended densely down to
+/// `HIDDEN_FRACTIONAL_MIN_SEPARATION` via
+/// `HIDDEN_FRACTIONAL_SCAN_OFFSETS`, failing closed conservatively. The
+/// extraction separation guard stays at 0.35; the hidden/absorbed bound covers
+/// every arrival that can merge into a fitted tap's delay/amplitude ridge.
+/// The orthogonalized energy is always computed from the actual truncated
+/// atom (never a fixed overlap-energy floor).
 const HIDDEN_SCAN_OFFSETS: [f64; 52] = [
     0.10, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.21, 0.22, 0.23, 0.24, 0.25,
     0.26, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32, 0.33, 0.34, 0.35, 0.38, 0.40, 0.42, 0.45, 0.48, 0.50,
     0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.10, 1.20, 1.40, 1.70, 2.00, 2.50,
     3.00, 4.00, 5.00, 8.00,
 ];
+/// Additional sub-0.10 offsets evaluated only for fractional/edge-truncated
+/// geometries whose absorbed-primary delay shift can move a true >=0.10
+/// separation inside the regular 0.10-from-fitted scan exclusion.
+const HIDDEN_FRACTIONAL_SCAN_OFFSETS: [f64; 8] = [0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09];
 
-/// Minimum separation (samples) from any fitted tap probed by the
+/// Regular minimum separation (samples) from any fitted tap probed by the
 /// hidden/absorbed-arrival bound for both delta and smooth references and for
-/// both direct impulse responses and measurement blocks. A 0.35-sample arrival
-/// (and even the absorbed sub-0.35 merged class down to ~0.22/0.15 true
-/// separation) can absorb into the fitted delay/amplitude ridge and shift the
-/// fitted delay toward it by up to ~0.13-0.16 samples; the scan therefore
-/// extends down to 0.10 with exact truncated perp-based bounds, while the
-/// extraction separation guard stays at `MIN_TAP_SEPARATION_SAMPLES`.
+/// both direct impulse responses and measurement blocks. Absorbed sub-0.35
+/// arrivals can shift the fitted delay toward them; the regular scan starts at
+/// 0.10 from the fitted delay with exact truncated perp-based bounds, while
+/// the extraction separation guard stays at `MIN_TAP_SEPARATION_SAMPLES`.
+/// Fractional/edge-truncated fitted geometry uses
+/// `HIDDEN_FRACTIONAL_MIN_SEPARATION` instead (see `needs_fractional_absorbed_scan`).
 const HIDDEN_MIN_SEPARATION: f64 = 0.10;
+/// Lower fitted-offset scan floor used only when the fitted geometry is
+/// fractional or edge-truncated. Edge-truncated/fractional-primary absorption
+/// shifts the fitted delay toward an absorbed secondary by ~0.03-0.07 samples,
+/// so a true separation >= 0.10 can lie ~0.03-0.07 from the fitted delay
+/// (inside the regular 0.10-from-fitted exclusion); scanning down to 0.02
+/// makes the bound fail closed there instead of accepting on the fitted ratio.
+const HIDDEN_FRACTIONAL_MIN_SEPARATION: f64 = 0.02;
+/// Fitted delay distance from an integer above which fractional-primary
+/// geometry (including absorption-shifted integer primaries) uses the low
+/// scan floor.
+const HIDDEN_FRACTIONAL_GEOMETRY_FRACTION: f64 = 0.02;
+/// Distance (samples) of a fitted delta atom center from either observation
+/// edge below which edge-truncated absorption geometry is assumed.
+const HIDDEN_EDGE_TRUNCATION_MARGIN: f64 = 5.0;
+/// Fitted smooth-atom energy fraction below which edge truncation is assumed.
+const HIDDEN_TRUNCATED_ATOM_ENERGY_FRACTION: f64 = 0.995;
 
 /// Scale applied to the extraction significance threshold when converting
 /// noise into a hidden/absorbed-arrival amplitude bound. Full threshold (no
@@ -3681,8 +3704,17 @@ fn hidden_tap_ratio_bound(
     let min_admissible_energy = MIN_ATOM_OVERLAP_ENERGY_FRACTION * model.reference_energy;
     let mut max_ratio = 0.0_f64;
     let mut candidate_delays = Vec::new();
+    let fractional_scan = min_separation < HIDDEN_MIN_SEPARATION - 1.0e-9;
     for &base_delay in &basis.delays {
-        for &offset in &HIDDEN_SCAN_OFFSETS {
+        let offsets = HIDDEN_SCAN_OFFSETS.iter().chain(
+            HIDDEN_FRACTIONAL_SCAN_OFFSETS
+                .iter()
+                .take(usize::from(fractional_scan)),
+        );
+        for &offset in offsets {
+            if offset < min_separation - 1.0e-9 {
+                continue;
+            }
             candidate_delays.push(base_delay - offset);
             candidate_delays.push(base_delay + offset);
         }
@@ -3775,6 +3807,50 @@ fn hidden_tap_ratio_bound(
         }
     }
     Ok(max_ratio)
+}
+
+/// Detect fitted geometries where an absorbed secondary can shift the fitted
+/// delay enough that a true separation >= HIDDEN_MIN_SEPARATION lies inside the
+/// regular 0.10-from-fitted scan exclusion: fractional fitted delays (including
+/// absorption-shifted integer primaries), delta atom centers within
+/// `HIDDEN_EDGE_TRUNCATION_MARGIN` of either observation edge, and
+/// edge-truncated smooth atoms. Non-finite/indeterminate geometry fails closed
+/// to the low scan floor (conservative refusals are preferred).
+fn needs_fractional_absorbed_scan(
+    model: &AtomModel,
+    fit: &CoherentFit,
+) -> Result<bool, ResidualError> {
+    if !model.reference_energy.is_finite() || model.reference_energy <= 0.0 {
+        return Ok(true);
+    }
+    let last = (model.observation_len as f64) - 1.0;
+    for &delay in &fit.delays {
+        if !delay.is_finite() {
+            return Ok(true);
+        }
+        if (delay - delay.round()).abs() > HIDDEN_FRACTIONAL_GEOMETRY_FRACTION {
+            return Ok(true);
+        }
+        if let Some((position, _)) = model.delta {
+            let center = position as f64 - delay;
+            if !center.is_finite()
+                || center < HIDDEN_EDGE_TRUNCATION_MARGIN
+                || center > last - HIDDEN_EDGE_TRUNCATION_MARGIN
+            {
+                return Ok(true);
+            }
+        } else {
+            let atom = model.atom(delay)?;
+            let energy = dot(&atom, &atom);
+            if !energy.is_finite()
+                || energy <= 0.0
+                || energy < HIDDEN_TRUNCATED_ATOM_ENERGY_FRACTION * model.reference_energy
+            {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -4109,13 +4185,18 @@ fn fit_coherent_arrivals(
         if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
             0.0
         } else {
+            let hidden_min_separation = if needs_fractional_absorbed_scan(&model, &fit)? {
+                HIDDEN_FRACTIONAL_MIN_SEPARATION
+            } else {
+                HIDDEN_MIN_SEPARATION
+            };
             hidden_tap_ratio_bound(
                 &model,
                 &fit,
                 &final_residual,
                 gate_noise_sigma,
                 significance_threshold,
-                HIDDEN_MIN_SEPARATION,
+                hidden_min_separation,
             )?
         }
     } else {
@@ -4141,7 +4222,14 @@ fn fit_coherent_arrivals(
 /// (|A_primary_fit| - a_hidden)` (infinite when the primary could be fully
 /// explained by the residual arrival or the bound is non-finite).
 fn residual_coherent_ratio_bound(primary_abs: f64, residual_coef_abs: f64) -> f64 {
-    if !primary_abs.is_finite() || !residual_coef_abs.is_finite() || residual_coef_abs <= 0.0 {
+    // Defensive fail-closed non-finite branch. Callers pre-check fitted primary
+    // finiteness and candidate_score rejects non-finite coefficients, so this
+    // path is currently unreachable through the public API; if reached it
+    // reports an infinite (refused) bound rather than 0.0.
+    if !primary_abs.is_finite() || !residual_coef_abs.is_finite() {
+        return f64::INFINITY;
+    }
+    if residual_coef_abs <= 0.0 {
         return 0.0;
     }
     let primary_lower = primary_abs - residual_coef_abs;
@@ -4689,6 +4777,10 @@ fn correlate_and_estimate(
             residual_ratio_to_db(reported_ratio),
         )
     } else if reference.noiseless_floor_assumed && channel_trace.noiseless_floor_assumed {
+        // Legacy clean/noiseless single-arrival contract (L3, documented):
+        // preserves deterministic roundoff-level diagnostic fields
+        // (`peak_to_sidelobe_ratio_db`, non-primary local-peak lag/correlation)
+        // for clean delta goldens; no contract change.
         let legacy_ratio_db = if legacy_second_abs > 0.0 {
             let pslr = 20.0 * (interpolated_peak_abs / legacy_second_abs).log10();
             if !pslr.is_finite() {
@@ -5702,6 +5794,53 @@ mod r7_geometry_tests {
         assert!(residual_coherent_ratio_bound(1.0, 1.0).is_infinite());
         assert_eq!(residual_coherent_ratio_bound(1.0, 0.0), 0.0);
         assert!(residual_coherent_ratio_bound(0.5, 0.6).is_infinite());
+        assert!(residual_coherent_ratio_bound(f64::NAN, 0.5).is_infinite());
+        assert!(residual_coherent_ratio_bound(1.0, f64::NAN).is_infinite());
+        assert!(residual_coherent_ratio_bound(f64::INFINITY, 0.5).is_infinite());
+        assert!(residual_coherent_ratio_bound(1.0, f64::NEG_INFINITY).is_infinite());
+    }
+
+    #[test]
+    fn fractional_and_edge_geometry_enable_low_absorbed_scan() {
+        let model = delta_model(100, 50);
+        let fractional = base_fit(vec![49.466_454_512_145_766], vec![1.05], 1.0e-4);
+        assert!(
+            needs_fractional_absorbed_scan(&model, &fractional)
+                .ok()
+                .unwrap()
+        );
+        let shifted_integer = base_fit(vec![49.964_815_865_086_3], vec![1.0], 1.0e-4);
+        assert!(
+            needs_fractional_absorbed_scan(&model, &shifted_integer)
+                .ok()
+                .unwrap()
+        );
+        let edge_integer = base_fit(vec![49.999], vec![1.0], 1.0e-4);
+        assert!(
+            needs_fractional_absorbed_scan(&model, &edge_integer)
+                .ok()
+                .unwrap()
+        );
+        let interior_integer_multi = base_fit(
+            vec![39.999_999_98, 2.000_039_416_866_6],
+            vec![0.93, 0.37],
+            1.1e-4,
+        );
+        assert!(
+            !needs_fractional_absorbed_scan(&model, &interior_integer_multi)
+                .ok()
+                .unwrap()
+        );
+        // Dense sub-0.10 offsets cover the 0.02..0.09 range.
+        assert!(
+            (HIDDEN_FRACTIONAL_SCAN_OFFSETS[0] - HIDDEN_FRACTIONAL_MIN_SEPARATION).abs() <= 1e-12
+        );
+        assert!(
+            HIDDEN_FRACTIONAL_SCAN_OFFSETS
+                .windows(2)
+                .all(|pair| pair[1] > pair[0])
+        );
+        assert!((HIDDEN_FRACTIONAL_SCAN_OFFSETS[7] - 0.09).abs() <= 1e-12);
     }
 
     #[test]
