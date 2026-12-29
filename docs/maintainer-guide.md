@@ -59,7 +59,7 @@ separately from Tauri (ADR-0001).
   workspace, `rust-version = 1.92` because Tauri 2.13 requires it;
   `tauri = "=2.13.0"`, `tauri-build = "=2.8.1"` exact pins): all frontend
   access goes through the narrow typed commands in `src/commands.rs`
-  (26 `studio_*` commands: connection/diagnostics/read/overview,
+  (27 `studio_*` commands: connection/diagnostics/read/overview,
   presets, plan/apply/verify/restore, lifecycle invalidation,
   measurement import/list/preview/delete, Auto EQ / Auto TA proposals).
   The dedicated I/O-worker pattern of ADR-0002 applies: blocking device

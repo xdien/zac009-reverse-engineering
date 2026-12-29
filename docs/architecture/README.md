@@ -2,7 +2,9 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 5 complete — offline exit gate accepted at `phase-5-review.md` (PASS). Next phase: Phase 6 stabilization, distribution and ongoing maintenance (no publication without owner approval; hardware/live capture remains operator-gated).
+**Current phase:** **Phase 6 complete — all roadmap phases 0–6 offline exit gates accepted** (`phase-6-review.md` PASS). Local unsigned Linux amd64 `.deb` release candidate + user manual/release report/maintainer guide are in `docs/`; release artifacts are not committed/published. Owner decisions remain: license (D1), public release/tags/signing, hardware gates H1/H2, any Bluetooth passive scan.
+Phase 6 offline exit gate is **accepted** after independent review
+(`phase-6-review.md` PASS; release-profile `.deb` independently rebuilt and extracted-smoked under Xvfb; preset persistence re-verified; docs audited; not byte-identical rebuild is documented Low).
 Phase 5 offline exit gate is **accepted** after independent review
 (`phase-5-review.md` PASS; mobile offline responsiveness/lifecycle validated on actually tested targets only — 390px narrow-window + Linux desktop; Android/iOS native builds blocked by missing toolchains; Bluetooth control evidence-blocked, no adapter).
 Phase 4 offline exit gate is **accepted** after independent re-review
