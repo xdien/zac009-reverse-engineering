@@ -1,15 +1,27 @@
 # `zac009-usb`
 
-Offline USB HID adapter boundary for ZAC-009 control transports (Phase 2,
-task P2-03). It connects the synchronous `zac009_transport::Transport`
-report-level contract to an injectable `HidBackend`/`HidIo` abstraction and is
-intended to host a future reviewed desktop HID backend (hidapi candidate).
+USB HID adapter boundary for ZAC-009 control transports (Phase 2, task P2-03;
+Linux native backend added in the Q0 slice). It connects the synchronous
+`zac009_transport::Transport` report-level contract to an injectable
+`HidBackend`/`HidIo` abstraction.
 
-**This crate performs no hardware, HID, USB, UART, `/dev`, sysfs or OS
-device-api access.** There is no native OS backend yet: `NoNativeBackend`
-returns a structured `HidError::Unsupported` with an actionable note, and the
-`hidapi` cargo feature compiles a dependency-free placeholder that also returns
-`Unsupported`. Tests use an in-memory mock backend only.
+**Linux native backend (`linux_hidraw`, `#[cfg(target_os = "linux")]`).**
+`LinuxHidrawBackend` enumerates `/sys/class/hidraw/hidraw*` read-only
+(uevent `HID_ID=0003:00000483:00005750`, `HID_NAME`, interface from sysfs
+`bInterfaceNumber`, serial from sysfs when exposed) and opens the selected
+`/dev/hidrawN` with `O_RDWR|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW` — no ioctl, no
+`unsafe`, no new dependencies. Enumeration never opens a device; open never
+probes/writes/resets. Writes follow the Python reference convention
+(`[0x00] + 64` payload bytes = one 65-byte write) through a deadline-bounded
+scoped worker with no retries; reads require exactly 64 payload bytes. **The
+report-ID byte, interface number and OS permission behaviour remain
+UNVERIFIED until hardware gate H1**; nothing here authorizes real-device
+access (explicit owner approval required).
+
+The offline placeholder `NoNativeBackend` remains and returns a structured
+`HidError::Unsupported`; the `hidapi` cargo feature still compiles a
+dependency-free placeholder. Tests use in-memory mock backends and pure
+parsers only — no test opens `/dev` nodes or reads real sysfs.
 
 ## What is implemented
 

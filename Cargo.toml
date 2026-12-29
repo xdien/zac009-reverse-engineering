@@ -8,6 +8,7 @@ members = [
     "crates/zac009-analysis",
     "crates/zac009-usb",
     "crates/zac009-cli",
+    "crates/zac009-qtbridge",
 ]
 
 [workspace.package]

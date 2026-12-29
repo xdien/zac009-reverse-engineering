@@ -1,12 +1,16 @@
-//! Offline USB HID adapter boundary for ZAC-009 control transports.
+//! USB HID adapter boundary for ZAC-009 control transports.
 //!
 //! This crate defines the report-level boundary between `zac009-core`'s
-//! synchronous [`zac009_transport::Transport`] contract and a future desktop
-//! USB HID backend (hidapi candidate). It performs **no** hardware, HID, USB,
-//! UART, `/dev`, sysfs or OS device-api access in this offline phase. Tests
-//! inject an in-memory mock backend; the only production backend shipped here
-//! is [`NoNativeBackend`], which returns a structured
-//! [`HidError::Unsupported`] with an actionable note.
+//! synchronous [`zac009_transport::Transport`] contract and platform HID
+//! backends. On Linux the production backend is
+//! [`LinuxHidrawBackend`](linux_hidraw::LinuxHidrawBackend): read-only
+//! sysfs/uevent enumeration of `/sys/class/hidraw/hidraw*` plus explicit
+//! `O_RDWR|O_NONBLOCK|O_CLOEXEC|O_NOFOLLOW` opens of `/dev/hidrawN`, safe
+//! `std` Rust only (no `unsafe`, no ioctl, no new dependencies). The offline
+//! placeholder backend [`NoNativeBackend`] remains available and returns a
+//! structured [`HidError::Unsupported`]. Tests inject in-memory mock backends
+//! and pure parsers; no test in this crate opens a device node or reads real
+//! sysfs.
 //!
 //! # Contract
 //!
@@ -42,6 +46,8 @@
 mod backend;
 mod config;
 mod error;
+#[cfg(target_os = "linux")]
+pub mod linux_hidraw;
 mod transport;
 
 #[cfg(feature = "hidapi")]
@@ -55,6 +61,12 @@ pub use config::{
     ExpectedUsbConfig, HidDeviceInfo, ReportIdMode,
 };
 pub use error::HidError;
+#[cfg(target_os = "linux")]
+pub use linux_hidraw::{
+    DEV_DIR, HIDRAW_SYS_CLASS, HIDRAW_WRITE_LEAD, HidrawUevent, LinuxHidrawBackend, LinuxHidrawIo,
+    device_info_from_uevent, enumerate_hidraw_sysfs, parse_hex_u16, parse_interface_number,
+    parse_uevent,
+};
 pub use transport::{
     HidTransport, IS_SIMULATED, TRANSPORT_KIND, TransportKind, enumerate_matching,
     select_unique_device,

@@ -112,9 +112,9 @@ enum Lifecycle {
 /// Single-owner report-level USB HID transport.
 ///
 /// Generic over an injectable [`HidBackend`] so offline tests can use an
-/// in-memory mock. The production offline default backend is
-/// [`crate::NoNativeBackend`], which returns `Unsupported` without touching
-/// the OS.
+/// in-memory mock. On Linux the production backend is
+/// [`crate::linux_hidraw::LinuxHidrawBackend`]; [`crate::NoNativeBackend`]
+/// remains the fail-closed offline placeholder.
 #[derive(Debug)]
 pub struct HidTransport<B: HidBackend> {
     backend: B,

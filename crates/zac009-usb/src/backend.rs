@@ -1,10 +1,11 @@
 //! Injectable HID backend boundary and the offline no-native-backend stub.
 //!
-//! A real backend (for example a future reviewed `hidapi` wrapper) implements
-//! [`HidBackend`] and [`HidIo`]. Tests inject an in-memory mock. The default
-//! production backend in this offline phase is [`NoNativeBackend`], which
-//! returns a structured [`HidError::Unsupported`] without touching any OS
-//! device, path, sysfs entry or module loader.
+//! A platform backend (the Linux `hidraw` backend in
+//! [`crate::linux_hidraw`], or a future reviewed `hidapi` wrapper elsewhere)
+//! implements [`HidBackend`] and [`HidIo`]. Tests inject an in-memory mock.
+//! [`NoNativeBackend`] remains the fail-closed offline placeholder: it returns
+//! a structured [`HidError::Unsupported`] without touching any OS device,
+//! path, sysfs entry or module loader.
 
 use std::time::Duration;
 
@@ -13,8 +14,13 @@ use zac009_transport::ConnectionState;
 use crate::config::{ExpectedUsbConfig, HidDeviceInfo};
 use crate::error::HidError;
 
-/// Actionable note attached to every native-backend `Unsupported` error.
-pub const NATIVE_BACKEND_NOTE: &str = "no native USB HID backend is implemented in this offline build; real-device access requires explicit owner approval (H1), a reviewed desktop HID dependency (hidapi candidate) or an OS-specific backend, and OS permission setup; see docs/architecture/phase-2-usb-adapter.md";
+/// Actionable note attached to every [`NoNativeBackend`] `Unsupported` error.
+///
+/// Note: a Linux-native `hidraw` backend now exists in this crate
+/// ([`crate::linux_hidraw::LinuxHidrawBackend`]); this stub stays the
+/// fail-closed offline default for non-Linux targets and tests. Real-device
+/// use still requires explicit owner approval (hardware gate H1).
+pub const NATIVE_BACKEND_NOTE: &str = "the offline placeholder backend was selected (no native backend on this target; the hidapi candidate remains a placeholder); on Linux use the native hidraw backend, and real-device access requires explicit owner approval (hardware gate H1) plus OS permission setup; see docs/architecture/phase-2-usb-adapter.md and docs/architecture/q0-01-baseline-architecture.md";
 
 /// Transport-side HID I/O handle for exactly one opened device.
 ///
