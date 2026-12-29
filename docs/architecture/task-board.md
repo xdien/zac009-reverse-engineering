@@ -96,6 +96,14 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P5-03 | 5B Bluetooth read-only discovery gate: evidence review (ATS2825 audio name only), public docs + authorized-passive test plan, BLE GATT/SPP assessment, stop honestly if no control protocol; no blind writes/pairing manipulation | Research/platform engineer | DONE | `fd5eb3e`/`phase-5-bluetooth-discovery.md`: verdict **none found/evidenced** (no BLE GATT/SPP/vendor control; audio name only + internal dead `BLE=`/`SPP=` builder nuance); H3 NOT_REQUESTED/not executed, no adapter; passive-only future plan §5; P5-04 review PASS (findings non-blocking) |
 | P5-04 | Phase 5 offline QA/review (`phase-5-review.md`): mobile demo evidence on tested targets, honest unsupported-platform/profile reporting, no nonfunctional adapter, regressions/gates | QA / reviewer | DONE | `1913a86`/`6ec9618` **PASS — Phase 5 offline exit gate accepted**: no Blocker/High/Medium; lifecycle generation stale-plan zero-write verified at service + real IPC; FE 198/21 files/axe0/build, Studio 99, workspace 354, Python 308 skipped=7, fixtures 73/6/26; 54 screenshot rows verified; P5-03 citations/verdict spot-checked; 8 non-blocking Lows; mobile demo works on actually tested targets (390px narrow-window + Linux desktop), Bluetooth evidence-blocked, unsupported platforms honest, no store publication |
 
+## Phase 6 — Stabilization, distribution and ongoing maintenance
+
+| ID | Task | Owner | Status | Evidence |
+|---|---|---|---|---|
+| P6-01 | Release readiness audit: version/changelog/license/SBOM decisions, CI matrix for supported (Linux) target, deterministic fixtures/checks, packaging/install/update smoke plan, maintainer guide outline; no publication/tags | Platform/release engineer | IN_PROGRESS | `a8963a4`; phase 6 starts |
+| P6-02 | Reproducible local release candidate for tested Linux target: build/extract/smoke release artifact, fresh-install/update check without losing local presets, user manual/troubleshooting/backup-restore/limitations; no signing secrets committed, no publish | Release/QA engineer | NOT_STARTED | P6-01 |
+| P6-03 | Maintainer guide (new firmware profiles/transports/verified fields/evidence ranges) + release report + Phase 6 independent review (`phase-6-review.md`) | Docs/reviewer | NOT_STARTED | P6-02 |
+
 ## Later phases (not started)
 
 | Phase | Scope | Gate |
