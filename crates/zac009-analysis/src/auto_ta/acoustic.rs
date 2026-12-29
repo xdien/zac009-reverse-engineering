@@ -113,40 +113,42 @@ const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
 const MIN_ATOM_OVERLAP_ENERGY_FRACTION: f64 = 0.01;
 
 /// Near-primary separations (in samples, both signs) evaluated when bounding
-/// the orthogonalized atom energy of a hidden second arrival. The dense
-/// absorbed range covers the delay/amplitude ridge where a true
-/// `MIN_TAP_SEPARATION_SAMPLES` (0.35) arrival can be absorbed into the fitted
-/// primary's delay/amplitude ridge and leave the fitted delay as little as
-/// ~0.22 samples from the hidden arrival for admissible secondary amplitudes
-/// (up to ~0.6), while clean/low-noise smooth singles still accept; the
-/// extraction separation guard stays at 0.35. The orthogonalized energy is
+/// the orthogonalized atom energy of a hidden second arrival. The scan has no
+/// fixed 0.22 floor: it starts at the physically/derivation-consistent
+/// `HIDDEN_MIN_SEPARATION` (0.10 = roughly the 0.15-sample merged-class true
+/// separation divided by `1 + gate_ratio`, i.e. the closest fitted offset an
+/// above-gate absorbed arrival can occupy for that geometry) and is dense
+/// (0.01-sample steps) across the entire absorbed range 0.10..=0.35, then
+/// grows progressively coarser out to 8 samples. The extraction separation
+/// guard stays at 0.35; the hidden/absorbed bound covers every arrival that
+/// can merge into a fitted tap's delay/amplitude ridge, including sub-0.35
+/// merged-class arrivals under measurable noise. The orthogonalized energy is
 /// always computed from the actual truncated atom (never a fixed
 /// overlap-energy floor).
-const HIDDEN_SCAN_OFFSETS: [f64; 40] = [
-    0.22, 0.23, 0.24, 0.25, 0.26, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32, 0.33, 0.34, 0.35, 0.38, 0.40,
-    0.42, 0.45, 0.48, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.10, 1.20,
-    1.40, 1.70, 2.00, 2.50, 3.00, 4.00, 5.00, 8.00,
+const HIDDEN_SCAN_OFFSETS: [f64; 52] = [
+    0.10, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.21, 0.22, 0.23, 0.24, 0.25,
+    0.26, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32, 0.33, 0.34, 0.35, 0.38, 0.40, 0.42, 0.45, 0.48, 0.50,
+    0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.10, 1.20, 1.40, 1.70, 2.00, 2.50,
+    3.00, 4.00, 5.00, 8.00,
 ];
 
 /// Minimum separation (samples) from any fitted tap probed by the
-/// hidden/absorbed-arrival bound for both delta and smooth references. A true
-/// 0.35-sample arrival can absorb into the fitted delay/amplitude ridge and
-/// shift the fitted delay toward it (observed up to ~0.13 samples for
-/// admissible amplitudes), so the conservative bound also covers the absorbed
-/// separation range while the extraction separation guard stays at
-/// `MIN_TAP_SEPARATION_SAMPLES`.
-const HIDDEN_MIN_SEPARATION: f64 = 0.22;
+/// hidden/absorbed-arrival bound for both delta and smooth references and for
+/// both direct impulse responses and measurement blocks. A 0.35-sample arrival
+/// (and even the absorbed sub-0.35 merged class down to ~0.22/0.15 true
+/// separation) can absorb into the fitted delay/amplitude ridge and shift the
+/// fitted delay toward it by up to ~0.13-0.16 samples; the scan therefore
+/// extends down to 0.10 with exact truncated perp-based bounds, while the
+/// extraction separation guard stays at `MIN_TAP_SEPARATION_SAMPLES`.
+const HIDDEN_MIN_SEPARATION: f64 = 0.10;
 
 /// Scale applied to the extraction significance threshold when converting
-/// noise into a hidden/absorbed-arrival amplitude bound. Delta uses a nearly
-/// full extraction threshold; smooth references use a slightly reduced
-/// fraction of the strict 8-sigma non-delta extraction threshold so
-/// low-noise smooth singles remain conclusive (the near-collinear sub-guard
-/// and smooth reference resolution class is documented) while absorbed
-/// above-gate hidden arrivals under measurable noise still fail closed.
-const HIDDEN_DELTA_BOUND_THRESHOLD_SCALE: f64 = 0.85;
-/// Smooth-reference hidden-bound threshold scale (see above).
-const HIDDEN_SMOOTH_BOUND_THRESHOLD_SCALE: f64 = 0.75;
+/// noise into a hidden/absorbed-arrival amplitude bound. Full threshold (no
+/// discount) for both delta and smooth references so an absorbed hidden
+/// amplitude is never understated; conservative refusals are preferred.
+const HIDDEN_DELTA_BOUND_THRESHOLD_SCALE: f64 = 1.0;
+/// Smooth-reference hidden-bound threshold scale (full threshold, see above).
+const HIDDEN_SMOOTH_BOUND_THRESHOLD_SCALE: f64 = 1.0;
 
 /// Fractional offsets (in samples) beyond each observation edge probed for
 /// edge-truncated delta-sinc atoms whose raw atom energy remains admissible.
@@ -158,14 +160,6 @@ const HIDDEN_DELTA_EDGE_FRACTIONS: [f64; 10] = [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.
 /// must not turn a single-arrival fit into a multi-tap fit and bypass the
 /// hidden/absorbed-arrival confidence bound.
 const ROBUST_TAP_SIGMA_MULTIPLIER: f64 = 1.5;
-/// Multiple of the extraction significance threshold at which an additional
-/// coherent tap is treated as a strongly resolved multi-arrival component
-/// rather than a marginal/noise-like extra tap. Strongly resolved far
-/// multi-taps are already modeled in the fitted-coefficient ratio and
-/// residual-energy gate; the hidden/absorbed-arrival bound still applies to
-/// single-tap fits and to multi-tap fits containing a non-strong extra tap,
-/// so a weak/noise-peak extra tap can never bypass it.
-const STRONG_TAP_SIGMA_MULTIPLIER: f64 = 2.0;
 /// Alternatively, a near-threshold added tap whose fitted coefficient is a
 /// large fraction of the existing primary (not a tiny noise-peak coefficient)
 /// is a genuinely coherent secondary arrival; this preserves strongly
@@ -3661,6 +3655,7 @@ fn max_pair_atom_correlation(model: &AtomModel, fit: &CoherentFit) -> Result<f64
 fn hidden_tap_ratio_bound(
     model: &AtomModel,
     fit: &CoherentFit,
+    residual: &[f64],
     gate_noise_sigma: f64,
     threshold: f64,
     min_separation: f64,
@@ -3727,7 +3722,39 @@ fn hidden_tap_ratio_bound(
         } else {
             HIDDEN_SMOOTH_BOUND_THRESHOLD_SCALE
         };
-        let amplitude_bound = threshold * threshold_scale * gate_noise_sigma / orth.perp.sqrt();
+        let noise_amplitude_bound =
+            threshold * threshold_scale * gate_noise_sigma / orth.perp.sqrt();
+        if !noise_amplitude_bound.is_finite() {
+            return Ok(f64::INFINITY);
+        }
+        // Observed coherent residual amplitude along this orthogonalized
+        // hidden direction. A hidden arrival whose residual statistic sits
+        // above the extraction threshold (e.g. absorbed within the extraction
+        // separation guard, edge-truncated, or missed by the residual peak
+        // search) must still be bounded by its observed amplitude plus the
+        // noise-threshold margin; otherwise a below-extraction noise bound
+        // would understate a genuinely present absorbed arrival.
+        let observed_amplitude =
+            if residual.len() == model.observation_len && residual.len() == orth.atom.len() {
+                let resid_dot_atom = dot(residual, &orth.atom);
+                let k = basis.delays.len();
+                let mut basis_projection = 0.0_f64;
+                for index in 0..k {
+                    let coord_atom = orth.coords.get(index).copied().unwrap_or(0.0);
+                    let coord_deriv = orth.coords.get(k + index).copied().unwrap_or(0.0);
+                    basis_projection += coord_atom * dot(residual, &basis.atoms[index]);
+                    basis_projection += coord_deriv * dot(residual, &basis.derivs[index]);
+                }
+                let numerator = (resid_dot_atom - basis_projection).abs();
+                if numerator.is_finite() {
+                    numerator / orth.perp
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+        let amplitude_bound = noise_amplitude_bound + observed_amplitude;
         if !amplitude_bound.is_finite() {
             return Ok(f64::INFINITY);
         }
@@ -3784,7 +3811,6 @@ fn fit_coherent_arrivals(
     let sigma_floor = 1.0e-9_f64.max((y_norm_sq / observation_len.max(1) as f64).sqrt() * 1.0e-4);
     let mut fit = fit_lm(&model, channel_trace, &[center_lag], 120)?;
     let mut ambiguous_trial_detected = false;
-    let mut all_extra_taps_strong = true;
     for _ in 1..MAX_COHERENT_TAPS {
         if fit.cost <= EXACT_RESIDUAL_RELATIVE_FLOOR * y_norm_sq {
             break;
@@ -3845,14 +3871,12 @@ fn fit_coherent_arrivals(
             COHERENT_NON_DELTA_SIGMA_THRESHOLD
         };
         let robust_threshold = significance_threshold * ROBUST_TAP_SIGMA_MULTIPLIER;
-        let strong_threshold = significance_threshold * STRONG_TAP_SIGMA_MULTIPLIER;
         let cost_check_sigma = if skip_reference_conditioning {
             residual_sigma.max(sigma_floor)
         } else {
             sigma_eff
         };
         let mut accepted_fit: Option<CoherentFit> = None;
-        let mut accepted_tap_strong = true;
         let mut iteration_ambiguous = false;
         for candidate in &candidates {
             if candidate.z < COHERENT_CANDIDATE_SCREEN_SIGMA {
@@ -3946,13 +3970,11 @@ fn fit_coherent_arrivals(
                 // bound (when no robust secondary remains) still fails closed.
                 continue;
             }
-            let tap_strong = new_significance >= strong_threshold || large_secondary;
             if accepted_fit
                 .as_ref()
                 .is_none_or(|current| trial.cost < current.cost)
             {
                 accepted_fit = Some(trial);
-                accepted_tap_strong = tap_strong;
             }
         }
         let Some(trial) = accepted_fit else {
@@ -3961,7 +3983,6 @@ fn fit_coherent_arrivals(
             }
             break;
         };
-        all_extra_taps_strong &= accepted_tap_strong;
         fit = trial;
     }
     if fit.coefs.len() > 1 {
@@ -4072,40 +4093,34 @@ fn fit_coherent_arrivals(
     };
     let joint_cov = compute_joint_covariance(&model, &fit);
     let max_atom_correlation = max_pair_atom_correlation(&model, &fit)?;
-    // The conservative hidden/absorbed-arrival bound applies to single-tap
-    // fits and to multi-tap fits with any non-strong extra tap (so a
-    // weak/noise-peak extra tap can never disable it). A multi-tap fit whose
-    // extra taps are all strongly resolved coherent arrivals is modeled in
-    // the fitted-coefficient/residual gate, the adaptive covariance margin
-    // and the near-collinear guard instead; clean/noise-free representations
-    // keep their exact goldens.
-    let strong_multi = fit.coefs.len() > 1 && all_extra_taps_strong;
-    let hidden_tap_ratio =
-        if gate_noise_sigma.is_finite() && gate_noise_sigma > 0.0 && !strong_multi {
-            let mut primary_abs = 0.0_f64;
-            for &coef in &fit.coefs {
-                primary_abs = primary_abs.max(coef.abs());
-            }
-            let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
-            if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
-                0.0
-            } else {
-                let min_separation = if skip_reference_conditioning {
-                    MIN_TAP_SEPARATION_SAMPLES
-                } else {
-                    HIDDEN_MIN_SEPARATION
-                };
-                hidden_tap_ratio_bound(
-                    &model,
-                    &fit,
-                    gate_noise_sigma,
-                    significance_threshold,
-                    min_separation,
-                )?
-            }
-        } else {
+    // The conservative hidden/absorbed-arrival bound applies unconditionally
+    // to every noisy fit: single-tap fits, weak/strong multi-tap fits, and
+    // both direct impulse responses and measurement blocks use the identical
+    // dense absorbed scan. A strongly resolved far extra tap can therefore
+    // never disable the near-collinear/absorbed bound, and strong multi-taps
+    // are still gated by the hidden ratio as well as their fitted ratio.
+    // Clean/noiseless fits (zero gate noise) keep their exact goldens.
+    let hidden_tap_ratio = if gate_noise_sigma.is_finite() && gate_noise_sigma > 0.0 {
+        let mut primary_abs = 0.0_f64;
+        for &coef in &fit.coefs {
+            primary_abs = primary_abs.max(coef.abs());
+        }
+        let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
+        if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
             0.0
-        };
+        } else {
+            hidden_tap_ratio_bound(
+                &model,
+                &fit,
+                &final_residual,
+                gate_noise_sigma,
+                significance_threshold,
+                HIDDEN_MIN_SEPARATION,
+            )?
+        }
+    } else {
+        0.0
+    };
     fit.reference_error_sigma = conditioned.sigma_after_norm;
     fit.noise_sigma = gate_noise_sigma;
     fit.residual_coherent_coefficient_abs = residual_coherent_coefficient_abs;
@@ -4116,6 +4131,29 @@ fn fit_coherent_arrivals(
     fit.ambiguous_trial = ambiguous_trial_detected;
     fit.snapped_coefs = snapped_coefs;
     Ok(fit)
+}
+
+/// Conservative hidden/primary ratio from a coherent residual coefficient.
+/// The fitted primary coefficient can be inflated by an absorbed near-collinear
+/// arrival (`A_fit ~= A_primary + a_hidden * coupling`), so dividing the
+/// residual amplitude directly by `A_fit` understates the ratio; subtracting
+/// the worst-case unit-coupling inflation gives `a_hidden /
+/// (|A_primary_fit| - a_hidden)` (infinite when the primary could be fully
+/// explained by the residual arrival or the bound is non-finite).
+fn residual_coherent_ratio_bound(primary_abs: f64, residual_coef_abs: f64) -> f64 {
+    if !primary_abs.is_finite() || !residual_coef_abs.is_finite() || residual_coef_abs <= 0.0 {
+        return 0.0;
+    }
+    let primary_lower = primary_abs - residual_coef_abs;
+    if !primary_lower.is_finite() || primary_lower <= RESIDUAL_RATIO_EPSILON {
+        return f64::INFINITY;
+    }
+    let ratio = residual_coef_abs / primary_lower;
+    if ratio.is_finite() {
+        ratio
+    } else {
+        f64::INFINITY
+    }
 }
 
 fn residual_ratio_to_db(ratio: f64) -> Option<f64> {
@@ -4516,7 +4554,8 @@ fn correlate_and_estimate(
             });
         }
         let energy_ratio = structural_excess.sqrt() / primary_abs;
-        let peak_ratio = fit.residual_coherent_coefficient_abs / primary_abs;
+        let peak_ratio =
+            residual_coherent_ratio_bound(primary_abs, fit.residual_coherent_coefficient_abs);
         let structural_ratio = energy_ratio.max(peak_ratio);
         let ratio_point_gate = ratio_point.hypot(structural_ratio);
         let hidden_ratio = fit.hidden_tap_ratio;
@@ -4680,7 +4719,8 @@ fn correlate_and_estimate(
             0.0
         };
         let energy_ratio = structural_excess.sqrt() / primary_coef;
-        let peak_ratio = fit.residual_coherent_coefficient_abs / primary_coef;
+        let peak_ratio =
+            residual_coherent_ratio_bound(primary_coef, fit.residual_coherent_coefficient_abs);
         let structural_ratio = energy_ratio.max(peak_ratio);
         let hidden_ratio = fit.hidden_tap_ratio;
         let hidden_tap_bound = !hidden_ratio.is_finite()
@@ -5404,10 +5444,16 @@ mod r7_geometry_tests {
             ambiguous_trial: false,
             snapped_coefs: None,
         };
-        let ratio =
-            hidden_tap_ratio_bound(&model, &fit, fit.noise_sigma, 4.5, HIDDEN_MIN_SEPARATION)
-                .ok()
-                .unwrap();
+        let ratio = hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &[],
+            fit.noise_sigma,
+            4.5,
+            HIDDEN_MIN_SEPARATION,
+        )
+        .ok()
+        .unwrap();
         let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
         assert!(
             ratio >= gate_ratio,
@@ -5492,14 +5538,183 @@ mod r7_geometry_tests {
             ambiguous_trial: false,
             snapped_coefs: None,
         };
-        let ratio =
-            hidden_tap_ratio_bound(&model, &fit, fit.noise_sigma, 4.5, HIDDEN_MIN_SEPARATION)
-                .ok()
-                .unwrap();
+        let ratio = hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &[],
+            fit.noise_sigma,
+            4.5,
+            HIDDEN_MIN_SEPARATION,
+        )
+        .ok()
+        .unwrap();
         let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
         assert!(
             ratio >= gate_ratio,
             "multi hidden bound {ratio} below gate {gate_ratio}"
+        );
+    }
+
+    fn smooth_model(len: usize, center: f64, pulse_sigma: f64) -> AtomModel {
+        let reference: Vec<f64> = (0..len)
+            .map(|index| {
+                let x = (index as f64 - center) / pulse_sigma;
+                (-0.5 * x * x).exp()
+            })
+            .collect();
+        let norm = reference.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let normalized: Vec<f64> = reference.iter().map(|v| v / norm).collect();
+        let conditioned = condition_reference_trace(&normalized, 0.0, false);
+        AtomModel::new(&conditioned, len).ok().unwrap()
+    }
+
+    fn base_fit(delays: Vec<f64>, coefs: Vec<f64>, noise_sigma: f64) -> CoherentFit {
+        CoherentFit {
+            delays,
+            coefs,
+            cost: 0.0,
+            reference_error_sigma: 0.0,
+            noise_sigma,
+            residual_coherent_coefficient_abs: 0.0,
+            residual_coherent_delay: None,
+            joint_cov: None,
+            hidden_tap_ratio: 0.0,
+            max_atom_correlation: 0.0,
+            ambiguous_trial: false,
+            snapped_coefs: None,
+        }
+    }
+
+    #[test]
+    fn hidden_scan_is_floorless_dense_and_uses_full_threshold() {
+        assert!((HIDDEN_SCAN_OFFSETS[0] - HIDDEN_MIN_SEPARATION).abs() <= 1e-12);
+        assert!(HIDDEN_SCAN_OFFSETS.windows(2).all(|pair| pair[1] > pair[0]));
+        for step in 10..=35 {
+            let target = f64::from(step) / 100.0;
+            assert!(
+                HIDDEN_SCAN_OFFSETS
+                    .iter()
+                    .any(|offset| (*offset - target).abs() <= 1e-9),
+                "missing dense absorbed offset {target}"
+            );
+        }
+        assert!(*HIDDEN_SCAN_OFFSETS.last().unwrap() >= 8.0);
+    }
+
+    #[test]
+    fn wide_pulse_smooth_absorbed_bound_reaches_gate() {
+        let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
+        // Wide pulse (sigma 1.5) low-noise absorbed geometry (offset ~0.22).
+        let model = smooth_model(300, 150.0, 1.5);
+        let fit = base_fit(vec![4.869], vec![1.0], 4.0e-4);
+        let ratio = hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &[],
+            fit.noise_sigma,
+            8.0,
+            HIDDEN_MIN_SEPARATION,
+        )
+        .ok()
+        .unwrap();
+        assert!(
+            ratio >= gate_ratio,
+            "wide-pulse absorbed hidden bound {ratio} below gate {gate_ratio}"
+        );
+    }
+
+    #[test]
+    fn strong_multi_fit_keeps_hidden_absorbed_bound() {
+        let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
+        // Exact R1 smooth strong-multi geometry: strong far tap at -35 plus
+        // an absorbed hidden arrival near the primary tap.
+        let model = smooth_model(300, 150.0, 0.8);
+        let fit = base_fit(
+            vec![5.108_142_674_578_540_5, -35.042_417_526_038_95],
+            vec![0.989_351_691_635_108_5, 0.133_411_346_918_713_34],
+            2.965_197e-3,
+        );
+        let ratio = hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &[],
+            fit.noise_sigma,
+            8.0,
+            HIDDEN_MIN_SEPARATION,
+        )
+        .ok()
+        .unwrap();
+        assert!(
+            ratio >= gate_ratio,
+            "strong multi hidden bound {ratio} below gate {gate_ratio}"
+        );
+    }
+
+    #[test]
+    fn residual_coherent_ratio_compensates_primary_inflation() {
+        let ratio = residual_coherent_ratio_bound(1.0, 0.34);
+        assert!((ratio - 0.34 / 0.66).abs() <= 1e-12);
+        assert!(ratio > 0.34);
+        assert!(residual_coherent_ratio_bound(1.0, 1.0).is_infinite());
+        assert_eq!(residual_coherent_ratio_bound(1.0, 0.0), 0.0);
+        assert!(residual_coherent_ratio_bound(0.5, 0.6).is_infinite());
+    }
+
+    #[test]
+    fn observed_residual_amplitude_lifts_edge_merged_hidden_bound() {
+        let gate_ratio = 10.0_f64.powf(-6.0 / 20.0);
+        let model = delta_model(128, 64);
+        let fit = base_fit(
+            vec![62.042_118_931_435_18],
+            vec![1.000_308_019_342_095_7],
+            8.029e-4,
+        );
+        let base = hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &[],
+            fit.noise_sigma,
+            4.5,
+            HIDDEN_MIN_SEPARATION,
+        )
+        .ok()
+        .unwrap();
+        // Build the orthogonalized residual of a below-gate .4 hidden arrival
+        // at true delay lag 62.15 (offset ~0.108 from the fitted tap) and
+        // verify the observed residual amplitude is reflected in the bound.
+        let basis = OrthBasis::new(&model, &fit.delays).ok().unwrap();
+        let orth = orthogonalize_atom(&model, &basis, 62.15)
+            .ok()
+            .unwrap()
+            .expect("admissible hidden atom");
+        let basis_len = basis.delays.len();
+        let mut hidden_perp = orth.atom.clone();
+        for index in 0..basis_len {
+            let atom_coord = orth.coords[index];
+            let deriv_coord = orth.coords[basis_len + index];
+            for (sample, slot) in hidden_perp.iter_mut().enumerate() {
+                *slot -= atom_coord * basis.atoms[index][sample]
+                    + deriv_coord * basis.derivs[index][sample];
+            }
+        }
+        let residual: Vec<f64> = hidden_perp.iter().map(|value| 0.3 * value).collect();
+        let observed = hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &residual,
+            fit.noise_sigma,
+            4.5,
+            HIDDEN_MIN_SEPARATION,
+        )
+        .ok()
+        .unwrap();
+        assert!(
+            observed > base,
+            "observed residual bound {observed} did not exceed noise-only {base}"
+        );
+        assert!(
+            observed >= gate_ratio,
+            "observed residual bound {observed} below gate {gate_ratio}"
         );
     }
 }

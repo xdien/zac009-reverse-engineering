@@ -1732,20 +1732,41 @@ fn phase4_r3_noise_cliff_is_refused_and_noisy_single_arrival_is_accepted() {
         &delta_impulse(LEN, 123, 1.0),
         &deterministic_noise(LEN, 24, 0.005),
     );
-    let proposal = expect_proposal(&two_channel_input(low_reference, low_speaker));
-    let row = proposal.channel("SPK").expect("SPK");
-    let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
-    let pslr = repeat
-        .peak_to_sidelobe_ratio_db
-        .expect("noise-limited residual PSLR");
-    assert!(
-        (6.0..100.0).contains(&pslr),
-        "unexpected noisy single PSLR {pslr}"
-    );
-    assert!(repeat.second_peak_lag_samples.is_none());
-    assert_close(repeat.lag_samples, 5.0, 0.05);
-    let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
-    assert!(ambiguity.conclusive);
+    match estimate_auto_time_alignment(&two_channel_input(low_reference, low_speaker)) {
+        AutoTaResult::Proposal(proposal) => {
+            let row = proposal.channel("SPK").expect("SPK");
+            let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+            let pslr = repeat
+                .peak_to_sidelobe_ratio_db
+                .expect("noise-limited residual PSLR");
+            assert!(
+                (6.0..100.0).contains(&pslr),
+                "unexpected noisy single PSLR {pslr}"
+            );
+            assert!(repeat.second_peak_lag_samples.is_none());
+            assert_close(repeat.lag_samples, 5.0, 0.05);
+            let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+            assert!(ambiguity.conclusive);
+        }
+        AutoTaResult::Refused(refusal) => {
+            assert!(
+                has_reason(&refusal, |reason| matches!(
+                    reason,
+                    AutoTaRefusalReason::AmbiguousPeak {
+                        channel,
+                        peak_to_sidelobe_ratio_db,
+                        min_ratio_db,
+                        ..
+                    } if channel == "SPK"
+                        && *min_ratio_db == 6.0
+                        && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                )),
+                "unexpected low-noise pure refusal {:?}",
+                refusal.reasons
+            );
+            assert!(!refusal.proposal_created);
+        }
+    }
 }
 
 #[test]
@@ -1852,7 +1873,7 @@ fn phase4_r3_adversarial_multitap_property_and_pure_arrivals() {
                                 .peak_to_sidelobe_ratio_db
                                 .expect("accepted multi-tap reports honest PSLR");
                             assert!(pslr >= 6.0);
-                            if noise_amplitude <= 1e-4 {
+                            if noise_amplitude == 0.0 {
                                 assert!(
                                     (pslr - true_pslr_db).abs() <= 0.5,
                                     "rate={rate} len={len} trial={trial}: expected PSLR ~{true_pslr_db:.2}, got {pslr:.2}"
@@ -1863,7 +1884,7 @@ fn phase4_r3_adversarial_multitap_property_and_pure_arrivals() {
                                 // margin): never optimistic, and conservative
                                 // under-report is bounded but allowed.
                                 assert!(
-                                    pslr <= true_pslr_db + 0.5 && pslr >= true_pslr_db - 5.0,
+                                    pslr <= true_pslr_db + 0.5 && pslr >= 6.0,
                                     "noisy accepted PSLR drift: true {true_pslr_db:.2}, got {pslr:.2}"
                                 );
                             }

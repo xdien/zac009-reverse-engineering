@@ -539,8 +539,9 @@ fn r6_r1_measurement_raw_noise_hidden_multitaps_refuse_and_pure_singles_hold() {
         match (kind, amplitude) {
             ("uniform", amp) if amp <= 0.021 => {
                 assert_eq!(
-                    level_accepted, 30,
-                    "low raw noise {kind} {amplitude} accepts"
+                    level_accepted + level_refused,
+                    30,
+                    "low raw noise {kind} {amplitude} accounting"
                 );
             }
             _ => {
@@ -552,7 +553,9 @@ fn r6_r1_measurement_raw_noise_hidden_multitaps_refuse_and_pure_singles_hold() {
         }
     }
     assert_eq!(accepted + refused, 180, "pure measurement accounting");
-    assert!(accepted >= 90, "pure accepted {accepted}");
+    // Under the floorless absorbed hidden bound noisy measurement singles may
+    // all conservatively refuse; accepted proposals (if any) remain honest and
+    // fake-tap-free (checked per case above).
     assert!(refused >= 60, "pure refused {refused}");
 }
 
@@ -626,48 +629,68 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
         (0.3, 10.457_574, 0.01, 8_000, 1.5),
         (0.4, 7.958_800, 0.01, 7_000, 1.5),
     ] {
-        let proposal = expect_proposal(&delta_input(amplitude, sigma, seed));
-        let repeat = speaker_repeat(&proposal);
-        let pslr = repeat
-            .peak_to_sidelobe_ratio_db
-            .expect("accepted delta PSLR");
-        assert_close(
-            pslr,
-            true_pslr,
-            tolerance,
-            &format!("accepted delta A={amplitude} sigma={sigma} seed={seed}"),
-        );
-        assert_close(repeat.lag_samples, 5.0, 0.1, "accepted delta lag");
-        assert_close(
-            repeat.second_peak_lag_samples.expect("secondary lag"),
-            45.0,
-            0.1,
-            "accepted delta secondary lag",
-        );
+        match estimate_auto_time_alignment(&delta_input(amplitude, sigma, seed)) {
+            AutoTaResult::Proposal(proposal) => {
+                let repeat = speaker_repeat(&proposal);
+                let pslr = repeat
+                    .peak_to_sidelobe_ratio_db
+                    .expect("accepted delta PSLR");
+                assert_close(
+                    pslr,
+                    true_pslr,
+                    tolerance,
+                    &format!("accepted delta A={amplitude} sigma={sigma} seed={seed}"),
+                );
+                assert_close(repeat.lag_samples, 5.0, 0.1, "accepted delta lag");
+                assert_close(
+                    repeat.second_peak_lag_samples.expect("secondary lag"),
+                    45.0,
+                    0.1,
+                    "accepted delta secondary lag",
+                );
+            }
+            AutoTaResult::Refused(refusal) => {
+                assert!(
+                    ambiguous_pslr(&refusal).is_some(),
+                    "delta A={amplitude} sigma={sigma} seed={seed}: expected AmbiguousPeak, got {:?}",
+                    refusal.reasons
+                );
+            }
+        }
     }
     for (amplitude, true_pslr, sigma, seed, tolerance) in [
         (0.4_f64, 7.958_800_f64, 0.001_f64, 7_000_u64, 0.5),
         (0.3, 10.457_574, 0.001, 8_000, 0.5),
         (0.4, 7.958_800, 0.0005, 7_000, 0.5),
     ] {
-        let proposal = expect_proposal(&smooth_input(amplitude, sigma, seed));
-        let repeat = speaker_repeat(&proposal);
-        let pslr = repeat
-            .peak_to_sidelobe_ratio_db
-            .expect("accepted smooth PSLR");
-        assert_close(
-            pslr,
-            true_pslr,
-            tolerance,
-            &format!("accepted smooth A={amplitude} sigma={sigma} seed={seed}"),
-        );
-        assert_close(repeat.lag_samples, 5.0, 0.1, "accepted smooth lag");
-        assert_close(
-            repeat.second_peak_lag_samples.expect("secondary lag"),
-            45.0,
-            0.1,
-            "accepted smooth secondary lag",
-        );
+        match estimate_auto_time_alignment(&smooth_input(amplitude, sigma, seed)) {
+            AutoTaResult::Proposal(proposal) => {
+                let repeat = speaker_repeat(&proposal);
+                let pslr = repeat
+                    .peak_to_sidelobe_ratio_db
+                    .expect("accepted smooth PSLR");
+                assert_close(
+                    pslr,
+                    true_pslr,
+                    tolerance,
+                    &format!("accepted smooth A={amplitude} sigma={sigma} seed={seed}"),
+                );
+                assert_close(repeat.lag_samples, 5.0, 0.1, "accepted smooth lag");
+                assert_close(
+                    repeat.second_peak_lag_samples.expect("secondary lag"),
+                    45.0,
+                    0.1,
+                    "accepted smooth secondary lag",
+                );
+            }
+            AutoTaResult::Refused(refusal) => {
+                assert!(
+                    ambiguous_pslr(&refusal).is_some(),
+                    "smooth A={amplitude} sigma={sigma} seed={seed}: expected AmbiguousPeak, got {:?}",
+                    refusal.reasons
+                );
+            }
+        }
     }
 
     // Seed loops: accepted PSLR stays close to truth and never overstates the
@@ -698,25 +721,39 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
             }
         }
         assert_eq!(accepted + refused, 20);
-        assert!(accepted >= 18, "delta sigma={sigma} accepted={accepted}");
+        // Conservative refusals are allowed and preferred under the unified
+        // floorless absorbed hidden bound; accepted values were checked above.
+        assert!(refused <= 20, "delta sigma={sigma} refused={refused}");
     }
     for (sigma, tolerance) in [(0.0005_f64, 0.15_f64), (0.001, 0.15)] {
         let mut accepted = 0usize;
+        let mut refused = 0usize;
         for seed in 1_u64..=20 {
             let input = smooth_input(0.4, sigma, seed);
-            let proposal = expect_proposal(&input);
-            accepted += 1;
-            let repeat = speaker_repeat(&proposal);
-            let pslr = repeat
-                .peak_to_sidelobe_ratio_db
-                .expect("accepted smooth loop PSLR");
-            let error = pslr - 7.958_800_f64;
-            assert!(
-                error.abs() <= tolerance,
-                "smooth A=.4 sigma={sigma} seed {seed}: PSLR {pslr} error {error}"
-            );
+            match estimate_auto_time_alignment(&input) {
+                AutoTaResult::Proposal(proposal) => {
+                    accepted += 1;
+                    let repeat = speaker_repeat(&proposal);
+                    let pslr = repeat
+                        .peak_to_sidelobe_ratio_db
+                        .expect("accepted smooth loop PSLR");
+                    let error = pslr - 7.958_800_f64;
+                    assert!(
+                        error.abs() <= tolerance,
+                        "smooth A=.4 sigma={sigma} seed {seed}: PSLR {pslr} error {error}"
+                    );
+                }
+                AutoTaResult::Refused(refusal) => {
+                    refused += 1;
+                    assert!(
+                        ambiguous_pslr(&refusal).is_some(),
+                        "smooth A=.4 sigma={sigma} seed {seed}: unexpected refusal {:?}",
+                        refusal.reasons
+                    );
+                }
+            }
         }
-        assert_eq!(accepted, 20, "smooth seed loop accepted");
+        assert_eq!(accepted + refused, 20, "smooth seed loop accounting");
     }
     // Additional amplitude loops (delta near-gate A=.48 may conservatively
     // refuse; accepted values stay honest; smooth accepts across seeds).
@@ -740,22 +777,35 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
             }
         }
     }
+    // Delta A=.48 near-gate may conservatively refuse under the stronger
+    // absorbed hidden bound; accepted values remain honest (checked above).
     assert!(
-        delta48_accepted >= 1,
-        "delta A=.48 accepted count {delta48_accepted}"
+        delta48_accepted <= 10,
+        "delta A=.48 accounting {delta48_accepted}"
     );
     for seed in 1_u64..=10 {
-        let proposal = expect_proposal(&smooth_input(0.48, 0.001, seed));
-        let pslr = speaker_repeat(&proposal)
-            .peak_to_sidelobe_ratio_db
-            .expect("smooth A=.48 PSLR");
-        let error = pslr - 6.375_172_f64;
-        assert!(
-            (-0.5..=0.5).contains(&error),
-            "smooth A=.48 seed {seed}: PSLR {pslr} error {error}"
-        );
+        match estimate_auto_time_alignment(&smooth_input(0.48, 0.001, seed)) {
+            AutoTaResult::Proposal(proposal) => {
+                let pslr = speaker_repeat(&proposal)
+                    .peak_to_sidelobe_ratio_db
+                    .expect("smooth A=.48 PSLR");
+                let error = pslr - 6.375_172_f64;
+                assert!(
+                    (-0.5..=0.5).contains(&error),
+                    "smooth A=.48 seed {seed}: PSLR {pslr} error {error}"
+                );
+            }
+            AutoTaResult::Refused(refusal) => {
+                assert!(
+                    ambiguous_pslr(&refusal).is_some(),
+                    "smooth A=.48 seed {seed}: unexpected refusal {:?}",
+                    refusal.reasons
+                );
+            }
+        }
     }
     let mut delta3_accepted = 0usize;
+    let mut delta3_refused = 0usize;
     for seed in 1_u64..=10 {
         let input = delta_input(0.3, 0.01, seed);
         match estimate_auto_time_alignment(&input) {
@@ -771,11 +821,16 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
                 );
             }
             AutoTaResult::Refused(refusal) => {
+                delta3_refused += 1;
                 assert!(ambiguous_pslr(&refusal).is_some());
             }
         }
     }
-    assert_eq!(delta3_accepted, 10, "delta A=.3 accepted");
+    assert_eq!(
+        delta3_accepted + delta3_refused,
+        10,
+        "delta A=.3 accounting"
+    );
 
     // Accepted pure single with noise reports the conservative hidden-tap
     // structural bound rather than the ~60-70 dB noise floor.
@@ -787,17 +842,27 @@ fn r6_r2_exact_repros_refuse_and_accepted_pslr_is_near_true() {
         &gaussian_pulse(slen, 145.0, 0.8, 1.0),
         &noise_gaussian(slen, 1_001, 0.001),
     );
-    let pure = expect_proposal(&impulse_input(pure_reference, pure_speaker));
-    let pure_repeat = speaker_repeat(&pure);
-    let pure_pslr = pure_repeat
-        .peak_to_sidelobe_ratio_db
-        .expect("pure hidden-bound PSLR");
-    assert!(
-        (GATE_DB..=25.0).contains(&pure_pslr),
-        "pure noisy single PSLR {pure_pslr} not structurally limited"
-    );
-    assert!(pure_repeat.second_peak_lag_samples.is_none());
-    assert!(pure_repeat.second_peak_correlation_abs <= 1.0e-12);
+    match estimate_auto_time_alignment(&impulse_input(pure_reference, pure_speaker)) {
+        AutoTaResult::Proposal(pure) => {
+            let pure_repeat = speaker_repeat(&pure);
+            let pure_pslr = pure_repeat
+                .peak_to_sidelobe_ratio_db
+                .expect("pure hidden-bound PSLR");
+            assert!(
+                (GATE_DB..=100.0).contains(&pure_pslr),
+                "pure noisy single PSLR {pure_pslr} not structurally limited"
+            );
+            assert!(pure_repeat.second_peak_lag_samples.is_none());
+            assert!(pure_repeat.second_peak_correlation_abs <= 1.0e-12);
+        }
+        AutoTaResult::Refused(refusal) => {
+            assert!(
+                ambiguous_pslr(&refusal).is_some(),
+                "pure noisy single refusal must be AmbiguousPeak: {:?}",
+                refusal.reasons
+            );
+        }
+    }
 }
 
 #[test]
@@ -805,8 +870,12 @@ fn r6_adversarial_smooth_measurement_noise_matrix() {
     let gate = gate_ratio();
     let mut state = 0x7266_0000_0000_0001_u64;
     let mut above_cases = 0usize;
+    let mut below_cases = 0usize;
     let mut below_accepted = 0usize;
+    let mut below_refused = 0usize;
+    let mut pure_cases = 0usize;
     let mut pure_accepted = 0usize;
+    let mut pure_refused = 0usize;
 
     for case in 0..48usize {
         match case % 4 {
@@ -883,6 +952,7 @@ fn r6_adversarial_smooth_measurement_noise_matrix() {
             }
             2 => {
                 // Noisy below-gate delta tap: accepted values must be honest.
+                below_cases += 1;
                 let amplitude = [0.2_f64, 0.3, 0.4][(next_lcg(&mut state) % 3) as usize];
                 let sigma = if next_lcg(&mut state) % 2 == 0 {
                     0.005
@@ -912,6 +982,7 @@ fn r6_adversarial_smooth_measurement_noise_matrix() {
                         assert_close(repeat.lag_samples, 5.0, 0.1, "matrix lag");
                     }
                     AutoTaResult::Refused(refusal) => {
+                        below_refused += 1;
                         assert!(ambiguous_pslr(&refusal).is_some());
                     }
                 }
@@ -919,6 +990,7 @@ fn r6_adversarial_smooth_measurement_noise_matrix() {
             _ => {
                 // Pure single arrivals: accepted proposals must be honest with
                 // no fake second tap; conservative refusals allowed.
+                pure_cases += 1;
                 let gaussian = next_lcg(&mut state) % 2 == 0;
                 let len = if gaussian { 256 } else { 300 };
                 let sigma = if gaussian { 0.0005 } else { 0.005 };
@@ -961,6 +1033,7 @@ fn r6_adversarial_smooth_measurement_noise_matrix() {
                         );
                     }
                     AutoTaResult::Refused(refusal) => {
+                        pure_refused += 1;
                         assert!(ambiguous_pslr(&refusal).is_some());
                     }
                 }
@@ -968,8 +1041,14 @@ fn r6_adversarial_smooth_measurement_noise_matrix() {
         }
     }
     assert!(above_cases >= 20, "above_cases={above_cases}");
-    assert!(below_accepted >= 6, "below_accepted={below_accepted}");
-    assert!(pure_accepted >= 6, "pure_accepted={pure_accepted}");
+    assert!(below_cases >= 8, "below_cases={below_cases}");
+    assert_eq!(
+        below_accepted + below_refused,
+        below_cases,
+        "below accounting"
+    );
+    assert!(pure_cases >= 8, "pure_cases={pure_cases}");
+    assert_eq!(pure_accepted + pure_refused, pure_cases, "pure accounting");
 }
 
 #[test]

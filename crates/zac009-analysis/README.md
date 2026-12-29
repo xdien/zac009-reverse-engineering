@@ -449,8 +449,11 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   deconvolved-IR processing-gained SNR: low raw-output SNR forces a
   conservative `AmbiguousPeak` refusal even when the deconvolved trace SNR
   passes. Pure noisy measurement singles acquire no deterministic fake second
-  taps; low-noise singles accept with finite structural/noise-limited PSLR,
-  while higher-noise singles can be conservatively refused `AmbiguousPeak`.
+  taps; under the unified floorless absorbed hidden bound (Phase 4 r9) noisy
+  measurement singles/multi-taps conservatively refuse `AmbiguousPeak`,
+  while clean/zero-noise singles and below-gate multi-taps still accept
+  honestly. Very-low-noise measurement singles may accept only when the
+  identical hidden bound remains below the gate.
 - **Unified orthogonalized geometry (Phase 4 r7/r8):** candidate scoring,
   residual extraction, the hidden-arrival bound and extraction acceptance all
   use the same signal-corrected orthogonalization basis: every fitted atom
@@ -469,25 +472,38 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   multi-tap fit and bypass the hidden/absorbed-arrival confidence bound. The
   hidden-tap geometry uses the **exact truncated atom energy and
   orthogonalized energy** at each scanned hidden delay `d`:
-  `perp(d) = <x_d, x_d>_s - b_d^T G^{-1} b_d` (no fixed `0.01` floor; both
-  delta and smooth references scan a dense absorbed near-collinear offset
-  grid down to 0.22 samples from every fitted tap, plus delta edge-truncated
-  fractional lobes; the delay/amplitude ridge can shift the fitted delay
-  ~0.11-0.13 samples toward an absorbed 0.35-sample secondary for admissible
-  amplitudes). The hidden amplitude bound is
-  `B(d) = threshold * scale * sigma / sqrt(perp(d))` (scale 0.85 delta, 0.75
-  smooth), the hidden atom's coupling coordinate `c(d)` on the fitted primary
-  atom basis is taken from the same inverse Gram, and the primary lower bound
-  is `a_min(d) = |A_primary| - B(d) * |c(d)|`, which accounts for primary
-  coefficient inflation / collinear absorption; the reported bound is
+  `perp(d) = <x_d, x_d>_s - b_d^T G^{-1} b_d` (no fixed `0.01` floor). Phase 4
+  r9 removes the fixed 0.22 scan floor and the measurement special case: both
+  delta and smooth references, direct impulse responses and measurement
+  blocks use the identical dense absorbed near-collinear grid from
+  `HIDDEN_MIN_SEPARATION = 0.10` through `0.35` in `0.01` steps (0.10 is the
+  physically/derivation-consistent minimum: the ~0.15-sample merged-class
+  true separation divided by `1 + gate_ratio` gives the closest fitted offset
+  an above-gate absorbed arrival can occupy), then coarser offsets out to 8,
+  plus delta edge-truncated fractional lobes; the delay/amplitude ridge can
+  shift the fitted delay ~0.11-0.16 samples toward an absorbed arrival, so
+  offsets below the old 0.22 floor (delta sep 0.22/0.25 and wide-pulse/edge
+  absorption) are now evaluated with the actual truncated `perp`. The hidden
+  amplitude bound is the **full-threshold** (undiscounted; scale 1.0 for both
+  delta and smooth)
+  `B(d) = threshold * scale * sigma / sqrt(perp(d))` plus the observed
+  coherent residual amplitude projected along the same orthogonalized hidden
+  direction (from the final fit residual; `numerator / perp(d)`, so an
+  absorbed/edge-merged arrival whose residual sits above threshold or is
+  missed by the residual peak search cannot be understated). The hidden atom's
+  coupling coordinate `c(d)` on the fitted primary atom basis is taken from
+  the same inverse Gram, and the primary lower bound is
+  `a_min(d) = |A_primary| - B(d) * |c(d)|`, accounting for primary coefficient
+  inflation / collinear absorption; the reported bound is
   `hidden_ratio = max_d B(d) / a_min(d)` (infinite if the basis cannot be
-  inverted or `a_min <= 0`). The hidden/absorbed bound applies to every
-  single-tap fit and to every multi-tap fit containing any non-strong extra
-  tap (so a weak/noise-peak extra tap cannot disable it); a multi-tap fit whose
-  extra taps are all strongly resolved coherent arrivals (significance at
-  least `2.0 * threshold` or coefficient at least 25% of primary) is modeled
-  in the fitted-coefficient/residual gate, adaptive covariance margin, and
-  near-collinear guard instead, preserving resolved noisy multi-tap honesty.
+  inverted or `a_min <= 0`). The residual coherent coefficient is converted
+  to a hidden ratio as `a_hidden / (|A_primary_fit| - a_hidden)`, compensating
+  the fitted-primary inflation instead of dividing directly by the inflated
+  coefficient. **The hidden/absorbed bound is applied unconditionally to every
+  noisy fit** — single- and multi-tap, including strongly resolved multi-taps
+  with strong far extra taps (a strong extra tap can never disable it), and
+  measurement blocks and direct impulse responses alike. Zero-noise clean
+  fits skip the hidden bound and preserve exact goldens/contracts.
   The single-arrival branch uses the same per-sample coefficient noise sigma as
   the fit/gate (raw output-domain residual noise for raw measurement blocks). A
   single arrival is refused when `single_ratio + 3*noise_ratio >= gate_ratio`
@@ -499,7 +515,8 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   second tap; when the hidden bound reaches the gate the arrival is
   conservatively refused `AmbiguousPeak` rather than accepted with a
   noise-floor PSLR, and refusals never report an above-gate value. Clean
-  smooth singles and resolved clean below-gate multi-taps still accept honestly.
+  smooth/delta/measurement singles and resolved clean below-gate multi-taps
+  still accept honestly.
 - **Gate/delay policy with conservative joint covariance:** the PSLR threshold
   is `gate_ratio = 10^(-min_peak_to_sidelobe_ratio_db/20)` (default 6 dB).
   For a resolved multi-arrival, the total coherent secondary amplitude is
@@ -520,9 +537,10 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   near-collinear/edge-truncated multi-tap ridges (including noisy measurement
   chirp adjacent multi-taps), where overlapping atoms can fit almost as well
   with a different amplitude split; clean/noiseless fits retain exact goldens.
-  Multi-tap cumulative sub-gate energies are combined before gating, and a
-  non-strong multi-tap's hidden/absorbed bound is included in both the gate
-  and the reported ratio (never overstating the true coherent ratio).
+  Multi-tap cumulative sub-gate energies are combined before gating, and
+  **every** multi-tap's hidden/absorbed bound (including strong-multi fits)
+  is included in both the gate and the reported ratio (never overstating the
+  true coherent ratio).
   Refusals report the honest fitted PSLR when it is below threshold, otherwise
   a value clamped below the configured gate (never an above-gate "conclusive"
   PSLR). Clean accepted multi-arrivals report the fitted point PSLR. Noisy
@@ -574,11 +592,22 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     hidden or overlapping taps were resolved or that an exact-tap gate was
     satisfied, and conservative refusals are preferred where the model
     indicates ill-conditioning. Noisy near-collinear/absorbed arrivals under
-    measurable noise are covered by the hidden/absorbed bound down to 0.22
-    samples from the fitted delay (including edges and reference-noise
-    variants), so an above-gate absorbed secondary cannot be conclusively
-    accepted and accepted PSLR never overstates the true coherent ratio by
-    more than the small noise tolerance. Overlapping
+    measurable noise are covered by the hidden/absorbed bound on the dense
+    absorbed grid from 0.10 samples from every fitted delay (including offsets
+    below the old fixed 0.22 floor, edges, both signs, reference noise,
+    measurement blocks, strong-far multi-taps, wide pulses sigma_p <= 2 and
+    delta sep 0.22/0.25), with the full threshold plus observed residual
+    amplitude and primary-inflation compensation, so an above-gate absorbed
+    secondary cannot be conclusively accepted and accepted PSLR never
+    overstates the true coherent ratio by more than the small noise tolerance.
+    Because the bound is deliberately conservative, noisy near-collinear/
+    absorbed cases (including noisy measurement near-collinear multi-taps,
+    low-noise wide-pulse singles, and noisy delta/smooth offset <0.35 cases)
+    are expected to refuse `AmbiguousPeak` rather than accept; some noisy
+    far-separated multi-taps and pure singles at measurable noise also refuse
+    conservatively when the absorbed bound reaches the gate, while clean/
+    noiseless controls and very-low-noise below-gate far multi-taps remain
+    accepted and honest (non-vacuous). Overlapping
     band-limited smooth/narrowband arrivals within the correlation main lobe
     (e.g. bandwidth 0.125 sinc pulses separated by 1-7 samples, or Gaussian
     pulses within the main lobe) likewise remain a resolution-limit class;
@@ -591,11 +620,13 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     reaches the gate (including near-primary collinear and edge-truncated
     atoms), the joint covariance margin and hidden-tap bound deliberately fail
     closed: conservative `AmbiguousPeak` refusals are preferred over false
-    confidence, so many noisy pure singles that previously accepted are now
-    conservatively refused. Clean/noise-free and low-noise pure single arrivals
-    that pass the trace SNR/correlation and residual gates are accepted and
-    report a conservative structural/noise-limited PSLR (the hidden-tap bound,
-    not a bare noise-floor value); never a low-PSLR inconclusive proposal.
+    confidence. Under the r9 full-threshold floorless absorbed bound, many
+    noisy pure singles, noisy far multi-taps, low-noise wide-pulse smooth
+    arrivals and noisy measurement singles/multi-taps conservatively refuse;
+    clean/noise-free fits and very-low-noise below-gate far multi-taps that
+    clear the bound are accepted and report a conservative structural/noise-
+    limited PSLR (the hidden-tap bound, not a bare noise-floor value); never a
+    low-PSLR inconclusive proposal.
     Clean wideband fractional shifts (e.g. Gaussian sigma=0.8 shifted by a
     half-sample, or the sigma=0.5 alias) are model-resolution limited and may
     conservatively refuse `AmbiguousPeak` (Low, documented). Dense Gaussian
@@ -606,30 +637,36 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     gate; non-Gaussian / sparse / non-stationary noise and unresolved
     near-collinear residuals can also yield conservative `AmbiguousPeak`
     refusals. Near-collinear noisy smooth/delta pairs (including edges,
-    fractional primaries, absorbed offsets and reference-noise variants) above
-    the true gate are deliberately refused `AmbiguousPeak` rather than
-    conclusively accepted, and accepted noisy near-collinear below-gate cases
-    either refuse conservatively or report an honest conservative PSLR;
-    clean/noise-free exact controls and resolved clean below-gate multi-taps
-    accept honestly. The sub-0.35 clean merged class remains documented above.
-    Conservative refusal is the intended tradeoff rather than a conclusive
-    hidden-tap claim.
+    fractional primaries, absorbed sub-0.35 offsets and reference-noise
+    variants) above the true gate are deliberately refused `AmbiguousPeak`
+    rather than conclusively accepted, and accepted noisy near-collinear
+    below-gate cases either refuse conservatively or report an honest
+    conservative PSLR; clean/noise-free exact controls and resolved clean
+    below-gate multi-taps accept honestly. The sub-0.35 clean merged class
+    remains documented above. Conservative refusal is the intended tradeoff
+    rather than a conclusive hidden-tap claim, and is non-vacuous: clean/
+    noiseless smooth/delta/measurement singles, clean below-gate far
+    multi-taps, clean A=0.4 exact/honest proposals, and very-low-noise (e.g.
+    1e-4) below-gate far multi-taps tested in r9 remain accepted.
   - Measurement blocks: deconvolution remains the validation/SNR/fallback path;
     shared-test-input raw-output analysis excludes the finite-block tail
     truncation margin and estimates output-domain noise directly from the fit
     residual. Clean chirp singles and below-gate clean multi-taps are accepted
     with honest PSLR, clean above-gate multi-taps refuse honestly (e.g.
     `[1,0.6]` -> 4.44 dB). Noisy speaker-only/reference-only/both-channel
-    multi-taps are conservatively refused `AmbiguousPeak`: collinear adjacent
-    chirp atoms exceed the noisy near-collinear ambiguity limit, and high
-    raw-output-noise collinear multi-taps (e.g. uniform amplitude 0.2/0.4/0.8
-    at sigma/amplitude ratios that deconvolved-IR SNR hides) are also refused
-    by the raw-domain residual/SNR check plus the unified hidden-tap confidence
-    bound, never conclusive. Pure noisy measurement singles keep no fake second
-    tap; low-noise singles accept with finite bounded PSLR and higher-noise
-    levels (e.g. uniform >=0.05 or Gaussian >=0.05 on the 128-sample chirp)
-    are conservatively refused `AmbiguousPeak`. Band-limited sinc test inputs
-    remain subject to the documented reference-pulse resolution/PSLR tradeoff.
+    multi-taps — including absorbed sub-0.5/sub-0.35 chirp arrivals, near-
+    collinear `0.35`-sample pairs, and both-channel/reference noise — are
+    conservatively refused `AmbiguousPeak` by the same dense absorbed hidden
+    bound as direct impulse responses (offsets down to 0.10, full threshold,
+    observed residual amplitude) plus the raw-domain residual/SNR check and
+    near-collinear ambiguity limit, never conclusive. Pure noisy measurement
+    singles keep no fake second tap; under the unified bound the tested noisy
+    measurement singles (e.g. uniform >=0.005 or Gaussian >=0.05 on the
+    128-sample chirp) are conservatively refused `AmbiguousPeak`, while
+    clean/zero-noise singles accept with honest PSLR and very-low-noise
+    singles can accept only when the hidden bound is below the gate.
+    Band-limited sinc test inputs remain subject to the documented
+    reference-pulse resolution/PSLR tradeoff.
 - **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
   (declared and/or estimated SNR outside the peak exclusion radius),
   `min_peak_correlation = 0.5`, `min_peak_to_sidelobe_ratio_db =
@@ -768,12 +805,14 @@ measurement hidden-tap regressions: exact smooth Gaussian seed 500 plus
 20-seed/A/sigma/edge/sign/fractional/uniform sweeps refused with no
 conclusive proposals; exact raw-noise measurement chirp 0.2/0.4/0.8
 20-seed sweeps refused; 180 pure noisy measurement singles with no fake
-second taps (low-noise accepted, higher-noise conservatively refused); exact
-r6 R2 seeds conservatively refused while low-noise counterparts accept with
-PSLR near true (delta 0.3/0.4/0.48 and smooth 0.4/0.48; exact seed loops),
-accepted noisy singles reporting the structural hidden bound rather than a
-noise-floor PSLR; a randomized smooth/measurement/noise adversarial matrix;
-and clean delta/measurement golden/contract checks. Phase 4 r7
+second taps (all noisy levels conservatively refused under the r9 floorless
+absorbed bound; clean controls accepted); exact r6 R2 seeds conservatively
+refused while low-noise counterparts may also conservatively refuse (accepted
+ones report PSLR near true: delta 0.3/0.4/0.48 and smooth 0.4/0.48; exact
+seed loops); accepted noisy singles reporting the structural hidden bound
+rather than a noise-floor PSLR; a randomized smooth/measurement/noise
+adversarial matrix (refusals allowed, accepted honest); and clean
+delta/measurement golden/contract checks. Phase 4 r7
 (`tests/auto_ta_phase4_r7_remediation.rs` plus the in-module geometry unit
 tests) adds the near-collinear/edge-truncated hidden-arrival fail-closed
 regressions and accepted-PSLR honesty sweeps: clean/noisy smooth near-collinear
@@ -796,7 +835,24 @@ dB or conservative `AmbiguousPeak` refusal), an absorbed near-collinear matrix
 and clean controls (clean smooth/delta singles and clean below-gate multi-taps
 accepted honestly, no fake second tap), and in-module geometry checks for the
 untruncated reference autocorrelation/edge derivative correlation and
-absorbed hidden bound.
+absorbed hidden bound. Phase 4 r9
+(`tests/auto_ta_phase4_r9_remediation.rs` plus updated in-module geometry
+tests) adds the unconditional hidden bound and floorless absorbed-scan
+regressions: exact strong-far + hidden smooth/delta repros (0 conclusive
+above-gate proposals, refusals clamped below gate), exact measurement chirp
+sub-sample absorbed repros across seeds 1-5, noise amplitudes/types, both-
+channel noise, len 128/256 and below-gate A=.48 honesty, exact wide-pulse
+sigma_p=1.5 len 64/128/300 repros plus seed sweeps, canonical sigma_p=0.8 edge
+seed2, delta sep 0.22/0.25/0.30/0.35 A .51/.6, a stratified measurement/ref-
+noise matrix, randomized sweeps across smooth/delta offsets .15-.6, pulse
+widths .8/1.5/2, lengths/edges/rates/noise/reference-noise (0 conclusive
+above-gate accepts, accepted PSLR error <= +0.2 dB, refusals clamped below
+gate), low-noise accepted far-multi-tap controls (non-vacuous), clean
+merged-class / single / measurement controls, and geometry unit tests for the
+floorless dense scan, wide-pulse and strong-multi hidden bounds, residual
+inflation conversion, and observed-residual edge-merged lift. Prior r4-r8
+noisy acceptance tolerances were updated only to allow these conservative
+`AmbiguousPeak` refusals; clean/golden/contract assertions are unchanged.
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position
