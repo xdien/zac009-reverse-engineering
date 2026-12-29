@@ -48,3 +48,6 @@ node_modules/
 
 # Qt build dir (apps/studio-qt/build, local artifacts only)
 apps/studio-qt/build/
+apps/studio-qt/build-release/
+apps/studio-qt/dist/
+apps/studio-qt/dist-bookworm/

@@ -132,5 +132,22 @@ summed curve can exceed any single band's gain.
 - `tests/test_backend.cpp` — see Tests above.
 - `scripts/build.sh`, `scripts/screenshot-smoke.sh` — build / Xvfb captures.
 
-No AppImage packaging yet (next slice, Q0-03). See
-`docs/architecture/q0-02-qt-ui.md` for the architecture note.
+## AppImage packaging (Q0-03)
+
+The packaged artifact is `ZAC-Studio-Qt-x86_64.AppImage` (SHA-256
+`83d25d657d916d6f195075727fe4cfa1deecf3c4f216edb2606338e3a7ebda5f`, 33,761,784 bytes), built on
+Debian 12 bookworm / Qt 6.4.2 (min bundled `GLIBC_2.35`) with the pinned linuxdeploy + Qt plugin
+toolchain. Artifact copy for private owner testing:
+`/home/xdien/Downloads/zac-studio-0.1.0/ZAC-Studio-Qt-x86_64.AppImage` (+ `.sha256`).
+
+```bash
+./ZAC-Studio-Qt-x86_64.AppImage --software          # safe software renderer
+QT_QUICK_BACKEND=software ./ZAC-Studio-Qt-x86_64.AppImage
+./ZAC-Studio-Qt-x86_64.AppImage                     # normal launch (GPU path NOT_RUN)
+./ZAC-Studio-Qt-x86_64.AppImage --appimage-extract-and-run --software   # FUSE-free
+```
+Packaging recipe, bundle inventory, ABI and smoke results:
+`docs/architecture/q0-03-appimage-package.md`. Owner Gentoo acceptance/FUSE/udev/GPU checklist:
+`docs/q0-gentoo-acceptance.md`. Packaged software-render screenshots:
+`screenshots/packaged/`. No publish/tag/signing; artifact not committed.
+See `docs/architecture/q0-02-qt-ui.md` for the UI architecture note.
