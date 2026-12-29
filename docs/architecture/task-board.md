@@ -87,6 +87,15 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P4-27 | Phase 4 r11 remediation: extend absorbed scan below fitted offset/edge fractional absorption fail-closed; exact r11 repros/sweeps; correct README fitted-vs-true boundary | Analysis engineer | DONE | `06d9ad1`/`dcf2549`: fractional/edge absorption geometry detection extends dense scan to .001 (follow-up b31ba7d); defensive non-finite closure; README fitted-vs-true boundary scoped; exact r11 repros 0 proposals; reviewer 98+99/2700 sweeps now 0/2700+0/2700 above-gate; 300-case matrix 0 proposals/100 below refused; clean/low-noise far multi 12/12 accepted honest; 337 workspace + 96 Studio Rust |
 | P4-28 | Phase 4 re-review r12 (`phase-4-review-r12.md`) | QA / reviewer | CHANGES_REQUIRED | `91f4092`/`9d9d0f6`: 2 Medium — **R1** fractional-primary absorption lands fitted delay within .02 of integer, disabling `needs_fractional_absorbed_scan` (len100 ref delta50, speaker sinc(n−9.96)+.6·sinc(n−10.06) σ3e-4 seed1 → conclusive 8.6386 vs 4.4370 +4.20; A=.51 → 9.029 vs 5.849; smooth fractional interior p=30.97 sep.10 σ1e-5 → 9.356 vs 5.849); **R2** `HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT=2e-5` skips hidden bound under measurable additive noise (len32 smooth σp=2 sep.01 A=.51 uniform 1e-5 seed1 → 114.59 vs 5.849; ref-only 111.88; len32 delta edge p=.5 sep.002 → 108.60 vs 4.437); r11 exact/sweeps fixed + r10/r9/r8/r7/r6/r5/r4/r3/r2 + gates pass; Lows |
 
+## Phase 5 — Mobile readiness and Bluetooth control (conditional)
+
+| ID | Task | Owner | Status | Evidence |
+|---|---|---|---|---|
+| P5-01 | 5A mobile toolchain/build/lifecycle audit and offline readiness design (Android/iOS toolchains honestly audited; Tauri mobile requirements, permissions, lifecycle/suspend/disconnect, Android USB bridge boundary, no domain rewrite) | Platform/mobile engineer | IN_PROGRESS | `dev` `acb37b7`; phase 5 starts |
+| P5-02 | 5A mobile offline UX/demo: touch/small-screen tuning flows, responsive charts/routing matrix, background/foreground + disconnect safeguards, simulator demo verification on actually available target; no untested build claims | Frontend/mobile engineer | NOT_STARTED | P5-01 |
+| P5-03 | 5B Bluetooth read-only discovery gate: evidence review (ATS2825 audio name only), public docs + authorized-passive test plan, BLE GATT/SPP assessment, stop honestly if no control protocol; no blind writes/pairing manipulation | Research/platform engineer | NOT_STARTED | P5-01 |
+| P5-04 | Phase 5 offline QA/review (`phase-5-review.md`): mobile demo evidence on tested targets, honest unsupported-platform/profile reporting, no nonfunctional adapter, regressions/gates | QA / reviewer | NOT_STARTED | P5-02, P5-03 |
+
 ## Later phases (not started)
 
 | Phase | Scope | Gate |
@@ -94,7 +103,7 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | P2 | USB HID adapter, CLI, pure-Rust stateful simulator | **DONE — offline gate accepted (`phase-2-review-r2.md`)** |
 | P3 | Tauri 2 + React/TS Studio UI against simulator | **DONE — offline gate accepted (`phase-3-review-r2.md`)** |
 | P4 | Measurement, Auto EQ, Auto Time Alignment, characterization | **DONE — offline gate accepted (`phase-4-review-r14.md`)**; 4D hardware characterization/live capture remain operator-gated (H2/H3 not requested) |
-| P5 | Mobile readiness and separate Bluetooth control discovery | P4; no protocol assumption |
+| P5 | Mobile readiness and separate Bluetooth control discovery | IN_PROGRESS (P5-01); real Bluetooth only if control protocol verified; no protocol assumption |
 | P6 | Stabilization, packaging/docs/release candidate | All gates; no publish without owner approval |
 
 ## Hardware gates
