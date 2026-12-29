@@ -64,7 +64,7 @@
 |---|---|---|
 | Workspace Rust (`cargo test --workspace`) | **Re-run pass** (exit 0; doc-test suites all `ok`, 0 failed). Full per-binary totals were emitted to a truncated tail and are therefore cited from the r14 gate at this HEAD lineage rather than reconstructed: **354 workspace tests** (task-board P4-31/P4-32; r14 verdict text). | P5-01 re-run 2026-12-29 + [task-board.md](task-board.md) P4-31/P4-32 |
 | Studio Rust (`apps/studio/src-tauri`) | **96 tests** — cited, not re-run separately (workspace run covers it; `apps/studio/src-tauri` is a self-contained workspace). | r14 gate; task-board P4-07…P4-31 |
-| Frontend (`npm test`, Vitest/jsdom) | **186 tests / 18 files, not re-run in P5-01.** `apps/studio/node_modules` is absent and policy forbids installs in this task; re-running would require an install. Test-file inventory inspected instead: 21 files under `apps/studio/src/test/`, ~195 `it(`/`test(` occurrences (includes suites added across P3/P4; axe suite included). | [task-board.md](task-board.md) P4-07/P4-32; r14 gate; file inspection 2026-12-29 |
+| Frontend (`npm test`, Vitest/jsdom) | **186 tests / 18 files, not re-run in P5-01.** `apps/studio/node_modules` is absent and policy forbids installs in this task; re-running would require an install. Test-file inventory inspected instead: 21 files under `apps/studio/src/test/` (18 suites + `setup.ts`/`channelFixtures.ts`/`writeClientFixtures.ts`), 187 `it(`/`test(` occurrences (includes suites added across P3/P4; axe suite included). | [task-board.md](task-board.md) P4-07/P4-32; r14 gate; file inspection 2026-12-29 (re-verified 2026-12-29T17:14+07:00) |
 | Python reference (`python-zac009/tests`) | **308 tests, `OK (skipped=7)`** — cited from r14 gate, not re-run in P5-01 (docs-only task; no Python change). | r14 gate; task-board P3-08 |
 | Screenshots | 54 committed PNGs (29 `desktop-*`, 25 `mobile-*`) — inventory re-read in P5-01 (§3.4.1). | `apps/studio/screenshots/` |
 
@@ -117,8 +117,9 @@ with its gate source.
   `Session<SimulatorTransport>` instances over one shared in-memory simulator
   — a permanent `WritePolicy::ReadOnly` session for reads, and a separate
   write-enabled simulator session used only by explicit confirmed
-  apply/restore. Pending plans/snapshots live in `Mutex`-guarded
-  `HashMap`s on `StudioService` (`plans: HashMap<String, StoredPlan>`).
+  apply/restore. Pending plans/snapshots live in `HashMap`s inside
+  `ReadyState`, guarded by `StudioService.inner: Mutex<Inner>`
+  (`plans: HashMap<String, StoredPlan>` at `service.rs:64,89`).
 - Window config (`apps/studio/src-tauri/tauri.conf.json`): single window,
   `1280×840`, `minWidth 360`, `minHeight 600`, bundle targets `["deb"]` only;
   CSP `default-src 'self'` with IPC connect only. No mobile bundle target is
@@ -287,7 +288,7 @@ Current layers (all inspected at HEAD `0d6c7c9`) and their mobile-host mapping:
 | Desktop USB HID boundary | `crates/zac009-usb` (mock/`NoNativeBackend` only, `hidapi` feature is a stub) | **Desktop-only; do not port blindly.** Android USB host is a separate native adapter (§3.5). |
 | CLI | `crates/zac009-cli` | Desktop/CI tool; mobile hosts do not embed it. |
 | Tauri command bridge + DTOs + service | `apps/studio/src-tauri/src/{lib,commands,service,operations,dto*,mapping}.rs` (26 commands) | Reused as the mobile backend. `crate-type` already includes `cdylib`/`staticlib` for mobile linking; `register_commands` is runtime-generic (`tauri::test::mock_builder` already proves a non-desktop runtime path). |
-| React UI + typed client + draft store | `apps/studio/src/{App,main}.tsx`, `src/api/{client,types}.ts`, `src/studioDraftStore.tsx`, `src/components/*` (15 screens/sections) | Reused as-is; P5-02 adapts layout/touch/lifecycle only (§3.4). Frontend already contains zero raw-protocol generation (`client.ts` is `invoke<T>` DTOs only) — the ADR-0005 boundary holds on mobile unchanged. |
+| React UI + typed client + draft store | `apps/studio/src/{App,main}.tsx`, `src/api/{client,types}.ts`, `src/studioDraftStore.tsx`, `src/components/*` (18 screen/section `.tsx` components plus the `analysis/` subpackage) | Reused as-is; P5-02 adapts layout/touch/lifecycle only (§3.4). Frontend already contains zero raw-protocol generation (`client.ts` is `invoke<T>` DTOs only) — the ADR-0005 boundary holds on mobile unchanged. |
 
 **Future native adapter boundary (design, not code in P5-01):**
 
@@ -326,7 +327,7 @@ ways, each of which must fail closed:
 |---|---|---|
 | Background / suspend (app hidden, OS may freeze/kill) | A plan built before suspend is executed after resume against changed session state; in-flight `invoke()` promises resolve late and paint stale UI. | On suspend/background: **invalidate every pending plan + confirmation** (mark plans stale; clear typed confirmation text), cancel/ignore in-flight plan-build responses (request-token guard already exists in `ApplyFlow`/`RestoreFlow` — extend it to lifecycle), disable Execute until a fresh plan is built. Drafts may persist in memory (they are local-only, zero-write) but must never auto-stage/auto-plan on resume. |
 | Foreground / resume | UI shows pre-suspend readouts as if live. | On resume: reload connection/overview state; if the session changed, surface `stale_plan`-class errors (already typed: `stale_plan`, `confirmation_mismatch`) and require re-planning. Never replay a queued execute. |
-| Disconnect (transport loss; simulator: backend unreachable) | Timeout-after-send ambiguity converted to success; blind retry. | Existing core semantics already forbid this (`UnknownAfterTimeout`, no automatic retry — ADR-0002). Mobile adds: disconnect event → invalidate pending plans, freeze writes, banner state. Reconnect never replays; operator re-plans explicitly. |
+| Disconnect (transport loss; simulator: backend unreachable) | Timeout-after-send ambiguity converted to success; blind retry. | Existing core semantics already forbid this (`WriteUnknownAfterTimeout` write-recovery latch in `zac009-core` `session.rs`/`plan.rs`, no automatic retry — ADR-0002). Mobile adds: disconnect event → invalidate pending plans, freeze writes, banner state. Reconnect never replays; operator re-plans explicitly. |
 | Permission denial (USB/Bluetooth/storage grant refused) | Adapter loops requesting, or UI dead-ends. | Denial is a terminal, explained state for that transport: simulator demo remains available; real-transport controls show the denial reason and the exact remedy (re-grant in system settings). No request loop, no fallback write path. |
 
 **Where this belongs (concrete placement):**
@@ -365,10 +366,10 @@ cross-checked against the Phase 3 review L1 finding
 
 #### 3.3.1 Breakpoints and shell
 
-- Breakpoints in `styles.css`: `max-width: 980px` (×2: grid collapse at
-  `styles.css:1309`, `1970`), `860px` (shell reflow: sidebar → top wrapped
-  nav, `styles.css:1323`), `720px` (`2434`), `560px` (×4: `1390`, `1992`,
-  `2442`, `2599`). `body { min-width: 320px }` (`styles.css:47`) — content
+- Breakpoints in `styles.css` (3230 lines): `max-width: 980px` (×3: grid
+  collapse at `styles.css:1309`, `1970`, `3127`), `860px` (shell reflow:
+  sidebar → top wrapped nav, `styles.css:1323`), `720px` (×2: `2434`,
+  `3143`), `560px` (×5: `1390`, `1992`, `2442`, `2599`, `3156`). `body { min-width: 320px }` (`styles.css:47`) — content
   below 320px would clip by design; P5-02 must verify 320px explicitly
   (today only 390px is captured).
 - Viewport meta: `index.html` has `width=device-width, initial-scale=1.0`
@@ -663,3 +664,12 @@ built and no untested-target claim slipped into docs/UI copy.
   any mobile build, any Bluetooth/device action.
 - `git diff --check` clean; only this document and the P5-01 task-board row
   changed; `.scratch/` temp files removed before commit.
+- Independent re-verification (2026-12-29T17:14+07:00, on top of the first
+  P5-01 commit, HEAD `3d3b20e`): toolchain probes in §2.1 reproduced verbatim
+  (`JAVA_HOME`/`ANDROID_*` unset; `sdkmanager`/`gradle`/`adb`/Xcode absent;
+  `cargo`/`rustc 1.100.1` with only `x86_64-unknown-linux-gnu` +
+  `x86_64-pc-windows-gnu` targets once `~/.cargo/bin` is on `PATH`; no
+  `node_modules`); §1.2/§1.4/§3.1/§3.2/§3.3 breakpoint, test-inventory,
+  component-count, `Mutex<Inner>`, and `WriteUnknownAfterTimeout` figures
+  re-counted against source and corrected above; all markdown links resolve;
+  `git diff --check 0d6c7c9..HEAD` clean. No other scope changed.
