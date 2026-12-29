@@ -2,7 +2,9 @@
 
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
-**Current phase:** Phase 4 complete — offline exit gate accepted at `phase-4-review-r14.md` (PASS). Next phase: Phase 5 mobile readiness and separate Bluetooth control discovery (no protocol assumption; hardware/live capture and 4D characterization remain operator-gated).
+**Current phase:** Phase 5 complete — offline exit gate accepted at `phase-5-review.md` (PASS). Next phase: Phase 6 stabilization, distribution and ongoing maintenance (no publication without owner approval; hardware/live capture remains operator-gated).
+Phase 5 offline exit gate is **accepted** after independent review
+(`phase-5-review.md` PASS; mobile offline responsiveness/lifecycle validated on actually tested targets only — 390px narrow-window + Linux desktop; Android/iOS native builds blocked by missing toolchains; Bluetooth control evidence-blocked, no adapter).
 Phase 4 offline exit gate is **accepted** after independent re-review
 (`phase-4-review-r14.md` PASS; r1–r13 remediation findings closed conservatively;
 noisy acoustic Auto TA proposals are fail-closed, clean exact controls preserved).
