@@ -3,6 +3,14 @@
 **Program:** ZAC Studio for ZAC-009 / `MLPH-EV1.03`.
 **Source brief:** [`zac-studio-development-roadmap.md`](zac-studio-development-roadmap.md).
 **Current phase:** **Phase 6 complete — all roadmap phases 0–6 offline exit gates accepted** (`phase-6-review.md` PASS). Local unsigned Linux amd64 `.deb` release candidate + user manual/release report/maintainer guide are in `docs/`; release artifacts are not committed/published. Owner decisions remain: license (D1), public release/tags/signing, hardware gates H1/H2, any Bluetooth passive scan.
+
+**Qt/QML migration Q0 (`feature/qt-qml-frontend`, not merged):** GATE-Q0-OFFLINE **PASS** after independent review
+(`docs/architecture/q0-review.md`; Rust 365, Python 308 skipped=7, Qt tests 10, zero A1/write frames).
+GATE-Q0-OWNER is **PENDING_OWNER** — owner must test on Gentoo. Artifact:
+`ZAC-Studio-Qt-x86_64.AppImage` 33,761,784 B, SHA-256 `83d25d65…da5f`, built Qt 6.4.2 / glibc min 2.35;
+private copy in `/home/xdien/Downloads/zac-studio-0.1.0/`. H1 is **not** supported by hardware evidence yet
+(hidraw backend mock/sim only); H2 remains **NOT_REQUESTED**. See `docs/q0-handoff-report.md` and
+`docs/q0-gentoo-acceptance.md`; no Q1 work authorized. Tauri frontend is preserved unchanged.
 Phase 6 offline exit gate is **accepted** after independent review
 (`phase-6-review.md` PASS; release-profile `.deb` independently rebuilt and extracted-smoked under Xvfb; preset persistence re-verified; docs audited; not byte-identical rebuild is documented Low).
 Phase 5 offline exit gate is **accepted** after independent review
