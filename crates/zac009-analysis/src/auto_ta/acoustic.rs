@@ -113,32 +113,30 @@ const EXACT_RESIDUAL_RELATIVE_FLOOR: f64 = 1.0e-18;
 const MIN_ATOM_OVERLAP_ENERGY_FRACTION: f64 = 0.01;
 
 /// Near-primary separations (in samples, both signs) evaluated when bounding
-/// the orthogonalized atom energy of a hidden second arrival. The regular
-/// scan starts at `HIDDEN_MIN_SEPARATION` (0.10 from every fitted delay) and
-/// is dense (0.01-sample steps) across the absorbed range 0.10..=0.35, then
-/// grows progressively coarser out to 8 samples. The 0.10-from-fitted floor is
-/// a fitted-offset boundary, not a true-separation guarantee: edge-truncated
-/// or fractional-primary absorption can shift the fitted delay toward a
-/// hidden secondary by ~0.03-0.07 samples, so a true >=0.10 separation can sit
-/// below 0.10 from the fitted delay. For those fitted geometries the scan is
-/// additionally extended densely down to
-/// `HIDDEN_FRACTIONAL_MIN_SEPARATION` via
-/// `HIDDEN_FRACTIONAL_SCAN_OFFSETS`, failing closed conservatively. The
-/// extraction separation guard stays at 0.35; the hidden/absorbed bound covers
-/// every arrival that can merge into a fitted tap's delay/amplitude ridge.
-/// The orthogonalized energy is always computed from the actual truncated
-/// atom (never a fixed overlap-energy floor).
+/// the orthogonalized atom energy of a hidden second arrival. The scan is
+/// dense (0.01-sample steps) across the absorbed range up to 0.35, then grows
+/// progressively coarser out to 8 samples. In addition, every noisy fit
+/// always evaluates `HIDDEN_FRACTIONAL_SCAN_OFFSETS`, densely down to
+/// `HIDDEN_FRACTIONAL_MIN_SEPARATION`, without any geometry gate: absorption
+/// can shift a fitted delay toward a
+/// hidden secondary by ~0.03-0.08 samples, so a true >=0.10 separation can
+/// sit arbitrarily close to the fitted delay, and no delay-geometry heuristic
+/// may disable the low-floor bound. The extraction separation guard stays at
+/// 0.35; the hidden/absorbed bound covers every arrival that can merge into a
+/// fitted tap's delay/amplitude ridge. The orthogonalized energy is always
+/// computed from the actual truncated atom (never a fixed overlap-energy
+/// floor).
 const HIDDEN_SCAN_OFFSETS: [f64; 52] = [
     0.10, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19, 0.20, 0.21, 0.22, 0.23, 0.24, 0.25,
     0.26, 0.27, 0.28, 0.29, 0.30, 0.31, 0.32, 0.33, 0.34, 0.35, 0.38, 0.40, 0.42, 0.45, 0.48, 0.50,
     0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 1.00, 1.10, 1.20, 1.40, 1.70, 2.00, 2.50,
     3.00, 4.00, 5.00, 8.00,
 ];
-/// Additional sub-0.10 offsets evaluated only for fractional/edge-truncated
-/// geometries whose absorbed-primary delay shift can move a true >=0.10
+/// Additional sub-0.10 offsets evaluated for every noisy fit (always on, not
+/// geometry-gated) whose absorbed-primary delay shift can move a true
 /// separation inside the regular 0.10-from-fitted scan exclusion. The scan is
 /// dense right down to `HIDDEN_FRACTIONAL_MIN_SEPARATION = 0.001` (0.001-step
-/// from 0.001 through 0.009, then 0.01-step through 0.09) because a fractional
+/// from 0.001 through 0.009, then 0.01-step through 0.09) because an
 /// absorption shift of ~0.03-0.08 samples can leave a true separation >= 0.01
 /// only ~0.001-0.02 from the fitted delay.
 const HIDDEN_FRACTIONAL_SCAN_OFFSETS: [f64; 18] = [
@@ -146,34 +144,23 @@ const HIDDEN_FRACTIONAL_SCAN_OFFSETS: [f64; 18] = [
     0.06, 0.07, 0.08, 0.09,
 ];
 
-/// Regular minimum separation (samples) from any fitted tap probed by the
-/// hidden/absorbed-arrival bound for both delta and smooth references and for
-/// both direct impulse responses and measurement blocks. Absorbed sub-0.35
-/// arrivals can shift the fitted delay toward them; the regular scan starts at
-/// 0.10 from the fitted delay with exact truncated perp-based bounds, while
-/// the extraction separation guard stays at `MIN_TAP_SEPARATION_SAMPLES`.
-/// Fractional/edge-truncated fitted geometry uses
-/// `HIDDEN_FRACTIONAL_MIN_SEPARATION` instead (see `needs_fractional_absorbed_scan`).
+/// Minimum separation (samples) from any fitted tap probed by the hidden/
+/// absorbed-arrival bound for both delta and smooth references and for both
+/// direct impulse responses and measurement blocks. Every noisy fit scans
+/// densely down to `HIDDEN_FRACTIONAL_MIN_SEPARATION` (the low floor is never
+/// gated on fitted-delay geometry). Retained as a reference boundary for the
+/// dense 0.10..=0.35 part of the scan; the extraction separation guard stays
+/// at `MIN_TAP_SEPARATION_SAMPLES`.
 const HIDDEN_MIN_SEPARATION: f64 = 0.10;
-/// Lower fitted-offset scan floor used only when the fitted geometry is
-/// fractional or edge-truncated. Edge-truncated/fractional-primary absorption
-/// shifts the fitted delay toward an absorbed secondary by ~0.03-0.08 samples,
-/// so a true separation >= 0.01 (and true >= 0.10) can leave the hidden delay
-/// only ~0.001-0.02 from the fitted delay (inside the regular 0.10-from-fitted
-/// exclusion); scanning densely down to 0.001 makes the bound fail closed
-/// there instead of accepting on the fitted ratio. Noisy fractional/edge
-/// geometry that cannot be certified conservatively refuses; zero-noise clean
-/// fits still bypass this bound and keep their exact goldens.
+/// Low fitted-offset scan floor applied to every noisy fit (direct impulse
+/// responses and measurement blocks, delta and smooth references). Absorption
+/// can shift the fitted delay toward an absorbed secondary by ~0.03-0.08
+/// samples (including fitted delays landing within 0.02 of an integer), so a
+/// true separation >= 0.01 (and true >= 0.10) can leave the hidden delay only
+/// ~0.001-0.02 from the fitted delay. Scanning densely down to 0.001 makes the
+/// bound fail closed there instead of accepting on the fitted ratio; no
+/// geometry detection heuristic can disable it.
 const HIDDEN_FRACTIONAL_MIN_SEPARATION: f64 = 0.001;
-/// Fitted delay distance from an integer above which fractional-primary
-/// geometry (including absorption-shifted integer primaries) uses the low
-/// scan floor.
-const HIDDEN_FRACTIONAL_GEOMETRY_FRACTION: f64 = 0.02;
-/// Distance (samples) of a fitted delta atom center from either observation
-/// edge below which edge-truncated absorption geometry is assumed.
-const HIDDEN_EDGE_TRUNCATION_MARGIN: f64 = 5.0;
-/// Fitted smooth-atom energy fraction below which edge truncation is assumed.
-const HIDDEN_TRUNCATED_ATOM_ENERGY_FRACTION: f64 = 0.995;
 
 /// Scale applied to the extraction significance threshold when converting
 /// noise into a hidden/absorbed-arrival amplitude bound. Full threshold (no
@@ -213,14 +200,39 @@ const CLEAN_FIT_RELATIVE_NOISE_LIMIT: f64 = 1.0e-9;
 /// Relative noise floor below which the hidden-tap geometry bound is skipped
 /// as numerically zero (well below any physically meaningful trace noise).
 const HIDDEN_GEOMETRY_NOISE_FLOOR: f64 = 1.0e-12;
-/// Relative residual RMS (fit residual / observation RMS) below which a fit is
-/// treated as clean/noiseless and skips the hidden/absorbed bound. Clean dense
-/// references (e.g. Gaussian pulses shifted by fractional atoms) carry
-/// deterministic interpolation/model mismatch of ~1e-5 relative, while the
-/// smallest physical additive noise used in regression gates (sigma 1e-4)
-/// leaves ~1e-3 relative residual; a clean single-arrival fit therefore keeps
-/// its exact golden without masking any noisy absorbed/edge secondary.
+/// Relative residual RMS (fit residual / observation RMS) at or below which a
+/// fit is treated as an exact noiseless model match (roundoff-level): clean
+/// delta/sinc/measurement and integer-shift smooth goldens.
+const CLEAN_EXACT_RESIDUAL_RELATIVE_LIMIT: f64 = 1.0e-9;
+/// Relative residual RMS upper bound for deterministic dense-smooth
+/// fractional-interpolation mismatch (~1e-5 relative for shifted Gaussian
+/// pulses). This allowance is only granted when the quiet-region check
+/// confirms zero additive noise on the speaker and reference traces.
 const HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT: f64 = 2.0e-5;
+/// Relative residual RMS upper bound for a clean near-collinear delta absorbed
+/// fit whose residual is localized to the main lobe; granted only when the
+/// far-region residual confirms zero additive noise.
+const CLEAN_DELTA_MERGED_RESIDUAL_RELATIVE_LIMIT: f64 = 4.0e-5;
+/// Reference sample magnitude (relative to its peak) below which a sample is
+/// treated as signal-free for the dense-smooth quiet-region noise check.
+const CLEAN_DENSE_QUIET_REFERENCE_FRACTION: f64 = 1.0e-9;
+/// Speaker magnitude (relative to max observation RMS/peak) above which a
+/// signal-free quiet sample indicates measurable additive noise.
+const CLEAN_DENSE_QUIET_SPEAKER_FRACTION: f64 = 1.0e-8;
+/// Minimum quiet observation samples required to trust the dense-smooth
+/// noiseless classification (fail closed when too few exist).
+const CLEAN_DENSE_QUIET_MIN_SAMPLES: usize = 4;
+/// Distance from every fitted delta atom center (samples) excluded when
+/// estimating the additive-noise floor from the absorbed-fit residual.
+const CLEAN_DELTA_FAR_MARGIN_SAMPLES: f64 = 12.0;
+/// Relative far-region residual RMS limit for the clean localized delta check:
+/// clean near-collinear absorbed fits leave far residual ~0.015-0.021 of the
+/// residual RMS (below ~8e-7 of the observation RMS under the residual limit),
+/// while any additive noise >=1e-6 leaves a far residual floor >=~2e-6 of the
+/// observation RMS.
+const CLEAN_DELTA_FAR_RESIDUAL_RELATIVE_LIMIT: f64 = 1.3e-6;
+/// Minimum far observation samples required for the localized delta check.
+const CLEAN_DELTA_FAR_MIN_SAMPLES: usize = 8;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -3727,7 +3739,7 @@ fn hidden_tap_ratio_bound(
         let offsets = HIDDEN_SCAN_OFFSETS.iter().chain(
             HIDDEN_FRACTIONAL_SCAN_OFFSETS
                 .iter()
-                .take(usize::from(fractional_scan)),
+                .filter(|_| fractional_scan),
         );
         for &offset in offsets {
             if offset < min_separation - 1.0e-9 {
@@ -3827,48 +3839,131 @@ fn hidden_tap_ratio_bound(
     Ok(max_ratio)
 }
 
-/// Detect fitted geometries where an absorbed secondary can shift the fitted
-/// delay enough that a true separation >= HIDDEN_MIN_SEPARATION lies inside the
-/// regular 0.10-from-fitted scan exclusion: fractional fitted delays (including
-/// absorption-shifted integer primaries), delta atom centers within
-/// `HIDDEN_EDGE_TRUNCATION_MARGIN` of either observation edge, and
-/// edge-truncated smooth atoms. Non-finite/indeterminate geometry fails closed
-/// to the low scan floor (conservative refusals are preferred).
-fn needs_fractional_absorbed_scan(
+/// Confirm that a smooth dense-reference fit is genuinely noiseless before
+/// allowing the deterministic fractional-interpolation mismatch allowance.
+/// Requires a real quiet region where the shifted reference has negligible
+/// signal for every fitted delay and the observed speaker is also negligible
+/// there; any measurable additive noise on either trace (including reference-
+/// only noise, which leaves no quiet reference samples) fails the check and
+/// forces the always-on low-floor hidden bound. Fail closed when too few quiet
+/// samples exist or any input is non-finite.
+fn dense_smooth_fit_is_noiseless(
     model: &AtomModel,
     fit: &CoherentFit,
-) -> Result<bool, ResidualError> {
-    if !model.reference_energy.is_finite() || model.reference_energy <= 0.0 {
-        return Ok(true);
+    channel_trace: &[f64],
+    y_rms: f64,
+) -> bool {
+    if model.delta.is_some()
+        || fit.delays.is_empty()
+        || channel_trace.len() != model.observation_len
+        || model.reference.is_empty()
+        || !y_rms.is_finite()
+        || y_rms <= 0.0
+    {
+        return false;
     }
-    let last = (model.observation_len as f64) - 1.0;
-    for &delay in &fit.delays {
-        if !delay.is_finite() {
-            return Ok(true);
-        }
-        if (delay - delay.round()).abs() > HIDDEN_FRACTIONAL_GEOMETRY_FRACTION {
-            return Ok(true);
-        }
-        if let Some((position, _)) = model.delta {
-            let center = position as f64 - delay;
-            if !center.is_finite()
-                || center < HIDDEN_EDGE_TRUNCATION_MARGIN
-                || center > last - HIDDEN_EDGE_TRUNCATION_MARGIN
-            {
-                return Ok(true);
+    if fit.delays.iter().any(|delay| !delay.is_finite()) {
+        return false;
+    }
+    let reference_peak = model
+        .reference
+        .iter()
+        .map(|value| value.abs())
+        .fold(0.0_f64, f64::max);
+    if !reference_peak.is_finite() || reference_peak <= 0.0 {
+        return false;
+    }
+    let quiet_reference_limit = CLEAN_DENSE_QUIET_REFERENCE_FRACTION * reference_peak;
+    let quiet_speaker_limit = CLEAN_DENSE_QUIET_SPEAKER_FRACTION * reference_peak.max(y_rms);
+    // The reference trace itself must contain genuine signal-free samples:
+    // additive reference noise raises every tail sample above the quiet limit,
+    // so a noisy reference has no quiet samples and is never treated as clean.
+    let quiet_reference_samples = model
+        .reference
+        .iter()
+        .filter(|value| value.abs() <= quiet_reference_limit)
+        .count();
+    if quiet_reference_samples < CLEAN_DENSE_QUIET_MIN_SAMPLES {
+        return false;
+    }
+    let mut quiet_count = 0usize;
+    for (index, &sample) in channel_trace.iter().enumerate() {
+        let mut quiet = true;
+        for &delay in &fit.delays {
+            let position = index as f64 + delay;
+            let lower = position.floor() as isize;
+            let upper = lower + 1;
+            let lower_value = usize::try_from(lower)
+                .ok()
+                .and_then(|i| model.reference.get(i))
+                .map_or(0.0, |value| value.abs());
+            let upper_value = usize::try_from(upper)
+                .ok()
+                .and_then(|i| model.reference.get(i))
+                .map_or(0.0, |value| value.abs());
+            if lower_value.max(upper_value) > quiet_reference_limit {
+                quiet = false;
+                break;
             }
-        } else {
-            let atom = model.atom(delay)?;
-            let energy = dot(&atom, &atom);
-            if !energy.is_finite()
-                || energy <= 0.0
-                || energy < HIDDEN_TRUNCATED_ATOM_ENERGY_FRACTION * model.reference_energy
-            {
-                return Ok(true);
-            }
+        }
+        if !quiet {
+            continue;
+        }
+        quiet_count += 1;
+        if !sample.is_finite() || sample.abs() > quiet_speaker_limit {
+            return false;
         }
     }
-    Ok(false)
+    quiet_count >= CLEAN_DENSE_QUIET_MIN_SAMPLES
+}
+
+/// Confirm that a delta-reference near-collinear absorbed fit is genuinely
+/// noiseless: the deterministic residual of a clean absorbed secondary is
+/// localized to the main lobe, leaving only the interpolation/roundoff floor
+/// far from every fitted atom center. Any additive noise >=1e-6 raises the
+/// far-region residual above `CLEAN_DELTA_FAR_RESIDUAL_RELATIVE_LIMIT`, so the
+/// clean allowance is denied and the always-on low-floor hidden bound runs.
+/// Fail closed when too few far samples exist or any input is non-finite.
+fn delta_fit_far_residual_is_noiseless(
+    model: &AtomModel,
+    fit: &CoherentFit,
+    residual: &[f64],
+    y_rms: f64,
+) -> bool {
+    let Some((position, _)) = model.delta else {
+        return false;
+    };
+    if fit.delays.is_empty()
+        || residual.len() != model.observation_len
+        || !y_rms.is_finite()
+        || y_rms <= 0.0
+    {
+        return false;
+    }
+    if fit.delays.iter().any(|delay| !delay.is_finite()) {
+        return false;
+    }
+    let center_base = position as f64;
+    let mut far_count = 0usize;
+    let mut far_energy = 0.0_f64;
+    for (index, &value) in residual.iter().enumerate() {
+        let far = fit.delays.iter().all(|&delay| {
+            (index as f64 - (center_base - delay)).abs() > CLEAN_DELTA_FAR_MARGIN_SAMPLES
+        });
+        if !far {
+            continue;
+        }
+        if !value.is_finite() {
+            return false;
+        }
+        far_count += 1;
+        far_energy += value * value;
+    }
+    if far_count < CLEAN_DELTA_FAR_MIN_SAMPLES {
+        return false;
+    }
+    let far_rms = (far_energy / far_count as f64).sqrt();
+    far_rms.is_finite() && far_rms <= CLEAN_DELTA_FAR_RESIDUAL_RELATIVE_LIMIT * y_rms
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -4170,14 +4265,41 @@ fn fit_coherent_arrivals(
     };
     // Sparse noisy references are hard-conditioned to a clean single delta
     // before the fit, so the observation residual alone cannot detect that
-    // reference-side noise. Require zero reference noise energy when the
-    // conditioned model is a delta before treating the fit as clean.
+    // reference-side noise. Require zero reference noise energy for delta
+    // models (smooth dense references are checked by the quiet-region test).
     let reference_noise_free = model.delta.is_none()
         || (noise_energy_fraction_ref.is_finite() && noise_energy_fraction_ref <= 0.0);
-    let clean_model_fit = reference_noise_free
-        && residual_rms.is_finite()
-        && y_rms.is_finite()
-        && residual_rms <= HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT * y_rms;
+    let noise_indicators_finite =
+        noise_energy_fraction_ref.is_finite() && noise_energy_fraction_chan.is_finite();
+    let residual_finite = residual_rms.is_finite() && y_rms.is_finite();
+    // Clean skip is restricted to genuinely zero-noise fits:
+    // 1. exact roundoff-level model match (clean delta/sinc/measurement and
+    //    integer-shift smooth goldens), or
+    // 2. deterministic dense-smooth fractional-interpolation mismatch only
+    //    when the quiet-region check confirms zero additive noise, or
+    // 3. deterministic localized near-collinear absorbed delta mismatch only
+    //    when the far-region residual confirms zero additive noise.
+    // Every other measurable-noise fit (any noise >=1e-6) keeps the always-on
+    // low-floor hidden bound and fails closed rather than bypassing it.
+    let exact_clean = noise_indicators_finite
+        && reference_noise_free
+        && residual_finite
+        && residual_rms <= CLEAN_EXACT_RESIDUAL_RELATIVE_LIMIT * y_rms;
+    let dense_clean = noise_indicators_finite
+        && reference_noise_free
+        && !skip_reference_conditioning
+        && model.delta.is_none()
+        && residual_finite
+        && residual_rms <= HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT * y_rms
+        && dense_smooth_fit_is_noiseless(&model, &fit, channel_trace, y_rms);
+    let delta_merged_clean = noise_indicators_finite
+        && reference_noise_free
+        && !skip_reference_conditioning
+        && model.delta.is_some()
+        && residual_finite
+        && residual_rms <= CLEAN_DELTA_MERGED_RESIDUAL_RELATIVE_LIMIT * y_rms
+        && delta_fit_far_residual_is_noiseless(&model, &fit, &final_residual, y_rms);
+    let clean_model_fit = exact_clean || dense_clean || delta_merged_clean;
     let scan_sigma = gate_noise_sigma.max(sigma_floor);
     let final_basis = OrthBasis::new(&model, &fit.delays)?;
     let residual_coherent = best_secondary_candidate(
@@ -4200,39 +4322,38 @@ fn fit_coherent_arrivals(
     // The conservative hidden/absorbed-arrival bound applies unconditionally
     // to every noisy fit: single-tap fits, weak/strong multi-tap fits, and
     // both direct impulse responses and measurement blocks use the identical
-    // dense absorbed scan. A strongly resolved far extra tap can therefore
-    // never disable the near-collinear/absorbed bound, and strong multi-taps
-    // are still gated by the hidden ratio as well as their fitted ratio.
-    // Clean/noiseless fits (zero gate noise or negligible numerical fit
-    // residual, see HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT) keep their exact
-    // goldens; any measurable additive noise stays inside the hidden bound.
-    let hidden_tap_ratio =
-        if gate_noise_sigma.is_finite() && gate_noise_sigma > 0.0 && !clean_model_fit {
-            let mut primary_abs = 0.0_f64;
-            for &coef in &fit.coefs {
-                primary_abs = primary_abs.max(coef.abs());
-            }
-            let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
-            if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
-                0.0
-            } else {
-                let hidden_min_separation = if needs_fractional_absorbed_scan(&model, &fit)? {
-                    HIDDEN_FRACTIONAL_MIN_SEPARATION
-                } else {
-                    HIDDEN_MIN_SEPARATION
-                };
-                hidden_tap_ratio_bound(
-                    &model,
-                    &fit,
-                    &final_residual,
-                    gate_noise_sigma,
-                    significance_threshold,
-                    hidden_min_separation,
-                )?
-            }
-        } else {
+    // dense absorbed scan down to HIDDEN_FRACTIONAL_MIN_SEPARATION. No fitted-
+    // delay geometry heuristic can disable the low-floor scan. A strongly
+    // resolved far extra tap can therefore never disable the near-collinear/
+    // absorbed bound, and strong multi-taps are still gated by the hidden
+    // ratio as well as their fitted ratio. Only genuinely zero-noise fits
+    // (exact roundoff match, or dense/localized deterministic mismatch with
+    // verified zero additive noise) skip the bound; any measurable additive
+    // or reference noise stays inside the hidden bound. Non-finite gate noise
+    // fails closed with an infinite (refused) bound.
+    let hidden_tap_ratio = if !gate_noise_sigma.is_finite() {
+        f64::INFINITY
+    } else if clean_model_fit || gate_noise_sigma <= 0.0 {
+        0.0
+    } else {
+        let mut primary_abs = 0.0_f64;
+        for &coef in &fit.coefs {
+            primary_abs = primary_abs.max(coef.abs());
+        }
+        let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
+        if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
             0.0
-        };
+        } else {
+            hidden_tap_ratio_bound(
+                &model,
+                &fit,
+                &final_residual,
+                gate_noise_sigma,
+                significance_threshold,
+                HIDDEN_FRACTIONAL_MIN_SEPARATION,
+            )?
+        }
+    };
     fit.reference_error_sigma = conditioned.sigma_after_norm;
     fit.noise_sigma = gate_noise_sigma;
     fit.residual_coherent_coefficient_abs = residual_coherent_coefficient_abs;
@@ -5833,37 +5954,8 @@ mod r7_geometry_tests {
 
     #[test]
     fn fractional_and_edge_geometry_enable_low_absorbed_scan() {
-        let model = delta_model(100, 50);
-        let fractional = base_fit(vec![49.466_454_512_145_766], vec![1.05], 1.0e-4);
-        assert!(
-            needs_fractional_absorbed_scan(&model, &fractional)
-                .ok()
-                .unwrap()
-        );
-        let shifted_integer = base_fit(vec![49.964_815_865_086_3], vec![1.0], 1.0e-4);
-        assert!(
-            needs_fractional_absorbed_scan(&model, &shifted_integer)
-                .ok()
-                .unwrap()
-        );
-        let edge_integer = base_fit(vec![49.999], vec![1.0], 1.0e-4);
-        assert!(
-            needs_fractional_absorbed_scan(&model, &edge_integer)
-                .ok()
-                .unwrap()
-        );
-        let interior_integer_multi = base_fit(
-            vec![39.999_999_98, 2.000_039_416_866_6],
-            vec![0.93, 0.37],
-            1.1e-4,
-        );
-        assert!(
-            !needs_fractional_absorbed_scan(&model, &interior_integer_multi)
-                .ok()
-                .unwrap()
-        );
-        // Dense sub-0.10 offsets cover the 0.001..0.09 range: 0.001-step
-        // through 0.009 and 0.01-step through 0.09.
+        // The low-floor absorbed scan is always on for noisy fits; no fitted-
+        // delay geometry heuristic can disable it.
         assert!(
             (HIDDEN_FRACTIONAL_MIN_SEPARATION - 0.001).abs() <= 1e-12,
             "fractional scan floor regressed"
