@@ -2,10 +2,14 @@
 
 - **Audit baseline:** HEAD `0d6c7c9d78a773841481d755f728af87ee3cd018`
   (`0d6c7c9`, `docs: start Phase 5 mobile readiness and Bluetooth discovery`),
-  branch `feat/zac-studio-p5-01`, worktree-clean at audit start.
+  branch `feat/zac-studio-p5-01`, worktree-clean at audit start. This
+  re-verification pass was performed on top of the first P5-01 commits
+  (`3d3b20e`, `0cf6bc3`; code/config at `0d6c7c9` unchanged) and corrects
+  citation defects found by re-counting against source (Appendix A).
 - **Audit date/time:** 2026-12-29 (host local `2026-12-29T16:51:56+07:00`,
   UTC `2026-12-29T09:51:56Z`). Probes in §2 were re-read at
-  `2026-12-29T17:04:42+07:00`.
+  `2026-12-29T17:04:42+07:00` and again at
+  `2026-12-29T17:27:50+07:00` (host local) in this re-verification pass.
 - **Scope of this document:** docs-only readiness audit and design so P5-02
   (mobile offline UX/demo) and P5-03 (Bluetooth read-only research) can execute
   without assumptions. **No code, contract, test, README, build-config or
@@ -62,7 +66,7 @@
 
 | Suite | P5-01 result | Source |
 |---|---|---|
-| Workspace Rust (`cargo test --workspace`) | **Re-run pass** (exit 0; doc-test suites all `ok`, 0 failed). Full per-binary totals were emitted to a truncated tail and are therefore cited from the r14 gate at this HEAD lineage rather than reconstructed: **354 workspace tests** (task-board P4-31/P4-32; r14 verdict text). | P5-01 re-run 2026-12-29 + [task-board.md](task-board.md) P4-31/P4-32 |
+| Workspace Rust (`cargo test --workspace`) | **Re-run pass** (exit 0; 54 `test result: ok` lines). Re-verification re-ran it to completion with `CARGO_TARGET_DIR` under `.scratch/` and summed the result lines: **354 passed, 0 failed** — matching the r14 gate figure, now reproduced rather than merely cited. | P5-01 re-run 2026-12-29 (re-verified) + [task-board.md](task-board.md) P4-31/P4-32; [phase-4-review-r14.md](phase-4-review-r14.md) |
 | Studio Rust (`apps/studio/src-tauri`) | **96 tests** — cited, not re-run separately (workspace run covers it; `apps/studio/src-tauri` is a self-contained workspace). | r14 gate; task-board P4-07…P4-31 |
 | Frontend (`npm test`, Vitest/jsdom) | **186 tests / 18 files, not re-run in P5-01.** `apps/studio/node_modules` is absent and policy forbids installs in this task; re-running would require an install. Test-file inventory inspected instead: 21 files under `apps/studio/src/test/` (18 suites + `setup.ts`/`channelFixtures.ts`/`writeClientFixtures.ts`), 187 `it(`/`test(` occurrences (includes suites added across P3/P4; axe suite included). | [task-board.md](task-board.md) P4-07/P4-32; r14 gate; file inspection 2026-12-29 (re-verified 2026-12-29T17:14+07:00) |
 | Python reference (`python-zac009/tests`) | **308 tests, `OK (skipped=7)`** — cited from r14 gate, not re-run in P5-01 (docs-only task; no Python change). | r14 gate; task-board P3-08 |
@@ -97,8 +101,10 @@ with its gate source.
   filesystem, HTTP, process, HID or Bluetooth plugin permission is granted or
   installed. This is the correct starting posture for mobile: a mobile host
   must add capabilities explicitly per-feature, never broaden by default.
-- Command boundary (`apps/studio/src-tauri/src/lib.rs`,
-  `register_commands`): **26 typed `#[tauri::command]`s** —
+- Command boundary (`apps/studio/src-tauri/src/commands.rs`, 26
+  `#[tauri::command]` attributes; handler list registered by
+  `register_commands` in `apps/studio/src-tauri/src/lib.rs:53`): **26 typed
+  commands** —
   `studio_connection`, `studio_diagnostics`, `studio_diagnostics_trace`,
   `studio_diagnostics_export`, `studio_read_channel`, `studio_overview`,
   `studio_snapshot_capture`, `studio_presets_list`, `studio_preset_save`,
@@ -132,15 +138,17 @@ with its gate source.
   BLE/SPP adapters (`crates/zac009-transport/src/lib.rs`,
   `crates/zac009-core/src/session.rs`), (b) a CLI test asserting
   `--transport bluetooth` is *rejected* (`crates/zac009-cli/src/args.rs`,
-  `tests/cli.rs`), and (c) Auto-TA refusal semantics for an uncalibrated
+  `tests/cli.rs`), (c) Auto-TA refusal semantics for an uncalibrated
   Bluetooth *audio path* (`bluetooth_path` calibration flag — a latency
-  guard, not a control transport). No GATT/SPP/RFComm implementation, no
-  pairing code, no Bluetooth permission.
+  guard, not a control transport), and (d) the diagnostics unsupported-list
+  string `"Bluetooth/mobile transport: not implemented; no control protocol
+  is assumed."` (`apps/studio/src-tauri/src/messages.rs:32`). No
+  GATT/SPP/RFComm implementation, no pairing code, no Bluetooth permission.
 - **No mobile lifecycle handling:** `grep` for `visibilitychange`,
   `pageshow`/`pagehide`, suspend/resume hooks in `apps/studio/src` and
-  `src-tauri/src` returns only focus-management code (skip link, view-change
-  focus). There is no background/foreground, suspend/resume, or
-  disconnect-invalidation path today (§3.2 designs it).
+  `src-tauri/src` returns nothing (re-verified empty). There is no
+  background/foreground, suspend/resume, or disconnect-invalidation path
+  today (§3.2 designs it).
 - **No native mobile project:** no `gen/android`, no Xcode project, no
   signing config, no keystore handling (§2).
 
@@ -171,7 +179,7 @@ No install, download, SDK fetch or network operation was performed.
 | SDK manager | `which sdkmanager; sdkmanager --version` | ❌ `sdkmanager not found` |
 | Gradle | `which gradle; gradle --version` | ❌ `gradle not found` (no system Gradle; a future Tauri Android project would generate its wrapper, which still needs the SDK + JDK) |
 | `adb` | `which adb; adb --version` | ❌ `adb not found` |
-| Rust | `cargo --version; rustc --version` | ✅ `cargo 1.100.1`, `rustc 1.100.1` |
+| Rust | `cargo --version; rustc --version` (after `export PATH="$HOME/.cargo/bin:$PATH"`; cargo is not on the default shell `PATH`) | ✅ `cargo 1.100.1`, `rustc 1.100.1` |
 | Active toolchain | `rustup show active-toolchain` | `stable-x86_64-unknown-linux-gnu` (overridden by repo `rust-toolchain.toml`) |
 | Installed targets | `rustup target list --installed` | `x86_64-unknown-linux-gnu` (host), `x86_64-pc-windows-gnu` — **only these two** |
 | Android targets | `aarch64-linux-android`, `armv7-linux-androideabi`, `x86_64-linux-android` | ❌ **none installed** |
@@ -287,7 +295,7 @@ Current layers (all inspected at HEAD `0d6c7c9`) and their mobile-host mapping:
 | Offline analysis (FFT, Auto EQ/TA) | `crates/zac009-analysis` | Reused as-is; already proposal-only/offline. |
 | Desktop USB HID boundary | `crates/zac009-usb` (mock/`NoNativeBackend` only, `hidapi` feature is a stub) | **Desktop-only; do not port blindly.** Android USB host is a separate native adapter (§3.5). |
 | CLI | `crates/zac009-cli` | Desktop/CI tool; mobile hosts do not embed it. |
-| Tauri command bridge + DTOs + service | `apps/studio/src-tauri/src/{lib,commands,service,operations,dto*,mapping}.rs` (26 commands) | Reused as the mobile backend. `crate-type` already includes `cdylib`/`staticlib` for mobile linking; `register_commands` is runtime-generic (`tauri::test::mock_builder` already proves a non-desktop runtime path). |
+| Tauri command bridge + DTOs + service | `apps/studio/src-tauri/src/{lib,commands,service,operations,dto*,mapping}.rs` (26 commands) | Reused as the mobile backend. `crate-type` already includes `cdylib`/`staticlib` for mobile linking; `register_commands` is runtime-generic (`tauri::test::mock_builder` in `apps/studio/src-tauri/tests/ipc_commands.rs` already proves a non-desktop runtime path). |
 | React UI + typed client + draft store | `apps/studio/src/{App,main}.tsx`, `src/api/{client,types}.ts`, `src/studioDraftStore.tsx`, `src/components/*` (18 screen/section `.tsx` components plus the `analysis/` subpackage) | Reused as-is; P5-02 adapts layout/touch/lifecycle only (§3.4). Frontend already contains zero raw-protocol generation (`client.ts` is `invoke<T>` DTOs only) — the ADR-0005 boundary holds on mobile unchanged. |
 
 **Future native adapter boundary (design, not code in P5-01):**
@@ -375,9 +383,10 @@ cross-checked against the Phase 3 review L1 finding
 - Viewport meta: `index.html` has `width=device-width, initial-scale=1.0`
   but **no `viewport-fit=cover`** — and `grep` confirms **no `safe-area`
   inset (`env(safe-area-inset-*)`) anywhere** in `styles.css`/`index.html`.
-  On notched phones the sticky header/sidebar (`.app-header`/`.sidebar`
-  both `position: sticky`, `styles.css:165,346`) will sit under the notch /
-  home-indicator. **P5-02 change:** add `viewport-fit=cover` and
+  On notched phones the sticky header (`.app-header { position: sticky }`,
+  `styles.css:165`; the `.sidebar` itself is static — only `.sidebar-note`
+  is sticky, `styles.css:346`, and it is hidden at ≤860px) will sit under
+  the notch / home-indicator. **P5-02 change:** add `viewport-fit=cover` and
   `padding-left/right: env(safe-area-inset-*)` on header/nav/main shells.
 - Vertical rhythm: `min-height: 100vh` on `body` and shell (`styles.css:48,159`)
   — on mobile browsers `100vh` includes the area behind the URL bar;
@@ -385,9 +394,10 @@ cross-checked against the Phase 3 review L1 finding
 
 #### 3.3.2 Touch targets — mostly ≥44px, three residual gaps
 
-Compliant today (`min-height: 44px`): `.nav-button` (also in the 860px block,
-`styles.css:1369`), `.button` (`911`), `.select` (`979`), `.text-input`
-(`995`), `.analysis-tab` (`2707`), plus a `2507` control. Note the Phase 3
+Compliant today (`min-height: 44px`): `.nav-button` (`styles.css:259`, also
+in the 860px block at `1369`), `.button` (`911`), `.select` (`979`),
+`.text-input` (`995`), `.jump-link` (`2507`), `.analysis-tab` (`2707`), and
+`.checkbox-label` rows in analysis contexts (`2877`, `2891`, `3119`). Note the Phase 3
 review's "38px buttons / 40px nav" evidence is **stale** — P3-07 mobile
 polish already raised these; current source is the authority.
 
@@ -396,9 +406,9 @@ over enlarging the glyph):
 
 | Element | Evidence | Fix |
 |---|---|---|
-| Checkboxes `.checkbox-label input` 17×17; `.disabled-field-grid input[type=checkbox]` 20×20 | `styles.css:1888,2069` | Keep glyph; guarantee the **label row** is ≥44px tall with spacing (`min-height` on `.checkbox-label`), verify tap area via test. |
+| Checkboxes `.checkbox-label input` 17×17 (base `.checkbox-label` has no `min-height` — only the analysis-context rows at `2877`/`2891`/`3119` do); `.disabled-field-grid input[type=checkbox]` 20×20 | `styles.css:2069` (input), `2057` (label), `1888` (disabled grid) | Keep glyph; guarantee the **label row** is ≥44px tall with spacing (`min-height` on `.checkbox-label`), verify tap area via test. |
 | Radio `.stage-channel-label input[type=radio]` 17×17 | `styles.css:2383` | Same: full-row tap target on the card/label, not the 17px circle alone. |
-| Small tags/pills are non-interactive text (`.table-tag`, `.trace-dir` padding `1–2px`) | `styles.css:1754,1791,2559` | No change needed **unless** any becomes a button in P5-02 — then it must meet 44px. Audit during P5-02 edits. |
+| Small tags/pills are non-interactive text (`.table-tag` `1750`, `.routing-cell-tag` `1787`, `.trace-dir` `2556`; padding `1–2px`) | `styles.css:1754,1791,2559` (padding declarations) | No change needed **unless** any becomes a button in P5-02 — then it must meet 44px. Audit during P5-02 edits. |
 
 #### 3.3.3 Tall pages and narrow-viewport scrolling (the main P5-02 UX debt)
 
@@ -418,7 +428,7 @@ scroll. At 390px the user scrolls ~60 viewports to review all channels, and
 the Presets work area (library → staged apply → confirm → result) sits below
 likewise long sections. Secondary text is `0.72rem` in dozens of rules
 (≈10px at the 14px mobile base) — legible but at the floor; chart axis labels
-are fixed `12px` SVG text (`.peq-axis-label`, `styles.css:1632`), which shrinks
+are fixed `12px` SVG text (`.peq-axis-label`, `styles.css:1635`), which shrinks
 proportionally inside the `width:100%` SVG at 320px.
 
 **P5-02 concrete changes (acceptance-testable):**
@@ -505,7 +515,7 @@ or device access is authorized by P5-01 or implied by this section.
 | ATS2825 advertises audio name "dsp play" | Roadmap §9; ADR-0005 ("proves Bluetooth audio only") | Proves a Bluetooth **audio** function exists. Nothing more. |
 | ATS2825 is a Bluetooth audio SoC on a separate audio path | Board inventory in `dsp-side-firmware-feasibility-report.md` ("ATS2825 \| Bluetooth audio SoC/module \| Đường âm thanh riêng") | Component role inferred from inventory; no control firmware is attributed to it. |
 | STM32 firmware (`MLPH-EV1.03`) has no Bluetooth stack | `preset-analysis.md` §6.5: `flash_64k.bin` contains no Bluetooth stack/strings; no USB opcode reads BT state; only firmware-visible signals are mode→PB9 GPIO and the mode byte forwarded to the DSP peer over USART2 `09/r0`; `G0+2 bit1` is DSP-link peer status, **not** proven Bluetooth state | **Static, high confidence** (repo evidence). Also encoded in `test-all-modes.py::bluetooth_note()` (`usb_status_query_available: false`). |
-| Any BLE GATT service, SPP/RFCOMM channel, vendor control UUID, UART-over-BT bridge, or phone-app protocol | **None found.** Repo-wide search (docs, Rust, Python, TS) returns only: the transport-trait doc anticipating future adapters, the CLI rejection test for `--transport bluetooth`, Auto-TA's `bluetooth_path` *latency-calibration* refusal flag, and an `evidence.rs` note warning **not** to name source values `0x02/0x04` as Bluetooth/RCA | **No control-protocol evidence exists in this repo.** |
+| Any BLE GATT service, SPP/RFCOMM channel, vendor control UUID, UART-over-BT bridge, or phone-app protocol | **None found.** Repo-wide search (docs, Rust, Python, TS) returns only: the transport-trait doc anticipating future adapters, the CLI rejection test for `--transport bluetooth`, Auto-TA's `bluetooth_path` *latency-calibration* refusal flag, the diagnostics unsupported-list string (`messages.rs:32`), and an `evidence.rs` note warning **not** to name source values `0x02/0x04` as Bluetooth/RCA (`crates/zac009-core/src/evidence.rs:703`) | **No control-protocol evidence exists in this repo.** |
 
 Consequence stated plainly: there is currently **no evidenced control
 service to adapt to**. Anyone proposing BLE/SPP work first owes P5-03-grade
@@ -664,6 +674,30 @@ built and no untested-target claim slipped into docs/UI copy.
   any mobile build, any Bluetooth/device action.
 - `git diff --check` clean; only this document and the P5-01 task-board row
   changed; `.scratch/` temp files removed before commit.
+- Re-verification pass (2026-12-29T17:27:50+07:00 host local, on top of
+  `0cf6bc3`; code/config unchanged since `0d6c7c9`): every §2.1 probe
+  reproduced verbatim (JDK 17.0.21.1 present, `JAVA_HOME`/`ANDROID_*`
+  unset; `~/Android/Sdk`, `/opt/android-sdk`, `/usr/lib/android-sdk`
+  absent; `sdkmanager`/`gradle`/`adb`/`xcodebuild`/`xcrun`/`swift` not
+  found; Linux `x86_64` host; `cargo`/`rustc 1.100.1` via `~/.cargo/bin`
+  with only `x86_64-unknown-linux-gnu` + `x86_64-pc-windows-gnu` targets;
+  `node v22.23.4`/`npm 10.9.9`, no `node_modules`). `cargo test --workspace`
+  re-run offline with `CARGO_TARGET_DIR` under `.scratch/`: **exit 0,
+  354 passed / 0 failed across 54 result lines** (sum reproduced here,
+  replacing the earlier truncated-tail citation). Source re-counts that
+  corrected citations above: 26 `#[tauri::command]`s (all in `commands.rs`,
+  registered at `lib.rs:53`); capability `core:default` only; breakpoints
+  980px ×3 / 860px ×1 / 720px ×2 / 560px ×5; 18 component `.tsx` files +
+  `analysis/`; 21 FE test files / 187 `it(`/`test(` occurrences; 54
+  screenshots (29 desktop / 25 mobile, dimensions re-read: Overview
+  390×24100); plans in `ReadyState` under `StudioService.inner:
+  Mutex<Inner>` (`service.rs:64,89`); `WriteUnknownAfterTimeout` latch;
+  lifecycle greps empty. Citation fixes in this pass: command-file
+  attribution, sticky-header selector (`.sidebar` is static; only
+  `.sidebar-note` is sticky), `.checkbox-label` base-row `min-height`
+  nuance, `.peq-axis-label` line (1635), and the `messages.rs:32`
+  diagnostics string added to both Bluetooth inventories. No other scope
+  changed; `.scratch/` cargo target removed before commit.
 - Independent re-verification (2026-12-29T17:14+07:00, on top of the first
   P5-01 commit, HEAD `3d3b20e`): toolchain probes in §2.1 reproduced verbatim
   (`JAVA_HOME`/`ANDROID_*` unset; `sdkmanager`/`gradle`/`adb`/Xcode absent;
