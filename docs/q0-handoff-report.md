@@ -78,5 +78,13 @@ and simulator; no physical open); **H2 NOT_REQUESTED** (no write path exists).
 4. Save logs/screenshots; owner chooses PASS/FAIL for Q0. Do not start Q1/full migration until owner
    acceptance and separate authorization.
 
+## Pre-owner Gentoo runtime check (post-handoff, headless only)
+The artifact was copied to `xdien@100.113.212.132:~/Downloads/zac-studio-0.1.0/` over NetBird;
+`sha256sum -c` passed on Gentoo (glibc 2.44). A headless Xvfb software-rendering smoke from the
+actual AppImage on Gentoo (`--software`, `ZAC_QT_SMOKE_AUTOCONNECT=simulator`, isolated HOME/XDG)
+rendered the simulator workstation correctly (screenshot
+`apps/studio-qt/screenshots/packaged/G-gentoo-xvfb-software.png`). No desktop/GPU/Wayland or
+hardware/USB/HID access was performed; **owner acceptance remains PENDING_OWNER**.
+
 Final status: **Q0 offline PASS / Gentoo owner acceptance PENDING_OWNER / H1 not evidenced /
 H2 NOT_REQUESTED**.
