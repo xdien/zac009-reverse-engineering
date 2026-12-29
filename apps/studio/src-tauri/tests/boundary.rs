@@ -6,6 +6,14 @@
 
 use serde_json::Value;
 
+/// The single audited exception to the no-process-spawn boundary:
+/// `webkit_env.rs` may spawn only `std::env::current_exe()` (this binary
+/// itself) to re-exec with the WebKit safe-environment toggles before
+/// WebKitGTK starts (Wayland + NVIDIA AppImage crash workaround). Its own
+/// test below pins the module to that narrow behaviour; every other source
+/// file stays free of process spawning, filesystem and network tokens.
+const SELF_REEXEC_FILE: (&str, &str) = ("src/webkit_env.rs", include_str!("../src/webkit_env.rs"));
+
 const SRC_FILES: [(&str, &str); 16] = [
     ("src/lib.rs", include_str!("../src/lib.rs")),
     ("src/main.rs", include_str!("../src/main.rs")),
@@ -65,6 +73,65 @@ fn rust_sources_have_no_unsafe_hardware_shell_or_panicking_calls() {
             );
         }
     }
+}
+
+#[test]
+fn webkit_self_reexec_module_stays_narrow_and_safe() {
+    let (name, source) = SELF_REEXEC_FILE;
+    // Required behaviour tokens: the gate inputs and the safe fallbacks.
+    for required in [
+        "ZAC_STUDIO_WEBKIT_SAFE_ENV_REEXEC",
+        "WEBKIT_DISABLE_DMABUF_RENDERER",
+        "WEBKIT_DISABLE_COMPOSITING_MODE",
+        "/proc/driver/nvidia/version",
+        "WAYLAND_DISPLAY",
+        "XDG_SESSION_TYPE",
+        "APPIMAGE",
+        "APPDIR",
+        "current_exe()",
+        "std::process::Command::new",
+    ] {
+        assert!(
+            source.contains(required),
+            "{name} is missing required token {required:?}"
+        );
+    }
+    // No unsafe, no env mutation (edition 2024 `set_var`/`remove_var` are
+    // unsafe), no shell/network/hardware surface, no panicking calls.
+    for forbidden in [
+        "unsafe {",
+        "unsafe fn",
+        "set_var",
+        "remove_var",
+        "std::net",
+        "TcpStream",
+        "UdpSocket",
+        "hidapi",
+        "HidApi",
+        "/dev/",
+        "tauri_plugin",
+        "sh\"",
+        "-c\"",
+        ".unwrap()",
+        ".expect(",
+    ] {
+        assert!(
+            !source.contains(forbidden),
+            "{name} contains forbidden token {forbidden:?}"
+        );
+    }
+    // The only process spawned is this binary itself: exactly one
+    // construction site, fed by `current_exe()`, never a literal program
+    // name from the environment or a shell.
+    assert_eq!(
+        source.matches("Command::new").count(),
+        1,
+        "{name} must construct exactly one child process (self re-exec)"
+    );
+    assert!(
+        source.contains("Command::new(&exe)"),
+        "{name} must spawn only the resolved current exe"
+    );
 }
 
 #[test]

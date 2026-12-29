@@ -33,6 +33,7 @@ pub mod preset_store;
 pub mod presets;
 pub mod service;
 pub mod snapshots;
+pub mod webkit_env;
 
 use tauri::Manager;
 
@@ -86,6 +87,12 @@ pub fn register_commands<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri
 
 /// Run the Tauri desktop application.
 pub fn run() {
+    // Before any GTK/WebKit initialisation: on an AppImage running under
+    // Wayland with the NVIDIA proprietary driver, re-exec once with the
+    // WebKit safe-environment toggles so the WebKit process never starts
+    // in the crashing dmabuf/compositing mode. No-op everywhere else; on
+    // failure it logs and startup continues unchanged. See `webkit_env`.
+    let _ = webkit_env::maybe_reexec_with_webkit_safe_env();
     let result = register_commands(tauri::Builder::default())
         .setup(|app| {
             let service = match app.path().app_data_dir() {
