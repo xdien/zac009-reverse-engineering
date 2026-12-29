@@ -945,8 +945,13 @@ fn r12_clean_noiseless_controls_and_clean_skip_noise_injection() {
         }
         AutoTaResult::Refused(refusal) => panic!("clean fractional delta refused: {refusal}"),
     }
-    // Clean smooth fractional goldens (r5): dense Gaussian pulses shifted by
-    // fractional offsets keep their accepted lags.
+    // Clean continuous-shift Gaussian fractional goldens (r5): the sampled
+    // pulse is not an exact bandlimited model atom (deterministic fractional
+    // interpolation mismatch ~1e-6 cannot be certified noise-free against
+    // 1e-9 additive noise), so under the r13 whole-trace exact clean
+    // certificate these clean geometries fail closed as safe AmbiguousPeak
+    // below gate. Literal clean noiseless goldens that are exact model atoms
+    // (delta/sinc/integer-shift smooth/measurement) remain accepted below.
     for &(len, offset) in &[
         (100usize, 0.25_f64),
         (100, 0.75),
@@ -959,24 +964,10 @@ fn r12_clean_noiseless_controls_and_clean_skip_noise_injection() {
             gaussian_pulse(len, center, 1.5, 1.0),
             gaussian_pulse(len, center - 5.0 - offset, 1.5, 1.0),
         );
-        match estimate_auto_time_alignment(&input) {
-            AutoTaResult::Proposal(proposal) => {
-                let repeat = speaker_repeat(&proposal);
-                assert!(
-                    (repeat.lag_samples - (5.0 + offset)).abs() <= 0.05,
-                    "clean smooth fractional len={len} off={offset} lag={:?}",
-                    repeat.lag_samples
-                );
-                assert!(
-                    repeat
-                        .peak_to_sidelobe_ratio_db
-                        .is_some_and(|pslr| pslr.is_finite() && pslr >= GATE_DB)
-                );
-            }
-            AutoTaResult::Refused(refusal) => {
-                panic!("clean smooth fractional len={len} off={offset} refused: {refusal}")
-            }
-        }
+        let _ = assert_refused_ambiguous_below_gate(
+            &input,
+            &format!("r13 clean smooth fractional len={len} off={offset} fail-closed"),
+        );
     }
     // Clean integer smooth single (sigma .8 / 1.5 / 2.0).
     for &(len, pulse_sigma, center, primary) in &[
@@ -1030,20 +1021,16 @@ fn r12_clean_noiseless_controls_and_clean_skip_noise_injection() {
         }
         AutoTaResult::Refused(refusal) => panic!("clean smooth far refused: {refusal}"),
     }
-    // Clean noiseless near-collinear merged delta control (r9) remains
-    // accepted as documented sub-0.35 merged class.
+    // Clean noiseless near-collinear merged delta/smooth controls can no
+    // longer be certified noise-free (their absorbed deterministic residual
+    // is indistinguishable from tiny additive noise), so under the r13
+    // whole-trace exact clean certificate they fail closed as safe
+    // AmbiguousPeak below gate instead of taking the former clean skip.
     let clean_merged_delta = delta_pair_input(64, 27.0, Some((0.01, 0.51)), None, None);
-    match estimate_auto_time_alignment(&clean_merged_delta) {
-        AutoTaResult::Proposal(proposal) => {
-            let pslr = speaker_repeat(&proposal)
-                .peak_to_sidelobe_ratio_db
-                .expect("clean merged delta PSLR");
-            assert!(pslr > GATE_DB + 30.0, "clean merged delta PSLR {pslr}");
-        }
-        AutoTaResult::Refused(refusal) => panic!("clean merged delta refused: {refusal}"),
-    }
-    // Clean noiseless smooth merged control remains accepted (documented
-    // clean merged class) while the same geometry with noise >=1e-6 refuses.
+    let _ = assert_refused_ambiguous_below_gate(
+        &clean_merged_delta,
+        "r13 clean merged delta fail-closed",
+    );
     let clean_merged_smooth = smooth_input(&SmoothSpec {
         len: 32,
         pulse_sigma: 2.0,
@@ -1053,19 +1040,10 @@ fn r12_clean_noiseless_controls_and_clean_skip_noise_injection() {
         reference_noise: None,
         speaker_noise: None,
     });
-    match estimate_auto_time_alignment(&clean_merged_smooth) {
-        AutoTaResult::Proposal(proposal) => {
-            assert!(
-                proposal
-                    .channel(SPK)
-                    .expect("SPK")
-                    .ambiguity_diagnostics
-                    .as_ref()
-                    .is_some_and(|diagnostics| diagnostics.conclusive)
-            );
-        }
-        AutoTaResult::Refused(refusal) => panic!("clean merged smooth refused: {refusal}"),
-    }
+    let _ = assert_refused_ambiguous_below_gate(
+        &clean_merged_smooth,
+        "r13 clean merged smooth fail-closed",
+    );
 
     // Clean measurement single and clean below-gate A=0.4 control.
     let len = 128usize;

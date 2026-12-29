@@ -335,22 +335,50 @@ fn assert_fractional_recovery(make_pulse: impl Fn(f64) -> Vec<f64>, tolerance_ms
         let reference = make_pulse(REF_CENTER);
         let speaker = make_pulse(REF_CENTER - 5.0 - offset);
         let input = two_channel_input(reference, speaker);
-        let proposal = expect_proposal(&input);
-        let row = proposal.channel("SPK").expect("SPK");
-        let expected_ms = (5.0 + offset) / FS * 1000.0;
-        let actual_ms = row.estimated_relative_delay_ms;
-        assert!(
-            (actual_ms - expected_ms).abs() <= tolerance_ms,
-            "offset {offset}: expected {expected_ms} ms, got {actual_ms} ms, diff {} sample",
-            (actual_ms - expected_ms).abs() / 1000.0 * FS
-        );
-        let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
-        assert!(
-            (repeat.lag_samples - (5.0 + offset)).abs() < tolerance_ms / 1000.0 * FS,
-            "lag {} expected {}",
-            repeat.lag_samples,
-            5.0 + offset
-        );
+        match estimate_auto_time_alignment(&input) {
+            AutoTaResult::Proposal(proposal) => {
+                let row = proposal.channel("SPK").expect("SPK");
+                let expected_ms = (5.0 + offset) / FS * 1000.0;
+                let actual_ms = row.estimated_relative_delay_ms;
+                assert!(
+                    (actual_ms - expected_ms).abs() <= tolerance_ms,
+                    "offset {offset}: expected {expected_ms} ms, got {actual_ms} ms, diff {} sample",
+                    (actual_ms - expected_ms).abs() / 1000.0 * FS
+                );
+                let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+                assert!(
+                    (repeat.lag_samples - (5.0 + offset)).abs() < tolerance_ms / 1000.0 * FS,
+                    "lag {} expected {}",
+                    repeat.lag_samples,
+                    5.0 + offset
+                );
+            }
+            AutoTaResult::Refused(refusal) => {
+                // Under the r13 whole-trace clean certificate, continuous-shift
+                // Gaussian/windowed-sinc clean pulses whose sampled waveform is
+                // not an exact bandlimited model atom (deterministic mismatch
+                // ~1e-6, indistinguishable from tiny additive noise) fail closed
+                // as a safe AmbiguousPeak refusal below the gate.
+                assert!(!refusal.proposal_created);
+                assert!(!refusal.hardware_write_attempted);
+                assert!(!refusal.auto_apply);
+                assert!(
+                    has_reason(&refusal, |reason| matches!(
+                        reason,
+                        AutoTaRefusalReason::AmbiguousPeak {
+                            channel,
+                            peak_to_sidelobe_ratio_db,
+                            min_ratio_db,
+                            ..
+                        } if channel == "SPK"
+                            && *min_ratio_db == 6.0
+                            && *peak_to_sidelobe_ratio_db < *min_ratio_db
+                    )),
+                    "clean continuous-shift fractional refusal must be safe AmbiguousPeak: {:?}",
+                    refusal.reasons
+                );
+            }
+        }
     }
 }
 
@@ -361,11 +389,28 @@ fn fractional_delay_recovery_gaussian_and_bandlimited_pulses() {
         |center| gaussian_pulse(LEN, center, 1.5, 1.0),
         0.02 / FS * 1000.0,
     );
-    // Windowed-sinc band-limited pulse (bandwidth 0.25 * Nyquist? -> 0.125 fs).
+    // Windowed-sinc pulse (bandwidth 0.25 -> 0.125 fs).
     assert_fractional_recovery(
         |center| sinc_pulse(LEN, center, 24, 0.25),
         0.03 / FS * 1000.0,
     );
+    // Exact bandlimited fractional shifts (delta reference + sinc atom) still
+    // take the literal whole-trace roundoff clean path and recover the exact
+    // fractional lag with the documented tolerance.
+    for offset in [0.25_f64, 0.5, 0.75] {
+        let reference = delta_impulse(LEN, REF_CENTER as usize, 1.0);
+        let speaker = ideal_shifted_delta(LEN, REF_CENTER - 5.0 - offset);
+        let input = two_channel_input(reference, speaker);
+        let proposal = expect_proposal(&input);
+        let repeat = &proposal
+            .channel("SPK")
+            .expect("SPK")
+            .confidence
+            .as_ref()
+            .expect("confidence")
+            .repeats[0];
+        assert_close(repeat.lag_samples, 5.0 + offset, 0.05);
+    }
 }
 
 #[test]
@@ -1277,30 +1322,45 @@ fn equal_close_peaks_inside_exclusion_radius_are_refused_as_ambiguous() {
 #[test]
 fn clean_narrowband_bandlimited_pulses_are_accepted_with_unimodal_peak() {
     // Narrowband clean single-arrival pulses have a wide smooth main lobe
-    // extending past the exclusion radius. They must not be falsely refused by
-    // main-lobe shoulders being misread as secondary peaks.
+    // extending past the exclusion radius. Integer-shift pulses are exact
+    // model atoms and must not be falsely refused by main-lobe shoulders being
+    // misread as secondary peaks. Fractional continuous-shift pulses have a
+    // deterministic non-roundoff interpolation mismatch and fail closed under
+    // the r13 whole-trace exact clean certificate as safe AmbiguousPeak.
     for bandwidth in [0.25_f64, 0.125, 0.0625] {
         for offset in [0.0_f64, 0.5] {
             let reference = sinc_pulse(LEN, REF_CENTER, 24, bandwidth);
             let speaker = sinc_pulse(LEN, REF_CENTER - 5.0 - offset, 24, bandwidth);
             let input = two_channel_input(reference, speaker);
-            let proposal = expect_proposal(&input);
-            let row = proposal.channel("SPK").expect("SPK");
-            assert_close(
-                row.estimated_relative_delay_ms,
-                (5.0 + offset) / FS * 1000.0,
-                0.03 / FS * 1000.0,
-            );
-            let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
-            assert!(
-                repeat
-                    .peak_to_sidelobe_ratio_db
-                    .is_none_or(|ratio| ratio >= 6.0),
-                "bandwidth {bandwidth} offset {offset}: expected PSLR >= 6 dB, got {:?}",
-                repeat.peak_to_sidelobe_ratio_db
-            );
-            let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
-            assert!(ambiguity.conclusive);
+            match estimate_auto_time_alignment(&input) {
+                AutoTaResult::Proposal(proposal) => {
+                    let row = proposal.channel("SPK").expect("SPK");
+                    assert_close(
+                        row.estimated_relative_delay_ms,
+                        (5.0 + offset) / FS * 1000.0,
+                        0.03 / FS * 1000.0,
+                    );
+                    let repeat = &row.confidence.as_ref().expect("confidence").repeats[0];
+                    assert!(
+                        repeat
+                            .peak_to_sidelobe_ratio_db
+                            .is_none_or(|ratio| ratio >= 6.0),
+                        "bandwidth {bandwidth} offset {offset}: expected PSLR >= 6 dB, got {:?}",
+                        repeat.peak_to_sidelobe_ratio_db
+                    );
+                    let ambiguity = row.ambiguity_diagnostics.as_ref().expect("ambiguity");
+                    assert!(ambiguity.conclusive);
+                }
+                AutoTaResult::Refused(refusal) => {
+                    assert!(
+                        offset != 0.0,
+                        "bandwidth {bandwidth}: integer-shift clean pulse refused: {refusal}"
+                    );
+                    assert!(!refusal.proposal_created);
+                    assert!(!refusal.hardware_write_attempted);
+                    assert!(!refusal.auto_apply);
+                }
+            }
         }
     }
 }
@@ -2066,11 +2126,15 @@ fn phase4_r3_adversarial_multitap_property_and_pure_arrivals() {
                         AutoTaResult::Refused(refusal) => {
                             // Noisy pure singles may be conservatively refused
                             // by the hidden-tap confidence bound; clean
-                            // singles must always be accepted, and refusals
-                            // must be honest ambiguous-peak refusals.
+                            // fractional continuous-shift Gaussian pulses have
+                            // a non-roundoff interpolation mismatch and fail
+                            // closed under the r13 whole-trace exact clean
+                            // certificate. Integer clean delta singles remain
+                            // accepted. All refusals must be honest
+                            // ambiguous-peak refusals below gate.
                             assert!(
-                                noise_amplitude > 0.0,
-                                "clean pure single falsely refused: rate={rate} len={len} offset={offset}: {:?}",
+                                noise_amplitude > 0.0 || offset != 0.0,
+                                "clean integer pure single falsely refused: rate={rate} len={len} offset={offset}: {:?}",
                                 refusal.reasons
                             );
                             assert!(

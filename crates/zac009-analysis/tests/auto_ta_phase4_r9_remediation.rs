@@ -901,19 +901,15 @@ fn r9_r3_low_noise_wide_pulse_and_subfloor_absorbed_refuse() {
         }
     }
 
-    // Clean delta merged-class control (.01 sep) remains accepted
-    // (documented model-relative Low), and clean separations .35 refuse.
+    // Under the r13 whole-trace exact clean certificate the near-collinear
+    // clean merged-class delta geometry (.01 sep) has a deterministic
+    // non-roundoff absorbed residual indistinguishable from tiny additive
+    // noise, so it fails closed as AmbiguousPeak rather than taking the
+    // former model-relative clean skip. Clean separations .35 also refuse.
     let clean_merged = delta_pair_input(64, 27.0, 27.01, 0.51, None);
-    let proposal = match estimate_auto_time_alignment(&clean_merged) {
-        AutoTaResult::Proposal(proposal) => proposal,
-        AutoTaResult::Refused(refusal) => panic!("clean merged delta refused: {refusal}"),
-    };
-    let merged_pslr = speaker_repeat(&proposal)
-        .peak_to_sidelobe_ratio_db
-        .expect("clean merged PSLR");
-    assert!(
-        merged_pslr > GATE_DB + 30.0,
-        "clean merged delta PSLR {merged_pslr}"
+    let _ = assert_refused_ambiguous(
+        &clean_merged,
+        "r13 clean merged delta fails closed AmbiguousPeak",
     );
     let _ = assert_refused_ambiguous(
         &delta_pair_input(64, 27.0, 27.35, 0.51, None),

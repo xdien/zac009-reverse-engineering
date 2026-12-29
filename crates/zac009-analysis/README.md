@@ -451,10 +451,11 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   passes. Pure noisy measurement singles acquire no deterministic fake second
   taps; under the unified floorless absorbed hidden bound (Phase 4 r9) noisy
   measurement singles/multi-taps conservatively refuse `AmbiguousPeak`,
-  while clean/zero-noise singles and below-gate multi-taps still accept
-  honestly. Under the r12 always-on low floor, measurement singles with
-  measurable noise (including `1e-6`/`1e-5` speaker-only or reference-only
-  noise) conservatively refuse `AmbiguousPeak`; only exact clean/zero-noise
+  while literal exact clean model-atom singles and below-gate multi-taps still
+  accept honestly. Under the r12/r13 always-on low floor and whole-trace exact
+  clean certificate, measurement singles with measurable noise (including
+  `1e-6`/`1e-5` speaker-only or reference-only noise, and localized support
+  noise) conservatively refuse `AmbiguousPeak`; only exact clean model-atom
   controls (and measurement fits whose hidden bound remains below the gate)
   accept.
 - **Unified orthogonalized geometry (Phase 4 r7/r8):** candidate scoring,
@@ -514,24 +515,41 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   within `0.0025` of an integer cannot escape the low scan. Non-finite gate
   noise or a non-finite hidden/residual ratio fails closed (infinite bound,
   clamped `AmbiguousPeak` refusal below the gate). The clean skip is restricted
-  to genuinely zero-noise fits: (a) exact roundoff-level residual
-  (`<= 1e-9` of the observation RMS) preserves clean delta/sinc/measurement
-  and integer-shift smooth goldens; (b) dense smooth fractional interpolation
-  mismatch (`<= 2e-5` relative residual) is skipped only when a quiet-region
-  check finds real signal-free reference samples and negligible speaker
-  samples there (any measurable additive or reference noise — including
-  `1e-6`/`1e-5` uniform or Gaussian noise — leaves no quiet reference samples
-  or raises the quiet speaker values and denies the skip); (c) a localized
-  near-collinear absorbed delta residual (`<= 4e-5` relative) is skipped only
-  when the far-region residual (beyond 12 samples of every fitted atom center)
-  is at or below `1.3e-6` of the observation RMS (additive noise `>= 1e-6`
-  raises the far floor to `>= ~2e-6` and denies the skip). Refusal is clamped
-  below gate; measured residual energy from the final fit always contributes
-  via the observed-amplitude term and `residual_coherent_ratio_bound` (never
-  an `Option`/non-finite bypass). Thus any measurable additive or reference
-  noise (`>= 1e-6` in regression sweeps, including `1e-5` smooth/uniform,
-  reference-only and delta edge cases) remains inside the always-on hidden
-  bound and fails closed rather than exploiting the clean skip.
+  to a literal **whole-trace roundoff-level exact model match** (Phase 4 r13):
+  the fitted atoms are re-solved at the fitted delays without the internal
+  `1e-12` Gram jitter and the residual RMS must be `<= 1e-13` of the
+  observation RMS over **every** observation sample (signal support, edges
+  and quiet/far regions alike; traces are unit-L2 normalized so this ratio is
+  the full residual L2 norm). This certifies only deterministic exact model
+  atoms (clean delta/sinc/measurement and integer-shift smooth goldens,
+  roundoff ~`1e-15` relative). There is no quiet-region or far-region subset
+  test and no residual-magnitude allowance for deterministic interpolation
+  mismatch: any additive or reference noise anywhere in either trace —
+  including localized speaker-support/reference-support/peak/edge/quiet/far
+  noise and full-trace uniform or Gaussian noise at `1e-12` and above —
+  perturbs the whole-trace residual above the limit and denies the skip (the
+  legacy clean-only single diagnostics are likewise guarded by the exact
+  certificate so localized in-support noise cannot trigger them). Non-clean
+  fits always evaluate the always-on low-floor hidden bound: there is no
+  `HIDDEN_GEOMETRY_NOISE_FLOOR` noise cutoff and no zero-sigma skip, and the
+  hidden atom's orthogonalized vector is computed explicitly (`atom - basis *
+  coords`, with the errors-in-variables noise norm) instead of by subtracting
+  nearly equal energies, removing a ~`1e-12` cancellation floor that previously
+  weakened the low-offset bound (e.g. smooth merged separations). Clean
+  continuous-shift smooth fractional pulses (Gaussian/windowed-sinc sampled
+  waveforms with deterministic interpolation mismatch ~`1e-6`, numerically
+  indistinguishable from `1e-9` additive noise) and clean near-collinear
+  merged delta/smooth geometries cannot be certified noise-free and now fail
+  closed as conservative `AmbiguousPeak` refusals below gate (documented
+  clean-control change; literal exact model-atom goldens remain accepted).
+  Refusal is clamped below gate; measured residual energy from the final fit
+  always contributes via the observed-amplitude term and
+  `residual_coherent_ratio_bound` (never an `Option`/non-finite bypass). Thus
+  any additive or reference noise (`>= 1e-12` in r13 regression sweeps,
+  including localized support/peak/edge/quiet/far and full-trace uniform or
+  Gaussian noise on delta, smooth and measurement geometries) denies the clean
+  skip and stays inside the always-on hidden bound / fails closed rather than
+  exploiting it.
   The single-arrival branch uses the same per-sample coefficient noise sigma as
   the fit/gate (raw output-domain residual noise for raw measurement blocks). A
   single arrival is refused when `single_ratio + 3*noise_ratio >= gate_ratio`
@@ -613,13 +631,14 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
   - Sub-sample overlapping arrivals closer than the 0.35-sample tap-separation
     guard (e.g. separation 0.20-0.27) are merged into a single model-relative
     fit rather than deconvolved into exact hidden taps; any reported PSLR there
-    is model-relative, not an exact hidden-tap ratio. Clean/noiseless merged/
-    narrowband single-model fits may still be returned conclusively with a
-    model-relative PSLR above the gate because the exact-tap model sees no
-    second coherent atom (documented Low merged class); that reported value
-    does not mean the hidden or overlapping taps were resolved or that an
-    exact-tap gate was satisfied, and conservative refusals are preferred
-    where the model indicates ill-conditioning.
+    is model-relative, not an exact hidden-tap ratio. Under the r13 whole-trace
+    exact clean certificate clean near-collinear merged delta/smooth fits
+    (including the former sub-0.35 merged clean class) fail closed as
+    conservative `AmbiguousPeak` below gate because their deterministic
+    absorbed residual cannot be certified noise-free against `1e-9` additive
+    noise (documented clean-control change); any remaining narrowband/single
+    model-relative report does not mean hidden or overlapping taps were
+    resolved or that an exact-tap gate was satisfied.
   - **Noisy absorbed/overlapping coverage and sub-0.001 boundary (Low,
     irreducible model-relative):** the dense absorbed scan floor is **0.001
     samples from every fitted delay** (0.001-step through 0.009, 0.01-step
@@ -634,7 +653,8 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     noise therefore refuse conservatively rather than accepting above-gate
     hidden arrivals or overstating PSLR (r12 exact R1 delta/smooth and R2
     smooth/delta-edge repros, plus fractional/interior/edge/reference-noise
-    sweeps down to `1e-6` noise, all produce 0 proposals and 0 accepted PSLR
+    sweeps down to `1e-6` noise, and r13 localized/full-trace sweeps down to
+    `1e-12`/`1e-9`, all produce 0 proposals and 0 accepted PSLR
     overstatement). The only remaining noisy boundary is the inherently
     unresolved **within ~0.001 of a fitted delay** class: if the true hidden
     offset from the fitted delay itself is below the 0.001 scan floor (for
@@ -642,9 +662,10 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     on a delta at the 0.001 boundary), the merged fit is model-relative and
     can still be conclusively accepted (r12's delta sweep at sep 0.001 had
     5/12 such boundary accepts; seps `>= 0.002` had 0 proposals). This is the
-    same inherently unresolved merged class as clean noiseless merged fits,
-    not a resolved hidden-tap or gate claim; honesty/conservatism claims apply
-    outside this sub-0.001 fitted-offset class. Older sub-0.10 noisy accepts
+    within ~0.001 of a fitted delay, not a resolved hidden-tap or gate claim;
+    honesty/conservatism claims apply outside this sub-0.001 fitted-offset
+    class. (Clean noiseless merged fits no longer take the former clean skip;
+    they fail closed under the r13 exact certificate.) Older sub-0.10 noisy accepts
     from the geometry-gated r9/r10 scans (e.g. delta len64 p=27 sep 0.09) are
     closed by the always-on low floor.
   - Noisy near-collinear/absorbed arrivals under measurable noise at or above
@@ -672,11 +693,15 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     far-separated multi-taps that previously cleared the regular scan — now
     conservatively refuse `AmbiguousPeak` (r11/r12 low-noise far-multi
     controls: 0 accepted, 15/15 + 12/12 conservatively refused). The policy
-    remains non-vacuous: clean/noiseless integer and fractional single
-    arrivals, clean dense smooth fractional goldens, clean delta/smooth
-    far-multi-taps, clean noiseless merged controls (delta and dense smooth),
-    and clean measurement single/below-gate controls remain accepted exactly
-    (and any noise `>= 1e-6` injected into those clean geometries is refused).
+    remains non-vacuous: literal exact clean model-atom controls — delta
+    integer/fractional single arrivals, clean delta/smooth far-multi-taps,
+    integer-shift smooth singles, and clean measurement single/below-gate
+    controls — remain accepted exactly; clean continuous-shift smooth
+    fractional pulses and clean merged geometries fail closed conservatively;
+    and any noise `>= 1e-12` (r13 sweeps `1e-12`–`1e-5`, full-trace and
+    localized support/peak/edge/quiet/far) injected into clean geometries
+    denies the clean skip and is refused/served by the always-on hidden
+    bound.
     Overlapping
     band-limited smooth/narrowband arrivals within the correlation main lobe
     (e.g. bandwidth 0.125 sinc pulses separated by 1-7 samples, or Gaussian
@@ -720,16 +745,19 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     `AmbiguousPeak`
     rather than conclusively accepted, and accepted noisy near-collinear
     below-gate cases either refuse conservatively or report an honest
-    conservative PSLR; clean/noise-free exact controls and resolved clean
-    below-gate multi-taps accept honestly. The sub-0.35 clean merged class and
-    the sub-0.001 noisy fitted-offset boundary remain documented above.
+    conservative PSLR; literal exact clean model-atom controls and resolved
+    clean below-gate multi-taps accept honestly. The sub-0.001 noisy
+    fitted-offset boundary remains documented above; the former clean merged
+    class now fails closed under the r13 whole-trace exact clean certificate.
     Conservative refusal is the intended tradeoff rather than a conclusive
-    hidden-tap claim, and is non-vacuous: clean/noiseless smooth/delta/
-    measurement singles, clean dense smooth fractional goldens, clean
-    below-gate far multi-taps, clean merged controls, and clean A=0.4
-    exact/honest proposals remain accepted (r12 verifies each clean golden
-    and injects noise >= 1e-6 to confirm refusal); low-noise far multi-taps
-    are expected to refuse conservatively under the always-on floor.
+    hidden-tap claim, and is non-vacuous: exact clean delta/smooth integer and
+    fractional-delta singles, clean below-gate far multi-taps, clean
+    measurement single/below-gate controls, and clean A=0.4 exact/honest
+    proposals remain accepted (r12/r13 verify each exact golden, confirm
+    non-exact continuous-shift/merged clean controls fail closed, and inject
+    noise `>= 1e-12` to confirm refusal/clean-skip denial); low-noise far
+    multi-taps are expected to refuse conservatively under the always-on
+    floor.
   - Measurement blocks: deconvolution remains the validation/SNR/fallback path;
     shared-test-input raw-output analysis excludes the finite-block tail
     truncation margin and estimates output-domain noise directly from the fit
@@ -746,8 +774,8 @@ Every proposal carries `proposal_only = true`, `requires_user_review = true`,
     under the unified always-on bound the tested noisy measurement singles
     (including small `1e-6`/`1e-5` speaker/reference noise and uniform >=0.005
     or Gaussian >=0.05 on the 128-sample chirp) are conservatively refused
-    `AmbiguousPeak`, while clean/zero-noise singles and clean below-gate
-    multi-taps accept with honest PSLR.
+    `AmbiguousPeak`, while literal exact clean model-atom singles and clean
+    below-gate multi-taps accept with honest PSLR.
     Band-limited sinc test inputs remain subject to the documented
     reference-pulse resolution/PSLR tradeoff.
 - **Gates and defaults:** `min_rms = 1e-6` (peak-scaled), `min_snr_db = 20`
@@ -879,8 +907,10 @@ measurement raw-output noise sweeps (30-seed pure noisy singles with no fake
 second taps, uniform/Gaussian multi-taps A=.51/.52/.6/.9/1.0 refused with
 bounded PSLR, reference-only/both-channel noise, longer chirp), fractional
 near-threshold near-integer seed sweeps (`off .01/.05/.1/.25/.5/.75`,
-A=.5012-.6), clean fractional/r2-sep1/equal-close/narrowband/smooth-singleton
-controls, L2 Gaussian-pulse/delta pure-single fail-closed checks, and a
+A=.5012-.6), clean fractional-delta/r2-sep1/equal-close/narrowband/smooth-
+singleton controls (under r13 continuous-shift Gaussian fractional singleton
+controls conservatively refuse `AmbiguousPeak` while exact delta controls
+remain accepted), L2 Gaussian-pulse/delta pure-single fail-closed checks, and a
 randomized length/rate/noise/far/fractional adversarial property matrix
 including cumulative multi-tap ratios and pure singletons. Phase 4 r6
 (`tests/auto_ta_phase4_r6_remediation.rs`) adds the unified smooth/delta/raw-
@@ -930,9 +960,10 @@ seed2, delta sep 0.22/0.25/0.30/0.35 A .51/.6, a stratified measurement/ref-
 noise matrix, randomized sweeps across smooth/delta offsets .15-.6, pulse
 widths .8/1.5/2, lengths/edges/rates/noise/reference-noise (0 conclusive
 above-gate accepts, accepted PSLR error <= +0.2 dB, refusals clamped below
-gate), clean merged-class / single / measurement controls (low-noise
-far-multi-tap controls are now conservatively refused under the r12 always-on
-low floor), and geometry unit tests for the
+gate), clean merged-class / single / measurement controls (the clean merged
+delta control now fails closed under the r13 exact clean certificate; low-noise
+far-multi-tap controls are conservatively refused under the r12 always-on low
+floor), and geometry unit tests for the
 floorless dense scan, wide-pulse and strong-multi hidden bounds, residual
 inflation conversion, and observed-residual edge-merged lift. Phase 4 r10
 (`tests/auto_ta_phase4_r10_remediation.rs`) adds the non-finite-ratio
@@ -963,23 +994,47 @@ true seps 0.01/0.02/0.03/0.04/0.05/0.06/0.08/0.10, fractional edge primaries
 and speaker-only/reference-only/both-channel Gaussian noise asserts zero
 above-gate conclusive proposals (all 1920 cases refuse `AmbiguousPeak` below
 gate) and no accepted PSLR overstatement above +0.2 dB. Phase 4 r12
-(`tests/auto_ta_phase4_r12_remediation.rs`) closes the remaining R1/R2 bypasses:
+(`tests/auto_ta_phase4_r12_remediation.rs`) closed the r12 R1/R2 bypasses:
 the low-floor dense scan is always on for every noisy fit (geometry detection
-removed from the decision path), the clean skip requires exact/noiseless
-classification (roundoff residual, dense quiet-region zero-noise check, or
-localized delta far-residual zero-noise check), non-finite gate/hidden ratios
-fail closed, and residual-coherent observed amplitude always contributes.
-Exact R1 delta/smooth repros (including mirror, A=0.4, seps 0.105/0.11 and
-smooth p=30.97) and R2 smooth/delta-edge repros (uniform/Gaussian/reference-
-only/both at `1e-5` and `1e-6`, len 32/64/100) produce 0 proposals and 0
-accepted PSLR overstatement; broad delta (84 strict cases, seps 0.002-0.15 +
-12 sub-0.001 boundary cases), smooth (148 cases, lengths 32-1024, pulse widths
-1.5/2.0, seps 0.001-0.15, amplitudes 0.4-0.6, sigma 1e-6-6e-3, Gaussian/
-uniform speaker/reference/both, both signs, seeds 1/7) sweeps produce 0
-proposals/0 above-gate accepts/0 overstatement; clean noiseless integer/
-fractional/dense-smooth/delta-far/smooth-far/merged/measurement goldens remain
-accepted and 22 clean-skip noise injections (`>=1e-6`) are refused; low-noise
-far-multi controls are conservatively refused 15/15 (r9 0/3, r11 0/12).
+removed from the decision path), non-finite gate/hidden ratios fail closed,
+and residual-coherent observed amplitude always contributes. Under r13 its
+clean controls were updated honestly: clean continuous-shift Gaussian
+fractional goldens and clean merged delta/smooth controls now fail closed as
+safe `AmbiguousPeak` below gate, while exact clean integer/fractional-delta,
+delta-far, smooth-far and measurement controls remain accepted; exact R1
+delta/smooth repros (including mirror, A=0.4, seps 0.105/0.11 and smooth
+p=30.97) and R2 smooth/delta-edge repros (uniform/Gaussian/reference-only/both
+at `1e-5` and `1e-6`, len 32/64/100) produce 0 proposals and 0 accepted PSLR
+overstatement; broad delta (84 strict cases, seps 0.002-0.15 + 12 sub-0.001
+boundary cases), smooth (148 cases, lengths 32-1024, pulse widths 1.5/2.0,
+seps 0.001-0.15, amplitudes 0.4-0.6, sigma 1e-6-6e-3, Gaussian/uniform
+speaker/reference/both, both signs, seeds 1/7) sweeps produce 0 proposals/0
+above-gate accepts/0 overstatement; 22 clean-skip noise injections (`>=1e-6`)
+are refused; low-noise far-multi controls are conservatively refused 15/15
+(r9 0/3, r11 0/12). Phase 4 r13
+(`tests/auto_ta_phase4_r13_remediation.rs`) closes R1 localized-support and R2
+full-trace tiny-noise clean-skip bypasses: the clean skip is the literal
+whole-trace roundoff-level exact model certificate (`<= 1e-13` relative
+residual over every sample from an unjittered re-solve; no quiet/far subset
+check and no residual allowance), the hidden bound always runs for non-clean
+fits with no noise-floor cutoff and uses an explicit orthogonalized vector
+(removing the ~`1e-12` cancellation floor in the low-offset hidden bound), and
+legacy clean single diagnostics are guarded by the exact certificate. Exact R1
+localized-support repros (smooth len 32/64/100 speaker/reference/both
+localized uniform/Gaussian `1e-6`/`1e-5`; delta len 64/100 and edge len 32
+localized `1e-6`/`1e-5`; 23 cases) and exact R2 full-trace tiny-noise repros
+(smooth/delta merged sep .004-.02, uniform/Gaussian `1e-9`, speaker/reference;
+5 cases) all refuse `AmbiguousPeak` clamped/honest below gate (0 proposals, 0
+above-gate, 0 accepted overstatement). Sweeps: localized patterns
+(full/support/peak/edge/quiet/far x speaker/reference/both, lengths 32-300,
+uniform/Gaussian, amplitudes `1e-12`–`1e-5`; 1,608 cases) and full-trace
+merged (delta/smooth, seps .002-.02, A .51/.6, levels `1e-9`/`1e-8`/`1e-7`,
+speaker/reference/both, lengths 64/100; 900 cases) all produce 0 proposals and
+0 accepted overstatement; exact clean controls (delta integer/fractional,
+delta/smooth far multi, integer-shift smooth, measurement single/below-gate:
+7) remain accepted, non-exact clean continuous-shift smooth fractional and
+merged controls fail closed (7), and localized/full noise `1e-12`–`1e-5` on
+exact golden delta singles denies the legacy clean skip (75 variants).
 
 The Phase 4B tests add synthetic RBJ-helper scenarios (broad peak cut, narrow
 deep cancellation not filled, editable target override, multi-position

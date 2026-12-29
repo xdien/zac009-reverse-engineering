@@ -78,8 +78,9 @@ const COHERENT_CANDIDATE_SCREEN_SIGMA: f64 = 3.0;
 /// Confidence margin `k` (in joint-covariance ratio standard deviations) added
 /// to the point secondary/primary ratio before comparing with the gate. Under
 /// noise this full conservative margin is always applied (including delay/
-/// amplitude covariance and collinearity ridge drift); clean zero-noise fits
-/// carry zero statistical uncertainty and are gated on their exact ratio.
+/// amplitude covariance and collinearity ridge drift); literal exact
+/// whole-trace clean fits carry zero statistical uncertainty and are gated on
+/// their exact ratio.
 const GATE_CONFIDENCE_K_MAX: f64 = 5.0;
 /// Minimum conservative reporting margin (in joint-covariance ratio standard
 /// deviations) applied to accepted noisy multi-arrival ratios so the reported
@@ -197,42 +198,13 @@ const NEAR_COLLINEAR_RHO_LIMIT: f64 = 0.05;
 /// (noiseless) for near-collinear ambiguity gating.
 const CLEAN_FIT_RELATIVE_NOISE_LIMIT: f64 = 1.0e-9;
 
-/// Relative noise floor below which the hidden-tap geometry bound is skipped
-/// as numerically zero (well below any physically meaningful trace noise).
-const HIDDEN_GEOMETRY_NOISE_FLOOR: f64 = 1.0e-12;
-/// Relative residual RMS (fit residual / observation RMS) at or below which a
-/// fit is treated as an exact noiseless model match (roundoff-level): clean
-/// delta/sinc/measurement and integer-shift smooth goldens.
-const CLEAN_EXACT_RESIDUAL_RELATIVE_LIMIT: f64 = 1.0e-9;
-/// Relative residual RMS upper bound for deterministic dense-smooth
-/// fractional-interpolation mismatch (~1e-5 relative for shifted Gaussian
-/// pulses). This allowance is only granted when the quiet-region check
-/// confirms zero additive noise on the speaker and reference traces.
-const HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT: f64 = 2.0e-5;
-/// Relative residual RMS upper bound for a clean near-collinear delta absorbed
-/// fit whose residual is localized to the main lobe; granted only when the
-/// far-region residual confirms zero additive noise.
-const CLEAN_DELTA_MERGED_RESIDUAL_RELATIVE_LIMIT: f64 = 4.0e-5;
-/// Reference sample magnitude (relative to its peak) below which a sample is
-/// treated as signal-free for the dense-smooth quiet-region noise check.
-const CLEAN_DENSE_QUIET_REFERENCE_FRACTION: f64 = 1.0e-9;
-/// Speaker magnitude (relative to max observation RMS/peak) above which a
-/// signal-free quiet sample indicates measurable additive noise.
-const CLEAN_DENSE_QUIET_SPEAKER_FRACTION: f64 = 1.0e-8;
-/// Minimum quiet observation samples required to trust the dense-smooth
-/// noiseless classification (fail closed when too few exist).
-const CLEAN_DENSE_QUIET_MIN_SAMPLES: usize = 4;
-/// Distance from every fitted delta atom center (samples) excluded when
-/// estimating the additive-noise floor from the absorbed-fit residual.
-const CLEAN_DELTA_FAR_MARGIN_SAMPLES: f64 = 12.0;
-/// Relative far-region residual RMS limit for the clean localized delta check:
-/// clean near-collinear absorbed fits leave far residual ~0.015-0.021 of the
-/// residual RMS (below ~8e-7 of the observation RMS under the residual limit),
-/// while any additive noise >=1e-6 leaves a far residual floor >=~2e-6 of the
-/// observation RMS.
-const CLEAN_DELTA_FAR_RESIDUAL_RELATIVE_LIMIT: f64 = 1.3e-6;
-/// Minimum far observation samples required for the localized delta check.
-const CLEAN_DELTA_FAR_MIN_SAMPLES: usize = 8;
+/// Relative whole-trace residual limit (residual RMS / observation RMS) for
+/// the exact noiseless clean-skip certificate. The certificate re-solves the
+/// fitted atoms without the `1e-12` Gram jitter and checks the residual over
+/// every sample (including the signal support). A roundoff-level match is
+/// ~`1e-15`; any additive noise `>= 1e-12` anywhere leaves a whole-trace
+/// residual above this limit, so noisy inputs can never take the clean skip.
+const CLEAN_EXACT_RESIDUAL_RELATIVE_LIMIT: f64 = 1.0e-13;
 
 use crate::complex::Complex;
 use crate::fft::{MAX_FFT_LENGTH, fft_radix2, ifft_radix2};
@@ -2860,9 +2832,52 @@ impl OrthBasis {
 
 struct OrthogonalizedAtom {
     atom: Vec<f64>,
+    /// Explicit orthogonalized vector `atom - basis * coords` (or its
+    /// errors-in-variables projection). Kept explicitly rather than deriving
+    /// its energy from `atom_dot - bvec·coords`, whose catastrophic
+    /// cancellation would otherwise impose a ~`1e-12` energy floor on nearly
+    /// collinear hidden atoms and weaken the hidden-arrival bound.
+    orthogonal: Vec<f64>,
     atom_dot: f64,
     perp: f64,
     coords: Vec<f64>,
+}
+
+/// Errors-in-variables noise kernel of the explicit orthogonalized vector
+/// `atom(delay) - basis * coords`: `N(r, r) = N(a, a) - 2 Σ w_j N(a, b_j)
+/// + Σ_i Σ_j w_i w_j N(b_i, b_j)`.
+fn orthogonal_noise_kernel(
+    model: &AtomModel,
+    delay: f64,
+    basis: &OrthBasis,
+    coords: &[f64],
+) -> f64 {
+    let k = basis.delays.len();
+    if model.reference_noise_fraction <= 0.0 || coords.len() != 2 * k {
+        return 0.0;
+    }
+    let mut total = noise_kernel(model, 0, delay, 0, delay);
+    for index in 0..k {
+        let base_delay = basis.delays[index];
+        total -= 2.0 * coords[index] * noise_kernel(model, 0, delay, 0, base_delay);
+        total -= 2.0 * coords[k + index] * noise_kernel(model, 0, delay, 1, base_delay);
+    }
+    for i in 0..2 * k {
+        let (kind_i, delay_i) = if i < k {
+            (0_u8, basis.delays[i])
+        } else {
+            (1_u8, basis.delays[i - k])
+        };
+        for j in 0..2 * k {
+            let (kind_j, delay_j) = if j < k {
+                (0_u8, basis.delays[j])
+            } else {
+                (1_u8, basis.delays[j - k])
+            };
+            total += coords[i] * coords[j] * noise_kernel(model, kind_i, delay_i, kind_j, delay_j);
+        }
+    }
+    total
 }
 
 fn orthogonalize_atom(
@@ -2919,17 +2934,26 @@ fn orthogonalize_atom(
         }
         coords[row] = sum;
     }
-    let projection: f64 = bvec
-        .iter()
-        .zip(&coords)
-        .map(|(value, coord)| value * coord)
-        .sum();
-    let perp = signal_norm - projection;
+    let mut orthogonal = atom.clone();
+    for index in 0..k {
+        let atom_coord = coords[index];
+        let deriv_coord = coords[k + index];
+        for (sample, slot) in orthogonal.iter_mut().enumerate() {
+            *slot -=
+                atom_coord * basis.atoms[index][sample] + deriv_coord * basis.derivs[index][sample];
+        }
+    }
+    let mut perp = dot(&orthogonal, &orthogonal);
+    if model.reference_noise_fraction > 0.0 {
+        let noise_norm = orthogonal_noise_kernel(model, delay, basis, &coords);
+        perp -= noise_norm;
+    }
     if !perp.is_finite() {
         return Ok(None);
     }
     Ok(Some(OrthogonalizedAtom {
         atom,
+        orthogonal,
         atom_dot,
         perp: perp.max(0.0),
         coords,
@@ -3069,6 +3093,10 @@ struct CoherentFit {
     /// joint fit was ill-conditioned/near-collinear (ambiguous ridge) but was
     /// not accepted as a separably resolved tap; the fit must fail closed.
     ambiguous_trial: bool,
+    /// True only when the fit passed the whole-trace roundoff-level exact
+    /// noiseless certificate (used to guard legacy clean-only diagnostics and
+    /// refuse any noisy trace from taking them).
+    clean_exact: bool,
     /// Optional integer-lattice report fit (direct impulse responses only),
     /// accepted only within the documented noise-cost tolerance and small
     /// delay drift. Used solely to report an honest refusal ratio after the
@@ -3090,6 +3118,7 @@ impl CoherentFit {
             hidden_tap_ratio: 0.0,
             max_atom_correlation: 0.0,
             ambiguous_trial: false,
+            clean_exact: false,
             snapped_coefs: None,
         }
     }
@@ -3172,6 +3201,7 @@ fn fit_fixed_delays(
         hidden_tap_ratio: 0.0,
         max_atom_correlation: 0.0,
         ambiguous_trial: false,
+        clean_exact: false,
         snapped_coefs: None,
     })
 }
@@ -3797,17 +3827,8 @@ fn hidden_tap_ratio_bound(
         // noise-threshold margin; otherwise a below-extraction noise bound
         // would understate a genuinely present absorbed arrival.
         let observed_amplitude =
-            if residual.len() == model.observation_len && residual.len() == orth.atom.len() {
-                let resid_dot_atom = dot(residual, &orth.atom);
-                let k = basis.delays.len();
-                let mut basis_projection = 0.0_f64;
-                for index in 0..k {
-                    let coord_atom = orth.coords.get(index).copied().unwrap_or(0.0);
-                    let coord_deriv = orth.coords.get(k + index).copied().unwrap_or(0.0);
-                    basis_projection += coord_atom * dot(residual, &basis.atoms[index]);
-                    basis_projection += coord_deriv * dot(residual, &basis.derivs[index]);
-                }
-                let numerator = (resid_dot_atom - basis_projection).abs();
+            if residual.len() == model.observation_len && residual.len() == orth.orthogonal.len() {
+                let numerator = dot(residual, &orth.orthogonal).abs();
                 if numerator.is_finite() {
                     numerator / orth.perp
                 } else {
@@ -3839,131 +3860,64 @@ fn hidden_tap_ratio_bound(
     Ok(max_ratio)
 }
 
-/// Confirm that a smooth dense-reference fit is genuinely noiseless before
-/// allowing the deterministic fractional-interpolation mismatch allowance.
-/// Requires a real quiet region where the shifted reference has negligible
-/// signal for every fitted delay and the observed speaker is also negligible
-/// there; any measurable additive noise on either trace (including reference-
-/// only noise, which leaves no quiet reference samples) fails the check and
-/// forces the always-on low-floor hidden bound. Fail closed when too few quiet
-/// samples exist or any input is non-finite.
-fn dense_smooth_fit_is_noiseless(
+/// Whole-trace roundoff certificate for the exact clean skip. Re-solves the
+/// fitted atoms at the fitted delays without the `1e-12` Gram jitter used by
+/// the production solver, then measures the residual over every observation
+/// sample (signal support, edges and quiet/far regions alike). Returns the
+/// residual RMS, or `None` if the deterministic re-solve is singular/non-finite
+/// (fail closed). Any additive or reference noise that perturbs the sampled
+/// observation cannot pass this roundoff check; there is no subset quiet/far
+/// test and no residual-magnitude allowance for model mismatch.
+fn exact_model_match_residual(
     model: &AtomModel,
-    fit: &CoherentFit,
     channel_trace: &[f64],
-    y_rms: f64,
-) -> bool {
-    if model.delta.is_some()
-        || fit.delays.is_empty()
+    delays: &[f64],
+) -> Option<f64> {
+    if delays.is_empty()
         || channel_trace.len() != model.observation_len
-        || model.reference.is_empty()
-        || !y_rms.is_finite()
-        || y_rms <= 0.0
+        || delays.iter().any(|delay| !delay.is_finite())
+        || channel_trace.iter().any(|value| !value.is_finite())
     {
-        return false;
+        return None;
     }
-    if fit.delays.iter().any(|delay| !delay.is_finite()) {
-        return false;
-    }
-    let reference_peak = model
-        .reference
-        .iter()
-        .map(|value| value.abs())
-        .fold(0.0_f64, f64::max);
-    if !reference_peak.is_finite() || reference_peak <= 0.0 {
-        return false;
-    }
-    let quiet_reference_limit = CLEAN_DENSE_QUIET_REFERENCE_FRACTION * reference_peak;
-    let quiet_speaker_limit = CLEAN_DENSE_QUIET_SPEAKER_FRACTION * reference_peak.max(y_rms);
-    // The reference trace itself must contain genuine signal-free samples:
-    // additive reference noise raises every tail sample above the quiet limit,
-    // so a noisy reference has no quiet samples and is never treated as clean.
-    let quiet_reference_samples = model
-        .reference
-        .iter()
-        .filter(|value| value.abs() <= quiet_reference_limit)
-        .count();
-    if quiet_reference_samples < CLEAN_DENSE_QUIET_MIN_SAMPLES {
-        return false;
-    }
-    let mut quiet_count = 0usize;
-    for (index, &sample) in channel_trace.iter().enumerate() {
-        let mut quiet = true;
-        for &delay in &fit.delays {
-            let position = index as f64 + delay;
-            let lower = position.floor() as isize;
-            let upper = lower + 1;
-            let lower_value = usize::try_from(lower)
-                .ok()
-                .and_then(|i| model.reference.get(i))
-                .map_or(0.0, |value| value.abs());
-            let upper_value = usize::try_from(upper)
-                .ok()
-                .and_then(|i| model.reference.get(i))
-                .map_or(0.0, |value| value.abs());
-            if lower_value.max(upper_value) > quiet_reference_limit {
-                quiet = false;
-                break;
+    let atoms = atoms_at(model, delays).ok()?;
+    let k = atoms.len();
+    let coefs = if k == 1 {
+        let denom = dot(&atoms[0], &atoms[0]);
+        if !denom.is_finite() || denom <= 1.0e-12 {
+            return None;
+        }
+        let numerator = dot(channel_trace, &atoms[0]);
+        let coef = numerator / denom;
+        if !coef.is_finite() {
+            return None;
+        }
+        vec![coef]
+    } else {
+        let mut gram = vec![vec![0.0_f64; k]; k];
+        let mut rhs = vec![0.0_f64; k];
+        for row in 0..k {
+            rhs[row] = dot(channel_trace, &atoms[row]);
+            for column in 0..k {
+                gram[row][column] = dot(&atoms[row], &atoms[column]);
             }
         }
-        if !quiet {
-            continue;
+        let coefs = solve_dense(&gram, &rhs)?;
+        if coefs.iter().any(|coef| !coef.is_finite()) {
+            return None;
         }
-        quiet_count += 1;
-        if !sample.is_finite() || sample.abs() > quiet_speaker_limit {
-            return false;
-        }
-    }
-    quiet_count >= CLEAN_DENSE_QUIET_MIN_SAMPLES
-}
-
-/// Confirm that a delta-reference near-collinear absorbed fit is genuinely
-/// noiseless: the deterministic residual of a clean absorbed secondary is
-/// localized to the main lobe, leaving only the interpolation/roundoff floor
-/// far from every fitted atom center. Any additive noise >=1e-6 raises the
-/// far-region residual above `CLEAN_DELTA_FAR_RESIDUAL_RELATIVE_LIMIT`, so the
-/// clean allowance is denied and the always-on low-floor hidden bound runs.
-/// Fail closed when too few far samples exist or any input is non-finite.
-fn delta_fit_far_residual_is_noiseless(
-    model: &AtomModel,
-    fit: &CoherentFit,
-    residual: &[f64],
-    y_rms: f64,
-) -> bool {
-    let Some((position, _)) = model.delta else {
-        return false;
+        coefs
     };
-    if fit.delays.is_empty()
-        || residual.len() != model.observation_len
-        || !y_rms.is_finite()
-        || y_rms <= 0.0
-    {
-        return false;
-    }
-    if fit.delays.iter().any(|delay| !delay.is_finite()) {
-        return false;
-    }
-    let center_base = position as f64;
-    let mut far_count = 0usize;
-    let mut far_energy = 0.0_f64;
-    for (index, &value) in residual.iter().enumerate() {
-        let far = fit.delays.iter().all(|&delay| {
-            (index as f64 - (center_base - delay)).abs() > CLEAN_DELTA_FAR_MARGIN_SAMPLES
-        });
-        if !far {
-            continue;
-        }
+    let residual = residual_after_fit(channel_trace, &atoms, &coefs);
+    let mut sum_sq = 0.0_f64;
+    for value in residual {
         if !value.is_finite() {
-            return false;
+            return None;
         }
-        far_count += 1;
-        far_energy += value * value;
+        sum_sq += value * value;
     }
-    if far_count < CLEAN_DELTA_FAR_MIN_SAMPLES {
-        return false;
-    }
-    let far_rms = (far_energy / far_count as f64).sqrt();
-    far_rms.is_finite() && far_rms <= CLEAN_DELTA_FAR_RESIDUAL_RELATIVE_LIMIT * y_rms
+    let rms = (sum_sq / channel_trace.len().max(1) as f64).sqrt();
+    rms.is_finite().then_some(rms)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -4266,40 +4220,35 @@ fn fit_coherent_arrivals(
     // Sparse noisy references are hard-conditioned to a clean single delta
     // before the fit, so the observation residual alone cannot detect that
     // reference-side noise. Require zero reference noise energy for delta
-    // models (smooth dense references are checked by the quiet-region test).
+    // models (all clean skips additionally require model.reference_noise_fraction
+    // <= 0 and a whole-trace roundoff residual match).
     let reference_noise_free = model.delta.is_none()
         || (noise_energy_fraction_ref.is_finite() && noise_energy_fraction_ref <= 0.0);
     let noise_indicators_finite =
         noise_energy_fraction_ref.is_finite() && noise_energy_fraction_chan.is_finite();
     let residual_finite = residual_rms.is_finite() && y_rms.is_finite();
-    // Clean skip is restricted to genuinely zero-noise fits:
-    // 1. exact roundoff-level model match (clean delta/sinc/measurement and
-    //    integer-shift smooth goldens), or
-    // 2. deterministic dense-smooth fractional-interpolation mismatch only
-    //    when the quiet-region check confirms zero additive noise, or
-    // 3. deterministic localized near-collinear absorbed delta mismatch only
-    //    when the far-region residual confirms zero additive noise.
-    // Every other measurable-noise fit (any noise >=1e-6) keeps the always-on
-    // low-floor hidden bound and fails closed rather than bypassing it.
-    let exact_clean = noise_indicators_finite
+    // Clean skip is restricted to a literal whole-trace roundoff-level model
+    // match: the fitted atoms must reproduce every observation sample (signal
+    // support, edges and quiet/far regions alike) to `1e-13` of the observation
+    // RMS with no Gram jitter. Any additive/reference noise anywhere in either
+    // trace (including localized support noise and full-trace noise down to
+    // `1e-12`) perturbs the whole-trace residual above this limit and denies
+    // the skip, so the always-on low-floor hidden bound runs. There is no
+    // quiet/far subset test and no residual-magnitude allowance that admits
+    // deterministic model mismatch under noise; clean geometries whose
+    // mismatch cannot be certified fail closed through the hidden bound.
+    let exact_residual = if noise_indicators_finite
         && reference_noise_free
         && residual_finite
-        && residual_rms <= CLEAN_EXACT_RESIDUAL_RELATIVE_LIMIT * y_rms;
-    let dense_clean = noise_indicators_finite
-        && reference_noise_free
-        && !skip_reference_conditioning
-        && model.delta.is_none()
-        && residual_finite
-        && residual_rms <= HIDDEN_CLEAN_RESIDUAL_RELATIVE_LIMIT * y_rms
-        && dense_smooth_fit_is_noiseless(&model, &fit, channel_trace, y_rms);
-    let delta_merged_clean = noise_indicators_finite
-        && reference_noise_free
-        && !skip_reference_conditioning
-        && model.delta.is_some()
-        && residual_finite
-        && residual_rms <= CLEAN_DELTA_MERGED_RESIDUAL_RELATIVE_LIMIT * y_rms
-        && delta_fit_far_residual_is_noiseless(&model, &fit, &final_residual, y_rms);
-    let clean_model_fit = exact_clean || dense_clean || delta_merged_clean;
+        && model.reference_noise_fraction <= 0.0
+    {
+        exact_model_match_residual(&model, channel_trace, &fit.delays)
+    } else {
+        None
+    };
+    let exact_clean =
+        exact_residual.is_some_and(|rms| rms <= CLEAN_EXACT_RESIDUAL_RELATIVE_LIMIT * y_rms);
+    let clean_model_fit = exact_clean;
     let scan_sigma = gate_noise_sigma.max(sigma_floor);
     let final_basis = OrthBasis::new(&model, &fit.delays)?;
     let residual_coherent = best_secondary_candidate(
@@ -4320,39 +4269,27 @@ fn fit_coherent_arrivals(
     let joint_cov = compute_joint_covariance(&model, &fit);
     let max_atom_correlation = max_pair_atom_correlation(&model, &fit)?;
     // The conservative hidden/absorbed-arrival bound applies unconditionally
-    // to every noisy fit: single-tap fits, weak/strong multi-tap fits, and
-    // both direct impulse responses and measurement blocks use the identical
-    // dense absorbed scan down to HIDDEN_FRACTIONAL_MIN_SEPARATION. No fitted-
-    // delay geometry heuristic can disable the low-floor scan. A strongly
-    // resolved far extra tap can therefore never disable the near-collinear/
-    // absorbed bound, and strong multi-taps are still gated by the hidden
-    // ratio as well as their fitted ratio. Only genuinely zero-noise fits
-    // (exact roundoff match, or dense/localized deterministic mismatch with
-    // verified zero additive noise) skip the bound; any measurable additive
-    // or reference noise stays inside the hidden bound. Non-finite gate noise
-    // fails closed with an infinite (refused) bound.
+    // to every fit that does not pass the literal whole-trace roundoff clean
+    // certificate: single-tap fits, weak/strong multi-tap fits, and both direct
+    // impulse responses and measurement blocks use the identical dense absorbed
+    // scan down to HIDDEN_FRACTIONAL_MIN_SEPARATION. There is no fitted-delay
+    // geometry heuristic and no noise-floor cutoff: any non-clean fit (even
+    // with a tiny positive or zero measured noise sigma) evaluates the hidden
+    // bound, which includes the observed residual amplitude term. Non-finite
+    // gate noise fails closed with an infinite (refused) bound.
     let hidden_tap_ratio = if !gate_noise_sigma.is_finite() {
         f64::INFINITY
-    } else if clean_model_fit || gate_noise_sigma <= 0.0 {
+    } else if clean_model_fit {
         0.0
     } else {
-        let mut primary_abs = 0.0_f64;
-        for &coef in &fit.coefs {
-            primary_abs = primary_abs.max(coef.abs());
-        }
-        let noise_scale = primary_abs.max(model.reference_energy.sqrt()).max(1.0);
-        if gate_noise_sigma <= HIDDEN_GEOMETRY_NOISE_FLOOR * noise_scale {
-            0.0
-        } else {
-            hidden_tap_ratio_bound(
-                &model,
-                &fit,
-                &final_residual,
-                gate_noise_sigma,
-                significance_threshold,
-                HIDDEN_FRACTIONAL_MIN_SEPARATION,
-            )?
-        }
+        hidden_tap_ratio_bound(
+            &model,
+            &fit,
+            &final_residual,
+            gate_noise_sigma,
+            significance_threshold,
+            HIDDEN_FRACTIONAL_MIN_SEPARATION,
+        )?
     };
     fit.reference_error_sigma = conditioned.sigma_after_norm;
     fit.noise_sigma = gate_noise_sigma;
@@ -4362,6 +4299,7 @@ fn fit_coherent_arrivals(
     fit.hidden_tap_ratio = hidden_tap_ratio;
     fit.max_atom_correlation = max_atom_correlation;
     fit.ambiguous_trial = ambiguous_trial_detected;
+    fit.clean_exact = clean_model_fit;
     fit.snapped_coefs = snapped_coefs;
     Ok(fit)
 }
@@ -4754,6 +4692,7 @@ fn correlate_and_estimate(
     };
 
     let single_noiseless_legacy = fit.delays.len() < 2
+        && fit.clean_exact
         && reference.noiseless_floor_assumed
         && channel_trace.noiseless_floor_assumed;
     let (
@@ -4928,11 +4867,16 @@ fn correlate_and_estimate(
             Some(second_lag),
             residual_ratio_to_db(reported_ratio),
         )
-    } else if reference.noiseless_floor_assumed && channel_trace.noiseless_floor_assumed {
+    } else if fit.clean_exact
+        && reference.noiseless_floor_assumed
+        && channel_trace.noiseless_floor_assumed
+    {
         // Legacy clean/noiseless single-arrival contract (L3, documented):
         // preserves deterministic roundoff-level diagnostic fields
         // (`peak_to_sidelobe_ratio_db`, non-primary local-peak lag/correlation)
-        // for clean delta goldens; no contract change.
+        // for clean delta goldens; no contract change. Guarded by the
+        // whole-trace exact clean certificate so localized support noise can
+        // never trigger the legacy diagnostics.
         let legacy_ratio_db = if legacy_second_abs > 0.0 {
             let pslr = 20.0 * (interpolated_peak_abs / legacy_second_abs).log10();
             if !pslr.is_finite() {
@@ -5730,6 +5674,7 @@ mod r7_geometry_tests {
             hidden_tap_ratio: 0.0,
             max_atom_correlation: 0.0,
             ambiguous_trial: false,
+            clean_exact: false,
             snapped_coefs: None,
         };
         let ratio = hidden_tap_ratio_bound(
@@ -5800,6 +5745,7 @@ mod r7_geometry_tests {
             hidden_tap_ratio: 0.0,
             max_atom_correlation: 0.0,
             ambiguous_trial: false,
+            clean_exact: false,
             snapped_coefs: None,
         };
         let rho = max_pair_atom_correlation(&model, &edge_fit).ok().unwrap();
@@ -5824,6 +5770,7 @@ mod r7_geometry_tests {
             hidden_tap_ratio: 0.0,
             max_atom_correlation: 0.0,
             ambiguous_trial: false,
+            clean_exact: false,
             snapped_coefs: None,
         };
         let ratio = hidden_tap_ratio_bound(
@@ -5869,6 +5816,7 @@ mod r7_geometry_tests {
             hidden_tap_ratio: 0.0,
             max_atom_correlation: 0.0,
             ambiguous_trial: false,
+            clean_exact: false,
             snapped_coefs: None,
         }
     }
