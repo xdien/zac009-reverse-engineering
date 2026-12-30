@@ -1,17 +1,18 @@
-# Q1 — Handoff report (offline gate PASS; owner acceptance pending)
+# Q1 — Handoff report (offline gate PASS; owner acceptance PASS owner-reported)
 
 **Supervisor note:** after the Q1-06…Q1-14 remediation/re-review rounds,
 the independent final re-review Q1-15 (`docs/architecture/q1-review-r5.md`,
 commit `1e45df0`, at `81cb14a` + test-only harness fix) recorded
-**GATE-Q1-OFFLINE PASS** on the unchanged artifact below. This is the
-offline gate only — **GATE-Q1-OWNER remains PENDING_OWNER** and must be
-run by the owner on Gentoo (`docs/q1-gentoo-acceptance.md`); H1 full
-15-block export remains PENDING_OWNER (0/15); H2 NOT_REQUESTED. Earlier
-review verdicts remain historical in their own untouched documents.
+**GATE-Q1-OFFLINE PASS** on the unchanged artifact below. The owner then
+reported on 2026-12-30 (`docs/q1-owner-acceptance.md`) that the app ran on
+Gentoo, connected to the real device and read parameters without writing:
+**GATE-Q1-OWNER PASS (owner-reported)**. H1 full 15-block export remains
+PENDING_OWNER (0/15); H2 NOT_REQUESTED. Earlier review verdicts remain
+historical in their own untouched documents.
 
 ```
 Q1 implementation: PASS (offline scope only — independent Q1-15 PASS;
-                     owner checklist and hardware H1 still pending)
+                     owner acceptance PASS owner-reported)
 Graph/channel integrity audit: PASS (offline) — Q1-01: mapping correct,
   no off-by-one/stale-selection; similar Q0 graphs = legitimate fixture
   equality (H9≡H10, H7≡H8 PEQ+r32 byte-identical, all gains 0 dB);
@@ -26,12 +27,14 @@ Q1 offline: **PASS** — independent Q1-15 final re-review at 81cb14a
   falsifier FAIL→PASS, artifact f72109cb…1bf4 unchanged, Q0 preserved;
   remaining findings Lows only (L4 note-only, L10 cosmetic, R3-L1,
   R4-L1, R4-L2); NOT_RUN: GPU/Wayland/Gentoo/real HID/FUSE-mount.
-Q1 owner acceptance: PENDING_OWNER
-H1 real device: PENDING_OWNER — tooling/schema ready and simulator-verified
-  (docs/q1-h1-export-guide.md); 0/15 real blocks captured offline;
-  outstanding = the full authorized 15-block read-only export
-  (group 03 x5 + group 04 x10, slot 0) + raw/decoded/GUI comparison for
-  H9, H10 and a main channel.
+Q1 owner acceptance: PASS (owner-reported 2026-12-30 —
+  docs/q1-owner-acceptance.md: app ran on Gentoo, connected to real device,
+  read parameters, no write; §3 checklist not enumerated line-by-line).
+H1 real device: connection/read owner-indicated; formal 15-block export
+  PENDING_OWNER — tooling/schema ready and simulator-verified
+  (docs/q1-h1-export-guide.md); 0/15 real blocks captured; outstanding =
+  the full authorized 15-block read-only export (group 03 x5 + group 04
+  x10, slot 0) + raw/decoded/GUI comparison for H9, H10 and a main channel.
 H2 physical writes: NOT_REQUESTED (Rust-refused E_H2_NOT_REQUESTED, zero A1)
 Feature parity: 16 IMPLEMENTED / 6 PARTIAL (rows 7,11,16,17,18,24) /
   5 EVIDENCE_BLOCKED (rows 9,25,26,27,30) / 3 NOT_IMPLEMENTED

@@ -9,8 +9,11 @@ bundled `GLIBC_2.35`. Q0 rollback artifact preserved alongside:
 rollback-named copy `ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage`.
 
 Independent Q1-15 final re-review recorded **GATE-Q1-OFFLINE PASS**
-(`docs/architecture/q1-review-r5.md`, offline gate only). This build has so
-far been smoke-tested only on the build host under Xvfb **software rendering**. Gentoo/GPU/Wayland/FUSE runtime and all real
+(`docs/architecture/q1-review-r5.md`, offline gate only). Owner-reported
+PASS recorded 2026-12-30: app launched, connected to real device, read
+parameters, no write — see `docs/q1-owner-acceptance.md` (checklist lines
+below not individually enumerated). This build has so far been smoke-tested
+only on the build host under Xvfb **software rendering**. Gentoo/GPU/Wayland/FUSE runtime and all real
 hardware checks are **PENDING_OWNER / NOT_RUN** — nothing below is claimed
 verified on Gentoo. The Q0 notes this builds on:
 [`q0-gentoo-acceptance.md`](q0-gentoo-acceptance.md) (Q0 owner-reported
