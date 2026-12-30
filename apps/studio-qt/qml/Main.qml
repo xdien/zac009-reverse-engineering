@@ -416,16 +416,26 @@ ApplicationWindow {
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                                 Label {
-                                    text: "calculated PEQ response"
+                                    text: "nominal combined response (Rust model)"
                                     color: "#9aa4b2"; font.pixelSize: 11
                                 }
                             }
                             Label {
                                 Layout.fillWidth: true
                                 objectName: "responseCaption"
-                                text: backend.simulated
-                                      ? "SIMULATOR FIXTURE — ILLUSTRATIVE, NOT MEASURED  ·  CALCULATED FILTER RESPONSE (NOMINAL) — NOT ACOUSTIC MEASUREMENT"
-                                      : "CALCULATED FILTER RESPONSE (NOMINAL) — NOT ACOUSTIC MEASUREMENT"
+                                text: {
+                                    var base = backend.simulated
+                                        ? "SIMULATOR FIXTURE — ILLUSTRATIVE, NOT MEASURED  ·  CALCULATED FILTER RESPONSE (NOMINAL) — NOT ACOUSTIC MEASUREMENT"
+                                        : "CALCULATED FILTER RESPONSE (NOMINAL) — NOT ACOUSTIC MEASUREMENT";
+                                    var resp = (root.selectedChannelData && root.selectedChannelData.response) ? root.selectedChannelData.response : null;
+                                    if (resp && resp.model_status === "nominal_unmeasured") {
+                                        if (resp.combined_status === "partial_excludes_unknown_crossover")
+                                            base += "  ·  PARTIAL: unknown crossover excluded (see metadata)";
+                                        if (resp.sample_rate_status === "assumed_48000_not_verified")
+                                            base += "  ·  Fs 48 kHz ASSUMED (not verified)";
+                                    }
+                                    return base;
+                                }
                                 color: "#e8c96a"
                                 font.pixelSize: 10
                                 font.bold: true
@@ -489,75 +499,66 @@ ApplicationWindow {
                                     ctx.fillText("dB", 4, T + 2);
 
                                     var ch = root.selectedChannelData;
-                                    if (!backend.connected || !ch || !ch.peq || ch.peq.length === 0) {
+                                    var resp = (ch && ch.response) ? ch.response : null;
+                                    var traces = (resp && resp.traces) ? resp.traces : null;
+                                    var freqs = (resp && resp.frequencies_hz) ? resp.frequencies_hz : [];
+                                    var combined = (traces && traces.combined_db) ? traces.combined_db : [];
+                                    if (!backend.connected || !resp || resp.model_status !== "nominal_unmeasured"
+                                        || combined.length === 0 || freqs.length !== combined.length) {
                                         ctx.fillStyle = "#9aa4b2";
                                         ctx.font = "13px sans-serif";
                                         ctx.textAlign = "center";
-                                        ctx.fillText(backend.connected ? "No PEQ data for selected channel (unknown)"
-                                                                       : "Connect to see the calculated response", width / 2, height / 2);
+                                        var why = !backend.connected ? "Connect to see the calculated response"
+                                            : (resp && resp.error ? ("Response unavailable: " + resp.error)
+                                                                   : "Response unavailable for selected channel (unknown)");
+                                        ctx.fillText(why, width / 2, height / 2);
                                         return;
                                     }
-                                    // Simple peaking-biquad (RBJ cookbook) magnitude
-                                    // approximation, cascaded over the decoded bands.
-                                    // Nominal Fs = 48 kHz; this is a display
-                                    // approximation, not the device DSP transfer
-                                    // function and not a measurement. Adjacent
-                                    // 1/3-octave bands overlap, so the summed curve
-                                    // can exceed any single band gain (gold markers).
-                                    var Fs = 48000;
-                                    function peakingDbAt(f, band) {
-                                        var g = band.gain_db;
-                                        var f0 = band.freq_hz;
-                                        var q = (band.q && band.q > 0) ? band.q : 1.0;
-                                        if (!g || f0 === null || f0 === undefined || f0 <= 0)
-                                            return 0;
-                                        var A = Math.pow(10, g / 40);
-                                        var w0 = 2 * Math.PI * f0 / Fs;
-                                        var alpha = Math.sin(w0) / (2 * q);
-                                        var cw = Math.cos(w0);
-                                        var b0 = 1 + alpha * A, b1 = -2 * cw, b2 = 1 - alpha * A;
-                                        var a0 = 1 + alpha / A, a1 = -2 * cw, a2 = 1 - alpha / A;
-                                        var w = 2 * Math.PI * f / Fs;
-                                        var c1 = Math.cos(w), s1 = Math.sin(w);
-                                        var c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
-                                        var Br = b0 + b1 * c1 + b2 * c2, Bi = -b1 * s1 - b2 * s2;
-                                        var Ar = a0 + a1 * c1 + a2 * c2, Ai = -a1 * s1 - a2 * s2;
-                                        var num = Math.sqrt(Br * Br + Bi * Bi);
-                                        var den = Math.sqrt(Ar * Ar + Ai * Ai);
-                                        if (num <= 0 || den <= 0) return 0;
-                                        return 20 * Math.log10(num / den);
-                                    }
-                                    function bandDb(f) {
-                                        var total = 0;
-                                        for (var b = 0; b < ch.peq.length; b++) {
-                                            var band = ch.peq[b];
-                                            if (!band || band.gain_db === null || band.gain_db === undefined
-                                                || band.freq_hz === null || band.freq_hz === undefined)
-                                                continue;
-                                            total += peakingDbAt(f, band);
+                                    // Q1-01: plot the Rust nominal model traces for
+                                    // THIS channel only (combined = PEQ cascade +
+                                    // nominal crossover from decoded cutoffs +
+                                    // decoded gain when present). QML computes no
+                                    // filter math itself; the legend/caption and
+                                    // excluded-component metadata define semantics.
+                                    function strokeTrace(values, style, lw) {
+                                        ctx.strokeStyle = style;
+                                        ctx.lineWidth = lw;
+                                        ctx.beginPath();
+                                        for (var s = 0; s < values.length; s++) {
+                                            var px = xOf(freqs[s]);
+                                            var py = yOf(Math.max(-24, Math.min(24, values[s])));
+                                            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
                                         }
-                                        return total;
+                                        ctx.stroke();
                                     }
-                                    ctx.strokeStyle = "#7fd4ff";
-                                    ctx.lineWidth = 2;
-                                    ctx.beginPath();
-                                    var steps = 120;
-                                    for (var s = 0; s <= steps; s++) {
-                                        var f = 20 * Math.pow(1000, s / steps);
-                                        var db = Math.max(-24, Math.min(24, bandDb(f)));
-                                        var px = xOf(f), py = yOf(db);
-                                        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-                                    }
-                                    ctx.stroke();
-                                    // PEQ band markers
+                                    if (traces.peq_db && traces.peq_db.length === combined.length)
+                                        strokeTrace(traces.peq_db, "#3d7ea6", 1);
+                                    strokeTrace(combined, "#7fd4ff", 2);
+                                    // Crossover cutoff markers (decoded frequencies;
+                                    // family/order/slope remain UNKNOWN).
                                     ctx.fillStyle = "#ffd97a";
-                                    for (var m2 = 0; m2 < ch.peq.length; m2++) {
-                                        var bd = ch.peq[m2];
-                                        if (!bd || bd.gain_db === null || bd.freq_hz === null) continue;
-                                        if (bd.gain_db === 0) continue;
-                                        var bx = xOf(bd.freq_hz);
-                                        var by = yOf(Math.max(-24, Math.min(24, bd.gain_db)));
-                                        ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
+                                    ctx.font = "10px sans-serif";
+                                    ctx.textAlign = "center";
+                                    var markers = resp.crossover_markers || [];
+                                    for (var mi = 0; mi < markers.length; mi++) {
+                                        var mk = markers[mi];
+                                        if (!mk || mk.freq_hz === null || mk.freq_hz === undefined) continue;
+                                        var mx = xOf(mk.freq_hz);
+                                        ctx.strokeStyle = "#c9a227";
+                                        ctx.beginPath(); ctx.moveTo(mx, T); ctx.lineTo(mx, T + ph); ctx.stroke();
+                                        ctx.fillText(mk.kind === "hpf_cutoff" ? "HPF" : "LPF", mx, T + 10);
+                                    }
+                                    // PEQ band markers (selected channel only)
+                                    ctx.fillStyle = "#ffd97a";
+                                    if (ch.peq) {
+                                        for (var m2 = 0; m2 < ch.peq.length; m2++) {
+                                            var bd = ch.peq[m2];
+                                            if (!bd || bd.gain_db === null || bd.freq_hz === null) continue;
+                                            if (bd.gain_db === 0) continue;
+                                            var bx = xOf(bd.freq_hz);
+                                            var by = yOf(Math.max(-24, Math.min(24, bd.gain_db)));
+                                            ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
+                                        }
                                     }
                                 }
                             }

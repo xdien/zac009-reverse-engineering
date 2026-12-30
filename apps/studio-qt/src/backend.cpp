@@ -172,6 +172,8 @@ void Backend::clearDisplayedState(const QString &message)
     emit peqListTextChanged();
     m_selectedChannel = -1;
     emit selectedChannelChanged();
+    ++m_snapshotGeneration;
+    emit snapshotGenerationChanged();
     setStatusMessage(message);
 }
 
@@ -332,6 +334,8 @@ void Backend::onWorkerResult(int kind, quint64 generation, const QString &jsonTe
 
 void Backend::applySnapshot(const QJsonObject &doc, const QString &rawJson, bool keepRaw)
 {
+    ++m_snapshotGeneration;
+    emit snapshotGenerationChanged();
     if (!keepRaw) {
         m_snapshotJson = rawJson;
         emit snapshotChanged();

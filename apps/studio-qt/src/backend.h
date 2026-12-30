@@ -44,6 +44,9 @@ class Backend : public QObject {
     Q_PROPERTY(QString lastUpdated READ lastUpdated NOTIFY lastUpdatedChanged)
     Q_PROPERTY(QString peqListText READ peqListText NOTIFY peqListTextChanged)
     Q_PROPERTY(int selectedChannel READ selectedChannel NOTIFY selectedChannelChanged)
+    // Q1-01: bridge snapshot generation (0 = none yet). Bumped whenever a
+    // new snapshot is applied, so QML/tests can detect stale generations.
+    Q_PROPERTY(quint64 snapshotGeneration READ snapshotGeneration NOTIFY snapshotGenerationChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -73,6 +76,7 @@ public:
     QString lastUpdated() const { return m_lastUpdated; }
     QString peqListText() const { return m_peqListText; }
     int selectedChannel() const { return m_selectedChannel; }
+    quint64 snapshotGeneration() const { return m_snapshotGeneration; }
 
     // Transport selection. Switching to a different mode while connected or
     // busy disconnects and clears all displayed snapshot/selection state
@@ -112,6 +116,7 @@ signals:
     void lastUpdatedChanged();
     void peqListTextChanged();
     void selectedChannelChanged();
+    void snapshotGenerationChanged();
 
 private:
     enum class TaskKind { Connect, Disconnect, Snapshot, Diagnostics, ListDevices };
@@ -149,6 +154,7 @@ private:
     QString m_lastUpdated;
     QString m_peqListText;
     int m_selectedChannel = -1;
+    quint64 m_snapshotGeneration = 0;
 };
 
 #endif // ZAC_BACKEND_H

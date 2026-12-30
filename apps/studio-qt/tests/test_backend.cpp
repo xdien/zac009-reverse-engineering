@@ -246,6 +246,95 @@ private slots:
         }
     }
 
+    void channelSelectionSwitchesResponseAndGeneration()
+    {
+        Backend backend;
+        backend.setSelectedMode(QStringLiteral("simulator"));
+        QVERIFY(waitFor([&] { return !backend.busy(); }));
+        backend.requestConnect();
+        QVERIFY(waitFor([&] { return backend.connected(); }));
+        const quint64 genAfterConnect = backend.snapshotGeneration();
+        QVERIFY(genAfterConnect > 0);
+
+        const QJsonObject snap = parseJson(backend.snapshotJson());
+        const QJsonArray channels = snap.value(QStringLiteral("channels")).toArray();
+        QCOMPARE(channels.size(), 10);
+
+        // H9 (index 8) then H10 (index 9) then H1 (index 0): the selected
+        // channel's Rust nominal response must follow the selection, with
+        // the snapshot generation unchanged (same coherent snapshot).
+        const int selection[] = {8, 9, 0, 8};
+        for (int index : selection) {
+            backend.selectChannel(index);
+            QCOMPARE(backend.selectedChannel(), index);
+            QCOMPARE(backend.snapshotGeneration(), genAfterConnect);
+            const QJsonObject ch = channels.at(index).toObject();
+            QCOMPARE(ch.value(QStringLiteral("key")).toString(), QStringLiteral("H%1").arg(index + 1));
+            const QJsonObject response = ch.value(QStringLiteral("response")).toObject();
+            QCOMPARE(response.value(QStringLiteral("channel")).toString(),
+                     QStringLiteral("H%1").arg(index + 1));
+            QCOMPARE(response.value(QStringLiteral("block_index")).toInt(), index);
+            QCOMPARE(response.value(QStringLiteral("model_status")).toString(),
+                     QStringLiteral("nominal_unmeasured"));
+            QCOMPARE(response.value(QStringLiteral("measured")).toBool(), false);
+            const QJsonObject traces = response.value(QStringLiteral("traces")).toObject();
+            const QJsonArray combined = traces.value(QStringLiteral("combined_db")).toArray();
+            QCOMPARE(combined.size(), 121);
+            const QJsonArray freqs = response.value(QStringLiteral("frequencies_hz")).toArray();
+            QCOMPARE(freqs.size(), 121);
+            // Sample-rate assumption must stay explicit in the payload.
+            QCOMPARE(response.value(QStringLiteral("sample_rate_status")).toString(),
+                     QStringLiteral("assumed_48000_not_verified"));
+            QVERIFY(response.value(QStringLiteral("excluded_components")).toArray().size() > 0);
+        }
+
+        // Reconnect bumps the generation: stale-generation data is visible
+        // as such instead of silently reused.
+        backend.requestConnect();
+        QVERIFY(waitFor([&] { return backend.connected() && backend.snapshotGeneration() > genAfterConnect; }));
+    }
+
+    void qmlChannelSwitchUpdatesDetailLabels()
+    {
+        Backend backend;
+        QQmlEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+        engine.rootContext()->setContextProperty(QStringLiteral("smokeView"), QString());
+        QQmlComponent component(&engine, QUrl::fromLocalFile(m_qmlPath));
+        QVERIFY2(component.status() == QQmlComponent::Ready, qPrintable(component.errorString()));
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY(root != nullptr);
+
+        backend.setSelectedMode(QStringLiteral("simulator"));
+        QVERIFY(waitFor([&] { return !backend.busy(); }));
+        backend.requestConnect();
+        QVERIFY(waitFor([&] { return backend.connected(); }));
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+
+        auto *detail = findByName(root.get(), QStringLiteral("detailChannel"));
+        auto *title = findByName(root.get(), QStringLiteral("responseTitle"));
+        auto *caption = findByName(root.get(), QStringLiteral("responseCaption"));
+        QVERIFY(detail != nullptr && title != nullptr && caption != nullptr);
+
+        backend.selectChannel(8); // H9
+        QCoreApplication::processEvents();
+        QVERIFY(detail->property("text").toString().contains(QStringLiteral("H9")));
+        QVERIFY(title->property("text").toString().contains(QStringLiteral("H9")));
+        // Nominal-model caption keeps the Fs assumption explicit.
+        QVERIFY(caption->property("text").toString().contains(QStringLiteral("48 kHz ASSUMED")));
+
+        backend.selectChannel(9); // H10
+        QCoreApplication::processEvents();
+        QVERIFY(detail->property("text").toString().contains(QStringLiteral("H10")));
+        QVERIFY(title->property("text").toString().contains(QStringLiteral("H10")));
+
+        backend.selectChannel(0); // H1
+        QCoreApplication::processEvents();
+        QVERIFY(detail->property("text").toString().contains(QStringLiteral("H1")));
+        QVERIFY(title->property("text").toString().contains(QStringLiteral("H1")));
+    }
+
     void diagnosticsAndListDevices()
     {
         Backend backend;
