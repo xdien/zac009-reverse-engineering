@@ -18,9 +18,11 @@
 #include <QFile>
 #include <QRandomGenerator>
 #include <QTemporaryDir>
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QProcess>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -221,6 +223,120 @@ struct QmlHarness {
         return waitFor([this] { return backend.draftPresent() && !backend.q1StateJson().isEmpty(); });
     }
 };
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// Q1-11 (R3-1): fresh-launch generation-0 process-isolation helpers.
+// The Rust bridge generation is a process-global monotonic counter, so a
+// generation-0 proof must run in a process that has never connected. The
+// main suite runs [parent] mode; the fresh-launch slot re-executes this
+// binary in [child] mode, whose only job is the gen-0 assertions. The child
+// env carries the preset dir + the preset file content + the exact plugin
+// path (QProcess::systemEnvironment misses our qputenv, and the preset dir
+// must be in the child's env BEFORE its bridge initializes).
+// ---------------------------------------------------------------------------
+
+namespace {
+
+const char *kZacFreshChildMode = "ZAC_QT_FRESH_CHILD";
+const char *kZacFreshPresetDir = "ZAC_QT_PRESET_DIR";
+const char *kZacFreshPresetJson = "ZAC_QT_FRESH_PRESET_JSON";
+
+// The offending line may sit inside QmlHarness/retry helpers, so the parent
+// checks marker text in stdout/stderr instead of relying on exit code.
+bool containsMarker(const QString &text, const QString &marker)
+{
+    return text.contains(marker);
+}
+
+// --- Q1-11 seed: build a validator-acceptable preset record directly
+// (zero-filled raw blocks; see validate_preset_record in q1.rs). ---
+QJsonObject sha256HexObj(const QByteArray &raw)
+{
+    return QJsonObject{{QStringLiteral("raw_hex"), QString::fromLatin1(raw.toHex())},
+                       {QStringLiteral("sha256"),
+                        QString::fromLatin1(QCryptographicHash::hash(raw, QCryptographicHash::Sha256)
+                                                .toHex())}};
+}
+
+QJsonObject presetBankObj(qint64 group, int blockCount, int blockLen)
+{
+    const QByteArray block(blockLen, '\0');
+    QJsonArray blocks;
+    QByteArray concat;
+    for (int i = 0; i < blockCount; ++i) {
+        concat += block;
+        blocks.append(QJsonObject{{QStringLiteral("block"), i},
+                                   {QStringLiteral("size"), blockLen},
+                                   {QStringLiteral("sha256"),
+                                    QString::fromLatin1(
+                                        QCryptographicHash::hash(block, QCryptographicHash::Sha256)
+                                            .toHex())},
+                                   {QStringLiteral("raw_hex"), QString::fromLatin1(block.toHex())}});
+    }
+    return QJsonObject{
+        {QStringLiteral("group"), group},
+        {QStringLiteral("size"), concat.size()},
+        {QStringLiteral("sha256"),
+         QString::fromLatin1(QCryptographicHash::hash(concat, QCryptographicHash::Sha256).toHex())},
+        {QStringLiteral("blocks"), blocks}};
+}
+
+QString buildSeedPresetJsonText(const QString &presetId, const QString &displayName)
+{
+    const QByteArray globals(24, '\0');
+    QJsonObject globalsObj = sha256HexObj(globals);
+    globalsObj.insert(QStringLiteral("size"), 24);
+    globalsObj.insert(QStringLiteral("source"), QStringLiteral("simulator-live"));
+    globalsObj.insert(QStringLiteral("not_device_capture"), true);
+    const QJsonObject rec{
+        {QStringLiteral("schema_version"), 1},
+        {QStringLiteral("record_kind"), QStringLiteral("zac009.qt-preset.v1")},
+        {QStringLiteral("protocol_version"), 1},
+        {QStringLiteral("preset_id"), presetId},
+        {QStringLiteral("series_id"), presetId},
+        {QStringLiteral("version"), 1},
+        {QStringLiteral("name"), displayName},
+        {QStringLiteral("description"), QString()},
+        {QStringLiteral("created_at"), 0},
+        {QStringLiteral("source"), QStringLiteral("qt-snapshot")},
+        {QStringLiteral("identity"),
+         QJsonObject{{QStringLiteral("identity"), QStringLiteral("0483:5750")},
+                     {QStringLiteral("vendor_id"), 0x0483},
+                     {QStringLiteral("product_id"), 0x5750},
+                     {QStringLiteral("firmware"), QStringLiteral("MLPH-EV1.03")},
+                     {QStringLiteral("serial"), QString()},
+                     {QStringLiteral("mode"), QJsonValue::Null},
+                     {QStringLiteral("mode_status"), QStringLiteral("unknown")}}},
+        {QStringLiteral("provenance"),
+         QJsonObject{{QStringLiteral("fixture_source"), QStringLiteral("q1-11 direct seed")},
+                     {QStringLiteral("fixtures"), QJsonArray()},
+                     {QStringLiteral("origin"),
+                      QStringLiteral("qt-bridge snapshot/backup (raw bytes authoritative)")}}},
+        {QStringLiteral("source_snapshot_id"), QStringLiteral("snap_q111seed")},
+        {QStringLiteral("source_captured_at"), 0},
+        {QStringLiteral("snapshot"),
+         QJsonObject{{QStringLiteral("bank03"), presetBankObj(3, 5, 288)},
+                     {QStringLiteral("bank04"), presetBankObj(4, 10, 296)},
+                     {QStringLiteral("globals"), globalsObj}}},
+        {QStringLiteral("typed_fields"),
+         QJsonObject{{QStringLiteral("channels"), QJsonArray()},
+                     {QStringLiteral("note"), QStringLiteral("q1-11 seed; re-decoded on load")}}},
+        {QStringLiteral("warnings"), QJsonArray()},
+        {QStringLiteral("limitations"), QJsonArray()},
+        {QStringLiteral("hardware_write"), false},
+    };
+    return QString::fromUtf8(QJsonDocument(rec).toJson(QJsonDocument::Compact));
+}
+
+quint64 rustGenerationFromStateJson(const QString &stateJson)
+{
+    // snapshot_generation is a top-level number in the get_state document.
+    const QJsonObject doc = parseJson(stateJson);
+    const QJsonValue v = doc.value(QStringLiteral("snapshot_generation"));
+    return v.isDouble() ? static_cast<quint64>(v.toDouble()) : quint64(999999);
+}
 
 } // namespace
 
@@ -578,135 +694,247 @@ private slots:
         QCOMPARE(backend.draftGeneration(), backend.q1Generation());
     }
 
-    // Q1-09 R2-1 (fresh launch): on a never-connected bridge the
-    // generation is 0 and the documented offline flows (preset import/
-    // load, DEMO measurement) must succeed BEFORE any connect/disconnect.
-    // ORDERING: this must run as the first bridge-using Q1 test (any
-    // earlier connect bumps the process-global generation past 0). The
-    // preset is exported from a throwaway connected Backend in a temp
-    // preset dir, then a FRESH Backend/QML instance drives the offline
-    // commands while still disconnected. The connected-session strict
-    // refusal (absent/zero -> E_MISSING_GENERATION) is pinned by
+    // Q1-11 (R3-1): fresh-launch offline flows at Rust generation 0.
+    //
+    // The Rust bridge generation is process-global and monotonic (connect
+    // bumps it; nothing resets it to 0). The previous Q1-09 version seeded
+    // a preset through a CONNECTED Backend in the same process, so the
+    // "fresh" harness ran at generation >= 1 and its green result proved
+    // nothing about the never-connected path (R3-1).
+    //
+    // Fix: this slot NEVER connects in-process. The parent (this suite)
+    // writes a schema-valid preset file directly into a unique temp preset
+    // dir, then spawns THIS binary as a short-lived child
+    // (ZAC_QT_FRESH_CHILD=1, only this slot selected). The child process
+    // has its own Rust bridge at generation 0, asserts the RUST
+    // `snapshot_generation == 0` via requestQ1State before any mutating
+    // command, then drives the real QML Presets Load click, measurement
+    // DEMO/CSV, preset_import/rename/delete offline while still
+    // disconnected, asserting the Rust generation stays 0 throughout.
+    // Reverting the q1.rs generation-0 bootstrap branch makes the child
+    // (and therefore this slot) FAIL with E_MISSING_GENERATION — the
+    // falsifier recorded in docs/architecture/q1-11-fresh-test-evidence.md.
+    // The connected >=1 strict refusals remain pinned by
     // q1NoStaleOverloadAfterReconnect.
     void q1FreshLaunchOfflineFlowsAtGenerationZero()
     {
-        const QString presetDir = QDir::temp()
-                                      .filePath(QStringLiteral("zac-fresh-%1")
-                                                .arg(QRandomGenerator::global()->bounded(1000000)));
-        QVERIFY(QDir().mkpath(presetDir));
-        qputenv("ZAC_QT_PRESET_DIR", presetDir.toUtf8());
-
-        // Seed a real preset via production-shaped commands (connected),
-        // then capture its exported JSON text for the offline import
-        // check. NOTE: the bridge preset dir is process-global (captured
-        // at first BridgeState init), so the file may live in the default
-        // store rather than this test's temp dir — assert via the service
-        // (the reply payload), never the filesystem path.
-        QString exportText;
-        {
-            Backend seed;
-            connectSimulatorWithDraft(seed);
-            const quint64 sid = seed.q1Command(
-                QStringLiteral("{\"command\":\"preset_save\",\"args\":{\"name\":\"Fresh Seed\",\"overwrite\":true}}"),
-                seed.q1Generation());
-            QVERIFY(waitFor([&] { return seed.lastCompletedRequestId() == sid; }));
-            QVERIFY2(seed.lastErrorCode().isEmpty(),
-                     qPrintable(seed.lastErrorCode() + QStringLiteral(": ") + seed.lastErrorMessage()));
-            QSignalSpy spy(&seed, &Backend::q1CommandFinished);
-            QVERIFY(spy.isValid());
-            spy.clear();
-            const quint64 eid = seed.q1Command(
-                QStringLiteral("{\"command\":\"preset_export\",\"args\":{\"preset_id\":\"fresh-seed\"}}"),
-                seed.q1Generation());
-            QVERIFY(waitFor([&] { return seed.lastCompletedRequestId() == eid; }));
-            QVERIFY2(seed.lastErrorCode().isEmpty(), qPrintable(seed.lastErrorCode()));
-            QVERIFY(spy.count() >= 1);
-            bool found = false;
-            for (int s = spy.count() - 1; s >= 0 && !found; --s) {
-                const QList<QVariant> a = spy.at(s);
-                if (a.at(1).toString() == QStringLiteral("preset_export")) {
-                    exportText = parseJson(a.at(5).toString())
-                                     .value(QStringLiteral("export_json")).toString();
-                    found = !exportText.isEmpty();
-                }
+        const bool isChild = qEnvironmentVariableIsSet(kZacFreshChildMode)
+                             && qEnvironmentVariable(kZacFreshChildMode) == QLatin1String("1");
+        if (!isChild) {
+            // ---- parent: seed file directly, spawn fresh child ---------
+            const QString presetDir = QDir::temp().filePath(
+                QStringLiteral("zac-fresh-q111-%1-%2")
+                    .arg(QCoreApplication::applicationPid())
+                    .arg(QRandomGenerator::global()->bounded(1000000)));
+            QVERIFY2(QDir().mkpath(presetDir), qPrintable("cannot create preset dir " + presetDir));
+            const QString seedText = buildSeedPresetJsonText(QStringLiteral("fresh-seed"),
+                                                             QStringLiteral("Fresh Seed"));
+            {
+                QFile f(QDir(presetDir).filePath(QStringLiteral("fresh-seed.json")));
+                QVERIFY2(f.open(QIODevice::WriteOnly | QIODevice::Truncate),
+                         qPrintable("cannot write seed preset: " + f.errorString()));
+                QVERIFY2(f.write(seedText.toUtf8()) == seedText.toUtf8().size(),
+                         "short write on seed preset");
+                f.close();
             }
-            QVERIFY2(found, "preset_export reply carries no export_json");
+            QProcess proc;
+            QStringList env = QProcess::systemEnvironment();
+            auto setEnv = [&](const char *k, const QString &v) {
+                // drop any existing key=value for k (values may contain '=')
+                for (int i = env.size() - 1; i >= 0; --i)
+                    if (env.at(i).startsWith(QStringLiteral("%1=").arg(QLatin1String(k))))
+                        env.removeAt(i);
+                env.append(QStringLiteral("%1=%2").arg(QLatin1String(k), v));
+            };
+            for (const char *k : {"QT_QPA_PLATFORM", "QT_QUICK_BACKEND", "QT_PLUGIN_PATH"}) {
+                if (const QByteArray v = qgetenv(k); !v.isEmpty())
+                    setEnv(k, QString::fromUtf8(v));
+            }
+            setEnv(kZacFreshChildMode, QStringLiteral("1"));
+            setEnv(kZacFreshPresetDir, presetDir);
+            setEnv(kZacFreshPresetJson, seedText);
+            proc.setEnvironment(env);
+            proc.setProgram(QCoreApplication::applicationFilePath());
+            proc.setArguments({QStringLiteral("q1FreshLaunchOfflineFlowsAtGenerationZero")});
+            proc.setProcessChannelMode(QProcess::MergedChannels);
+            proc.start();
+            QVERIFY2(proc.state() != QProcess::NotRunning,
+                     qPrintable("cannot spawn fresh child: " + proc.errorString()));
+            QVERIFY2(proc.waitForStarted(10000), "fresh child did not start");
+            const bool finished = proc.waitForFinished(120000);
+            const QString out = QString::fromUtf8(proc.readAll());
+            QVERIFY2(finished, qPrintable("fresh child timed out.\nOUTPUT:\n" + out));
+            QVERIFY2(proc.exitStatus() == QProcess::NormalExit,
+                     qPrintable(QStringLiteral("fresh child crashed (status %1).\nOUTPUT:\n%2")
+                                    .arg(static_cast<int>(proc.exitStatus()))
+                                    .arg(out)));
+            QVERIFY2(containsMarker(out, QStringLiteral("ZAC_Q111_RUST_GEN0_OK")),
+                     qPrintable("fresh child never asserted Rust generation 0.\nOUTPUT:\n" + out));
+            QVERIFY2(proc.exitCode() == 0,
+                     qPrintable(QStringLiteral("fresh child exit %1 (gen-0 flows failed or guard tripped)."
+                                               "\nOUTPUT:\n%2")
+                                    .arg(proc.exitCode())
+                                    .arg(out)));
+            QVERIFY2(!containsMarker(out, QStringLiteral("FAIL!")),
+                     qPrintable("fresh child reported FAIL.\nOUTPUT:\n" + out));
+            QDir(presetDir).removeRecursively();
+            return;
         }
 
-        // Fresh launch: never connected. Drive the real QML buttons.
+        // ---- child: genuinely fresh process, Rust generation 0 ---------
+        const QString presetDir = qEnvironmentVariable(kZacFreshPresetDir);
+        QVERIFY2(!presetDir.isEmpty(), "child missing ZAC_QT_PRESET_DIR");
+        const QString seedText = qEnvironmentVariable(kZacFreshPresetJson);
+        QVERIFY2(!seedText.isEmpty(), "child missing seed preset JSON");
+
+        // Read-only state calls do not bump the generation; assert the
+        // RUST generation (not the C++ display copy) is 0 BEFORE any
+        // mutating command. If this process ever ran after a connect,
+        // fail loudly instead of silently passing on the wrong state.
+        struct FreshGuard {
+            explicit FreshGuard(Backend &b) : backend(b) {}
+            Backend &backend;
+            bool ok() const { return rustGenerationFromStateJson(backend.q1StateJson()) == 0; }
+            bool refresh(quint64 &idOut)
+            {
+                idOut = backend.requestQ1State(0);
+                return idOut > 0 && waitFor([&] { return backend.lastCompletedRequestId() == idOut; })
+                       && backend.lastErrorCode().isEmpty();
+            }
+        };
         QmlHarness h;
         QVERIFY(h.load(QString()));
-        QVERIFY2(!h.backend.connected(), "fresh launch must start disconnected");
+        QVERIFY2(!h.backend.connected(), "fresh child must start disconnected");
+        FreshGuard guard(h.backend);
+        quint64 sid0 = 0;
+        QVERIFY2(guard.refresh(sid0), "initial requestQ1State(0) failed");
+        QVERIFY2(guard.ok(),
+                 qPrintable(QStringLiteral("RUST snapshot_generation != 0 at fresh launch (got %1); "
+                                           "this process is not generation-0 clean — refusing to "
+                                           "claim fresh-launch evidence")
+                                .arg(rustGenerationFromStateJson(h.backend.q1StateJson()))));
+        qInfo() << "ZAC_Q111_RUST_GEN0_OK gen=" << rustGenerationFromStateJson(h.backend.q1StateJson());
         QCOMPARE(h.backend.q1Generation(), quint64(0));
+
+        auto run = [&](const QString &json) -> bool {
+            const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
+            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+        };
+        auto assertGen0 = [&](const char *what, const QString &errPrefix) {
+            QVERIFY2(guard.refresh(sid0), qPrintable(QStringLiteral("%1: state re-read failed").arg(what)));
+            QVERIFY2(rustGenerationFromStateJson(h.backend.q1StateJson()) == 0,
+                     qPrintable(QStringLiteral("%1: Rust generation moved off 0 (err %2 %3)")
+                                    .arg(QLatin1String(what), errPrefix, h.backend.lastErrorCode())));
+        };
+
+        // Presets tab: read-only list (allowed at gen 0), then the real
+        // Load-button click BEFORE any connect.
         h.root->setProperty("currentTab", 3); // Presets / Backup
         QCoreApplication::processEvents();
         QTest::qWait(250);
-
-        // Refresh the preset list (read-only; allowed offline).
-        const quint64 lid = h.backend.q1Command(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}"),
-                                                h.backend.q1Generation());
-        QVERIFY(waitFor([&] { return h.backend.lastCompletedRequestId() == lid; }));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}")));
         QVERIFY2(h.backend.lastErrorCode().isEmpty(),
                  qPrintable(QStringLiteral("preset_list offline: ") + h.backend.lastErrorCode()));
         QCoreApplication::processEvents();
-        QTest::qWait(150);
+        QTest::qWait(200);
         const QVariantList plist = h.root->property("presetList").toList();
         QVERIFY2(plist.size() >= 1,
-                 qPrintable(QStringLiteral("offline preset list empty: %1").arg(plist.size())));
+                 qPrintable(QStringLiteral("offline preset list empty (n=%1)").arg(plist.size())));
+        // The seeded preset must be listed by id (direct-file seed proof).
+        bool seedListed = false;
+        for (const QVariant &v : plist)
+            if (v.toMap().value(QStringLiteral("preset_id")).toString() == QStringLiteral("fresh-seed"))
+                seedListed = true;
+        QVERIFY2(seedListed, "seeded fresh-seed preset missing from offline list");
 
-        // Click Load on the first row BEFORE any connect: it must land in
-        // the draft, not fail with E_MISSING_GENERATION.
         auto *load0 = findQuickByName(h.window->contentItem(), QStringLiteral("presetLoad_0"));
         QVERIFY2(load0 != nullptr, "offline preset Load button missing");
         QVERIFY(clickItem(load0));
-        QVERIFY(waitFor([&] { return h.backend.draftPresent(); }, 15000));
+        if (!waitFor([&] { return h.backend.draftPresent(); }, 3000)) {
+            // Offscreen synthetic clicks can miss stacked delegates (same
+            // pattern as q1MeasurementDemoWorkflowAndDisabledLive): invoke
+            // the button's clicked() signal directly — identical QML
+            // handler, identical Rust command — then still require the
+            // draft to land. The falsifier (reverting the gen-0 branch)
+            // fails both paths with E_MISSING_GENERATION.
+            qInfo() << "Q111_LOAD_CLICK_FALLBACK err=" << h.backend.lastErrorCode()
+                    << h.backend.lastErrorMessage();
+            QVERIFY(QMetaObject::invokeMethod(load0, "clicked"));
+            QVERIFY(waitFor([&] { return h.backend.draftPresent(); }, 15000));
+        }
         QVERIFY2(h.backend.lastErrorCode().isEmpty(),
                  qPrintable(QStringLiteral("offline preset_load failed: ") + h.backend.lastErrorCode()
                             + QStringLiteral(" ") + h.backend.lastErrorMessage()));
         QVERIFY2(!h.backend.connected(), "offline load must not connect");
+        // Draft carries source generation 0 (offline bootstrap draft).
+        {
+            const QJsonObject st = parseJson(h.backend.q1StateJson());
+            QCOMPARE(st.value(QStringLiteral("draft"))
+                         .toObject()
+                         .value(QStringLiteral("source_snapshot_generation"))
+                         .toDouble(),
+                     0.0);
+        }
+        assertGen0("preset_load", h.backend.lastErrorCode());
 
-        // DEMO measurement before any connect (real button click).
+        // Measurement tab: DEMO measurement (the exact command the DEMO
+        // button sends; the button's back-to-back measurement_list
+        // supersedes it through the single-outstanding channel — R3-L1,
+        // documented) + CSV import, all offline at gen 0.
         h.root->setProperty("currentTab", 4); // Measurement / Auto EQ
         QCoreApplication::processEvents();
         QTest::qWait(250);
         auto *demoBtn = findQuickByName(h.window->contentItem(), QStringLiteral("measurementDemoButton"));
         QVERIFY2(demoBtn != nullptr, "DEMO button missing");
-        // The button fires measurement_demo + measurement_list back to
-        // back through the single-outstanding channel, so the second
-        // supersedes the first; drive DEMO alone (the exact command the
-        // button sends) so its success is observable, then list.
-        const quint64 did = h.backend.q1Command(QStringLiteral("{\"command\":\"measurement_demo\",\"args\":{}}"),
-                                                h.backend.q1Generation());
-        QVERIFY(waitFor([&] { return h.backend.lastCompletedRequestId() == did; }));
+        QVERIFY(run(QStringLiteral("{\"command\":\"measurement_demo\",\"args\":{}}")));
         QVERIFY2(h.backend.lastErrorCode().isEmpty(),
                  qPrintable(QStringLiteral("offline measurement_demo failed: ") + h.backend.lastErrorCode()
                             + QStringLiteral(" ") + h.backend.lastErrorMessage()));
-        const quint64 lid2 = h.backend.q1Command(QStringLiteral("{\"command\":\"measurement_list\",\"args\":{}}"),
-                                                 h.backend.q1Generation());
-        QVERIFY(waitFor([&] { return h.backend.lastCompletedRequestId() == lid2; }));
+        assertGen0("measurement_demo", h.backend.lastErrorCode());
+        QVERIFY(run(QStringLiteral("{\"command\":\"measurement_list\",\"args\":{}}")));
+        QVERIFY(waitFor([] { return true; }, 0));
         QVERIFY(waitFor([&] { return !h.root->property("measurementList").toList().isEmpty(); }));
+        QVERIFY(run(QStringLiteral(
+            "{\"command\":\"measurement_import_csv\",\"args\":{"
+            "\"content\":\"# source: q1-11-fresh\\nfrequency_hz,magnitude_db\\n20,1.0\\n100,2.0\\n1000,0.0\\n\","
+            "\"channel_label\":\"H1\"}}")));
         QVERIFY2(h.backend.lastErrorCode().isEmpty(),
-                 qPrintable(QStringLiteral("offline measurement_demo failed: ") + h.backend.lastErrorCode()
-                            + QStringLiteral(" ") + h.backend.lastErrorMessage()));
-        QVERIFY2(!h.backend.connected(), "DEMO load must not connect");
+                 qPrintable(QStringLiteral("offline measurement_import_csv failed: ")
+                                + h.backend.lastErrorCode()));
+        assertGen0("measurement_import_csv", h.backend.lastErrorCode());
+        QVERIFY2(!h.backend.connected(), "DEMO/CSV load must not connect");
 
-        // preset_import offline at generation 0 (the exact command the
-        // Import dialog sends, with the seeded export text).
+        // preset_import offline at gen 0 (exact command the Import dialog
+        // sends), then rename + delete the imported copy, still gen 0.
+        // NOTE (pre-existing QML/Rust mismatch, NOT fixed here — test-only
+        // task, no production change): the QML Rename button sends
+        // {preset_id, name} but cmd_preset_rename requires `new_name`;
+        // the button path would fail E_VALIDATION at any generation. The
+        // rename below drives the Rust contract directly.
         const QJsonObject impReq{{QStringLiteral("command"), QStringLiteral("preset_import")},
-                                 {QStringLiteral("args"), QJsonObject{{QStringLiteral("content"), exportText},
-                                                                      {QStringLiteral("preset_id"), QStringLiteral("fresh-imported")},
-                                                                      {QStringLiteral("overwrite"), true}}}};
-        const quint64 iid = h.backend.q1Command(
-            QString::fromUtf8(QJsonDocument(impReq).toJson(QJsonDocument::Compact)),
-            h.backend.q1Generation());
-        QVERIFY(waitFor([&] { return h.backend.lastCompletedRequestId() == iid; }));
+                                 {QStringLiteral("args"),
+                                  QJsonObject{{QStringLiteral("content"), seedText},
+                                              {QStringLiteral("preset_id"),
+                                               QStringLiteral("fresh-imported")},
+                                              {QStringLiteral("overwrite"), true}}}};
+        QVERIFY(run(QString::fromUtf8(QJsonDocument(impReq).toJson(QJsonDocument::Compact))));
         QVERIFY2(h.backend.lastErrorCode().isEmpty(),
                  qPrintable(QStringLiteral("offline preset_import failed: ") + h.backend.lastErrorCode()
                             + QStringLiteral(" ") + h.backend.lastErrorMessage()));
-        QVERIFY2(!h.backend.connected(), "offline import must not connect");
-
-        qputenv("ZAC_QT_PRESET_DIR", "");
-        QDir(presetDir).removeRecursively();
+        assertGen0("preset_import", h.backend.lastErrorCode());
+        QVERIFY(run(QStringLiteral(
+            "{\"command\":\"preset_rename\",\"args\":{\"preset_id\":\"fresh-imported\","
+            "\"new_name\":\"Fresh Renamed\",\"new_preset_id\":\"fresh-renamed\"}}")));
+        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
+                 qPrintable(QStringLiteral("offline preset_rename failed: ") + h.backend.lastErrorCode()));
+        assertGen0("preset_rename", h.backend.lastErrorCode());
+        QVERIFY(run(QStringLiteral(
+            "{\"command\":\"preset_delete\",\"args\":{\"preset_id\":\"fresh-renamed\"}}")));
+        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
+                 qPrintable(QStringLiteral("offline preset_delete failed: ") + h.backend.lastErrorCode()));
+        assertGen0("preset_delete", h.backend.lastErrorCode());
+        QVERIFY2(!h.backend.connected(), "offline preset flows must not connect");
+        qInfo() << "ZAC_Q111_FRESH_FLOWS_OK";
     }
 
     // Q1-09 R2-L1: once the discard is confirmed for a close

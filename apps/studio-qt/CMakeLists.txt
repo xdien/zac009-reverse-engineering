@@ -65,3 +65,13 @@ target_link_libraries(zac009-qt-tests PRIVATE
 add_test(NAME zac009-qt-tests COMMAND zac009-qt-tests)
 set_tests_properties(zac009-qt-tests PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+# Q1-11 (R3-1): the fresh-launch slot self-isolates by spawning a child
+# process (its own Rust generation-0 bridge) from within the suite, so the
+# single CTest entry above already exercises the true gen-0 path. This
+# standalone entry additionally runs ONLY that slot in a fresh process for
+# direct `ctest -R zac009-qt-fresh-launch` invocation (duplicate coverage
+# is intentional; the child invocation inherits this test's environment).
+add_test(NAME zac009-qt-fresh-launch
+  COMMAND zac009-qt-tests q1FreshLaunchOfflineFlowsAtGenerationZero)
+set_tests_properties(zac009-qt-fresh-launch PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")

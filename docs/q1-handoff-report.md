@@ -52,6 +52,17 @@ Q1-09 remediation (R2-1 + R2-L1/L2/L3): fresh-launch generation-0 offline
   (historical, q1-review-r2.md untouched); independent RE-REVIEW of Q1-09
   is pending — no re-review PASS is claimed.
   Detail: docs/architecture/q1-09-fresh-generation.md.
+Q1-10 re-review: GATE-Q1-OFFLINE FAIL on one new Medium R3-1 (evidence
+  validity, test-only; R2-1 product fix probe-verified) — historical in
+  docs/architecture/q1-review-r3.md (untouched).
+Q1-11 remediation (R3-1, test-only): fresh-launch QtTest rewritten as a
+  two-mode child-process proof at true Rust generation 0 (direct preset
+  file seed, no in-process connect; Rust-gen-0 guard via requestQ1State;
+  revert-falsifier FAIL→PASS recorded); NO production change, NO AppImage
+  rebuild — artifact unchanged (34,744,824 B, 4484f2a4…10cd3). Counts
+  unchanged: Rust 407, Python 308 skipped=7, QtTest 40 host + 40 bookworm.
+  Independent RE-REVIEW of Q1-11 is pending — no re-review PASS is claimed.
+  Detail: docs/architecture/q1-11-fresh-test-evidence.md.
 Branch & commit: feature/qt-qml-frontend @ aae278c (Q1-01..03d) + this
   Q1-05 packaging/docs commit (hash recorded by supervisor at handoff;
   Q1 series: f58287e, b3485eb, 791ce79, bc5e2f5, 0c56f0a, 56ef858,
@@ -68,7 +79,8 @@ Tests & independent review: Rust workspace 407 passed/0 failed (offline,
   GLIBC_2.35, ldd clean/bundled-Qt only; git diff --check clean;
   Tauri diff vs 492e9ac empty.
   Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-08 RE-REVIEW
-  FAIL on R2-1 (historical, q1-review-r2.md); Q1-09 RE-REVIEW PENDING (update after reviewer).
+  FAIL on R2-1 (historical, q1-review-r2.md); Q1-10 RE-REVIEW FAIL on R3-1
+  (historical, q1-review-r3.md); Q1-11 RE-REVIEW PENDING (update after reviewer).
 Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
   BW mapping, crossover family/slope unsupported); TA raw INFERRED;
   live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle
