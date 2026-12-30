@@ -190,7 +190,7 @@ Entry points:
 
 - C ABI: `zac_q1_export_h1_json()` (alias `zac_q0_export_h1_json()`),
   `zac_q0_channel_response_json(int)` — declared in
-  `crates/zac009-qtbridge/zac_q0_bridge.h` (both copies identical).
+  `crates/zac009-qtbridge/zac_q0_bridge.h` (canonical copy at the crate root; the former `src/` duplicates were removed in Q1-07 L3 after they diverged textually — declarations were functionally equal).
 - Rust: `BridgeState::export_h1_json()`,
   `zac009_qtbridge::export01::{verified_export_blocks, read_verified_export, export_document}`.
 - Offline CLI helper: `zac_h1_export [output.json]` (bin in the qtbridge

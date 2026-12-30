@@ -17,6 +17,7 @@
 #include <QQuickItem>
 #include <QFile>
 #include <QRandomGenerator>
+#include <QTemporaryDir>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -776,21 +777,25 @@ private slots:
         QVERIFY2(backend.q1Generation() != gen1 || backend.draftGeneration() >= gen1,
                  "generation must advance across reconnect");
         QCOMPARE(backend.dirtyCount(), 0);
-        // A command based on the pre-reconnect generation is either
-        // refused by Rust or superseded — never applied to the new draft.
+        // Q1-07 High-1 (tightened): a command based on the pre-reconnect
+        // generation MUST be refused with E_STALE_GENERATION — the
+        // "applied but coherent" outcome is no longer acceptable.
         const quint64 staleId = backend.setPeqBand(QStringLiteral("H1"), 0, 1000.0, 9.0, 1.0, gen1);
         QVERIFY(waitFor([&] { return backend.lastCompletedRequestId() == staleId; }));
-        const bool refused = (backend.lastErrorCode() == QStringLiteral("E_STALE_GENERATION"));
+        QCOMPARE(backend.lastErrorCode(), QStringLiteral("E_STALE_GENERATION"));
         const QJsonObject state = parseJson(backend.q1StateJson());
         const double g = state.value(QStringLiteral("draft")).toObject()
                            .value(QStringLiteral("channels")).toArray().at(0).toObject()
                            .value(QStringLiteral("peq")).toArray().at(0).toObject()
                            .value(QStringLiteral("gain_db")).toDouble();
-        if (refused)
-            QVERIFY2(qAbs(g - 3.0) > 0.15 || backend.dirtyCount() == 0,
-                     "stale edit must not land on the new draft");
-        else
-            QVERIFY(g >= -60.0 && g <= 60.0); // applied but coherent; generation doc'd in Rust
+        QCOMPARE(backend.dirtyCount(), 0);
+        QVERIFY2(qAbs(g - 9.0) > 0.15, "stale edit must not land on the new draft");
+        // A zero generation on a mutating command is refused, never
+        // treated as "don't care".
+        const quint64 zeroId = backend.setPeqBand(QStringLiteral("H1"), 0, 1000.0, 9.0, 1.0, 0);
+        QVERIFY(waitFor([&] { return backend.lastCompletedRequestId() == zeroId; }));
+        QCOMPARE(backend.lastErrorCode(), QStringLiteral("E_MISSING_GENERATION"));
+        QCOMPARE(backend.dirtyCount(), 0);
     }
 
     void q1ClockAndToolbarFitAtBothSizes()
@@ -1631,6 +1636,162 @@ private slots:
         // Channel strip H9 is the qualified owner-observed label.
         auto *h9 = findQuickByName(rootItem, QStringLiteral("channelButton_H9"));
         QVERIFY(qmlAccessibleName(h9).contains(QStringLiteral("owner-observed")));
+    }
+
+    // Q1-07 Medium-2: C++ file IO enforces the validate_export_path policy.
+    void q1ValidatedFileIo()
+    {
+        Backend backend;
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString good = dir.filePath(QStringLiteral("note.json"));
+        QVERIFY(backend.saveTextToFile(good, QStringLiteral("{\"ok\":true}")));
+        QCOMPARE(backend.readTextFile(good), QStringLiteral("{\"ok\":true}"));
+        // Relative path refused both ways.
+        QVERIFY(!backend.saveTextToFile(QStringLiteral("relative.json"), QStringLiteral("x")));
+        QVERIFY(backend.readTextFile(QStringLiteral("relative.json")).isEmpty());
+        // Symlink target refused for write; symlink file refused for read.
+        const QString link = dir.filePath(QStringLiteral("link.json"));
+        QVERIFY(QFile::link(good, link));
+        QVERIFY(!backend.saveTextToFile(link, QStringLiteral("evil")));
+        QCOMPARE(backend.readTextFile(good), QStringLiteral("{\"ok\":true}"));
+        QVERIFY(backend.readTextFile(link).isEmpty());
+        // Directory as target refused; unsafe (hidden-dot) name refused.
+        QVERIFY(!backend.saveTextToFile(dir.path(), QStringLiteral("x")));
+        QVERIFY(!backend.saveTextToFile(dir.filePath(QStringLiteral(".hidden")), QStringLiteral("x")));
+        // Nonexistent parent refused.
+        QVERIFY(!backend.saveTextToFile(dir.filePath(QStringLiteral("no/such/file.json")),
+                                        QStringLiteral("x")));
+    }
+
+    // Rust validated file commands agree (validate_path/read_file_text/
+    // write_file_text through the generic q1Command path).
+    void q1RustValidatedFileCommands()
+    {
+        Backend backend;
+        connectSimulatorWithDraft(backend);
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString file = dir.filePath(QStringLiteral("rust-note.json"));
+        const QString wreq = QStringLiteral(
+                                 "{\"command\":\"write_file_text\",\"args\":{\"path\":\"%1\",\"content\":\"hello-rust\"}}")
+                                 .arg(file);
+        const quint64 wid = backend.q1Command(wreq, backend.q1Generation());
+        QVERIFY(waitFor([&] { return backend.lastCompletedRequestId() == wid; }));
+        QVERIFY2(backend.lastErrorCode().isEmpty(),
+                 qPrintable(QStringLiteral("write_file_text: %1 %2")
+                                .arg(backend.lastErrorCode(), backend.lastErrorMessage())));
+        QCOMPARE(backend.readTextFile(file), QStringLiteral("hello-rust"));
+        const QString rreq = QStringLiteral(
+                                 "{\"command\":\"read_file_text\",\"args\":{\"path\":\"%1\"}}")
+                                 .arg(file);
+        const quint64 rid = backend.q1Command(rreq, backend.q1Generation());
+        QVERIFY(waitFor([&] { return backend.lastCompletedRequestId() == rid; }));
+        QVERIFY2(backend.lastErrorCode().isEmpty(),
+                 qPrintable(QStringLiteral("read_file_text: %1 %2")
+                                .arg(backend.lastErrorCode(), backend.lastErrorMessage())));
+        const QJsonObject reply = parseJson(backend.q1StateJson());
+        QVERIFY(!reply.isEmpty()); // state still coherent after file cmds
+        const QString bad = QStringLiteral(
+            "{\"command\":\"read_file_text\",\"args\":{\"path\":\"relative.json\"}}");
+        const quint64 bid = backend.q1Command(bad, backend.q1Generation());
+        QVERIFY(waitFor([&] { return backend.lastCompletedRequestId() == bid; }));
+        QCOMPARE(backend.lastErrorCode(), QStringLiteral("E_VALIDATION"));
+    }
+
+    // Q1-07 Medium-3/L9: zoom glyphs match their effect; absent HPF/LPF
+    // traces are empty and their toggles disabled.
+    void q1ZoomLabelsAndAbsentTraceToggles()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        QTest::qWait(200);
+        auto *zoomIn = findQuickByName(h.window->contentItem(), QStringLiteral("zoomInButton"));
+        auto *zoomOut = findQuickByName(h.window->contentItem(), QStringLiteral("zoomOutButton"));
+        QVERIFY(zoomIn != nullptr && zoomOut != nullptr);
+        // "Zoom +" must zoom IN (increase freqZoom); "Zoom −" zooms out.
+        QVERIFY2(zoomIn->property("text").toString().contains(QLatin1Char('+')),
+                 "zoom-in button glyph must be +");
+        QCOMPARE(qmlAccessibleName(zoomIn), QStringLiteral("Zoom frequency axis in"));
+        QVERIFY2(zoomOut->property("text").toString().contains(QLatin1Char('-'))
+                     || zoomOut->property("text").toString().contains(QStringLiteral("−")),
+                 "zoom-out button glyph must be −");
+        QCOMPARE(qmlAccessibleName(zoomOut), QStringLiteral("Zoom frequency axis out"));
+        const double before = h.window->property("freqZoom").toDouble();
+        // Invoke clicked() directly: synthetic mouse clicks at the button
+        // centre can land on overlapping graph items in offscreen mode.
+        QVERIFY(QMetaObject::invokeMethod(zoomIn, "clicked"));
+        QCoreApplication::processEvents();
+        const double afterIn = h.window->property("freqZoom").toDouble();
+        QVERIFY2(afterIn > before, "Zoom + must increase freqZoom (narrower range)");
+        QVERIFY(QMetaObject::invokeMethod(zoomOut, "clicked"));
+        QCoreApplication::processEvents();
+        QVERIFY2(h.window->property("freqZoom").toDouble() < afterIn,
+                 "Zoom − must decrease freqZoom (wider range)");
+
+        // Absent crossover traces: simulator fixture channels all decode
+        // cutoffs, so verify the empty-trace contract on the Rust reply
+        // shape instead: traces present here are full-length; the toggle
+        // state must agree with hpf_present/lpf_present flags.
+        const QJsonObject state = parseJson(h.backend.q1StateJson());
+        const QJsonObject ch0 = state.value(QStringLiteral("channels")).toArray().at(0).toObject();
+        const QJsonObject resp = ch0.value(QStringLiteral("response")).toObject();
+        QVERIFY(resp.value(QStringLiteral("hpf_present")).toBool(false)
+                || resp.value(QStringLiteral("traces")).toObject()
+                           .value(QStringLiteral("hpf_db")).toArray().isEmpty());
+        auto *hpfToggle = findQuickByName(h.window->contentItem(), QStringLiteral("traceHpfToggle"));
+        auto *lpfToggle = findQuickByName(h.window->contentItem(), QStringLiteral("traceLpfToggle"));
+        QVERIFY(hpfToggle != nullptr && lpfToggle != nullptr);
+        QCOMPARE(hpfToggle->property("enabled").toBool(), resp.value(QStringLiteral("hpf_present")).toBool(false));
+        QCOMPARE(lpfToggle->property("enabled").toBool(), resp.value(QStringLiteral("lpf_present")).toBool(false));
+    }
+
+    // Q1-07 Medium-4: dirty draft requires confirmation before disconnect.
+    // Driving the real flow: dirty the draft, click Disconnect (the
+    // guarded path), verify the dialog opens and the session is STILL
+    // connected; then Reject (stay connected) and Accept (disconnect).
+    void q1DirtyDraftConfirmOnDisconnect()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.backend.setPeqBand(QStringLiteral("H1"), 0, 1000.0, 3.0, 1.0, h.backend.q1Generation());
+        QVERIFY(waitFor([&] { return h.backend.dirtyCount() > 0; }));
+
+        // The dialog exists in the full object tree (Dialog popups are
+        // not plain contentItem children until opened).
+        // Dialog is a QQuickPopup (QObject, not a plain QQuickItem child):
+        // find it by walking ALL objects, not just item children.
+        QObject *dlgObj = nullptr;
+        const auto allObjs = h.root->findChildren<QObject *>(QStringLiteral("discardDirtyDialog"));
+        if (!allObjs.isEmpty())
+            dlgObj = allObjs.constFirst();
+        if (!dlgObj) // fallback: id-based context lookup via root property scan
+            dlgObj = findByName(h.root.get(), QStringLiteral("discardDirtyDialog"));
+        QVERIFY2(dlgObj != nullptr, "discard dialog missing from QML");
+        QVERIFY(dlgObj->property("title").toString().contains(QStringLiteral("Discard")));
+
+        auto *connectBtn = findQuickByName(h.window->contentItem(), QStringLiteral("connectButton"));
+        QVERIFY(connectBtn != nullptr);
+        QVERIFY(QMetaObject::invokeMethod(connectBtn, "clicked"));
+        QTest::qWait(300);
+        QCoreApplication::processEvents();
+        QVERIFY2(h.backend.connected(), "session must stay connected until the discard is confirmed");
+        QVERIFY(waitFor([&] { return dlgObj->property("visible").toBool(); }, 5000));
+
+        // Reject: stay connected, draft intact.
+        QVERIFY(QMetaObject::invokeMethod(dlgObj, "reject"));
+        QTest::qWait(200);
+        QCoreApplication::processEvents();
+        QVERIFY(h.backend.connected());
+        QVERIFY(h.backend.dirtyCount() > 0);
+
+        // Disconnect again and Accept: now the disconnect proceeds.
+        QVERIFY(QMetaObject::invokeMethod(connectBtn, "clicked"));
+        QVERIFY(waitFor([&] { return dlgObj->property("visible").toBool(); }, 5000));
+        QVERIFY(QMetaObject::invokeMethod(dlgObj, "accept"));
+        QVERIFY(waitFor([&] { return !h.backend.connected(); }, 10000));
     }
 
 private:

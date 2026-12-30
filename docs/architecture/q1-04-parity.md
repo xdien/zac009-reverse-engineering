@@ -72,9 +72,12 @@ by Q1.
   limiter/unknown records, globals editing, band bypass.
 - **Not implemented:** live capture/playback, Bluetooth, Android.
 
-Count by row: 20 IMPLEMENTED, 5 PARTIAL (rows 7, 11, 16, 17, 18, 24 —
-row 11 also carries an evidence-blocked sub-item), 8 EVIDENCE_BLOCKED rows
-(several share the single H2 gate), 3 NOT_IMPLEMENTED rows.
+Count by row (Q1-07 High-3 correction; recount from the status column of
+rows 1–30 above; reviewer-authoritative): **16 IMPLEMENTED, 6 PARTIAL
+(rows 7, 11, 16, 17, 18, 24), 5 EVIDENCE_BLOCKED (rows 9, 25, 26, 27, 30),
+3 NOT_IMPLEMENTED (rows 21, 28, 29) = 30 rows**. (Rows 7/11/18 also carry
+evidence-blocked sub-items named in their cells without changing the row
+status; several EVIDENCE_BLOCKED rows share the single H2 gate.)
 
 Qt-only beyond Tauri (not parity gaps): real hidraw discovery/connect
 (Tauri is simulator-only by construction), H1 export, output-level draft

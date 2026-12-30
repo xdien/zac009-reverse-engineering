@@ -130,8 +130,11 @@ the H1 export entry points. No arbitrary command console, no telemetry.
   never blended; late/stale replies are discarded by generation.
 - Limiter/unknown records and globals are preserved raw, never exposed as
   writable controls.
-- Disconnecting, closing, or switching source never writes anything and
-  warns before discarding a dirty draft.
+- Disconnecting, closing, or switching source never writes anything.
+  When the draft is dirty, a **"Discard dirty draft?"** confirmation
+  dialog appears first (Disconnect / source switch / window close);
+  cancelling keeps the session and draft untouched, confirming discards
+  the draft only — nothing is written to the device either way.
 
 ## 5. H1 read-only export
 

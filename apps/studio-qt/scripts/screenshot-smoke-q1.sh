@@ -67,7 +67,10 @@ shot() {
   local size="$1"; shift
   local wait_s="${SHOT_WAIT:-10}"
   echo "==> $name ($size) wait=${wait_s}s"
-  env ZAC_QT_SMOKE_SIZE="$size" "$@" "${RUN_PREFIX[@]}" >/dev/null 2>&1 &
+  # setsid so the AppImage squashfs child shares the new process group;
+  # killing only the `env` wrapper left the app alive (Q1-07: stale
+  # windows then shadowed every later capture with blank frames).
+  setsid env ZAC_QT_SMOKE_SIZE="$size" "$@" "${RUN_PREFIX[@]}" >/dev/null 2>&1 &
   local pid=$!
   sleep "$wait_s"   # connect + snapshot + scenario commands + paint
   local wid; wid="$(win_id)"
@@ -81,8 +84,15 @@ shot() {
   else
     import -window root "$OUT_DIR/$name.png" || true
   fi
-  kill $pid 2>/dev/null || true
+  kill -TERM -$pid 2>/dev/null || kill $pid 2>/dev/null || true
   wait $pid 2>/dev/null || true
+  sleep 2
+  # Fail loudly on a blank capture instead of silently committing it.
+  local bytes; bytes="$(stat -c %s "$OUT_DIR/$name.png" 2>/dev/null || echo 0)"
+  if [ "$bytes" -lt 2048 ]; then
+    echo "BLANK CAPTURE: $OUT_DIR/$name.png ($bytes bytes)" >&2
+    return 1
+  fi
   identify "$OUT_DIR/$name.png" || true
 }
 

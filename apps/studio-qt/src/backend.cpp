@@ -6,6 +6,7 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QStringList>
@@ -138,9 +139,13 @@ Backend::Backend(QObject *parent) : QObject(parent)
             [this](quint64 id, quint64 expectedGeneration, const QString &command,
                    const QString &jsonText, bool isNull, const QString &stateJsonText,
                    bool stateIsNull) {
-                onQ1WorkerResult(id, expectedGeneration, QStringLiteral("pair"), command,
-                                 jsonText, isNull);
-                if (!stateIsNull && !stateJsonText.isNull() && id == m_q1OutstandingId) {
+                const bool accepted = onQ1WorkerResult(id, expectedGeneration,
+                                                       QStringLiteral("pair"), command, jsonText,
+                                                       isNull);
+                // Publish the paired coherent state only when the command
+                // reply itself was accepted (id AND generation matched).
+                // Stale-generation replies are dropped untouched here too.
+                if (accepted && !stateIsNull && !stateJsonText.isNull()) {
                     const QJsonDocument doc = QJsonDocument::fromJson(stateJsonText.toUtf8());
                     if (doc.isObject())
                         publishQ1State(doc.object(), stateJsonText);
@@ -386,9 +391,49 @@ bool Backend::copyLogToClipboard() const
     return true;
 }
 
+namespace {
+// Q1-07 Medium-2: C++ mirror of the Rust `validate_export_path` policy
+// (crates/zac009-qtbridge/src/q1.rs). The QML file dialogs only ever pass
+// user-chosen paths here, but the invokables themselves enforce the same
+// rules so no caller can read/write arbitrary paths:
+//  * absolute path with a safe file name (for writes: [A-Za-z0-9._-], no
+//    leading dot, no ".."),
+//  * parent must be an existing real directory (not a symlink),
+//  * an existing target must be a regular file (not a symlink/dir/fifo).
+bool parentIsRealDir(const QString &path)
+{
+    const QFileInfo parent(QFileInfo(path).absolutePath());
+    return parent.exists() && parent.isDir() && !parent.isSymLink();
+}
+
+bool targetIsRegularOrAbsent(const QString &path)
+{
+    const QFileInfo info(path);
+    if (!info.exists() && !info.isSymLink())
+        return true;
+    return info.isFile() && !info.isSymLink();
+}
+
+bool hasSafeFileName(const QString &path)
+{
+    const QString name = QFileInfo(path).fileName();
+    if (name.isEmpty() || name.startsWith(QLatin1Char('.')) || name.contains(QStringLiteral("..")))
+        return false;
+    for (const QChar c : name) {
+        if (!c.isLetterOrNumber() && c != QLatin1Char('-') && c != QLatin1Char('_')
+            && c != QLatin1Char('.'))
+            return false;
+    }
+    return true;
+}
+} // namespace
+
 bool Backend::saveTextToFile(const QString &path, const QString &text) const
 {
-    if (path.isEmpty())
+    if (path.isEmpty() || !QFileInfo(path).isAbsolute() || !hasSafeFileName(path)
+        || !parentIsRealDir(path) || !targetIsRegularOrAbsent(path))
+        return false;
+    if (text.size() > 2 * 1024 * 1024)
         return false;
     QFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
@@ -398,7 +443,15 @@ bool Backend::saveTextToFile(const QString &path, const QString &text) const
 
 QString Backend::readTextFile(const QString &path) const
 {
-    if (path.isEmpty())
+    // Read-side equivalence: absolute path, real parent directory, existing
+    // regular non-symlink file, 2 MiB cap (same bounds as Rust
+    // `read_file_text`). The strict write file-name charset is not applied
+    // to reads (user-chosen measurement/preset names may contain spaces);
+    // content is still fully validated by the Rust import commands.
+    if (path.isEmpty() || !QFileInfo(path).isAbsolute() || !parentIsRealDir(path))
+        return {};
+    const QFileInfo info(path);
+    if (!info.exists() || !info.isFile() || info.isSymLink() || info.size() > 2 * 1024 * 1024)
         return {};
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
@@ -556,12 +609,26 @@ void Backend::applySnapshot(const QJsonObject &doc, const QString &rawJson, bool
 
 quint64 Backend::q1Command(const QString &requestJson, quint64 expectedGeneration)
 {
-    // Extract the command name for signal routing; the request itself is
-    // passed through untouched to Rust (the only authority on validity).
+    // Q1-07 High-1: extract the command name for signal routing and inject
+    // `expected_generation` into the JSON args (when the caller provided a
+    // nonzero generation) so Rust can enforce the mandatory stale guard.
+    // Rust remains the only authority on validity; malformed JSON passes
+    // through untouched and is refused there.
     QString commandName;
+    QString effectiveRequest = requestJson;
     const QJsonDocument doc = QJsonDocument::fromJson(requestJson.toUtf8());
-    if (doc.isObject())
-        commandName = doc.object().value(QStringLiteral("command")).toString();
+    if (doc.isObject()) {
+        QJsonObject root = doc.object();
+        commandName = root.value(QStringLiteral("command")).toString();
+        if (expectedGeneration != 0) {
+            QJsonObject args = root.value(QStringLiteral("args")).toObject();
+            args.insert(QStringLiteral("expected_generation"),
+                        static_cast<double>(expectedGeneration));
+            root.insert(QStringLiteral("args"), args);
+            effectiveRequest =
+                QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Compact));
+        }
+    }
 
     const quint64 id = ++m_q1RequestSeq;
     m_q1OutstandingId = id; // supersedes any previous outstanding request
@@ -573,7 +640,7 @@ quint64 Backend::q1Command(const QString &requestJson, quint64 expectedGeneratio
     // state read is harmless and keeps everything coherent).
     QMetaObject::invokeMethod(m_worker, "runQ1CommandAndState", Qt::QueuedConnection,
                               Q_ARG(quint64, id), Q_ARG(quint64, expectedGeneration),
-                              Q_ARG(QString, commandName), Q_ARG(QString, requestJson));
+                              Q_ARG(QString, commandName), Q_ARG(QString, effectiveRequest));
     return id;
 }
 
@@ -666,19 +733,21 @@ void Backend::setDemoSourceLabel(const QString &label)
     emit demoSourceLabelChanged();
 }
 
-void Backend::onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, const QString &kind,
+bool Backend::onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, const QString &kind,
                                const QString &command, const QString &jsonText, bool isNull)
 {
-    // Generation/id guard: only the currently outstanding request with a
-    // matching expected generation may publish anything. Late replies
-    // (after reconnect/transport switch/supersede) are dropped whole.
+    // Q1-07 High-1 generation guard: only the currently outstanding
+    // request may report anything at all. A reply whose id no longer
+    // matches (reconnect/transport switch/supersede) is dropped whole.
     if (requestId != m_q1OutstandingId)
-        return;
-    // A request based on an older generation still completes (and is
-    // reported) so callers never hang; Rust already refused it with
-    // E_STALE_GENERATION when it matters, and publishQ1State drops any
-    // older-generation document. We only suppress *publishing* stale
-    // state here — never the completion signal.
+        return false;
+    // A request based on an older generation than the one currently
+    // displayed still COMPLETES and is reported (so callers never hang
+    // and a Rust E_STALE_GENERATION refusal is visible), but it must
+    // never publish state onto the newer session: publishing is
+    // suppressed here and in the paired-state lambda.
+    const bool staleGeneration = expectedGeneration != 0 && m_q1Generation != 0
+        && expectedGeneration != m_q1Generation;
     m_q1OutstandingId = 0;
     m_q1Busy = false;
     m_lastCompletedRequestId = requestId;
@@ -688,7 +757,7 @@ void Backend::onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, co
         emit q1CommandFinished(requestId, command, false, m_lastErrorCode, m_lastErrorMessage,
                                QString());
         emit requestCompleted();
-        return;
+        return false;
     }
 
     const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8());
@@ -698,7 +767,7 @@ void Backend::onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, co
         emit q1CommandFinished(requestId, command, false, m_lastErrorCode, m_lastErrorMessage,
                                QString());
         emit requestCompleted();
-        return;
+        return false;
     }
     const QJsonObject obj = doc.object();
     // The H1 export document is a data document (status/blocks), not an
@@ -720,18 +789,35 @@ void Backend::onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, co
                      errorMessage.isEmpty() ? QStringLiteral("Q1 command failed.") : errorMessage);
     }
 
+    // Stale-generation request: Rust normally already refused the edit
+    // with E_STALE_GENERATION; if a reply nevertheless claims success, the
+    // generation mismatch wins — report it as stale and publish nothing.
+    const bool effectiveOk = ok && !staleGeneration;
+    QString effectiveCode = errorCode;
+    QString effectiveMessage = errorMessage;
+    if (staleGeneration && ok) {
+        effectiveCode = QStringLiteral("E_STALE_GENERATION");
+        effectiveMessage =
+            QStringLiteral("stale generation: reply dropped without publishing (re-read state first)");
+        setLastError(effectiveCode, effectiveMessage);
+    }
+
     // A `get_state` reply (or a state-shaped reply) publishes the state
     // document directly; command replies publish via the paired state
-    // read in the constructor's pair lambda.
-    if (kind == QLatin1String("state") || replyCommand == QLatin1String("get_state")
-        || replyCommand == QLatin1String("state"))
+    // read in the constructor's pair lambda. Stale replies publish
+    // nothing in either path.
+    if (!staleGeneration
+        && (kind == QLatin1String("state") || replyCommand == QLatin1String("get_state")
+            || replyCommand == QLatin1String("state")))
         publishQ1State(obj, jsonText);
 
-    emit q1CommandFinished(requestId, replyCommand, ok, errorCode, errorMessage, jsonText);
+    emit q1CommandFinished(requestId, replyCommand, effectiveOk, effectiveCode,
+                           effectiveMessage, jsonText);
     emit requestCompleted();
 
-    if (ok && !m_statusMessage.isEmpty())
+    if (effectiveOk && !m_statusMessage.isEmpty())
         setStatusMessage(m_statusMessage); // no-op; keeps ordering observable
+    return !staleGeneration;
 }
 
 void Backend::publishQ1State(const QJsonObject &doc, const QString &rawJson)
@@ -740,10 +826,10 @@ void Backend::publishQ1State(const QJsonObject &doc, const QString &rawJson)
     // already show (can only happen with racing worker replies).
     const double genD = doc.value(QStringLiteral("snapshot_generation")).toDouble(-1.0);
     const quint64 gen = genD >= 0 ? static_cast<quint64>(genD) : 0;
-    if (!m_q1StateJson.isEmpty() && gen != 0 && gen < m_q1Generation
-        && doc.value(QStringLiteral("command")).toString() != QLatin1String("get_state"))
-        return;
-    if (!m_q1StateJson.isEmpty() && gen != 0 && gen < m_q1Generation)
+    // Q1-07 L2 (single guard): any document older than the displayed
+    // generation is dropped — including gen-0 documents once a real
+    // generation is showing. Equal/newer generations publish.
+    if (!m_q1StateJson.isEmpty() && gen < m_q1Generation)
         return;
 
     m_q1StateJson = rawJson;

@@ -1,5 +1,23 @@
 # Q1-05 — ZAC Studio Qt Q1 RC AppImage package report
 
+> **Q1-07 supersession (2026-12-30):** the artifact below was rebuilt after
+> the Q1-06 independent review (High-1/High-2/High-3 + Mediums remediated;
+> see `q1-07-remediation.md`). The CURRENT Q1 artifact is
+> **34,744,824 bytes, SHA-256 `d0c291289d981a14c8218b1ce29c7d0e53c59c41606f88b456a4a90aa9b5c8d9`** (same filename; delivered copy
+> replaced in `/home/xdien/Downloads/zac-studio-0.1.0/`). The historical
+> Q1-05 numbers (34,740,728 B, `d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95`) are retained in the body for
+> provenance and must not be used for verification. Build baseline:
+> `q0-bookworm` container image `sha256:1dc2982f…b4bd2`
+> (`rust:1.88-bookworm`), cargo/rustc 1.101.0, Qt 6.4.2, GLIBC max 2.35;
+> reproducibility is behavioral, not byte-identical (Q1-07 L6;
+> `rust-toolchain.toml` stays `channel = "stable"` by design — host cargo
+> is 1.100.1). Screenshot coverage note (Q1-07 L7): the six workspaces are
+> captured at both 1280×720 and 1920×1080, but disconnected / mock-real /
+> tuning-h6 exist **only at 1280×720**. Wayland (Q1-07 L10): no Wayland
+> platform plugin is bundled (xcb/offscreen/minimal only) — Wayland hosts
+> run via XWayland. Independent re-review of Q1-07 is **pending**; no PASS
+> is claimed here.
+
 Baseline branch: `feature/qt-qml-frontend` from `aae278c` (Q0 accepted +
 Q1-01..03d). Artifact: **`ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage`** —
 **34,740,728 bytes (33.13 MiB)**, SHA-256
@@ -28,6 +46,10 @@ declare; Q1-OWNER is `PENDING_OWNER`.
 Built in the existing Debian 12 bookworm container `q0-bookworm`
 (`rust:1.88-bookworm` image) with **Qt 6.4.2** packages, rustup-installed
 toolchain **cargo 1.101.0**, CMake 3.25.1 / Ninja 1.11.1 (Debian packages).
+(Q1-07 L6: `rust-toolchain.toml` declares only `channel = "stable"` — this
+container narrative is not a repo pin; image digest `sha256:1dc2982f…b4bd2`
+above + the recorded commands are the reproducibility baseline, and
+rebuilds reproduce behavior, not identical bytes.)
 The host `apps/studio-qt/build-release` (Ubuntu/Qt 6.10.2) was moved aside
 (`build-release-host-backup-pre-q1-05`, git-ignored) so the container used a
 fresh `build-release` dir; container cargo target
@@ -167,8 +189,8 @@ for a rendered, non-blank window):
 - No host Qt leak (`ldd` above); no implicit downloads (no network use in
   AppRun/app; only XDG/HOME writes under the isolated smoke home).
 
-Screenshots (1280×720 and 1920×1080, all six workspaces + H6 proof +
-disconnected + mock-real): `apps/studio-qt/screenshots/q1-packaged/`
+Screenshots (all six workspaces at 1280×720 and 1920×1080; H6 proof +
+disconnected + mock-real at 1280×720 only — Q1-07 L7 correction): `apps/studio-qt/screenshots/q1-packaged/`
 (15 PNGs, each 120–230 KB; dev-build equivalents remain in
 `screenshots/q1/`). NOT_RUN here (not claimed): normal GPU/default
 rendering, Wayland, Gentoo, real USB HID.

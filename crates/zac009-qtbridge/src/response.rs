@@ -55,7 +55,11 @@ pub fn response_for_block(
     let bands: Vec<zac009_analysis::PeqBandSpec> =
         match decode_peq_block(block, Some(channel.block_index())) {
             Ok(decoded) => decoded.bands.iter().map(band_spec).collect(),
-            Err(_) => Vec::new(),
+            // Q1-07 L1: a PEQ decode failure is an explicit unavailable
+            // state, never an invented flat 0 dB cascade.
+            Err(_) => {
+                return Err(zac009_analysis::response::ResponseError::PeqDecodeFailed);
+            }
         };
     let gain_evidence: &'static str = Box::leak(gain_evidence.into_boxed_str());
     ChannelResponse::build_default(ChannelInput {
@@ -148,6 +152,7 @@ pub fn response_json_for_block(channel: ChannelId, block: &[u8]) -> Value {
             "channel": channel.label(),
             "block_index": channel.block_index(),
             "error": error.to_string(),
+            "excluded_components": ["peq_response: decode failed, excluded (no flat trace synthesised)"],
             "traces": { "peq_db": [], "hpf_db": [], "lpf_db": [], "combined_db": [] },
             "frequencies_hz": [],
         }),

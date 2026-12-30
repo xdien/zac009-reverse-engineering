@@ -149,8 +149,11 @@ public:
     Q_INVOKABLE void requestListDevices();
     Q_INVOKABLE void selectChannel(int index);
     Q_INVOKABLE bool copyLogToClipboard() const;
-    // Presentation-only file IO for user-chosen save/open dialogs
-    // (H1/preset export + preset/measurement import). No protocol paths.
+    // Validated file IO for user-chosen save/open dialogs (H1/preset
+    // export + preset/measurement import). Q1-07 Medium-2: both enforce
+    // the Rust `validate_export_path` policy (absolute path, real parent
+    // directory, regular non-symlink target, 2 MiB cap) in C++; no
+    // arbitrary read/write is exposed to QML. No protocol paths.
     Q_INVOKABLE bool saveTextToFile(const QString &path, const QString &text) const;
     Q_INVOKABLE QString readTextFile(const QString &path) const;
 
@@ -232,7 +235,9 @@ private:
     void setStatusMessage(const QString &message);
 
     // Q1 plumbing.
-    void onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, const QString &kind,
+    // Returns true when the reply may publish state (id matches the
+    // outstanding request and its generation is not stale).
+    bool onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, const QString &kind,
                           const QString &command, const QString &jsonText, bool isNull);
     void publishQ1State(const class QJsonObject &doc, const QString &rawJson);
     void setLastError(const QString &code, const QString &message);

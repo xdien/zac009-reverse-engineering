@@ -25,27 +25,39 @@ H1 real device: PENDING_OWNER — tooling/schema ready and simulator-verified
   (group 03 x5 + group 04 x10, slot 0) + raw/decoded/GUI comparison for
   H9, H10 and a main channel.
 H2 physical writes: NOT_REQUESTED (Rust-refused E_H2_NOT_REQUESTED, zero A1)
-Feature parity: 20 IMPLEMENTED / 5 PARTIAL / 8 EVIDENCE_BLOCKED /
-  3 NOT_IMPLEMENTED capability rows vs Tauri Phase 0-6; live capture/
+Feature parity: 16 IMPLEMENTED / 6 PARTIAL (rows 7,11,16,17,18,24) /
+  5 EVIDENCE_BLOCKED (rows 9,25,26,27,30) / 3 NOT_IMPLEMENTED
+  (rows 21,28,29) = 30 capability rows vs Tauri Phase 0-6 (Q1-07 High-3
+  recount); live capture/
   playback NOT_IMPLEMENTED, Bluetooth/Android NOT_IMPLEMENTED, all
   device writes EVIDENCE_BLOCKED (H2); crossover family/slope, routing
   mode, limiter/unknown records, globals, band bypass unsupported with
   reasons. Detail: docs/architecture/q1-04-parity.md.
 AppImage: /home/xdien/Downloads/zac-studio-0.1.0/ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage,
-  34740728 bytes,
-  SHA256 d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95
+  34,744,824 bytes,
+  SHA256 d0c291289d981a14c8218b1ce29c7d0e53c59c41606f88b456a4a90aa9b5c8d9
+  (Q1-07 rebuild; supersedes the Q1-05 artifact 34,740,728 B /
+  d9ce6f17…be95 — see docs/architecture/q1-05-release-report.md banner)
+Q1-07 remediation: Q1-06 review findings fixed (2 High code, 1 High docs,
+  6 Medium, Lows L1–L3/L5–L10; L4 note-only). Q1-06 verdict remains the
+  historical FAIL in docs/architecture/q1-review.md (untouched); an
+  independent RE-REVIEW of Q1-07 is pending — no re-review PASS is claimed.
+  Finding→fix/test/commit matrix: docs/architecture/q1-07-remediation.md.
 Branch & commit: feature/qt-qml-frontend @ aae278c (Q1-01..03d) + this
   Q1-05 packaging/docs commit (hash recorded by supervisor at handoff;
   Q1 series: f58287e, b3485eb, 791ce79, bc5e2f5, 0c56f0a, 56ef858,
   341dbd9, aae278c). Q0 artifact preserved untouched (33761784 B,
   83d25d657d916d6f195075727fe4cfa1deecf3c4f216edb2606338e3a7ebda5f) +
   rollback copy ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage.
-Tests & independent review: Rust workspace 400 passed/0 failed (offline);
-  QtTest 34/34 from the bookworm (Qt 6.4.2) build; packaged AppImage
-  Xvfb software smoke PASS incl. --appimage-extract-and-run, 15 inspected
-  screenshots in apps/studio-qt/screenshots/q1-packaged/; max bundled
-  GLIBC_2.35, ldd clean/bundled-Qt only; git diff --check clean.
-  Independent review: PENDING (update this line after reviewer).
+Tests & independent review: Rust workspace 406 passed/0 failed (offline,
+  Q1-07: +2 analysis response +4 qtbridge regression); Python 308
+  skipped=7; QtTest 38/38 host (Qt 6.10.2) AND bookworm (Qt 6.4.2) builds;
+  packaged AppImage Xvfb software smoke PASS incl. disconnected +
+  --appimage-extract-and-run, 15+15 inspected non-blank screenshots in
+  apps/studio-qt/screenshots/q1-packaged/ + screenshots/q1/; max bundled
+  GLIBC_2.35, ldd clean/bundled-Qt only; git diff --check clean;
+  Tauri diff vs 492e9ac empty.
+  Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-07 RE-REVIEW PENDING (update after reviewer).
 Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
   BW mapping, crossover family/slope unsupported); TA raw INFERRED;
   live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle

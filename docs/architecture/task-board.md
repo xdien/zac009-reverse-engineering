@@ -1,8 +1,9 @@
 # ZAC Studio — Task Board
 
-Updated: 2026-12-28
+Updated: 2026-12-30
 Integration owner: lead (Hermes)
-Branch: `feat/zac-studio` (from `origin/main` `d61eac2`)
+Branch: `feature/qt-qml-frontend` (Qt/QML migration; not merged)
+Repository note: Tauri Phase 0–6 (`feat/zac-studio` lineage) remains untouched on its own branch.
 
 Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 `BLOCKED`.
@@ -113,7 +114,7 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | Q0-01 | Baseline/architecture + Linux hidraw backend + read-only C ABI JSON bridge (`zac009-qtbridge`) | Backend engineer | DONE | `7ae05a1`/`72e8725`/`cf1bf90`; `q0-01-baseline-architecture.md`; safe-std hidraw backend (no unsafe; enumerate/open/read/write bounded; H1 unverified report-ID/interface); bridge read-only, exact `MLPH-EV1.03`; tests zero A1/write frames; workspace 365 |
 | Q0-02 | Qt6/QML native read-only workstation (`apps/studio-qt`) + QtTest + Xvfb software screenshots | Qt UI engineer | DONE | `3dac153`/`5db7420`/`17b1c3c`; C++ Backend worker thread/generation guard; QML dark workstation H1–H10, log-freq Canvas graph (calculated/not measured), read-only detail, diagnostics; QtTest 10/10; simulator labels explicit; no write slots |
 | Q0-03 | AppImage package (`ZAC-Studio-Qt-x86_64.AppImage`) + software smoke + package report + Gentoo acceptance guide | Packaging engineer | DONE | `e44eb71`; Debian 12 bookworm / Qt 6.4.2 build; artifact 33,761,784 B SHA-256 `83d25d65…da5f`; glibc min 2.35; bundled xcb/offscreen/minimal platform plugins, QML modules, Qt libs, licenses; packaged software smoke disconnected/simulator/diagnostics/extract-run PASS at 1280×720; `q0-03-appimage-package.md`, `q0-gentoo-acceptance.md` |
-| Q0-04 | Independent review (`q0-review.md`) | Independent reviewer | DONE — **GATE-Q0-OFFLINE PASS** | `dce3976`; no Blocker/High/Medium; 8 non-blocking Lows; Rust 365, Python 308 skipped=7, Qt tests 10, zero A1/write frames independently verified, artifact hash/glibc 2.35/bundle/smoke re-verified; **GATE-Q0-OWNER PENDING_OWNER**; H1 not supported by hardware evidence yet; H2 NOT_REQUESTED; NOT_RUN: Gentoo/GPU/Wayland/real HID/default renderer |
+| Q0-04 | Independent review (`q0-review.md`) | Independent reviewer | DONE — **GATE-Q0-OFFLINE PASS** | `dce3976`; no Blocker/High/Medium; 8 non-blocking Lows; Rust 365, Python 308 skipped=7, Qt tests 10, zero A1/write frames independently verified, artifact hash/glibc 2.35/bundle/smoke re-verified; GATE-Q0-OWNER at review time PENDING_OWNER (historical — owner PASS recorded in Q0-06 below); H1 full export not yet supported by hardware evidence at review time; H2 NOT_REQUESTED; NOT_RUN: Gentoo/GPU/Wayland/real HID/default renderer |
 | Q0-05 | Handoff report + ledger update (`q0-handoff-report.md`); no Q1 work | Supervisor | DONE | `docs/q0-handoff-report.md`; artifact in `/home/xdien/Downloads/zac-studio-0.1.0/`; owner acceptance required before Q1 |
 | Q0-06 | Owner acceptance record (`q0-owner-acceptance.md`) | Owner / supervisor | DONE — **GATE-Q0-OWNER PASS (owner-reported)** | 2026-12-30 owner confirmed app ran on Gentoo + real amplifier connected + correct firmware `MLPH-EV1.03` displayed; H1 connection/firmware read-only owner-confirmed (full export not separately recorded); H2 NOT_REQUESTED; no Q1 authorization |
 
@@ -124,10 +125,11 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | Q1-01 | Data-integrity/response audit + shared Rust nominal response model + H1 read-only export foundation | Backend engineer | DONE (offline; H1 hardware PENDING_OWNER) | `q1-01-audit-response.md`; similar Q0 graphs = legitimate fixture equality (H9≡H10, H7≡H8 PEQ+r32 byte-identical; all gains 0 dB) + Q0 QML PEQ-only JS graph fixed to Rust nominal combined traces with cutoff markers/excluded metadata; analysis `response.rs` (RBJ octave-BW, assumed 48 kHz Fs, nominal Butterworth-2 XO from decoded cutoffs only, gain-inclusive, polarity/delay magnitude-neutral) + bridge `zac_q0_channel_response_json`/`zac_q1_export_h1_json` + `zac_h1_export` CLI; verified 15 blocks = group 03×5 + group 04×10 slot 0; synthetic distinct-channel + manifest-hash + partial-mock + zero-A1 tests; H2 NOT_REQUESTED |
 | Q1-02 | Shared Rust backend/service API (draft/presets/routing/TA/measurement/Auto EQ/Auto TA/export) behind C ABI JSON bridge | Backend engineer | DONE (offline; H2 NOT_REQUESTED) | `q1-02-backend-api.md`; `zac_q1_command_json`/`zac_q1_state_json` generic dispatch over core/analysis/simulator (no Tauri changes); snapshot/draft separation + bounded history, core-bounded edits, conservative routing, provisional-labelled TA preview, proposal-only Auto EQ/TA/measurement (live capture NOT_IMPLEMENTED), Qt preset store (separate dir, Tauri-compatible shape); recording-transport zero-A1 across all commands incl. forbidden-write attacks; 17 new tests; workspace 400 Rust (383 preserved + 17 new), Python 308 skipped=7, QtTest 12/12 |
 | Q1-03 | Full native Qt/QML tuning workstation UI over the Q1 Rust service | UI engineer | DONE (offline; H1 hardware PENDING_OWNER, H2 NOT_REQUESTED) | `q1-03-ui.md`; async `Backend` Q1 bridge (worker thread, request-id + generation discard, paired state refresh; Q0 API preserved); six workspaces (Tuning graph/draft editor, Routing matrix, TA schematic+preview, Presets/Backup+H1 export, Measurement/Auto EQ, Diagnostics); APPLY blocked in Rust; REAL read-only w/ labelled mock-fixture smoke state; QtTest 19/19 (12 Q0-derived + 7 Q1), Xvfb software screenshots `apps/studio-qt/screenshots/q1/` at 1280x720+1920x1080 |
-| Q1-04 | Feature-parity matrix vs Tauri Phase 0–6 (from actual Tauri code) | Supervisor | DONE (docs) | `q1-04-parity.md`; 20 IMPLEMENTED / 5 PARTIAL / 8 EVIDENCE_BLOCKED / 3 NOT_IMPLEMENTED rows; shared core/analysis crates, separate Tauri/Qt service adapters (honest note); live capture/Bluetooth/Android NOT_IMPLEMENTED; all device writes EVIDENCE_BLOCKED (H2) |
+| Q1-04 | Feature-parity matrix vs Tauri Phase 0–6 (from actual Tauri code) | Supervisor | DONE (docs) | `q1-04-parity.md`; 16 IMPLEMENTED / 6 PARTIAL (7,11,16,17,18,24) / 5 EVIDENCE_BLOCKED (9,25,26,27,30) / 3 NOT_IMPLEMENTED (21,28,29) = 30 rows (Q1-07 High-3 recount); shared core/analysis crates, separate Tauri/Qt service adapters (honest note); live capture/Bluetooth/Android NOT_IMPLEMENTED; all device writes EVIDENCE_BLOCKED (H2) |
 | Q1-05 | Package Q1 AppImage RC (preserve Q0), packaged smoke, manuals/parity/H1 guide/release docs | Packaging engineer | DONE (offline; independent review PENDING, GATE-Q1-OWNER PENDING_OWNER) | `q1-05-release-report.md`; `ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage` 34,740,728 B SHA-256 `d9ce6f17…be95` (bookworm/Qt 6.4.2, glibc min 2.35); Q0 original verified untouched + rollback copy `ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage`; packaged Xvfb software smoke PASS (15 screenshots `screenshots/q1-packaged/`); QtTest 34/34 from bookworm build; `docs/q1-user-manual.md`, `docs/q1-gentoo-acceptance.md`, `docs/q1-h1-export-guide.md`, `docs/q1-handoff-report.md`; no Rust business-logic change (packaging fix: `qml6-module-qtquick-dialogs`); H1 PENDING_OWNER, H2 NOT_REQUESTED |
 
 | Q1-06 | Independent review of Q1 full workbench + AppImage RC (source/safety, gates re-run, artifact extract/run, docs/parity) | Independent reviewer | DONE — **GATE-Q1-OFFLINE FAIL** (remediable), **GATE-Q1-OWNER PENDING_OWNER** | `q1-review.md`; graph/channel audit PASS (H9≡H10 PEQ+r32 by fixture data, H1/H6/H9/H10 distinct, single ChannelId mapping; reviewer-recomputed bank-04 hash/words); safety PASS (no write export, ReadOnly core policy, zero-A1 recording tests re-run); reviewer gates: Rust 400/0, Python 308 skipped=7, QtTest 34/34 host + clean bookworm rebuild, fmt/clippy/diff-check clean, Tauri diff empty, artifact 34,740,728 B `d9ce6f17…be95` + Q0 preserved, GLIBC max 2.35, packaged Xvfb software run OK; findings: 2 High code (generation guard dropped on Qt path `backend.cpp:598-682`; snapshot mutated by Q0 refresh `q1.rs:565`), 1 High docs (parity count: actual 16/6/5/3=30, not 20/5/8/3), 6 Medium, 10 Low — exact file/line/repro/minimal-fix in review; H1 15-block export PENDING_OWNER, H2 NOT_REQUESTED; NOT_RUN: GPU/Wayland/Gentoo/real HID |
+| Q1-07 | Remediation of Q1-06 findings (High-1/2/3, Medium-1..6, L1–L3/L5–L10; L4 note-only), Q1 AppImage rebuild, screenshot regeneration | Backend/Qt/packaging engineer | DONE (offline; RE-REVIEW PENDING, GATE-Q1-OWNER PENDING_OWNER) | `q1-07-remediation.md` finding matrix; mandatory `expected_generation` in Rust + C++ injection/comparison; frozen Q1 snapshot vs Q0 refresh; preset-id traversal + validated file IO; absent HPF/LPF empty traces; dirty-draft confirm dialog; zoom glyphs fixed; duplicate `src/*.h` removed; artifact 34,744,824 B SHA-256 `d0c29128…c8d9` (bookworm/Qt 6.4.2, GLIBC max 2.35); Rust 406/0, Python 308 skipped=7, QtTest 38/38 host + bookworm; 15+15 screenshots regenerated non-blank; Q0 untouched; H1 PENDING_OWNER, H2 NOT_REQUESTED |
 
 ## Later phases (not started)
 
@@ -141,9 +143,15 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 
 ## Hardware gates
 
-- **H1 (read-only real-device comparison):** NOT_REQUESTED.
-- **H2 (minimal write/readback/restore):** NOT_REQUESTED.
-- **Hardware operations performed in Phase 0:** NONE.
+- **H1 (read-only real-device comparison):** Q0 owner-confirmed connection +
+  firmware `MLPH-EV1.03` (Q0-06 PASS, 2026-12-30, owner-reported). Q1 full
+  15-block export: **PENDING_OWNER** (tooling simulator-verified; 0/15 real
+  blocks captured). See `docs/q1-h1-export-guide.md`.
+- **H2 (minimal write/readback/restore):** NOT_REQUESTED. Rust refuses every
+  physical-commit command (`E_H2_NOT_REQUESTED`); zero A1 frames in tests.
+- **Hardware operations performed in Phase 0:** NONE. (Q0 owner acceptance is
+  owner-reported Gentoo evidence recorded separately; no agent performed a
+  hardware write.)
 
 ## Decisions needed from owner later
 

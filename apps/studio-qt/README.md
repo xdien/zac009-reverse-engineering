@@ -165,11 +165,15 @@ summed curve can exceed any single band's gain.
   logic lives here, and no write/apply/send method exists.
 - `qml/Main.qml` + `qml/resources.qrc` — dark graphite workstation: toolbar
   (mode selector, Connect/Disconnect, Refresh, List USB, status, firmware,
-  READ-ONLY badge, timestamp), simulator/real banners, Workstation /
-  Diagnostics nav (future features labelled `Q1 — not implemented`), H1–H10
+  READ-ONLY badge, timestamp), simulator/real banners, six workspaces (Tuning, Routing, Time Alignment, Presets / Backup,
+  Measurement / Auto EQ / Auto TA, Diagnostics), H1–H10
   strip (H9 Sub / H10 Center owner-observed note), Canvas response graph,
-  read-only channel detail + scrollable PEQ list, diagnostics grid with
+  draft channel editor (PEQ/crossover/levels), diagnostics grid with
   copyable sanitized log. Unknown values render as `unknown`, never zeros.
+  Q1-07: stale-generation edits are refused (`E_STALE_GENERATION` /
+  `E_MISSING_GENERATION`), the Q1 snapshot is frozen against Q0 refresh,
+  absent HPF/LPF traces are not drawn, and a dirty draft asks before
+  disconnect/switch/close.
 - `tests/test_backend.cpp` — see Tests above.
 - `scripts/build.sh`, `scripts/screenshot-smoke.sh` — build / Xvfb captures.
 
@@ -192,3 +196,23 @@ Packaging recipe, bundle inventory, ABI and smoke results:
 `docs/q0-gentoo-acceptance.md`. Packaged software-render screenshots:
 `screenshots/packaged/`. No publish/tag/signing; artifact not committed.
 See `docs/architecture/q0-02-qt-ui.md` for the UI architecture note.
+
+## Q1 release candidate (Q1-05, remediated Q1-07)
+
+The Q1 artifact is `ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage` (fresh build;
+exact byte size + SHA-256 in `docs/architecture/q1-05-release-report.md`
+and `docs/architecture/q1-07-remediation.md`). Build (bookworm/Qt 6.4.2
+container, `dist-q1` output):
+
+```bash
+docker exec q0-bookworm bash -lc 'export HOME=/home/xdien CARGO=/usr/local/cargo/bin/cargo CARGO_TARGET_DIR=/tmp/q1-cargo-bookworm PATH=/usr/local/cargo/bin:$PATH; cd /src && bash apps/studio-qt/scripts/build-appimage.sh /src/apps/studio-qt/dist-q1'
+```
+
+Six workspaces: Tuning (Rust nominal-model graph + draft editor), Routing,
+Time Alignment, Presets/Backup (+ H1 export), Measurement/Auto EQ (+ live
+capture `NOT_IMPLEMENTED`), Diagnostics. Q1 docs: `docs/q1-user-manual.md`,
+`docs/q1-handoff-report.md`, `docs/q1-gentoo-acceptance.md`,
+`docs/q1-h1-export-guide.md`, `docs/architecture/q1-0{1,2,3,4,5}-*.md`.
+The Q0 artifact above remains the rollback copy and must not be overwritten.
+Platform plugins bundled: xcb/offscreen/minimal (no Wayland plugin —
+Wayland hosts run via XWayland; see `packaging/AppRun`).

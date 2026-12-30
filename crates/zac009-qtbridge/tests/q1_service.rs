@@ -139,7 +139,55 @@ fn temp_dir(tag: &str) -> PathBuf {
     base
 }
 
-fn cmd(state: &mut BridgeState, command: &str, args: Value) -> Value {
+/// Commands that mutate draft/preset/measurement state and therefore
+/// REQUIRE `expected_generation` (Q1-07 High-1).
+const MUTATING_COMMANDS: &[&str] = &[
+    "set_peq_band",
+    "set_output",
+    "set_delay_raw",
+    "set_crossover_freq",
+    "set_routing_lane",
+    "copy_channel",
+    "revert_draft",
+    "reset_draft",
+    "undo_draft",
+    "redo_draft",
+    "measurement_import_csv",
+    "measurement_import_wav",
+    "measurement_demo",
+    "measurement_delete",
+    "auto_eq_propose",
+    "auto_eq_preview_to_draft",
+    "auto_ta_manual",
+    "auto_ta_acoustic",
+    "auto_ta_preview_to_draft",
+    "preset_save",
+    "preset_load",
+    "preset_delete",
+    "preset_rename",
+    "preset_import",
+];
+
+/// Dispatch a command the way production C++ does (Q1-07): for mutating
+/// commands the CURRENT snapshot generation is injected as
+/// `expected_generation` unless the caller already supplied one (the
+/// lifecycle test exercises stale/missing explicitly). Read commands are
+/// passed through untouched.
+fn cmd(state: &mut BridgeState, command: &str, mut args: Value) -> Value {
+    if MUTATING_COMMANDS.contains(&command) && args.get("expected_generation").is_none() {
+        let generation =
+            state.q1_command(&json!({"command": "get_state", "args": {}}))["snapshot_generation"]
+                .as_u64()
+                .unwrap_or(0);
+        if let Some(obj) = args.as_object_mut() {
+            obj.insert("expected_generation".to_owned(), generation.into());
+        }
+    }
+    state.q1_command(&json!({"command": command, "args": args}))
+}
+
+/// Dispatch WITHOUT generation injection (to prove missing/stale refusal).
+fn cmd_raw(state: &mut BridgeState, command: &str, args: Value) -> Value {
     state.q1_command(&json!({"command": command, "args": args}))
 }
 
@@ -192,7 +240,9 @@ fn lifecycle_connect_snapshot_disconnect_and_stale_generation() {
         json!({"channel": "H1", "band": 0, "gain_db": 1.0}),
     );
     assert_eq!(e["ok"], false);
-    assert_eq!(err_code(&e), "E_NO_DRAFT");
+    // Q1-07 High-1: disconnected generation is 0, so the mandatory guard
+    // refuses before the draft check (fail-closed either way).
+    assert_eq!(err_code(&e), "E_MISSING_GENERATION");
 
     let (snap, recorder) = connect_snapshot(&mut state);
     assert_eq!(snap["snapshot"]["present"], true);
@@ -1644,4 +1694,289 @@ fn draft_dirty_fields(doc: &Value, channel: &str) -> Vec<String> {
         .filter_map(Value::as_str)
         .map(ToOwned::to_owned)
         .collect()
+}
+
+// ---------------------------------------------------------------------------
+// Q1-07 regression tests (High-1/High-2, Medium-1/Medium-2, L1)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn missing_and_zero_generation_refused_for_every_mutating_command() {
+    // Q1-07 High-1: absent and explicit-zero expected_generation are
+    // refused with E_MISSING_GENERATION on EVERY mutating command; reads
+    // stay unaffected.
+    let mut state = BridgeState::new();
+    let (snap, _rec) = connect_snapshot(&mut state);
+    let generation = snap["snapshot_generation"].as_u64().unwrap();
+    for command in MUTATING_COMMANDS {
+        let e = cmd_raw(
+            &mut state,
+            command,
+            json!({"channel": "H1", "band": 0, "gain_db": 1.0}),
+        );
+        assert_eq!(
+            err_code(&e),
+            "E_MISSING_GENERATION",
+            "{command} absent: {e}"
+        );
+        let mut args = json!({"channel": "H1", "band": 0, "gain_db": 1.0});
+        args["expected_generation"] = json!(0);
+        let e = cmd_raw(&mut state, command, args);
+        assert_eq!(err_code(&e), "E_MISSING_GENERATION", "{command} zero: {e}");
+        let mut args = json!({"channel": "H1", "band": 0, "gain_db": 1.0});
+        args["expected_generation"] = json!(generation + 500);
+        let e = cmd_raw(&mut state, command, args);
+        assert_eq!(err_code(&e), "E_STALE_GENERATION", "{command} stale: {e}");
+    }
+    // Reads are unaffected by absent generation.
+    for command in [
+        "get_state",
+        "preset_list",
+        "measurement_list",
+        "get_capabilities",
+    ] {
+        let r = cmd_raw(&mut state, command, json!({}));
+        assert_eq!(r["ok"], true, "read {command}: {r}");
+    }
+    // Draft untouched by all refused attempts.
+    let st = cmd(&mut state, "get_state", json!({}));
+    assert_eq!(st["draft"]["dirty_count"], 0);
+}
+
+#[test]
+fn q0_refresh_never_mutates_q1_snapshot_or_draft() {
+    // Q1-07 High-2: take snapshot -> dirty draft -> Q0 snapshot /
+    // diagnostics / channel_response refreshes must leave Q1 snapshot
+    // bytes+hash, generation, dirty count and draft bytes unchanged.
+    let mut state = BridgeState::new();
+    let device_slot2: std::sync::Arc<std::sync::Mutex<Option<SimulatorDevice>>> =
+        std::sync::Arc::new(std::sync::Mutex::new(None));
+    {
+        let slot = device_slot2.clone();
+        connect_simulator_with(&mut state, |device| {
+            *slot.lock().unwrap() = Some(device.clone());
+            SimulatorTransport::new(device)
+        });
+    }
+    let mut device = device_slot2.lock().unwrap().clone().expect("device");
+    let snap = cmd(&mut state, "take_snapshot", json!({}));
+    assert_eq!(snap["ok"], true, "{snap}");
+    let generation = snap["snapshot_generation"].as_u64().unwrap();
+    let snap_hash = snap["snapshot"]["bank04_sha256"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Dirty the draft.
+    let r = cmd(
+        &mut state,
+        "set_peq_band",
+        json!({"channel": "H1", "band": 0, "gain_db": 3.0}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    let draft_hash = r["draft"]["bank04_sha256"].as_str().unwrap().to_owned();
+    let dirty = r["draft"]["dirty_count"].as_u64().unwrap();
+    assert!(dirty > 0);
+
+    // Mutate the LIVE simulator device behind the bridge (an A1 write
+    // frame straight to the device, as a device-side change would look):
+    // H1 block 0 gain word changes on the device only.
+    {
+        let mut block = device.read_bank4_block(0).expect("block");
+        block[2] ^= 0xFF;
+        let frame = Frame::new(WRITE_KIND, 1, 0, 4, 0, 0, [0, 0], block[0..8].to_vec())
+            .expect("write frame");
+        let _replies = device.dispatch_frame(&frame);
+    }
+
+    // Q0 refresh paths (each re-reads the device):
+    let _q0snap = state.snapshot_json();
+    let _diag = state.diagnostics_json();
+    let _resp = cmd(&mut state, "channel_response", json!({"channel": "H1"}));
+
+    let st = cmd(&mut state, "get_state", json!({}));
+    assert_eq!(
+        st["snapshot_generation"].as_u64().unwrap(),
+        generation,
+        "generation frozen"
+    );
+    assert_eq!(
+        st["snapshot"]["bank04_sha256"].as_str().unwrap(),
+        snap_hash,
+        "snapshot frozen"
+    );
+    assert_eq!(
+        st["draft"]["bank04_sha256"].as_str().unwrap(),
+        draft_hash,
+        "draft frozen"
+    );
+    assert_eq!(
+        st["draft"]["dirty_count"].as_u64().unwrap(),
+        dirty,
+        "dirty count stable"
+    );
+    assert_eq!(
+        st["draft"]["source_snapshot_generation"].as_u64().unwrap(),
+        generation
+    );
+}
+
+#[test]
+fn preset_id_traversal_refused_everywhere() {
+    // Q1-07 Medium-1: traversal-shaped ids are refused by compare/get/
+    // load/delete/export/rename/import BEFORE any path join.
+    let mut state = BridgeState::new();
+    state.q1.set_preset_dir(temp_dir("traversal"));
+    let _ = connect_snapshot(&mut state);
+    let saved = cmd(
+        &mut state,
+        "preset_save",
+        json!({"name": "Traversal Victim"}),
+    );
+    assert_eq!(saved["ok"], true, "{saved}");
+    let pid = saved["preset_id"].as_str().unwrap().to_owned();
+
+    let bad_ids = [
+        "../victim",
+        "../../etc/passwd",
+        "..\\victim",
+        "/absolute/path",
+        "a/b",
+        "a\\b",
+        "with space",
+        "dot.name",
+        "",
+    ];
+    for bad in bad_ids {
+        for (command, args) in [
+            (
+                "preset_compare",
+                json!({"preset_id_a": bad, "preset_id_b": pid}),
+            ),
+            (
+                "preset_compare",
+                json!({"preset_id_a": pid, "preset_id_b": bad}),
+            ),
+            ("preset_get", json!({"preset_id": bad})),
+            ("preset_load", json!({"preset_id": bad})),
+            ("preset_delete", json!({"preset_id": bad})),
+            ("preset_export", json!({"preset_id": bad})),
+            ("preset_rename", json!({"preset_id": bad, "new_name": "X"})),
+            (
+                "preset_rename",
+                json!({"preset_id": pid, "new_name": "X", "new_preset_id": bad}),
+            ),
+        ] {
+            // cmd() injects the current generation for mutating commands
+            // so the ID validation (not the generation guard) is exercised.
+            let r = cmd(&mut state, command, args);
+            assert_eq!(r["ok"], false, "{command} bad={bad:?}: {r}");
+            assert_eq!(err_code(&r), "E_VALIDATION", "{command} bad={bad:?}: {r}");
+        }
+    }
+    // Null byte in id (JSON string with \u0000) refused too.
+    let r = cmd_raw(&mut state, "preset_get", json!({"preset_id": "a\u{0}b"}));
+    assert_eq!(err_code(&r), "E_VALIDATION", "{r}");
+    // preset_import target id traversal refused (generation comes from cmd).
+    let exp = cmd(&mut state, "preset_export", json!({"preset_id": pid}));
+    assert_eq!(exp["ok"], true, "{exp}");
+    let content = exp["export_json"].as_str().unwrap();
+    let r = cmd(
+        &mut state,
+        "preset_import",
+        json!({"content": content, "preset_id": "../evil"}),
+    );
+    assert_eq!(err_code(&r), "E_VALIDATION", "{r}");
+    // Victim preset untouched (no delete/rename slipped through).
+    assert_eq!(
+        cmd(&mut state, "preset_get", json!({"preset_id": pid}))["ok"],
+        true
+    );
+}
+
+#[test]
+fn validated_file_io_commands_enforce_path_policy() {
+    // Q1-07 Medium-2: read/write/validate go through Rust path validation.
+    let mut state = BridgeState::new();
+    let dir = temp_dir("fileio");
+    let file = dir.join("note.json");
+    std::fs::write(&file, "{\"hello\":true}").unwrap();
+
+    let r = cmd(
+        &mut state,
+        "read_file_text",
+        json!({"path": file.to_str().unwrap()}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["content"], "{\"hello\":true}");
+
+    // Relative path refused.
+    let r = cmd(&mut state, "read_file_text", json!({"path": "note.json"}));
+    assert_eq!(err_code(&r), "E_VALIDATION", "{r}");
+    // Directory refused (not a regular file).
+    let r = cmd(
+        &mut state,
+        "read_file_text",
+        json!({"path": dir.to_str().unwrap()}),
+    );
+    assert_eq!(r["ok"], false, "{r}");
+    // Symlink refused.
+    #[cfg(unix)]
+    {
+        let link = dir.join("link.json");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        let r = cmd(
+            &mut state,
+            "read_file_text",
+            json!({"path": link.to_str().unwrap()}),
+        );
+        assert_eq!(r["ok"], false, "symlink read must refuse: {r}");
+        let r = cmd(
+            &mut state,
+            "write_file_text",
+            json!({"path": link.to_str().unwrap(), "content": "x", "overwrite": true}),
+        );
+        assert_eq!(r["ok"], false, "symlink write must refuse: {r}");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"hello\":true}");
+    }
+    // Write new file; overwrite needs the explicit flag.
+    let out = dir.join("out.json");
+    let r = cmd(
+        &mut state,
+        "write_file_text",
+        json!({"path": out.to_str().unwrap(), "content": "abc"}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    let r = cmd(
+        &mut state,
+        "write_file_text",
+        json!({"path": out.to_str().unwrap(), "content": "def"}),
+    );
+    assert_eq!(err_code(&r), "E_EXISTS", "{r}");
+    let r = cmd(
+        &mut state,
+        "write_file_text",
+        json!({"path": out.to_str().unwrap(), "content": "def", "overwrite": true}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "def");
+    // Unsafe name / nonexistent parent refused.
+    let r = cmd(
+        &mut state,
+        "write_file_text",
+        json!({"path": dir.join(".hidden").to_str().unwrap(), "content": "x"}),
+    );
+    assert_eq!(err_code(&r), "E_VALIDATION", "{r}");
+    let r = cmd(
+        &mut state,
+        "validate_path",
+        json!({"path": "relative.json"}),
+    );
+    assert_eq!(err_code(&r), "E_VALIDATION", "{r}");
+    let r = cmd(
+        &mut state,
+        "validate_path",
+        json!({"path": out.to_str().unwrap()}),
+    );
+    assert_eq!(r["ok"], true, "{r}");
+    let _ = std::fs::remove_dir_all(&dir);
 }

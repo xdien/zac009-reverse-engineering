@@ -93,6 +93,25 @@ ApplicationWindow {
     property int smokeChannel: (typeof smokeChannelCtx !== "undefined" && smokeChannelCtx !== "") ? parseInt(smokeChannelCtx) : -1
     property int smokeStep: 0
     property int smokeReqId: 0
+    // Q1-07 Medium-4: deferred disconnect/switch action awaiting the
+    // discard-confirm dialog ("" = none, "disconnect", "real"/"simulator").
+    property string pendingDiscardAction: ""
+    function guardedDisconnect() {
+        if (backend.dirtyCount > 0) {
+            root.pendingDiscardAction = "disconnect";
+            discardDialog.open();
+        } else {
+            backend.requestDisconnect();
+        }
+    }
+    function guardedModeSwitch(mode) {
+        if (backend.dirtyCount > 0 && backend.connected) {
+            root.pendingDiscardAction = mode;
+            discardDialog.open();
+        } else {
+            backend.selectedMode = mode;
+        }
+    }
     property bool smokeDone: false
 
     readonly property var channelColors: ["#7fd4ff", "#9be15d", "#ffd97a", "#ff9e7a",
@@ -321,7 +340,7 @@ ApplicationWindow {
                     ToolTip.visible: hovered
                     ToolTip.text: "Explicit source selection. Switching disconnects and clears all data; there is never an automatic fallback."
                     onCurrentIndexChanged: {
-                        backend.selectedMode = (currentIndex === 1) ? "real" : "simulator";
+                        root.guardedModeSwitch((currentIndex === 1) ? "real" : "simulator");
                     }
                 }
                 Button {
@@ -331,7 +350,7 @@ ApplicationWindow {
                     text: backend.connected ? "Disconnect" : "Connect"
                     enabled: !backend.busy
                     Layout.preferredWidth: root.width >= 1500 ? 92 : 84
-                    onClicked: backend.connected ? backend.requestDisconnect() : backend.requestConnect()
+                    onClicked: backend.connected ? root.guardedDisconnect() : backend.requestConnect()
                 }
                 Button {
                     text: "Refresh"
@@ -866,12 +885,24 @@ ApplicationWindow {
                         }
                         CheckBox {
                             objectName: "traceHpfToggle"; text: "HPF"; checked: root.showHpf
-                            Accessible.name: "Show HPF trace"; font.pixelSize: 11
+                            Accessible.name: "Show HPF trace"
+                            font.pixelSize: 11
+                            // Q1-07 Medium-3: no decoded HPF cutoff -> no
+                            // trace to show; disable with the reason.
+                            enabled: { var r = (root.selData() && root.selData().response); return !!(r && r.hpf_present === true); }
+                            opacity: enabled ? 1.0 : 0.45
+                            ToolTip.visible: hovered && !enabled
+                            ToolTip.text: "HPF trace unavailable: no decoded HPF cutoff for this channel (excluded, never synthesised)"
                             onToggled: root.showHpf = checked
                         }
                         CheckBox {
                             objectName: "traceLpfToggle"; text: "LPF"; checked: root.showLpf
-                            Accessible.name: "Show LPF trace"; font.pixelSize: 11
+                            Accessible.name: "Show LPF trace"
+                            font.pixelSize: 11
+                            enabled: { var r = (root.selData() && root.selData().response); return !!(r && r.lpf_present === true); }
+                            opacity: enabled ? 1.0 : 0.45
+                            ToolTip.visible: hovered && !enabled
+                            ToolTip.text: "LPF trace unavailable: no decoded LPF cutoff for this channel (excluded, never synthesised)"
                             onToggled: root.showLpf = checked
                         }
                         CheckBox {
@@ -894,8 +925,12 @@ ApplicationWindow {
                             var base = "NOMINAL MODEL (Rust) — NOT MEASURED  ·  "
                                 + (resp && resp.sample_rate_status === "assumed_48000_not_verified"
                                    ? "Fs 48 kHz ASSUMED (not verified)" : "Fs assumption: see metadata");
-                            if (resp && resp.combined_status === "partial_excludes_unknown_crossover")
-                                base += "  ·  PARTIAL: unknown crossover components excluded";
+                            if (resp && resp.combined_status === "partial_excludes_unknown_crossover") {
+                                var absent = [];
+                                if (resp.hpf_present !== true) absent.push("HPF");
+                                if (resp.lpf_present !== true) absent.push("LPF");
+                                base += "  ·  PARTIAL: " + (absent.length ? absent.join("/") + " trace(s) unavailable (cutoff unknown, excluded)" : "unknown crossover components excluded");
+                            }
                             if (resp && resp.excluded_components && resp.excluded_components.length > 0)
                                 base += "  ·  excl: " + resp.excluded_components.length + " component(s)";
                             return base;
@@ -915,12 +950,12 @@ ApplicationWindow {
                         }
                         Item { Layout.fillWidth: true }
                         Button {
-                            text: "Zoom −"; objectName: "zoomOutButton"; Accessible.name: "Zoom frequency axis in"
+                            text: "Zoom +"; objectName: "zoomInButton"; Accessible.name: "Zoom frequency axis in"
                             enabled: root.freqZoom < 4
                             onClicked: root.freqZoom = Math.min(4, root.freqZoom * 1.5)
                         }
                         Button {
-                            text: "Zoom +"; objectName: "zoomInButton"; Accessible.name: "Zoom frequency axis out"
+                            text: "Zoom −"; objectName: "zoomOutButton"; Accessible.name: "Zoom frequency axis out"
                             enabled: root.freqZoom > 1
                             onClicked: root.freqZoom = Math.max(1, root.freqZoom / 1.5)
                         }
@@ -1522,9 +1557,12 @@ ApplicationWindow {
                 strokeTrace(ctx, freqs, traces.combined_db, accent, 2.5);
             if (root.showPeq)
                 strokeTrace(ctx, freqs, traces.peq_db, "#3d7ea6", 1);
-            if (root.showHpf)
+            // Q1-07 Medium-3: stroke HPF/LPF only when the cutoff was
+            // actually decoded (absent traces are empty arrays, never a
+            // flat 0 dB line).
+            if (root.showHpf && resp.hpf_present === true && traces.hpf_db && traces.hpf_db.length > 1)
                 strokeTrace(ctx, freqs, traces.hpf_db, "#9be15d", 1);
-            if (root.showLpf)
+            if (root.showLpf && resp.lpf_present === true && traces.lpf_db && traces.lpf_db.length > 1)
                 strokeTrace(ctx, freqs, traces.lpf_db, "#c792ea", 1);
 
             // Crossover markers.
@@ -3171,6 +3209,42 @@ ApplicationWindow {
                 var txt = JSON.stringify(root.h1ExportDoc || {}, null, 2);
                 backend.saveTextToFile(String(selectedFile).replace(/^file:\/\//, ""), txt);
             }
+        }
+    }
+
+    // Q1-07 Medium-4: confirm before discarding a dirty draft. Pure UI
+    // state — confirming only then disconnects/switches/closes; nothing
+    // is ever written to hardware either way.
+    Dialog {
+        id: discardDialog
+        objectName: "discardDirtyDialog"
+        title: "Discard dirty draft?"
+        modal: true
+        anchors.centerIn: parent
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: {
+            var act = root.pendingDiscardAction;
+            root.pendingDiscardAction = "";
+            if (act === "disconnect")
+                backend.requestDisconnect();
+            else if (act === "real" || act === "simulator")
+                backend.selectedMode = act;
+            else if (act === "close")
+                Qt.quit();
+        }
+        onRejected: { root.pendingDiscardAction = ""; }
+        Label {
+            anchors.fill: parent
+            wrapMode: Text.Wrap
+            text: "The draft has unsaved changes (" + backend.dirtyCount + " field(s)). Disconnecting, switching source, or closing discards the draft. Nothing has been or will be written to the device. Continue?"
+        }
+    }
+
+    onClosing: function (close) {
+        if (backend.dirtyCount > 0) {
+            close.accepted = false;
+            root.pendingDiscardAction = "close";
+            discardDialog.open();
         }
     }
 }

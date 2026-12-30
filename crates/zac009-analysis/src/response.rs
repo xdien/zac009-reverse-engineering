@@ -112,6 +112,9 @@ pub enum ResponseError {
     Grid(GridError),
     /// A PEQ band failed validation/evaluation.
     Peq(CascadeError),
+    /// The caller could not decode the PEQ records at all (explicit
+    /// unavailable state; never rendered as a flat 0 dB cascade).
+    PeqDecodeFailed,
 }
 
 impl fmt::Display for ResponseError {
@@ -126,6 +129,7 @@ impl fmt::Display for ResponseError {
             ),
             Self::Grid(error) => write!(f, "frequency grid: {error}"),
             Self::Peq(error) => write!(f, "peq cascade: {error}"),
+            Self::PeqDecodeFailed => write!(f, "peq decode failed (unavailable)"),
         }
     }
 }
@@ -223,9 +227,9 @@ pub struct ChannelResponse {
     pub frequencies_hz: Vec<f64>,
     /// PEQ cascade magnitude in dB (zeros when no bands are supplied).
     pub peq_db: Vec<f64>,
-    /// Nominal HPF magnitude in dB (zeros when `hpf_present == false`).
+    /// Nominal HPF magnitude in dB (empty when `hpf_present == false`).
     pub hpf_db: Vec<f64>,
-    /// Nominal LPF magnitude in dB (zeros when `lpf_present == false`).
+    /// Nominal LPF magnitude in dB (empty when `lpf_present == false`).
     pub lpf_db: Vec<f64>,
     /// Combined nominal magnitude in dB: PEQ + present nominal crossovers +
     /// gain when decoded. Polarity/delay do not affect magnitude.
@@ -292,13 +296,16 @@ impl ChannelResponse {
         let peq_db =
             peq_cascade_response_db(&frequencies_hz, input.peq, fs).map_err(ResponseError::Peq)?;
 
+        // Absent/unknown crossover = EMPTY trace (never a flat 0 dB line:
+        // an empty array is what a frontend renders as "not modelled").
+        // The combined trace adds the present components only.
         let hpf_db = match input.hpf_hz {
             Some(cutoff) => nominal_highpass_db(&frequencies_hz, cutoff, NOMINAL_CROSSOVER_ORDER)?,
-            None => vec![0.0; frequencies_hz.len()],
+            None => Vec::new(),
         };
         let lpf_db = match input.lpf_hz {
             Some(cutoff) => nominal_lowpass_db(&frequencies_hz, cutoff, NOMINAL_CROSSOVER_ORDER)?,
-            None => vec![0.0; frequencies_hz.len()],
+            None => Vec::new(),
         };
 
         let gain_included = input.gain_db.is_some();
@@ -306,7 +313,13 @@ impl ChannelResponse {
             .iter()
             .enumerate()
             .map(|(index, _)| {
-                let mut total = peq_db[index] + hpf_db[index] + lpf_db[index];
+                let mut total = peq_db[index];
+                if input.hpf_hz.is_some() {
+                    total += hpf_db[index];
+                }
+                if input.lpf_hz.is_some() {
+                    total += lpf_db[index];
+                }
                 if let Some(gain_db) = input.gain_db {
                     total += gain_db;
                 }
@@ -753,5 +766,42 @@ mod tests {
             "assumption must warn: {:?}",
             response.assumptions
         );
+    }
+
+    #[test]
+    fn absent_crossover_traces_are_empty_not_flat() {
+        // Q1-07 Medium-3: absent HPF/LPF must not be a flat 0 dB trace.
+        let plain = ChannelResponse::build(&input(&[])).expect("build");
+        assert!(!plain.hpf_present && !plain.lpf_present);
+        assert_eq!(
+            plain.hpf_db,
+            [] as [f64; 0],
+            "absent HPF trace must be empty"
+        );
+        assert_eq!(
+            plain.lpf_db,
+            [] as [f64; 0],
+            "absent LPF trace must be empty"
+        );
+        assert_eq!(plain.combined_status, COMBINED_STATUS_PARTIAL);
+        assert!(plain.combined_db.iter().all(|v| *v == 0.0));
+
+        let mut only_hpf = input(&[]);
+        only_hpf.hpf_hz = Some(1000.0);
+        let r = ChannelResponse::build(&only_hpf).expect("build");
+        assert!(r.hpf_present && !r.lpf_present);
+        assert_eq!(r.hpf_db.len(), r.frequencies_hz.len());
+        assert_eq!(r.lpf_db, [] as [f64; 0]);
+        assert_eq!(r.combined_status, COMBINED_STATUS_PARTIAL);
+        // Combined carries the present HPF component only (plus peq=0).
+        assert_eq!(r.combined_db, r.hpf_db);
+    }
+
+    #[test]
+    fn peq_decode_failed_error_is_explicit() {
+        // Q1-07 Low L1 variant surface in the analysis model.
+        let e = ResponseError::PeqDecodeFailed;
+        assert!(e.to_string().contains("decode failed"), "{e}");
+        assert_eq!(e.to_string(), "peq decode failed (unavailable)");
     }
 }

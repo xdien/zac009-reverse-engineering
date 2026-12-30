@@ -399,6 +399,126 @@ fn write_atomic(root: &Path, target: &Path, bytes: &[u8], overwrite: bool) -> Re
     }
 }
 
+/// Q1-07 Medium-2: Rust-validated path check exposed to the file dialogs.
+/// Same policy as `validate_export_path` (absolute, safe file name, real
+/// parent directory, target not a symlink) plus: an existing target must be
+/// a regular file. Returns `{"ok":true,...}` or a structured error.
+fn cmd_validate_path(state: &BridgeState, args: &Value) -> CmdResult {
+    let command = "validate_path";
+    let raw = arg_str(args, "path")
+        .ok_or_else(|| err_named(command, "E_VALIDATION", "path is required"))?;
+    match validate_export_path(raw) {
+        Ok(path) => {
+            if let Ok(md) = std::fs::symlink_metadata(&path)
+                && !md.file_type().is_file()
+            {
+                return fail(
+                    command,
+                    "E_VALIDATION",
+                    "path exists but is not a regular file",
+                );
+            }
+            let _ = state;
+            Ok(json!({
+                "ok": true, "q1_schema_version": Q1_SCHEMA_VERSION, "schema_version": SCHEMA_VERSION,
+                "command": command, "valid": true, "hardware_write": false,
+            }))
+        }
+        Err(e) => fail(command, "E_VALIDATION", format!("path rejected: {e}")),
+    }
+}
+
+/// Q1-07 Medium-2: read a user-chosen text file through Rust validation
+/// (absolute path, same `validate_export_path` policy, existing REGULAR
+/// non-symlink file, 2 MiB cap). QML never reads arbitrary paths itself.
+fn cmd_read_file_text(state: &BridgeState, args: &Value) -> CmdResult {
+    let command = "read_file_text";
+    let raw = arg_str(args, "path")
+        .ok_or_else(|| err_named(command, "E_VALIDATION", "path is required"))?;
+    let path = validate_export_path(raw)
+        .map_err(|e| err_named(command, "E_VALIDATION", format!("path rejected: {e}")))?;
+    let md = std::fs::symlink_metadata(&path)
+        .and_then(|md| {
+            if md.file_type().is_symlink() || !md.file_type().is_file() {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "not a regular file",
+                ))
+            } else {
+                Ok(md)
+            }
+        })
+        .map_err(|_| {
+            err_named(
+                command,
+                "E_NOT_FOUND",
+                "file not found or not a regular file",
+            )
+        })?;
+    if md.len() > MAX_QT_PRESET_BYTES as u64 {
+        return fail(command, "E_VALIDATION", "file too large (2 MiB cap)");
+    }
+    let bytes = std::fs::read(&path)
+        .map_err(|e| err_named(command, "E_IO", format!("read failed ({})", io_label(&e))))?;
+    let content = String::from_utf8(bytes)
+        .map_err(|_| err_named(command, "E_VALIDATION", "file is not valid UTF-8 text"))?;
+    let _ = state;
+    Ok(json!({
+        "ok": true, "q1_schema_version": Q1_SCHEMA_VERSION, "schema_version": SCHEMA_VERSION,
+        "command": command, "content": content, "hardware_write": false,
+    }))
+}
+
+/// Q1-07 Medium-2: write user-chosen text through Rust validation (absolute
+/// path, `validate_export_path` policy, atomic write, no symlink follow).
+/// `overwrite:true` is required to replace an existing regular file.
+fn cmd_write_file_text(_state: &BridgeState, args: &Value) -> CmdResult {
+    let command = "write_file_text";
+    let raw = arg_str(args, "path")
+        .ok_or_else(|| err_named(command, "E_VALIDATION", "path is required"))?;
+    let content = arg_str(args, "content")
+        .ok_or_else(|| err_named(command, "E_VALIDATION", "content is required"))?;
+    if content.len() > MAX_QT_PRESET_BYTES {
+        return fail(command, "E_VALIDATION", "content too large (2 MiB cap)");
+    }
+    let dest = validate_export_path(raw)
+        .map_err(|e| err_named(command, "E_VALIDATION", format!("path rejected: {e}")))?;
+    if let Ok(md) = std::fs::symlink_metadata(&dest)
+        && !md.file_type().is_file()
+    {
+        return fail(
+            command,
+            "E_VALIDATION",
+            "target exists but is not a regular file",
+        );
+    }
+    let root = dest
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("/"));
+    write_atomic(
+        &root,
+        &dest,
+        content.as_bytes(),
+        arg_bool(args, "overwrite", false),
+    )
+    .map_err(|e| {
+        if e == "already_exists" {
+            err_named(
+                command,
+                "E_EXISTS",
+                "target already exists; pass overwrite:true",
+            )
+        } else {
+            err_named(command, "E_IO", format!("write failed: {e}"))
+        }
+    })?;
+    Ok(json!({
+        "ok": true, "q1_schema_version": Q1_SCHEMA_VERSION, "schema_version": SCHEMA_VERSION,
+        "command": command, "written": true, "hardware_write": false,
+    }))
+}
+
 fn validate_export_path(raw: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(raw);
     if !path.is_absolute() {
@@ -549,9 +669,21 @@ impl Q1State {
         self.channels_data_status.clear();
     }
 
-    /// Keep the snapshot model coherent with the Q0 live read when a full
-    /// Q1 snapshot is active (Q0 `snapshot_json` refresh path). No-op when
-    /// no full snapshot exists, so plain Q0 usage is untouched.
+    /// Q0 refresh hook (Q1-07 High-2): intentionally does NOT mutate the
+    /// Q1 snapshot, draft or generation.
+    ///
+    /// Refresh semantics: the snapshot captured by `take_snapshot` is
+    /// FROZEN for the whole session generation. A Q0 `snapshot_json()`
+    /// re-read (Diagnostics, Refresh, channel-response paths) refreshes
+    /// only the Q0 `channels` view in `BridgeState`; it must never rewrite
+    /// Q1 snapshot bytes under an existing draft (that silently recomputed
+    /// dirty counts at an unchanged generation). To capture newer device
+    /// bytes coherently, issue an explicit `take_snapshot`, which bumps
+    /// the generation and installs a fresh snapshot+draft pair.
+    ///
+    /// The `preset_dir` host override is still adopted (it cannot affect
+    /// snapshot/draft/generation), and the arguments are kept so callers
+    /// and future diagnostics retain the refresh context.
     pub fn sync_from_channels(
         &mut self,
         generation: u64,
@@ -559,23 +691,8 @@ impl Q1State {
         raws: &[[u8; BLOCK_LEN]],
         preset_dir: PathBuf,
     ) {
-        let Some(snap) = self.snapshot.as_mut() else {
-            return;
-        };
-        if snap.generation != generation || snap.bank04.len() != raws.len() {
-            return;
-        }
+        let _ = (generation, mode, raws);
         self.preset_dir = preset_dir;
-        snap.bank04 = raws.to_vec();
-        if generation != 0 {
-            if let Some(draft) = self.draft.as_mut()
-                && draft.source_generation == generation
-                && draft.bank04 == raws
-            {
-                // Draft identical to snapshot (no edits): keep them equal.
-            }
-            let _ = mode;
-        }
     }
 
     fn push_history(&mut self, label: String) {
@@ -1143,18 +1260,38 @@ fn state_document(state: &BridgeState) -> Value {
     })
 }
 
+/// Q1-07 High-1: generation guard for MUTATING commands.
+///
+/// `expected_generation` is MANDATORY for every mutating command: absent or
+/// zero is refused with `E_MISSING_GENERATION` (fail-closed; the explicit
+/// zero is never a "don't care" value), a mismatched value with
+/// `E_STALE_GENERATION`. Read-only commands never call this. Generation 0
+/// is the never-valid initial state (generations start at 1), so a zero
+/// expectation can never accidentally match.
 fn check_generation(state: &BridgeState, args: &Value, command: &str) -> Result<(), Value> {
-    if let Some(expected) = arg_u64(args, "expected_generation") {
-        if expected != state.snapshot_generation {
-            return Err(err_named(
-                command,
-                "E_STALE_GENERATION",
-                format!(
-                    "stale generation: expected {expected}, current {} — re-read state first",
-                    state.snapshot_generation
-                ),
-            ));
-        }
+    let Some(expected) = arg_u64(args, "expected_generation") else {
+        return Err(err_named(
+            command,
+            "E_MISSING_GENERATION",
+            "expected_generation is required for mutating commands (re-read state first)",
+        ));
+    };
+    if expected == 0 {
+        return Err(err_named(
+            command,
+            "E_MISSING_GENERATION",
+            "expected_generation=0 is invalid for mutating commands (no snapshot generation 0 exists)",
+        ));
+    }
+    if expected != state.snapshot_generation {
+        return Err(err_named(
+            command,
+            "E_STALE_GENERATION",
+            format!(
+                "stale generation: expected {expected}, current {} — re-read state first",
+                state.snapshot_generation
+            ),
+        ));
     }
     Ok(())
 }
@@ -1220,6 +1357,7 @@ fn patch_response_note() -> Value {
 
 fn cmd_set_peq_band(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "set_peq_band";
+    check_generation(state, args, command)?;
     let channel = parse_channel_arg(args, command)?;
     let band = args
         .get("band")
@@ -1323,6 +1461,7 @@ fn cmd_set_peq_band(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_set_output(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "set_output";
+    check_generation(state, args, command)?;
     let channel = parse_channel_arg(args, command)?;
     let work = |block: &[u8; BLOCK_LEN]| -> Result<[u8; BLOCK_LEN], String> {
         let mut cur: [u8; BLOCK_LEN] = *block;
@@ -1400,6 +1539,7 @@ fn cmd_set_output(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_set_delay_raw(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "set_delay_raw";
+    check_generation(state, args, command)?;
     let channel = parse_channel_arg(args, command)?;
     let raw = args
         .get("delay_raw")
@@ -1469,6 +1609,7 @@ fn cmd_set_delay_raw(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_set_crossover_freq(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "set_crossover_freq";
+    check_generation(state, args, command)?;
     let channel = parse_channel_arg(args, command)?;
     for bad in [
         "family",
@@ -1544,6 +1685,7 @@ fn cmd_set_crossover_freq(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_set_routing_lane(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "set_routing_lane";
+    check_generation(state, args, command)?;
     let channel = parse_channel_arg(args, command)?;
     let lane = args
         .get("lane")
@@ -1876,6 +2018,7 @@ fn cmd_measurement_import_csv(state: &mut BridgeState, args: &Value, demo: bool)
     } else {
         "measurement_import_csv"
     };
+    check_generation(state, args, command)?;
     let text: String = if demo {
         DEMO_CSV.to_owned()
     } else {
@@ -1904,6 +2047,7 @@ fn cmd_measurement_import_csv(state: &mut BridgeState, args: &Value, demo: bool)
 
 fn cmd_measurement_import_wav(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "measurement_import_wav";
+    check_generation(state, args, command)?;
     let b64 = arg_str(args, "content_base64")
         .ok_or_else(|| err_named(command, "E_VALIDATION", "content_base64 is required"))?;
     let bytes = base64_decode_strict(b64).ok_or_else(|| {
@@ -2020,6 +2164,7 @@ fn cmd_measurement_preview(state: &BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_measurement_delete(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "measurement_delete";
+    check_generation(state, args, command)?;
     let id = arg_str(args, "measurement_id")
         .ok_or_else(|| err_named(command, "E_VALIDATION", "measurement_id is required"))?;
     let pos = state
@@ -3575,6 +3720,7 @@ fn cmd_preset_load(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_preset_delete(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "preset_delete";
+    check_generation(state, args, command)?;
     let id = arg_str(args, "preset_id")
         .ok_or_else(|| err_named(command, "E_VALIDATION", "preset_id is required"))?;
     if !is_safe_id(id) {
@@ -3836,9 +3982,11 @@ fn cmd_preset_import(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_preset_compare(state: &BridgeState, args: &Value) -> CmdResult {
     let command = "preset_compare";
-    #[allow(unused_variables)]
-    let _get_unused = |which: &str| -> CmdResult {
-        let id = args.get(which).and_then(Value::as_str).ok_or_else(|| {
+    // Q1-07 Medium-1: both ids are validated with `is_safe_id` BEFORE any
+    // path join (the old live closure joined unvalidated ids, allowing
+    // `../` traversal out of the preset store).
+    let load_raw = |which: &str| -> Result<(Vec<Vec<u8>>, Vec<u8>), Value> {
+        let id = arg_str(args, which).ok_or_else(|| {
             err_named(
                 command,
                 "E_VALIDATION",
@@ -3848,22 +3996,6 @@ fn cmd_preset_compare(state: &BridgeState, args: &Value) -> CmdResult {
         if !is_safe_id(id) {
             return fail(command, "E_VALIDATION", "invalid preset_id");
         }
-        let root = preset_root(state);
-        let path = root.join(format!("{id}.json"));
-        let (value, _) = read_preset_file(&path)
-            .map_err(|e| err_named(command, "E_PRESET_NOT_FOUND", format!("preset {id}: {e}")))?;
-        let (_, b04, globals, _) = validate_preset_record(&value, Some(id)).map_err(|e| {
-            err_named(
-                command,
-                "E_PRESET_CORRUPT",
-                format!("preset {id} corrupted: {e}"),
-            )
-        })?;
-        Ok(json!({"id": id, "bank04": b04, "globals": globals, "record": value}))
-    };
-    // Simpler: re-read raw bytes for diff.
-    let load_raw = |which: &str| -> Result<(Vec<Vec<u8>>, Vec<u8>), Value> {
-        let id = args.get(which).and_then(Value::as_str).unwrap_or("");
         let root = preset_root(state);
         let (value, _) = read_preset_file(&root.join(format!("{id}.json")))
             .map_err(|e| err_named(command, "E_PRESET_NOT_FOUND", e))?;
@@ -3953,7 +4085,22 @@ impl BridgeState {
                 })),
                 "connect" => cmd_connect(self, args_obj),
                 "disconnect" => {
-                    check_generation(self, args_obj, &command)?;
+                    // Disconnect is always safe to issue: a present nonzero
+                    // stale expectation is reported but never blocks closing
+                    // the session. Absent/zero = plain disconnect.
+                    if let Some(expected) = arg_u64(args_obj, "expected_generation")
+                        && expected != 0
+                        && expected != self.snapshot_generation
+                    {
+                        return Err(err_named(
+                            &command,
+                            "E_STALE_GENERATION",
+                            format!(
+                                "stale generation: expected {expected}, current {} — re-read state first",
+                                self.snapshot_generation
+                            ),
+                        ));
+                    }
                     Ok(self.disconnect())
                 }
                 "refresh_snapshot" | "take_snapshot" => cmd_take_snapshot(self, args_obj),
@@ -3992,7 +4139,8 @@ impl BridgeState {
                     }))
                 }
                 "export_h1" => {
-                    check_generation(self, args_obj, &command)?;
+                    // Read-only export; intentionally NO generation guard
+                    // (the export itself bumps the generation counter).
                     let doc = self.export_h1_json();
                     Ok(doc)
                 }
@@ -4016,6 +4164,9 @@ impl BridgeState {
                 "preset_export" => cmd_preset_export(self, args_obj),
                 "preset_import" => cmd_preset_import(self, args_obj),
                 "preset_compare" => cmd_preset_compare(self, args_obj),
+                "validate_path" => cmd_validate_path(self, args_obj),
+                "read_file_text" => cmd_read_file_text(self, args_obj),
+                "write_file_text" => cmd_write_file_text(self, args_obj),
                 "diagnostics" => Ok(self.diagnostics_json()),
                 "channel_response" => {
                     let channel = parse_channel_arg(args_obj, &command)?;
@@ -4118,7 +4269,22 @@ fn cmd_connect(state: &mut BridgeState, args: &Value) -> CmdResult {
 
 fn cmd_take_snapshot(state: &mut BridgeState, args: &Value) -> CmdResult {
     let command = "take_snapshot";
-    check_generation(state, args, command)?;
+    // take_snapshot is the generation-CREATING command: an absent or zero
+    // expectation means "take a fresh snapshot" (startup/reconnect path).
+    // A present nonzero expectation must still match (stale callers fail).
+    if let Some(expected) = arg_u64(args, "expected_generation")
+        && expected != 0
+        && expected != state.snapshot_generation
+    {
+        return Err(err_named(
+            command,
+            "E_STALE_GENERATION",
+            format!(
+                "stale generation: expected {expected}, current {} — re-read state first",
+                state.snapshot_generation
+            ),
+        ));
+    }
     if state.session.is_none() || state.connection != ConnectionStateLabel::Ready {
         return fail(
             command,
