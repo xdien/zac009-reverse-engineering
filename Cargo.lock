@@ -122,6 +122,7 @@ name = "zac009-qtbridge"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "zac009-analysis",
  "zac009-core",
  "zac009-protocol",
  "zac009-simulator",

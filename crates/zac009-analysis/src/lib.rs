@@ -48,6 +48,7 @@ pub mod fft;
 pub mod grid;
 pub mod measurement;
 pub mod peq_response;
+pub mod response;
 pub mod transfer;
 pub mod units;
 pub mod wav;
@@ -92,6 +93,12 @@ pub use peq_response::{
     peq_band_response_db, peq_band_response_delta_db, peq_cascade_complex_response,
     peq_cascade_db_sum, peq_cascade_response_db, peq_response_complex, peq_response_db,
     peq_response_delta_db,
+};
+pub use response::{
+    COMBINED_STATUS_NOMINAL, COMBINED_STATUS_PARTIAL, ChannelInput, ChannelResponse,
+    CrossoverMarker, NOMINAL_CROSSOVER_ORDER, RESPONSE_DEFAULT_POINTS, RESPONSE_MAX_HZ,
+    RESPONSE_MIN_HZ, ResponseError, ResponseSource, SAMPLE_RATE_STATUS_DEFAULTED,
+    SAMPLE_RATE_STATUS_EXPLICIT, nominal_highpass_db, nominal_lowpass_db,
 };
 pub use transfer::{
     CoherenceEstimate, TRANSFER_RESPONSE_CLASSIFICATION, TRANSFER_RESPONSE_LABEL,

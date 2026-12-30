@@ -55,6 +55,35 @@ char *zac_q0_snapshot(void);
  * Messages never contain host paths/usernames. */
 char *zac_q0_diagnostics(void);
 
+/* Q1-01: nominal response JSON for one channel (0-based index 0..=9 =
+ * H1..H10) of the live snapshot: {schema_version, snapshot_generation,
+ * channel, block_index, response:{model_status:"nominal_unmeasured",
+ * measured:false, source, sample_rate_hz, sample_rate_status, gain_db,
+ * gain_included, hpf_present, lpf_present, crossover_markers,
+ * combined_status, excluded_components, assumptions, frequencies_hz,
+ * traces:{peq_db,hpf_db,lpf_db,combined_db}}}. Traces are the shared
+ * nominal model (48 kHz assumed sample rate, RBJ PEQ cascade, nominal
+ * 2nd-order Butterworth crossover magnitude from decoded cutoffs only);
+ * never a measurement. Out-of-range/disconnected returns explicit
+ * model_status:"unavailable" with an error — never a neighbour's curve. */
+char *zac_q0_channel_response_json(int channel_index);
+
+/* Q1-01: read-only H1 export JSON of the verified 15-block set from the
+ * current coherent session: group 0x03 blocks 0..=4 (288 B) + group 0x04
+ * blocks 0..=9 (296 B), slot 0. Document: {export_schema_version:1,
+ * schema:"zac009-h1-export-v1", status:"complete"|"partial"|"invalid",
+ * complete, mode, simulated, source, firmware, snapshot_generation,
+ * started_utc/finished_utc, blocks:[{bank_group,bank,index,block,
+ * expected_size,live_ram_address,channel,actual_size,sha256,hex,status,
+ * error?,reason?}], channels:[decoded H1..H10 incl. response traces],
+ * read_only:true, evidence:{...}}. Failed reads stop the sweep and are
+ * explicit failed/not_attempted rows (no hex/sha256) — missing data is
+ * never synthesised. Disconnected returns status "invalid". */
+char *zac_q1_export_h1_json(void);
+
+/* Alias of zac_q1_export_h1_json (Q0-prefix naming). */
+char *zac_q0_export_h1_json(void);
+
 #ifdef __cplusplus
 }
 #endif

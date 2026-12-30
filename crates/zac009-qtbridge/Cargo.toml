@@ -17,6 +17,7 @@ unsafe_code = "allow"
 
 [dependencies]
 serde_json = "=1.0.157"
+zac009-analysis = { path = "../zac009-analysis" }
 zac009-core = { path = "../zac009-core" }
 zac009-protocol = { path = "../zac009-protocol" }
 zac009-simulator = { path = "../zac009-simulator" }

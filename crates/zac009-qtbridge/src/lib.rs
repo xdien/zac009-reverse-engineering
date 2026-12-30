@@ -65,6 +65,9 @@ use zac009_simulator::{FixtureData, FixtureKind, SimulatorDevice, SimulatorTrans
 use zac009_transport::Transport;
 use zac009_usb::{ExpectedUsbConfig, HidError, HidTransport};
 
+pub mod export01;
+pub mod response;
+
 #[cfg(target_os = "linux")]
 use zac009_usb::LinuxHidrawBackend;
 
@@ -259,13 +262,60 @@ pub struct BridgeState {
     events: Vec<BridgeEvent>,
     channels: Vec<ChannelSnapshot>,
     session: Option<Box<dyn SessionHolder>>,
+    /// Monotonic counter bumped on every state-changing snapshot emission
+    /// (connect/disconnect/refresh/error). Lets consumers detect stale data.
+    snapshot_generation: u64,
 }
 
 // `Session<T>` is generic over the transport; the holder trait keeps the
 // global state monomorphic-free. Implementations only read.
 trait SessionHolder: Send {
     fn read_snapshot(&mut self) -> Result<Vec<ChannelSnapshot>, String>;
+    fn read_verified_export(
+        &mut self,
+        mode: &str,
+        simulated: bool,
+        source: &str,
+        firmware: Option<&str>,
+        snapshot_generation: u64,
+        started_unix_ms: u64,
+    ) -> Value;
     fn close(&mut self);
+}
+
+fn export_from_session<T: Transport>(
+    session: &mut Session<T>,
+    mode: &str,
+    simulated: bool,
+    source: &str,
+    firmware: Option<&str>,
+    snapshot_generation: u64,
+    started_unix_ms: u64,
+) -> Value {
+    let (blocks, channels, complete, version_status, version_ascii) =
+        export01::read_verified_export(
+            session,
+            firmware.unwrap_or_default(),
+            mode,
+            source,
+            snapshot_generation,
+            started_unix_ms,
+            &|channel, bytes| decode_channel(channel, bytes).json,
+        );
+    export01::export_document(
+        mode,
+        simulated,
+        source,
+        firmware,
+        snapshot_generation,
+        started_unix_ms,
+        now_unix_ms(),
+        blocks,
+        channels,
+        complete,
+        version_status,
+        &version_ascii,
+    )
 }
 
 struct SimulatorHolder<T: Transport> {
@@ -293,6 +343,26 @@ impl<T: Transport + Send + 'static> SessionHolder for SimulatorHolder<T> {
         read_channels(&mut self.session)
     }
 
+    fn read_verified_export(
+        &mut self,
+        mode: &str,
+        simulated: bool,
+        source: &str,
+        firmware: Option<&str>,
+        snapshot_generation: u64,
+        started_unix_ms: u64,
+    ) -> Value {
+        export_from_session(
+            &mut self.session,
+            mode,
+            simulated,
+            source,
+            firmware,
+            snapshot_generation,
+            started_unix_ms,
+        )
+    }
+
     fn close(&mut self) {
         let _ = self.session.close();
     }
@@ -301,6 +371,26 @@ impl<T: Transport + Send + 'static> SessionHolder for SimulatorHolder<T> {
 impl<T: Transport + Send + 'static> SessionHolder for RealHolder<T> {
     fn read_snapshot(&mut self) -> Result<Vec<ChannelSnapshot>, String> {
         read_channels(&mut self.session)
+    }
+
+    fn read_verified_export(
+        &mut self,
+        mode: &str,
+        simulated: bool,
+        source: &str,
+        firmware: Option<&str>,
+        snapshot_generation: u64,
+        started_unix_ms: u64,
+    ) -> Value {
+        export_from_session(
+            &mut self.session,
+            mode,
+            simulated,
+            source,
+            firmware,
+            snapshot_generation,
+            started_unix_ms,
+        )
     }
 
     fn close(&mut self) {
@@ -331,6 +421,7 @@ impl BridgeState {
             events: Vec::new(),
             channels: Vec::new(),
             session: None,
+            snapshot_generation: 0,
         }
     }
 
@@ -389,6 +480,79 @@ impl BridgeState {
         self.snapshot_json_inner()
     }
 
+    fn next_generation(&mut self) -> u64 {
+        self.snapshot_generation = self.snapshot_generation.wrapping_add(1).max(1);
+        self.snapshot_generation
+    }
+
+    /// Read-only H1 export of the verified 15-block set from the current
+    /// coherent session (see `export01`). When disconnected, returns an
+    /// explicit `invalid` document with all blocks `not_attempted` — no
+    /// data is synthesised and no stale pre-disconnect bytes are served.
+    pub fn export_h1_json(&mut self) -> Value {
+        let generation = self.next_generation();
+        let started = now_unix_ms();
+        let mode = self.mode.as_str();
+        if self.session.is_none() || self.connection != ConnectionStateLabel::Ready {
+            let blocks: Vec<Value> = export01::verified_export_blocks()
+                .iter()
+                .map(|spec| {
+                    json!({
+                        "bank_group": format!("{:02x}", spec.group.wire_byte()),
+                        "bank": spec.group.wire_byte(),
+                        "index": spec.index,
+                        "block": spec.index,
+                        "expected_size": spec.size,
+                        "live_ram_address": spec.live_ram_address,
+                        "channel": if spec.group == BankGroup::Bank4 {
+                            ChannelId::new(spec.index + 1).ok().map(|c| c.label().to_owned())
+                        } else { None },
+                        "actual_size": 0,
+                        "sha256": null,
+                        "hex": null,
+                        "status": "not_attempted",
+                        "reason": "no ready session (connect first); nothing read, nothing synthesised",
+                    })
+                })
+                .collect();
+            self.record(BridgeEvent::warn(
+                "H1 export requested with no ready session: invalid document, no data read",
+            ));
+            return export01::export_document(
+                mode,
+                self.mode == BridgeMode::Simulator,
+                self.source_label.as_deref().unwrap_or_default(),
+                self.firmware.as_deref(),
+                generation,
+                started,
+                now_unix_ms(),
+                blocks,
+                Vec::new(),
+                false,
+                json!({"status": "not_attempted"}),
+                "",
+            );
+        }
+        let simulated = self.mode == BridgeMode::Simulator;
+        let source = self.source_label.clone().unwrap_or_default();
+        let firmware = self.firmware.clone();
+        let holder = self.session.as_mut().expect("checked above");
+        let document = holder.read_verified_export(
+            mode,
+            simulated,
+            &source,
+            firmware.as_deref(),
+            generation,
+            started,
+        );
+        let status = document["status"].as_str().unwrap_or("invalid").to_owned();
+        let ok_count = document["blocks_ok"].as_u64().unwrap_or(0);
+        self.record(BridgeEvent::info(format!(
+            "H1 export ({status}): {ok_count}/15 blocks read (read-only)"
+        )));
+        document
+    }
+
     fn snapshot_json_inner(&mut self) -> Value {
         // Refresh channels from the live session when connected so a
         // snapshot always reflects current read-only reads. Failure clears
@@ -414,6 +578,7 @@ impl BridgeState {
             };
         json!({
             "schema_version": SCHEMA_VERSION,
+            "snapshot_generation": self.snapshot_generation,
             "mode": self.mode.as_str(),
             "simulated": simulated,
             "source": self.source_label.clone().unwrap_or_default(),
@@ -524,6 +689,15 @@ fn unknown_channel_json(channel: ChannelId, reason: &str) -> Value {
         "crossover": unknown_fields(),
         "peq": [],
         "peq_status": "unknown",
+        "response": {
+            "model_status": "unavailable",
+            "measured": false,
+            "channel": channel.label(),
+            "block_index": channel.block_index(),
+            "error": format!("no channel data ({reason})"),
+            "traces": { "peq_db": [], "hpf_db": [], "lpf_db": [], "combined_db": [] },
+            "frequencies_hz": [],
+        },
         "output": unknown_fields(),
         "unknown_records_status": "unknown",
     })
@@ -704,6 +878,7 @@ fn decode_channel(channel: ChannelId, block: &[u8]) -> ChannelSnapshot {
         },
         "peq": peq_bands,
         "peq_status": peq_status,
+        "response": response::response_json_for_block(channel, block),
         "output": {
             "status": if output.is_ok() { "decoded" } else { "unknown" },
             "record": 31,
@@ -1217,6 +1392,97 @@ pub extern "C" fn zac_q0_snapshot() -> *mut c_char {
     run_guarded(|| with_state(|state| state.snapshot_json().to_string()))
 }
 
+/// Q1-01 nominal response JSON for the currently selected channel of the
+/// live snapshot: `{schema_version, snapshot_generation, channel, block_index,
+/// response:{...traces...}}`. Traces come from `zac009-analysis::response`
+/// over that channel's decoded block only. Returns explicit-unavailable
+/// JSON when disconnected or the channel index is out of range (0..=9
+/// expected) — never a neighbouring channel's curve.
+///
+/// # Safety
+///
+/// `channel_index` is a plain integer (no pointer); returns heap JSON or
+/// `NULL` on allocation failure/panic. Free with [`zac_q0_free`].
+#[unsafe(no_mangle)]
+pub extern "C" fn zac_q0_channel_response_json(channel_index: i32) -> *mut c_char {
+    run_guarded(move || {
+        let value = with_state(|state| {
+            let generation = state.snapshot_generation;
+            if state.session.is_none() || state.connection != ConnectionStateLabel::Ready {
+                return json!({
+                    "schema_version": SCHEMA_VERSION,
+                    "snapshot_generation": generation,
+                    "channel": null,
+                    "block_index": channel_index,
+                    "response": {
+                        "model_status": "unavailable",
+                        "measured": false,
+                        "error": "no ready session (connect first)",
+                        "traces": { "peq_db": [], "hpf_db": [], "lpf_db": [], "combined_db": [] },
+                        "frequencies_hz": [],
+                    },
+                });
+            }
+            // Refresh once so the response always matches the live snapshot
+            // generation the UI is displaying (Q1-01 coherence).
+            let snapshot = state.snapshot_json_inner();
+            let index = usize::try_from(channel_index).unwrap_or(usize::MAX);
+            let channel_json = snapshot["channels"]
+                .as_array()
+                .and_then(|channels| channels.get(index));
+            match channel_json {
+                Some(channel) => json!({
+                    "schema_version": SCHEMA_VERSION,
+                    "snapshot_generation": snapshot["snapshot_generation"],
+                    "channel": channel["key"],
+                    "block_index": channel["block_index"],
+                    "response": channel["response"],
+                }),
+                None => json!({
+                    "schema_version": SCHEMA_VERSION,
+                    "snapshot_generation": snapshot["snapshot_generation"],
+                    "channel": null,
+                    "block_index": channel_index,
+                    "response": {
+                        "model_status": "unavailable",
+                        "measured": false,
+                        "error": format!("channel index {channel_index} out of range 0..=9"),
+                        "traces": { "peq_db": [], "hpf_db": [], "lpf_db": [], "combined_db": [] },
+                        "frequencies_hz": [],
+                    },
+                }),
+            }
+        });
+        value.to_string()
+    })
+}
+
+/// Q1-01 read-only H1 export JSON: the verified 15-block set from the
+/// current coherent session (group 0x03 blocks 0..=4 + group 0x04 blocks
+/// 0..=9, slot 0), with raw hex, per-block SHA-256, decoded channels and
+/// nominal responses. When disconnected, returns an explicit `invalid`
+/// document (all blocks `not_attempted`). Never sends a write frame.
+///
+/// # Safety
+///
+/// No pointers are taken; returns heap JSON or `NULL` on failure.
+/// Free with [`zac_q0_free`].
+#[unsafe(no_mangle)]
+pub extern "C" fn zac_q1_export_h1_json() -> *mut c_char {
+    run_guarded(|| with_state(|state| state.export_h1_json().to_string()))
+}
+
+/// Alias matching the Q1-01 task naming; identical to
+/// [`zac_q1_export_h1_json`].
+///
+/// # Safety
+///
+/// No pointers are taken; returns heap JSON or `NULL` on failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn zac_q0_export_h1_json() -> *mut c_char {
+    zac_q1_export_h1_json()
+}
+
 /// Diagnostics JSON with sanitized events and copyable `log_text`.
 ///
 /// # Safety
@@ -1296,6 +1562,151 @@ where
     state.connection = ConnectionStateLabel::Ready;
     state.record(BridgeEvent::info(
         "connected (mock seam, read-only); firmware verified",
+    ));
+    state.session = Some(Box::new(SimulatorHolder { session }));
+    state.snapshot_json_inner()
+}
+
+// ---------------------------------------------------------------------------
+// Q1-01 test seam: synthetic distinct-channel simulator session.
+// ---------------------------------------------------------------------------
+
+/// Build a deterministic synthetic Bank04 image in which every channel has
+/// an intentionally distinct signature (gain, PEQ centre/gain/BW, HPF/LPF
+/// cutoffs), derived from the tracked export-01 fixture bytes by patching
+/// only known codec words (`zac009-core` patchers). Used by offline tests
+/// to prove channel selection really switches the decoded block and the
+/// nominal response — expectations are written against the *known patched
+/// values*, not against another consumer of the same index.
+#[must_use]
+pub fn synthetic_distinct_bank04() -> Vec<u8> {
+    use zac009_core::fields::crossover::{self as xover, CrossoverField};
+    use zac009_core::fields::output::OutputField;
+    use zac009_core::fields::output::patch_r31_block;
+    use zac009_core::fields::peq::{self as peq, PeqField};
+
+    let mut bank04 = EMBEDDED_EXPORT01_BANK04.to_vec();
+    for block in 0..10_usize {
+        let offset = block * 296;
+        let slice: Vec<u8> = bank04[offset..offset + 296].to_vec();
+        let mut patched = slice;
+        // Distinct output gain: -12.0 + block * 1.0 dB (raw 480..570 window).
+        let gain_db = -12.0 + f64::from(block as u8);
+        if let Ok(record) = patch_r31_block(
+            &patched,
+            OutputField::Level,
+            (600.0 + gain_db * 10.0) as i64,
+        ) {
+            patched.copy_from_slice(&record);
+        }
+        // Distinct HPF/LPF cutoffs for every channel (incl. H9/H10).
+        let hpf = 20 + 15 * block as i64;
+        let lpf = 16_000 - 1_500 * block as i64;
+        if let Ok(record) = xover::patch_r32_block(&patched, CrossoverField::HpfFreq, hpf) {
+            patched.copy_from_slice(&record);
+        }
+        if let Ok(record) = xover::patch_r32_block(&patched, CrossoverField::LpfFreq, lpf) {
+            patched.copy_from_slice(&record);
+        }
+        // Zero all PEQ gains first, then give each channel one loud band at
+        // a distinct centre frequency and a distinct cut band.
+        for band in 0..31_u8 {
+            let start = usize::from(band) * 8;
+            if let Ok(record) = peq::patch_record(&patched[start..start + 8], PeqField::Gain, 600) {
+                patched[start..start + 8].copy_from_slice(&record);
+            }
+        }
+        let peak_band = (block * 3) % 31;
+        let (peak_freq, peak_gain_raw) = (100_i64 + 250 * block as i64, 660 + 10 * block as i64);
+        let start = peak_band * 8;
+        if let Ok(record) = peq::patch_record(&patched[start..start + 8], PeqField::Freq, peak_freq)
+        {
+            patched[start..start + 8].copy_from_slice(&record);
+        }
+        if let Ok(record) =
+            peq::patch_record(&patched[start..start + 8], PeqField::Gain, peak_gain_raw)
+        {
+            patched[start..start + 8].copy_from_slice(&record);
+        }
+        // Distinct bandwidth raw (octaves = raw*0.01+0.05): 60..150 step 10.
+        let bw_raw = 60 + 10 * block as i64;
+        if let Ok(record) = peq::patch_record(&patched[start..start + 8], PeqField::Q, bw_raw) {
+            patched[start..start + 8].copy_from_slice(&record);
+        }
+        let cut_band = (peak_band + 7) % 31;
+        let start = cut_band * 8;
+        if let Ok(record) = peq::patch_record(&patched[start..start + 8], PeqField::Gain, 540) {
+            patched[start..start + 8].copy_from_slice(&record);
+        }
+        bank04[offset..offset + 296].copy_from_slice(&patched);
+    }
+    bank04
+}
+
+/// Test seam: connect a simulator session built from caller-supplied
+/// Bank04/Bank03 bytes (e.g. [`synthetic_distinct_bank04`]) using the same
+/// read-only session policy and firmware gate as production.
+pub fn connect_simulator_bank_with<T, F>(
+    state: &mut BridgeState,
+    bank04: &[u8],
+    bank03: &[u8],
+    make_transport: F,
+) -> Value
+where
+    T: Transport + Send + 'static,
+    F: FnOnce(SimulatorDevice) -> T,
+{
+    state.clear_session_data();
+    state.mode = BridgeMode::Simulator;
+    state.connection = ConnectionStateLabel::Disconnected;
+    state.transport_label = Some(SIMULATOR_TRANSPORT_LABEL.to_owned());
+    state.source_label = Some("synthetic distinct-channel fixture (test seam)".to_owned());
+    state.vid_pid = Some(vid_pid_string(
+        zac009_simulator::SIMULATOR_VENDOR_ID,
+        zac009_simulator::SIMULATOR_PRODUCT_ID,
+    ));
+    state.serial = Some(zac009_simulator::SIMULATOR_SERIAL.to_owned());
+    let device =
+        match SimulatorDevice::from_parts(bank04, bank03, &zac009_simulator::DEFAULT_GLOBALS) {
+            Ok(device) => device,
+            Err(error) => {
+                let message = format!("synthetic fixture invalid: {error}");
+                state.record(BridgeEvent::error(message.clone()));
+                return state.fail(ConnectionStateLabel::Error, message);
+            }
+        };
+    let transport = make_transport(device);
+    let session_config = SessionConfig::default()
+        .with_write_policy(WritePolicy::ReadOnly)
+        .read_only();
+    let mut session = match Session::open(transport, session_config) {
+        Ok(session) => session,
+        Err(error) => {
+            let message = format!("synthetic simulator session open failed: {error}");
+            state.record(BridgeEvent::error(message.clone()));
+            return state.fail(ConnectionStateLabel::Error, message);
+        }
+    };
+    match session.read_version() {
+        Ok(bytes) if String::from_utf8_lossy(&bytes) == EXPECTED_FIRMWARE => {}
+        Ok(bytes) => {
+            let version = String::from_utf8_lossy(&bytes).into_owned();
+            let _ = session.close();
+            let message =
+                format!("unsupported firmware: expected {EXPECTED_FIRMWARE}, got {version}");
+            state.record(BridgeEvent::error(message.clone()));
+            return state.fail(ConnectionStateLabel::Error, message);
+        }
+        Err(error) => {
+            let message = format!("firmware verification failed: {error}");
+            state.record(BridgeEvent::error(message.clone()));
+            return state.fail(ConnectionStateLabel::Error, message);
+        }
+    }
+    state.firmware = Some(EXPECTED_FIRMWARE.to_owned());
+    state.connection = ConnectionStateLabel::Ready;
+    state.record(BridgeEvent::info(
+        "connected (synthetic simulator, read-only); values are test-seam fixture data",
     ));
     state.session = Some(Box::new(SimulatorHolder { session }));
     state.snapshot_json_inner()
