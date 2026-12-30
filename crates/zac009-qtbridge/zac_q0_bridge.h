@@ -89,3 +89,7 @@ char *zac_q0_export_h1_json(void);
 #endif
 
 #endif /* ZAC_Q0_BRIDGE_H */
+
+/* Q1-02 generic service entry points (see zac_q1_bridge.h). */
+char *zac_q1_command_json(const char *request_json);
+char *zac_q1_state_json(void);

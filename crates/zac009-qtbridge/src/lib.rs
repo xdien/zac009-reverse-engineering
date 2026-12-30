@@ -60,12 +60,14 @@ use zac009_core::fields::crossover::decode_r32;
 use zac009_core::fields::output::decode_output;
 use zac009_core::fields::peq::decode_block as decode_peq_block;
 use zac009_core::session::{Session, SessionConfig, WritePolicy};
-use zac009_protocol::BankGroup;
+use zac009_protocol::{BankGroup, GlobalIndex};
 use zac009_simulator::{FixtureData, FixtureKind, SimulatorDevice, SimulatorTransport};
 use zac009_transport::Transport;
 use zac009_usb::{ExpectedUsbConfig, HidError, HidTransport};
 
 pub mod export01;
+pub mod q1;
+pub use q1::{zac_q1_command_json, zac_q1_state_json};
 pub mod response;
 
 #[cfg(target_os = "linux")]
@@ -165,7 +167,7 @@ impl BridgeEvent {
         }
     }
 
-    fn to_json(&self) -> Value {
+    pub(crate) fn to_json(&self) -> Value {
         json!({
             "unix_ms": self.unix_ms,
             "level": self.level,
@@ -244,6 +246,8 @@ pub struct ChannelSnapshot {
     pub channel: ChannelId,
     /// SHA-256 hex of the raw 296-byte block.
     pub block_sha256: String,
+    /// Exact raw 296-byte Bank04 block (Q1-02 draft/snapshot separation).
+    pub raw_block: [u8; 296],
     /// Decoded JSON for this channel (see `channel_json`).
     pub json: Value,
 }
@@ -262,6 +266,9 @@ pub struct BridgeState {
     events: Vec<BridgeEvent>,
     channels: Vec<ChannelSnapshot>,
     session: Option<Box<dyn SessionHolder>>,
+    /// Q1-02 service state (draft/history/measurements); see `q1` module.
+    /// Q1-02 service state (draft/history/measurements); see `q1` module.
+    pub q1: q1::Q1State,
     /// Monotonic counter bumped on every state-changing snapshot emission
     /// (connect/disconnect/refresh/error). Lets consumers detect stale data.
     snapshot_generation: u64,
@@ -269,8 +276,14 @@ pub struct BridgeState {
 
 // `Session<T>` is generic over the transport; the holder trait keeps the
 // global state monomorphic-free. Implementations only read.
+/// Q1-02 full coherent read result (channels, globals 24 B, Bank03 blocks).
+#[allow(clippy::type_complexity)]
+pub(crate) type FullSnapshotRead = Result<(Vec<ChannelSnapshot>, [u8; 24], Vec<Vec<u8>>), String>;
+
 trait SessionHolder: Send {
     fn read_snapshot(&mut self) -> Result<Vec<ChannelSnapshot>, String>;
+    /// Q1-02: one coherent read = Bank04 H1..H10 + globals G0/G1/G2 (24 B).
+    fn read_full_snapshot(&mut self) -> FullSnapshotRead;
     fn read_verified_export(
         &mut self,
         mode: &str,
@@ -326,6 +339,34 @@ struct RealHolder<T: Transport> {
     session: Session<T>,
 }
 
+fn read_full<T: Transport>(session: &mut Session<T>) -> FullSnapshotRead {
+    let channels = read_channels(session)?;
+    let mut globals = [0_u8; 24];
+    for (slot, index) in [GlobalIndex::G0, GlobalIndex::G1, GlobalIndex::G2]
+        .into_iter()
+        .enumerate()
+    {
+        let data = session
+            .read_global(index)
+            .map_err(|e| format!("read global {index:?} failed: {e}"))?;
+        globals[slot * 8..slot * 8 + 8].copy_from_slice(&data.bytes);
+    }
+    let mut bank03 = Vec::with_capacity(5);
+    for block in 0..5_u8 {
+        let read = session
+            .read_block(BankGroup::Bank3, block)
+            .map_err(|e| format!("read Bank03 block {block} failed: {e}"))?;
+        if read.bytes.len() != 288 {
+            return Err(format!(
+                "Bank03 block {block} size {} (expected 288)",
+                read.bytes.len()
+            ));
+        }
+        bank03.push(read.bytes);
+    }
+    Ok((channels, globals, bank03))
+}
+
 fn read_channels<T: Transport>(session: &mut Session<T>) -> Result<Vec<ChannelSnapshot>, String> {
     let mut channels = Vec::with_capacity(10);
     for number in 1..=10_u8 {
@@ -341,6 +382,10 @@ fn read_channels<T: Transport>(session: &mut Session<T>) -> Result<Vec<ChannelSn
 impl<T: Transport + Send + 'static> SessionHolder for SimulatorHolder<T> {
     fn read_snapshot(&mut self) -> Result<Vec<ChannelSnapshot>, String> {
         read_channels(&mut self.session)
+    }
+
+    fn read_full_snapshot(&mut self) -> FullSnapshotRead {
+        read_full(&mut self.session)
     }
 
     fn read_verified_export(
@@ -371,6 +416,10 @@ impl<T: Transport + Send + 'static> SessionHolder for SimulatorHolder<T> {
 impl<T: Transport + Send + 'static> SessionHolder for RealHolder<T> {
     fn read_snapshot(&mut self) -> Result<Vec<ChannelSnapshot>, String> {
         read_channels(&mut self.session)
+    }
+
+    fn read_full_snapshot(&mut self) -> FullSnapshotRead {
+        read_full(&mut self.session)
     }
 
     fn read_verified_export(
@@ -421,11 +470,12 @@ impl BridgeState {
             events: Vec::new(),
             channels: Vec::new(),
             session: None,
+            q1: q1::Q1State::new(),
             snapshot_generation: 0,
         }
     }
 
-    fn record(&mut self, event: BridgeEvent) {
+    pub(crate) fn record(&mut self, event: BridgeEvent) {
         self.events.push(event);
         if self.events.len() > 256 {
             let excess = self.events.len() - 256;
@@ -436,6 +486,7 @@ impl BridgeState {
     /// Drop the current session and ALL channel/fixture data (stale-data
     /// clearing rule for connect/disconnect/switch/error paths).
     fn clear_session_data(&mut self) {
+        self.q1.clear_session();
         if let Some(mut holder) = self.session.take() {
             holder.close();
         }
@@ -451,6 +502,7 @@ impl BridgeState {
 
     fn fail(&mut self, state: ConnectionStateLabel, message: impl Into<String>) -> Value {
         let message = message.into();
+        let _ = self.next_generation();
         self.clear_session_data();
         self.connection = state;
         self.error = Some(message.clone());
@@ -468,6 +520,7 @@ impl BridgeState {
 
     /// Disconnect: close any session and clear all snapshot data.
     pub fn disconnect(&mut self) -> Value {
+        let _ = self.next_generation();
         self.clear_session_data();
         self.mode = BridgeMode::None;
         self.connection = ConnectionStateLabel::Disconnected;
@@ -560,7 +613,21 @@ impl BridgeState {
         if self.session.is_some() && self.connection == ConnectionStateLabel::Ready {
             let holder = self.session.as_mut().expect("checked above");
             match holder.read_snapshot() {
-                Ok(channels) => self.channels = channels,
+                Ok(channels) => {
+                    self.channels = channels;
+                    // Q1-02: keep the immutable snapshot model coherent with
+                    // the Q0 snapshot the UI is displaying (generation-guarded
+                    // in `q1`). No-op unless a full snapshot is active.
+                    let generation = self.snapshot_generation;
+                    let mode = self.mode.as_str().to_owned();
+                    let raws: Vec<[u8; 296]> = self.channels.iter().map(|c| c.raw_block).collect();
+                    self.q1.sync_from_channels(
+                        generation,
+                        &mode,
+                        &raws,
+                        self.q1.preset_dir.clone(),
+                    );
+                }
                 Err(message) => {
                     return self.fail(ConnectionStateLabel::Error, message);
                 }
@@ -613,7 +680,7 @@ impl BridgeState {
         })
     }
 
-    fn log_text(&self) -> String {
+    pub(crate) fn log_text(&self) -> String {
         self.events
             .iter()
             .map(BridgeEvent::log_line)
@@ -892,6 +959,7 @@ fn decode_channel(channel: ChannelId, block: &[u8]) -> ChannelSnapshot {
     ChannelSnapshot {
         channel,
         block_sha256: sha,
+        raw_block: block.try_into().unwrap_or([0_u8; 296]),
         json: json_value,
     }
 }
@@ -1042,6 +1110,7 @@ fn real_connect(state: &mut BridgeState) -> Value {
     }
     state.firmware = Some(EXPECTED_FIRMWARE.to_owned());
     state.connection = ConnectionStateLabel::Ready;
+    let _ = state.next_generation();
     state.record(BridgeEvent::info(format!(
         "connected (real, read-only); firmware {EXPECTED_FIRMWARE} verified by A2 read"
     )));
@@ -1140,6 +1209,7 @@ fn simulator_connect_with<T: Transport + Send + 'static>(
     }
     state.firmware = Some(EXPECTED_FIRMWARE.to_owned());
     state.connection = ConnectionStateLabel::Ready;
+    let _ = state.next_generation();
     state.record(BridgeEvent::info(
         "connected (simulator, read-only) over embedded export-01 fixtures; values are fixture data, not measured readings",
     ));
@@ -1255,7 +1325,7 @@ impl BridgeState {
 
 static BRIDGE: Mutex<Option<BridgeState>> = Mutex::new(None);
 
-fn with_state<R>(f: impl FnOnce(&mut BridgeState) -> R) -> R {
+pub(crate) fn with_state<R>(f: impl FnOnce(&mut BridgeState) -> R) -> R {
     let mut guard = BRIDGE
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -1270,7 +1340,7 @@ fn to_cstring(json_text: &str) -> *mut c_char {
     }
 }
 
-fn run_guarded(f: impl FnOnce() -> String) -> *mut c_char {
+pub(crate) fn run_guarded(f: impl FnOnce() -> String) -> *mut c_char {
     match std::panic::catch_unwind(AssertUnwindSafe(f)) {
         Ok(text) => to_cstring(&text),
         Err(_) => std::ptr::null_mut(),
@@ -1308,7 +1378,7 @@ pub unsafe extern "C" fn zac_q0_free(ptr: *mut c_char) {
     }
 }
 
-fn c_str_to_string(ptr: *const c_char) -> Option<String> {
+pub(crate) fn c_str_to_string(ptr: *const c_char) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
@@ -1560,6 +1630,7 @@ where
     }
     state.firmware = Some(EXPECTED_FIRMWARE.to_owned());
     state.connection = ConnectionStateLabel::Ready;
+    let _ = state.next_generation();
     state.record(BridgeEvent::info(
         "connected (mock seam, read-only); firmware verified",
     ));
@@ -1705,6 +1776,7 @@ where
     }
     state.firmware = Some(EXPECTED_FIRMWARE.to_owned());
     state.connection = ConnectionStateLabel::Ready;
+    let _ = state.next_generation();
     state.record(BridgeEvent::info(
         "connected (synthetic simulator, read-only); values are test-seam fixture data",
     ));
