@@ -1,11 +1,17 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 
-// ZAC Studio Q0 — read-only workstation. Dark graphite, original layout.
-// All values come from the `backend` context property (Rust bridge snapshot);
-// unknown values are shown as unknown, never as dummy zeros. There is no
-// editable control anywhere in this file.
+// ZAC Studio Q1 — full native tuning workstation over the shared Q1 Rust
+// service (`zac_q1_command_json` via Backend). Graphite, original design.
+//
+// All DSP values, ranges, responses and analysis results come from Rust
+// state documents (`backend.q1StateJson`); QML performs no filter math
+// and duplicates no business logic. Edits are draft-only: there is no
+// physical apply path — the APPLY affordance asks Rust to refuse with
+// E_H2_NOT_REQUESTED and shows that refusal. Unknown/unverified fields
+// are shown disabled with reasons, never as writable controls.
 ApplicationWindow {
     id: root
     visible: true
@@ -13,67 +19,177 @@ ApplicationWindow {
     height: 720
     minimumWidth: 1024
     minimumHeight: 600
-    title: "ZAC Studio — Q0 read-only workstation"
-    color: "#1b1e24"
+    title: "ZAC Studio — Q1 tuning workstation (draft-only, H2 NOT_REQUESTED)"
+    color: "#171a1f"
     objectName: "mainWindow"
 
-    // ---- parsed snapshot helpers (display state only) ----------------------
-    property var snapshot: {
+    palette.window: "#171a1f"
+    palette.windowText: "#d7dce4"
+    palette.base: "#1e2229"
+    palette.alternateBase: "#232830"
+    palette.text: "#d7dce4"
+    palette.button: "#262c35"
+    palette.buttonText: "#d7dce4"
+    palette.highlight: "#2f6f9e"
+    palette.highlightedText: "#ffffff"
+
+    // ---- presentation state (display only; authority lives in Rust) -------
+    property var q1: {
+        try { return backend.q1StateJson ? JSON.parse(backend.q1StateJson) : null; }
+        catch (e) { return null; }
+    }
+    property var snapshotDoc: {
         try { return backend.snapshotJson ? JSON.parse(backend.snapshotJson) : null; }
         catch (e) { return null; }
     }
-    property var diagnostics: {
-        try { return backend.diagnosticsJson ? JSON.parse(backend.diagnosticsJson) : null; }
-        catch (e) { return null; }
+    property var channels: (q1 && q1.channels) ? q1.channels : []
+    property var draftChannels: (q1 && q1.draft && q1.draft.present && q1.draft.channels) ? q1.draft.channels : []
+    property var caps: {
+        try { return backend.capabilitiesJson ? JSON.parse(backend.capabilitiesJson) : {}; }
+        catch (e) { return {}; }
     }
-    property var channels: (snapshot && snapshot.channels) ? snapshot.channels : []
-    property var selectedChannelData: (backend.selectedChannel >= 0 && channels[backend.selectedChannel])
-                                     ? channels[backend.selectedChannel] : null
+    property bool hasState: q1 !== null
+    property bool hasDraft: backend.draftPresent
     property int currentTab: 0
+    property string sourceLabel: backend.simulated ? "SIMULATOR" : (backend.connected ? "REAL USB HID" : "DISCONNECTED")
+    // Trace visibility toggles (display choices only).
+    property bool showPeq: true
+    property bool showHpf: true
+    property bool showLpf: true
+    property bool showCombined: true
+    property bool showSnapshot: true
+    property bool showDraft: true
+    property double freqZoom: 1.0 // 1 = full 20 Hz..20 kHz audio band
+    property var cursorPoint: null // {freq, db} | null
+    property int graphBand: -1 // PEQ band selected in graph/table sync
+    property real graphHeightPx: 0
+    // Last Q1 command results kept for the workspaces that render them.
+    property var lastReply: null // {command, ok, errorCode, errorMessage, responseJson}
+    property var h1ExportDoc: null
+    property var presetList: []
+    property string presetListError: ""
+    property var presetCompareDoc: null
+    property string presetExportPending: ""
+    property string presetExportJsonText: ""
+    property var measurementList: []
+    property string measurementListError: ""
+    property var measurementPreview: null
+    property var autoEqProposal: null
+    property var autoTaResult: null
+    property string lastPresetAction: ""
+    // TA distance inputs (metres for display; sent in the chosen unit).
+    property var taDistances: ({})
+    property string taUnit: "cm"
+    property string taReference: ""
+    property double taTemperature: 20.0
+    property bool taProvisionalOptIn: false
 
-    function fmtNum(v, unit) {
-        return (v === null || v === undefined) ? "unknown" : (v + unit);
+    readonly property var channelColors: ["#7fd4ff", "#9be15d", "#ffd97a", "#ff9e7a",
+                                          "#c792ea", "#6ee7c8", "#ffb3d9", "#a5d6a7",
+                                          "#f48fb1", "#fff176"]
+    readonly property var channelNames: ["H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8", "H9", "H10"]
+
+    function chLabel(i) { return root.channelNames[i] || ("H" + (i + 1)); }
+    function selData() {
+        var i = backend.selectedChannel;
+        if (i < 0) return null;
+        var src = (root.draftChannels.length === 10 && root.hasDraft) ? root.draftChannels[i] : root.channels[i];
+        return src || null;
     }
-    function fmtDb(v) { return fmtNum(v, " dB"); }
+    function snapData(i) { return root.channels[i] || null; }
+    function isDecoded(ch) { return ch && ch.data_status === "decoded"; }
+    function fmtDb(v) { return (v === null || v === undefined) ? "unknown" : (Math.round(v * 10) / 10) + " dB"; }
     function fmtHz(v) {
         if (v === null || v === undefined) return "unknown";
-        return v >= 1000 ? (Math.round(v / 100) / 10) + " kHz" : v + " Hz";
+        return v >= 1000 ? (Math.round(v / 10) / 100) + " kHz" : Math.round(v) + " Hz";
     }
-    function statusOf(obj) {
-        if (!obj || typeof obj !== "object") return "unknown";
-        return obj.status ? obj.status : "unknown";
+    function fmtNum(v, digits) {
+        if (v === null || v === undefined) return "unknown";
+        return Number(v).toFixed(digits);
     }
-    function fieldText(obj, key, formatFn) {
-        if (!obj || obj[key] === null || obj[key] === undefined) return "unknown";
-        return formatFn ? formatFn(obj[key]) : String(obj[key]);
+    function chGain(i) {
+        var ch = root.channels[i];
+        return (ch && ch.gain_db !== null && ch.gain_db !== undefined) ? fmtDb(ch.gain_db) : "—";
+    }
+    function chState(i) {
+        var ch = root.channels[i];
+        if (!ch || ch.enabled === null || ch.enabled === undefined) return "?";
+        return ch.enabled ? "on" : "mute";
+    }
+    function perChannelDirty(i) {
+        if (!root.q1 || !root.q1.draft || !root.q1.draft.per_channel_changed_fields) return false;
+        var arr = root.q1.draft.per_channel_changed_fields;
+        for (var k = 0; k < arr.length; k++)
+            if (arr[k].channel === root.chLabel(i)) return !!arr[k].dirty;
+        return false;
+    }
+    function q1Cmd(command, args) {
+        var req = { command: command, args: args || {} };
+        return backend.q1Command(JSON.stringify(req), backend.q1Generation);
+    }
+    function refreshState() { backend.requestQ1State(backend.q1Generation); }
+    function ensureSnapshot() {
+        // Q1 draft exists only after a Rust `take_snapshot`; call it once
+        // after every successful connect (Q0 snapshot alone has no draft).
+        if (backend.connected)
+            q1Cmd("take_snapshot", {});
     }
 
     Component.onCompleted: {
-        // Screenshot-smoke hook injected by main.cpp from
-        // ZAC_QT_SMOKE_VIEW=diagnostics. Normal launches stay on Workstation.
-        if (typeof smokeView !== "undefined" && smokeView === "diagnostics")
-            root.currentTab = 1;
+        if (typeof smokeView !== "undefined" && smokeView !== "") {
+            var views = { "tuning": 0, "routing": 1, "ta": 2, "presets": 3,
+                          "measurement": 4, "autoeq": 4, "autota": 4, "diagnostics": 5 };
+            if (views[smokeView] !== undefined)
+                root.currentTab = views[smokeView];
+        }
     }
 
-    palette.window: "#1b1e24"
-    palette.windowText: "#d7dce4"
-    palette.base: "#23272f"
-    palette.alternateBase: "#262b33"
-    palette.text: "#d7dce4"
-    palette.button: "#2b3038"
-    palette.buttonText: "#d7dce4"
-    palette.highlight: "#3d7ea6"
-    palette.highlightedText: "#ffffff"
+    Connections {
+        target: backend
+        function onConnectedChanged() {
+            if (backend.connected) {
+                // Give the Rust session a moment, then take the coherent
+                // Q1 snapshot (creates the draft) before any editing.
+                root.ensureSnapshot();
+            }
+        }
+        function onQ1CommandFinished(requestId, command, ok, errorCode, errorMessage, responseJson) {
+            var resp = null;
+            try { resp = responseJson ? JSON.parse(responseJson) : null; } catch (e) { resp = null; }
+            root.lastReply = { command: command, ok: ok, code: errorCode,
+                               message: errorMessage, json: resp, raw: responseJson };
+            if (command === "export_h1" && resp)
+                root.h1ExportDoc = resp;
+            if (command === "preset_list" && resp) {
+                root.presetList = ok ? (resp.presets || resp.items || []) : [];
+                root.presetListError = ok ? "" : (errorCode + ": " + errorMessage);
+            }
+            if (command === "measurement_list" && resp) {
+                root.measurementList = ok ? (resp.measurements || []) : [];
+                root.measurementListError = ok ? "" : (errorCode + ": " + errorMessage);
+            }
+            if (command === "measurement_preview" && resp)
+                root.measurementPreview = resp;
+            if (command === "auto_eq_propose" && resp)
+                root.autoEqProposal = resp;
+            if (command === "auto_ta_manual" || command === "auto_ta_acoustic") {
+                if (resp)
+                    root.autoTaResult = resp;
+            }
+            if (command.indexOf("preset_") === 0)
+                root.lastPresetAction = command + (ok ? " succeeded." : " failed: " + errorCode + " — " + errorMessage);
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // ---- top toolbar ----------------------------------------------------
+        // ---- top connection bar -------------------------------------------
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 46
-            color: "#22262e"
+            Layout.preferredHeight: 52
+            color: "#1c2027"
             objectName: "toolbar"
             RowLayout {
                 anchors.fill: parent
@@ -82,713 +198,2250 @@ ApplicationWindow {
                 spacing: 8
                 Label {
                     text: "ZAC Studio"
-                    font.pixelSize: 16
+                    font.pixelSize: 17
                     font.bold: true
                     color: "#e8edf3"
+                    Accessible.name: "ZAC Studio"
                 }
                 Label {
-                    text: "Q0 · READ-ONLY"
-                    font.pixelSize: 11
+                    text: "Q1"
+                    font.pixelSize: 12
                     font.bold: true
                     color: "#7fb2d9"
                 }
-                Rectangle {
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: 24
-                    Layout.alignment: Qt.AlignVCenter
-                    color: "#3a4049"
-                }
-                Label { text: "Mode:"; color: "#9aa4b2"; font.pixelSize: 12 }
+                Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 26; color: "#343b46"; Layout.alignment: Qt.AlignVCenter }
+
+                Label { text: "Source:"; color: "#9aa4b2"; font.pixelSize: 12 }
                 ComboBox {
                     id: modeCombo
                     objectName: "modeCombo"
-                    Layout.preferredWidth: 190
+                    Accessible.name: "Connection source (explicit, never automatic)"
+                    Layout.preferredWidth: 196
                     model: ["Simulator (fixtures)", "Real USB HID"]
                     currentIndex: backend.selectedMode === "real" ? 1 : 0
-                    enabled: !backend.connected
-                    onCurrentIndexChanged: {
-                        backend.selectedMode = (currentIndex === 1) ? "real" : "simulator";
-                    }
                     contentItem: Text {
-                        leftPadding: 8
-                        rightPadding: 24
+                        leftPadding: 8; rightPadding: 24
                         text: modeCombo.displayText
                         font.pixelSize: 12
                         color: "#d7dce4"
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                     }
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Explicit source selection. Switching disconnects and clears all data; there is never an automatic fallback."
+                    onCurrentIndexChanged: {
+                        backend.selectedMode = (currentIndex === 1) ? "real" : "simulator";
+                    }
                 }
                 Button {
                     id: connectBtn
                     objectName: "connectButton"
+                    Accessible.name: backend.connected ? "Disconnect" : "Connect to selected source"
                     text: backend.connected ? "Disconnect" : "Connect"
                     enabled: !backend.busy
                     Layout.preferredWidth: 104
-                    onClicked: {
-                        if (backend.connected)
-                            backend.requestDisconnect();
-                        else
-                            backend.requestConnect();
-                    }
+                    onClicked: backend.connected ? backend.requestDisconnect() : backend.requestConnect()
                 }
                 Button {
                     text: "Refresh"
                     objectName: "refreshButton"
+                    Accessible.name: "Refresh snapshot and Q1 state"
                     enabled: !backend.busy
-                    Layout.preferredWidth: 80
-                    onClicked: backend.requestSnapshot()
+                    Layout.preferredWidth: 84
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Re-read the connected source and refresh the coherent Q1 state."
+                    onClicked: { backend.requestSnapshot(); root.refreshState(); }
                 }
                 Button {
                     text: "List USB"
                     objectName: "listDevicesButton"
+                    Accessible.name: "Enumerate USB HID devices (read-only)"
                     enabled: !backend.busy && backend.selectedMode === "real"
                     Layout.preferredWidth: 84
                     onClicked: backend.requestListDevices()
                 }
                 Item { Layout.fillWidth: true }
-                Label {
-                    text: "Status: " + backend.statusMessage
-                    objectName: "statusLabel"
-                    color: backend.connected ? "#8fd694" : "#d7dce4"
-                    font.pixelSize: 12
-                    elide: Text.ElideRight
-                    Layout.maximumWidth: 320
-                }
-                Label {
-                    text: "Firmware: " + (backend.firmware !== "" ? backend.firmware : "unknown")
-                    objectName: "firmwareLabel"
-                    color: "#9aa4b2"
-                    font.pixelSize: 12
-                }
+
                 Rectangle {
-                    color: "#3a2f14"
-                    border.color: "#c9a227"
-                    border.width: 1
-                    radius: 3
-                    implicitWidth: roLabel.implicitWidth + 12
-                    implicitHeight: 22
+                    color: "#232830"; border.color: "#3a4049"; radius: 3
+                    implicitWidth: srcLabel.implicitWidth + 14
+                    implicitHeight: 24
                     Label {
-                        id: roLabel
+                        id: srcLabel
                         anchors.centerIn: parent
-                        text: "READ-ONLY"
-                        objectName: "readOnlyLabel"
-                        color: "#e8c96a"
-                        font.pixelSize: 11
-                        font.bold: true
+                        objectName: "sourceStateLabel"
+                        text: (backend.demoSourceLabel !== "" ? backend.demoSourceLabel + " · " : "")
+                              + "Source: " + root.sourceLabel
+                        color: backend.simulated ? "#ffd97a" : (backend.connected ? "#8fd694" : "#aeb7c4")
+                        font.pixelSize: 12; font.bold: true
                     }
                 }
                 Label {
-                    text: backend.lastUpdated !== "" ? backend.lastUpdated : "—"
+                    objectName: "firmwareLabel"
+                    text: "FW " + (backend.firmware !== "" ? backend.firmware : "unknown")
+                    color: "#c3ccd8"; font.pixelSize: 12; font.bold: true
+                }
+                Label {
+                    objectName: "generationLabel"
+                    text: "gen " + (root.hasState ? backend.q1Generation : backend.snapshotGeneration)
+                    color: "#8b95a5"; font.pixelSize: 11
+                    ToolTip.text: "Bridge snapshot generation. Late replies for older generations are discarded."
+                }
+                Label {
+                    objectName: "dirtyLabel"
+                    visible: root.hasDraft
+                    text: backend.dirtyCount > 0 ? ("● " + backend.dirtyCount + " unsaved draft edits")
+                                                 : "draft clean"
+                    color: backend.dirtyCount > 0 ? "#ffd97a" : "#8b95a5"
+                    font.pixelSize: 11; font.bold: backend.dirtyCount > 0
+                }
+                Rectangle {
+                    objectName: "applyBlockedBadge"
+                    color: "#3a1414"; border.color: "#a94442"; radius: 3
+                    implicitWidth: applyBadgeLabel.implicitWidth + 14
+                    implicitHeight: 24
+                    Label {
+                        id: applyBadgeLabel
+                        anchors.centerIn: parent
+                        text: "APPLY blocked (H2)"
+                        color: "#f2b8b5"; font.pixelSize: 11; font.bold: true
+                    }
+                }
+                Label {
                     objectName: "timestampLabel"
-                    color: "#8b95a5"
-                    font.pixelSize: 11
-                    Layout.minimumWidth: 62
+                    text: backend.lastUpdated !== "" ? backend.lastUpdated : "—"
+                    color: "#8b95a5"; font.pixelSize: 11
+                    Layout.minimumWidth: 64
                 }
             }
         }
 
-        // ---- simulator / mode banners ---------------------------------------
+        // ---- identity / error banners --------------------------------------
         Rectangle {
-            id: simulatorBanner
-            objectName: "simulatorBanner"
             Layout.fillWidth: true
-            visible: backend.simulated
-            implicitHeight: visible ? 28 : 0
-            color: "#4a3a12"
+            visible: backend.demoSourceLabel !== ""
+            implicitHeight: visible ? 26 : 0
+            color: "#3d2c5a"
             Text {
                 anchors.centerIn: parent
-                text: "SIMULATOR — FIXTURE DATA, NOT HARDWARE"
-                objectName: "simulatorBannerText"
-                color: "#ffd97a"
-                font.pixelSize: 13
-                font.bold: true
+                objectName: "demoBannerText"
+                text: backend.demoSourceLabel + " — labelled fixture state, never hardware"
+                color: "#d9c8ff"; font.pixelSize: 12; font.bold: true
             }
         }
         Rectangle {
-            id: disconnectedBanner
-            objectName: "disconnectedBanner"
+            Layout.fillWidth: true
+            visible: backend.simulated
+            implicitHeight: visible ? 26 : 0
+            color: "#4a3a12"
+            Text {
+                anchors.centerIn: parent
+                objectName: "simulatorBannerText"
+                text: "SIMULATOR — FIXTURE DATA, NOT HARDWARE"
+                color: "#ffd97a"; font.pixelSize: 13; font.bold: true
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            visible: backend.connected && !backend.simulated && backend.demoSourceLabel === ""
+            implicitHeight: visible ? 24 : 0
+            color: "#1e3324"
+            Text {
+                anchors.centerIn: parent
+                objectName: "realBannerText"
+                width: parent.width - 16
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: "REAL USB HID — read-only snapshot; edits go to draft only. Source: "
+                      + (backend.source !== "" ? backend.source : "unknown")
+                      + " · transport: " + (backend.transport !== "" ? backend.transport : "unknown")
+                color: "#a9dfb4"; font.pixelSize: 12
+            }
+        }
+        Rectangle {
             Layout.fillWidth: true
             visible: !backend.connected
-            implicitHeight: 34
-            color: "#23272f"
+            implicitHeight: 30
+            color: "#20242c"
             Text {
                 anchors.centerIn: parent
                 width: parent.width - 24
                 horizontalAlignment: Text.AlignHCenter
-                text: backend.busy ? "Working… (bridge call on worker thread)"
-                      : (backend.connectionError !== ""
-                         ? ("Not connected — " + backend.connectionState + ": " + backend.connectionError)
-                         : "Not connected — select Simulator (fixtures) or Real USB HID, then Connect. Nothing connects automatically.")
-                objectName: "disconnectedBannerText"
-                color: "#aeb7c4"
-                font.pixelSize: 12
                 elide: Text.ElideRight
+                objectName: "disconnectedBannerText"
+                text: backend.busy ? "Working… (bridge calls run on the worker thread; the UI never blocks)"
+                      : (backend.connectionError !== ""
+                         ? ("Not connected — " + backend.connectionState + ": " + backend.connectionError + " (no fallback to simulator)")
+                         : "Not connected — choose Simulator (fixtures) or Real USB HID, then Connect. Nothing connects automatically.")
+                color: "#aeb7c4"; font.pixelSize: 12
             }
         }
         Rectangle {
             Layout.fillWidth: true
-            visible: backend.connected && !backend.simulated
-            implicitHeight: 26
-            color: "#1e3324"
+            visible: backend.lastErrorCode !== ""
+            implicitHeight: visible ? 28 : 0
+            color: "#3a1d1d"
             Text {
                 anchors.centerIn: parent
-                text: "REAL USB HID — source: " + (backend.source !== "" ? backend.source : "unknown")
-                      + "  ·  transport: " + (backend.transport !== "" ? backend.transport : "unknown")
-                objectName: "realBannerText"
-                color: "#a9dfb4"
-                font.pixelSize: 12
-                elide: Text.ElideRight
-                width: parent.width - 16
+                width: parent.width - 24
                 horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                objectName: "q1ErrorBannerText"
+                text: "Last Q1 result: " + backend.lastErrorCode + " — " + backend.lastErrorMessage
+                color: "#f2b8b5"; font.pixelSize: 11; font.bold: true
             }
         }
 
-        // ---- compact nav ------------------------------------------------------
+        // ---- H1–H10 channel strip (persistent) -----------------------------
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            color: "#1e2229"
+            Layout.preferredHeight: 66
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6
+            color: "#1c2027"; radius: 4
+            objectName: "channelStrip"
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 6
+                Repeater {
+                    model: 10
+                    delegate: Button {
+                        required property int index
+                        objectName: "channelButton_" + root.chLabel(index)
+                        Accessible.name: "Select channel " + root.chLabel(index)
+                                         + (index === 8 ? " Sub (owner-observed label)" : index === 9 ? " Center (owner-observed label)" : "")
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        highlighted: backend.selectedChannel === index
+                        enabled: backend.connected
+                        background: Rectangle {
+                            radius: 4
+                            color: backend.selectedChannel === index ? "#2a4a63" : "#232830"
+                            border.color: backend.selectedChannel === index ? root.channelColors[index] : "#343b46"
+                            border.width: backend.selectedChannel === index ? 2 : 1
+                            Rectangle {
+                                width: 8; height: 8; radius: 4
+                                anchors { left: parent.left; top: parent.top; margins: 5 }
+                                color: root.channelColors[index]
+                            }
+                            Rectangle {
+                                visible: root.perChannelDirty(index)
+                                width: 8; height: 8; radius: 4
+                                anchors { right: parent.right; top: parent.top; margins: 5 }
+                                color: "#ffd97a"
+                            }
+                        }
+                        contentItem: Column {
+                            spacing: 1
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: root.chLabel(index)
+                                color: "#e8edf3"; font.pixelSize: 15; font.bold: true
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: root.chGain(index) + " · " + root.chState(index)
+                                color: "#9aa4b2"; font.pixelSize: 10
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: index === 8 || index === 9
+                                text: index === 8 ? "Sub (owner-observed)" : "Center (owner-observed)"
+                                color: "#c9a227"; font.pixelSize: 9
+                            }
+                        }
+                        ToolTip.visible: hovered
+                        ToolTip.text: "Select " + root.chLabel(index) + " — editor and graph update immediately (generation-checked)."
+                        onClicked: { backend.selectChannel(index); root.cursorPoint = null; root.graphBand = -1; }
+                    }
+                }
+            }
+        }
+
+        // ---- workspace tabs ---------------------------------------------------
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 38
+            color: "#1a1e25"
+            objectName: "workspaceTabs"
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 spacing: 6
-                Button {
-                    text: "Workstation"
-                    objectName: "navWorkstation"
-                    highlighted: root.currentTab === 0
-                    onClicked: root.currentTab = 0
-                }
-                Button {
-                    text: "Diagnostics"
-                    objectName: "navDiagnostics"
-                    highlighted: root.currentTab === 1
-                    onClicked: root.currentTab = 1
-                }
-                Label {
-                    text: "Presets / Write / Limiter: Q1 — not implemented"
-                    objectName: "q1Label"
-                    color: "#77808e"
-                    font.pixelSize: 11
-                    font.italic: true
+                Repeater {
+                    model: ["Tuning", "Routing", "Time Alignment", "Presets / Backup", "Measurement / Auto EQ / Auto TA", "Diagnostics"]
+                    delegate: Button {
+                        required property int index
+                        required property string modelData
+                        objectName: "tabButton_" + index
+                        Accessible.name: modelData + " workspace"
+                        text: modelData
+                        highlighted: root.currentTab === index
+                        onClicked: root.currentTab = index
+                        onActiveFocusChanged: if (activeFocus) root.currentTab = index
+                    }
                 }
                 Item { Layout.fillWidth: true }
-                Label {
-                    text: backend.simulated ? "SIMULATOR — FIXTURE DATA, NOT HARDWARE"
-                         : (backend.connected ? "Real device (read-only)" : "No device connected")
-                    objectName: "modeIdentityLabel"
-                    color: backend.simulated ? "#ffd97a" : "#9aa4b2"
-                    font.pixelSize: 11
-                    font.bold: backend.simulated
-                    elide: Text.ElideRight
+                Button {
+                    text: "⟲ Undo"
+                    objectName: "undoButton"
+                    Accessible.name: "Undo draft edit"
+                    enabled: root.hasDraft && backend.undoDepth > 0
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Undo last draft edit (depth " + backend.undoDepth + "). Draft only."
+                    onClicked: root.q1Cmd("undo_draft", {})
+                }
+                Button {
+                    text: "⟳ Redo"
+                    objectName: "redoButton"
+                    Accessible.name: "Redo draft edit"
+                    enabled: root.hasDraft && backend.redoDepth > 0
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Redo draft edit (depth " + backend.redoDepth + "). Draft only."
+                    onClicked: root.q1Cmd("redo_draft", {})
+                }
+                Button {
+                    text: "APPLY ⛔"
+                    objectName: "applyBlockedButton"
+                    Accessible.name: "Apply to device (blocked, H2 not requested)"
+                    ToolTip.visible: hovered
+                    ToolTip.text: "Physical apply is blocked — H2 NOT_REQUESTED. Pressing asks the Rust service to refuse it and shows the real refusal."
+                    onClicked: backend.requestBlockedApply()
                 }
             }
         }
 
-        // ---- workstation page -------------------------------------------------
+        // ---- workspaces --------------------------------------------------------
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: root.currentTab
-
-            // Page 0: workstation
-            ColumnLayout {
-                spacing: 6
-
-                // H1..H10 channel strip
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 64
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    Layout.topMargin: 6
-                    color: "#20242c"
-                    radius: 4
-                    objectName: "channelStrip"
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        spacing: 6
-                        Repeater {
-                            model: 10
-                            delegate: Rectangle {
-                                required property int index
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                radius: 4
-                                color: backend.selectedChannel === index ? "#31597a" : "#2a2f38"
-                                border.color: backend.selectedChannel === index ? "#7fb2d9" : "#3a4049"
-                                border.width: 1
-                                opacity: enabled ? 1.0 : 0.55
-                                property var ch: root.channels[index] || null
-                                property string chLabel: ch && ch.label ? ch.label : ("H" + (index + 1))
-                                property string sub: {
-                                    if (!root.snapshot || !backend.connected)
-                                        return "unknown";
-                                    if (ch && (ch.data_status === "unknown" || !ch.data_status))
-                                        return "unknown";
-                                    var g = (ch.gain_db === null || ch.gain_db === undefined) ? "unknown" : (ch.gain_db + " dB");
-                                    var m = ch.muted === null || ch.muted === undefined ? "?" : (ch.muted ? "muted" : "on");
-                                    return g + " · " + m;
-                                }
-                                Column {
-                                    anchors.centerIn: parent
-                                    spacing: 1
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: parent.parent.chLabel
-                                        color: "#e8edf3"
-                                        font.pixelSize: 15
-                                        font.bold: true
-                                    }
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        text: parent.parent.sub
-                                        color: "#9aa4b2"
-                                        font.pixelSize: 10
-                                    }
-                                    Text {
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        visible: (index === 8 || index === 9) && backend.connected
-                                        text: index === 8 ? "Sub*" : "Center*"
-                                        color: "#c9a227"
-                                        font.pixelSize: 9
-                                    }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    enabled: backend.connected
-                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: backend.selectChannel(index)
-                                }
-                                Component.onCompleted: {
-                                    // expose for tests via objectName hierarchy
-                                }
-                            }
-                        }
-                    }
-                }
-                Label {
-                    Layout.leftMargin: 12
-                    Layout.fillWidth: true
-                    text: "* Sub / Center are owner-observed labels (not manufacturer-confirmed), as reported by the bridge."
-                    color: "#77808e"
-                    font.pixelSize: 10
-                    objectName: "ownerNoteLabel"
-                }
-
-                // Graph + detail side by side
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.leftMargin: 8
-                    Layout.rightMargin: 8
-                    Layout.bottomMargin: 8
-                    spacing: 8
-
-                    // Frequency response panel
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumWidth: 420
-                        color: "#20242c"
-                        radius: 4
-                        objectName: "responsePanel"
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            spacing: 4
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text {
-                                    text: "Frequency response — " + (root.selectedChannelData
-                                          ? (root.selectedChannelData.label || ("H" + (backend.selectedChannel + 1)))
-                                          : "no channel selected")
-                                    objectName: "responseTitle"
-                                    color: "#e8edf3"
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
-                                }
-                                Rectangle {
-                                    width: 14; height: 3; color: "#7fd4ff"
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-                                Label {
-                                    text: "nominal combined response (Rust model)"
-                                    color: "#9aa4b2"; font.pixelSize: 11
-                                }
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                objectName: "responseCaption"
-                                text: {
-                                    var base = backend.simulated
-                                        ? "SIMULATOR FIXTURE — ILLUSTRATIVE, NOT MEASURED  ·  CALCULATED FILTER RESPONSE (NOMINAL) — NOT ACOUSTIC MEASUREMENT"
-                                        : "CALCULATED FILTER RESPONSE (NOMINAL) — NOT ACOUSTIC MEASUREMENT";
-                                    var resp = (root.selectedChannelData && root.selectedChannelData.response) ? root.selectedChannelData.response : null;
-                                    if (resp && resp.model_status === "nominal_unmeasured") {
-                                        if (resp.combined_status === "partial_excludes_unknown_crossover")
-                                            base += "  ·  PARTIAL: unknown crossover excluded (see metadata)";
-                                        if (resp.sample_rate_status === "assumed_48000_not_verified")
-                                            base += "  ·  Fs 48 kHz ASSUMED (not verified)";
-                                    }
-                                    return base;
-                                }
-                                color: "#e8c96a"
-                                font.pixelSize: 10
-                                font.bold: true
-                                wrapMode: Text.Wrap
-                            }
-                            Canvas {
-                                id: respCanvas
-                                objectName: "responseCanvas"
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                Layout.minimumHeight: 220
-                                onPaint: drawResponse()
-                                Component.onCompleted: requestPaint()
-                                Connections {
-                                    target: root
-                                    function onSelectedChannelDataChanged() { respCanvas.requestPaint(); }
-                                    function onChannelsChanged() { respCanvas.requestPaint(); }
-                                }
-                                Connections {
-                                    target: respCanvas
-                                    function onWidthChanged() { respCanvas.requestPaint(); }
-                                    function onHeightChanged() { respCanvas.requestPaint(); }
-                                }
-                                function drawResponse() {
-                                    var ctx = getContext("2d");
-                                    ctx.resetTransform();
-                                    ctx.fillStyle = "#191d24";
-                                    ctx.fillRect(0, 0, width, height);
-                                    var L = 46, R = 14, T = 12, B = 30;
-                                    var pw = Math.max(10, width - L - R);
-                                    var ph = Math.max(10, height - T - B);
-                                    function xOf(f) { return L + pw * (Math.log(f / 20) / Math.log(1000)); }
-                                    function yOf(db) { return T + ph * (1 - (db + 24) / 48); }
-                                    // grid: dB lines
-                                    ctx.strokeStyle = "#2e343f";
-                                    ctx.lineWidth = 1;
-                                    ctx.fillStyle = "#8b95a5";
-                                    ctx.font = "10px sans-serif";
-                                    ctx.textAlign = "right";
-                                    var dbSteps = [-24, -12, 0, 12, 24];
-                                    for (var i = 0; i < dbSteps.length; i++) {
-                                        var yy = yOf(dbSteps[i]);
-                                        ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(L + pw, yy); ctx.stroke();
-                                        ctx.fillText(dbSteps[i] + "", L - 6, yy + 3);
-                                    }
-                                    // 0 dB emphasised
-                                    ctx.strokeStyle = "#46536a";
-                                    ctx.beginPath(); ctx.moveTo(L, yOf(0)); ctx.lineTo(L + pw, yOf(0)); ctx.stroke();
-                                    // grid: freq lines (decades + standard marks)
-                                    ctx.textAlign = "center";
-                                    var freqMarks = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
-                                    var freqLabels = ["20", "50", "100", "200", "500", "1k", "2k", "5k", "10k", "20k"];
-                                    ctx.strokeStyle = "#2e343f";
-                                    for (var j = 0; j < freqMarks.length; j++) {
-                                        var xx = xOf(freqMarks[j]);
-                                        ctx.beginPath(); ctx.moveTo(xx, T); ctx.lineTo(xx, T + ph); ctx.stroke();
-                                        ctx.fillText(freqLabels[j], xx, T + ph + 16);
-                                    }
-                                    ctx.fillText("Hz (log scale)", L + pw / 2, height - 4);
-                                    ctx.textAlign = "left";
-                                    ctx.fillText("dB", 4, T + 2);
-
-                                    var ch = root.selectedChannelData;
-                                    var resp = (ch && ch.response) ? ch.response : null;
-                                    var traces = (resp && resp.traces) ? resp.traces : null;
-                                    var freqs = (resp && resp.frequencies_hz) ? resp.frequencies_hz : [];
-                                    var combined = (traces && traces.combined_db) ? traces.combined_db : [];
-                                    if (!backend.connected || !resp || resp.model_status !== "nominal_unmeasured"
-                                        || combined.length === 0 || freqs.length !== combined.length) {
-                                        ctx.fillStyle = "#9aa4b2";
-                                        ctx.font = "13px sans-serif";
-                                        ctx.textAlign = "center";
-                                        var why = !backend.connected ? "Connect to see the calculated response"
-                                            : (resp && resp.error ? ("Response unavailable: " + resp.error)
-                                                                   : "Response unavailable for selected channel (unknown)");
-                                        ctx.fillText(why, width / 2, height / 2);
-                                        return;
-                                    }
-                                    // Q1-01: plot the Rust nominal model traces for
-                                    // THIS channel only (combined = PEQ cascade +
-                                    // nominal crossover from decoded cutoffs +
-                                    // decoded gain when present). QML computes no
-                                    // filter math itself; the legend/caption and
-                                    // excluded-component metadata define semantics.
-                                    function strokeTrace(values, style, lw) {
-                                        ctx.strokeStyle = style;
-                                        ctx.lineWidth = lw;
-                                        ctx.beginPath();
-                                        for (var s = 0; s < values.length; s++) {
-                                            var px = xOf(freqs[s]);
-                                            var py = yOf(Math.max(-24, Math.min(24, values[s])));
-                                            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-                                        }
-                                        ctx.stroke();
-                                    }
-                                    if (traces.peq_db && traces.peq_db.length === combined.length)
-                                        strokeTrace(traces.peq_db, "#3d7ea6", 1);
-                                    strokeTrace(combined, "#7fd4ff", 2);
-                                    // Crossover cutoff markers (decoded frequencies;
-                                    // family/order/slope remain UNKNOWN).
-                                    ctx.fillStyle = "#ffd97a";
-                                    ctx.font = "10px sans-serif";
-                                    ctx.textAlign = "center";
-                                    var markers = resp.crossover_markers || [];
-                                    for (var mi = 0; mi < markers.length; mi++) {
-                                        var mk = markers[mi];
-                                        if (!mk || mk.freq_hz === null || mk.freq_hz === undefined) continue;
-                                        var mx = xOf(mk.freq_hz);
-                                        ctx.strokeStyle = "#c9a227";
-                                        ctx.beginPath(); ctx.moveTo(mx, T); ctx.lineTo(mx, T + ph); ctx.stroke();
-                                        ctx.fillText(mk.kind === "hpf_cutoff" ? "HPF" : "LPF", mx, T + 10);
-                                    }
-                                    // PEQ band markers (selected channel only)
-                                    ctx.fillStyle = "#ffd97a";
-                                    if (ch.peq) {
-                                        for (var m2 = 0; m2 < ch.peq.length; m2++) {
-                                            var bd = ch.peq[m2];
-                                            if (!bd || bd.gain_db === null || bd.freq_hz === null) continue;
-                                            if (bd.gain_db === 0) continue;
-                                            var bx = xOf(bd.freq_hz);
-                                            var by = yOf(Math.max(-24, Math.min(24, bd.gain_db)));
-                                            ctx.beginPath(); ctx.arc(bx, by, 3, 0, Math.PI * 2); ctx.fill();
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Selected-channel detail (read-only)
-                    Rectangle {
-                        Layout.preferredWidth: 300
-                        Layout.fillHeight: true
-                        color: "#20242c"
-                        radius: 4
-                        objectName: "detailPanel"
-                        ScrollView {
-                            anchors.fill: parent
-                            anchors.margins: 8
-                            contentWidth: availableWidth
-                            ColumnLayout {
-                                width: parent.width
-                                spacing: 3
-                                Label {
-                                    text: "Channel detail (read-only)"
-                                    color: "#e8edf3"; font.pixelSize: 13; font.bold: true
-                                    objectName: "detailTitle"
-                                }
-                                Label {
-                                    text: root.selectedChannelData
-                                          ? ((root.selectedChannelData.label || "") +
-                                             (root.selectedChannelData.owner_note
-                                              ? " — " + root.selectedChannelData.owner_note : ""))
-                                          : "No channel selected"
-                                    objectName: "detailChannel"
-                                    color: "#7fb2d9"; font.pixelSize: 12; font.bold: true
-                                    wrapMode: Text.Wrap
-                                    Layout.fillWidth: true
-                                }
-                                DetailRow { label: "Data status"; value: root.selectedChannelData ? (root.selectedChannelData.data_status || "unknown") : "unknown" }
-                                DetailRow { label: "Gain"; value: root.selectedChannelData ? fmtDb(root.selectedChannelData.gain_db) + "  [" + statusOf(root.selectedChannelData.gain) + "]" : "unknown" }
-                                DetailRow { label: "Mute / enabled"; value: root.selectedChannelData ? (root.selectedChannelData.muted === null || root.selectedChannelData.muted === undefined ? "unknown" : (root.selectedChannelData.muted ? "muted" : "enabled")) : "unknown" }
-                                DetailRow { label: "Polarity"; value: root.selectedChannelData ? ((root.selectedChannelData.inverted === null || root.selectedChannelData.inverted === undefined) ? "unknown" : (root.selectedChannelData.inverted ? "inverted" : "normal")) + "  [" + statusOf(root.selectedChannelData.polarity) + "]" : "unknown" }
-                                DetailRow { label: "Delay"; value: root.selectedChannelData ? (root.selectedChannelData.delay_ms === null || root.selectedChannelData.delay_ms === undefined ? "unknown" : root.selectedChannelData.delay_ms + " ms") + "  [" + statusOf(root.selectedChannelData.delay) + "]" : "unknown" }
-                                DetailRow { label: "HPF"; value: root.selectedChannelData ? fmtHz(root.selectedChannelData.hpf_freq_hz) + "  [" + statusOf(root.selectedChannelData.hpf) + "]" : "unknown" }
-                                DetailRow { label: "LPF"; value: root.selectedChannelData ? fmtHz(root.selectedChannelData.lpf_freq_hz) + "  [" + statusOf(root.selectedChannelData.lpf) + "]" : "unknown" }
-                                DetailRow { label: "PEQ bands"; value: root.selectedChannelData ? ((root.selectedChannelData.peq ? root.selectedChannelData.peq.length : 0) + " bands  [" + (root.selectedChannelData.peq_status || "unknown") + "]") : "unknown" }
-                                DetailRow { label: "Unknown records"; value: root.selectedChannelData ? (root.selectedChannelData.unknown_records_status || "unknown") : "unknown" }
-                                Label {
-                                    text: "Limiter / unknown records are never shown as writable controls in Q0."
-                                    objectName: "detailLimiterNote"
-                                    color: "#77808e"; font.pixelSize: 10; wrapMode: Text.Wrap
-                                    Layout.fillWidth: true
-                                }
-                                Label {
-                                    text: "Evidence: " + (root.snapshot && root.snapshot.evidence
-                                          ? ("RAM readback " + (root.snapshot.evidence.ram_readback_verified ? "verified" : "no") +
-                                             " · ACK " + (root.snapshot.evidence.ack_verified ? "verified" : "not claimed") +
-                                             " · DSP effect not claimed · EEPROM persistence not claimed")
-                                          : "unknown — connect first")
-                                    objectName: "detailEvidence"
-                                    color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap
-                                    Layout.fillWidth: true
-                                }
-                                // PEQ table summary (read-only, preformatted by C++)
-                                TextArea {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 150
-                                    readOnly: true
-                                    selectByMouse: true
-                                    objectName: "peqList"
-                                    text: backend.peqListText !== "" ? backend.peqListText : "(no PEQ data — unknown)"
-                                    font.family: "monospace"
-                                    font.pixelSize: 9
-                                    color: "#aeb7c4"
-                                    background: Rectangle { color: "#191d24"; radius: 3 }
-                                }
-                            }
-                        }
-
-                        component DetailRow: RowLayout {
-                            required property string label
-                            required property string value
-                            Layout.fillWidth: true
-                            spacing: 6
-                            Label { text: label + ":"; color: "#8b95a5"; font.pixelSize: 11; Layout.preferredWidth: 104 }
-                            Label {
-                                text: value; color: "#d7dce4"; font.pixelSize: 11
-                                elide: Text.ElideRight; Layout.fillWidth: true
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Page 1: diagnostics
-            ColumnLayout {
-                spacing: 6
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6
-                    implicitHeight: diagGrid.implicitHeight + 16
-                    color: "#20242c"; radius: 4
-                    GridLayout {
-                        id: diagGrid
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        columns: 4
-                        columnSpacing: 14
-                        rowSpacing: 4
-                        DiagLabel { k: "Connection state"; v: backend.connectionState }
-                        DiagLabel { k: "Mode"; v: (backend.mode || "none") + (backend.simulated ? " (simulator)" : "") }
-                        DiagLabel { k: "VID:PID"; v: backend.vidPid !== "" ? backend.vidPid : "unknown" }
-                        DiagLabel { k: "Serial"; v: backend.serial !== "" ? backend.serial : "unknown" }
-                        DiagLabel { k: "Transport"; v: backend.transport !== "" ? backend.transport : "unknown" }
-                        DiagLabel { k: "Firmware"; v: backend.firmware !== "" ? backend.firmware : "unknown" }
-                        DiagLabel { k: "Read-only"; v: backend.readOnly ? "true" : "false" }
-                        DiagLabel { k: "Session"; v: backend.connected ? "connected + queried (ready)" : backend.connectionState }
-                        DiagLabel { k: "Source"; v: backend.source !== "" ? backend.source : "unknown" }
-                        DiagLabel { k: "Updated"; v: backend.lastUpdated !== "" ? backend.lastUpdated : "—" }
-                        DiagLabel { k: "Error"; v: backend.connectionError !== "" ? backend.connectionError : "none" }
-                        DiagLabel { k: "Status"; v: backend.statusMessage }
-                        component DiagLabel: RowLayout {
-                            required property string k
-                            required property string v
-                            spacing: 5
-                            Label { text: k + ":"; color: "#8b95a5"; font.pixelSize: 11; Layout.preferredWidth: 118 }
-                            Label {
-                                text: v; color: "#d7dce4"; font.pixelSize: 11
-                                elide: Text.ElideRight; Layout.maximumWidth: 260
-                                objectName: "diag_" + k.replace(/[\s:]/g, "_")
-                            }
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.leftMargin: 8; Layout.rightMargin: 8
-                    spacing: 6
-                    Button {
-                        text: "Refresh diagnostics"
-                        objectName: "refreshDiagnosticsButton"
-                        enabled: !backend.busy
-                        onClicked: backend.requestDiagnostics()
-                    }
-                    Button {
-                        text: "Refresh snapshot"
-                        objectName: "refreshSnapshotButton2"
-                        enabled: !backend.busy
-                        onClicked: backend.requestSnapshot()
-                    }
-                    Button {
-                        text: "Copy log"
-                        objectName: "copyLogButton"
-                        onClicked: backend.copyLogToClipboard()
-                    }
-                    Item { Layout.fillWidth: true }
-                    Label {
-                        text: backend.simulated ? "SIMULATOR — FIXTURE DATA, NOT HARDWARE" : ""
-                        objectName: "diagSimLabel"
-                        color: "#ffd97a"; font.pixelSize: 11; font.bold: true
-                    }
-                }
-                // Warnings + limitations
-                Label {
-                    Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.fillWidth: true
-                    objectName: "diagWarnings"
-                    text: {
-                        var w = (root.snapshot && root.snapshot.warnings) ? root.snapshot.warnings.join("  ·  ") : "";
-                        var l = (root.snapshot && root.snapshot.limitations) ? root.snapshot.limitations.join("  ·  ") : "";
-                        return (w ? ("Warnings: " + w + "\n") : "") + (l ? ("Limitations: " + l) : "No snapshot yet — connect for diagnostics detail.");
-                    }
-                    color: "#c9a227"; font.pixelSize: 11; wrapMode: Text.Wrap
-                }
-                // Copyable sanitized log
-                TextArea {
-                    id: logArea
-                    objectName: "logTextArea"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 8
-                    readOnly: true
-                    selectByMouse: true
-                    text: backend.logText !== "" ? backend.logText : "— no log yet (connect or refresh diagnostics) —"
-                    font.family: "monospace"
-                    font.pixelSize: 11
-                    color: "#c3ccd8"
-                    background: Rectangle { color: "#191d24"; radius: 4 }
-                }
-                // Discovered devices (real enumeration result, read-only JSON summary)
-                Label {
-                    Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.fillWidth: true
-                    objectName: "devicesSummary"
-                    text: {
-                        if (!backend.devicesJson) return "USB discovery: not run (Real mode → “List USB”). Enumeration is read-only; nothing is opened.";
-                        try {
-                            var d = JSON.parse(backend.devicesJson);
-                            if (d.error) return "USB discovery error: " + (d.error.code || "") + " — " + (d.error.message || "");
-                            return "USB discovery: " + (d.devices ? d.devices.length : 0) + " matching device(s) enumerated (nothing opened). " + (d.note || "");
-                        } catch (e) { return "USB discovery: (unparseable)"; }
-                    }
-                    color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
-                }
-            }
+            TuningWorkspace {}
+            RoutingWorkspace {}
+            TimeAlignmentWorkspace {}
+            PresetsWorkspace {}
+            MeasurementWorkspace {}
+            DiagnosticsWorkspace {}
         }
 
         // ---- status bar ---------------------------------------------------------
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 26
-            color: "#22262e"
+            color: "#1c2027"
+            objectName: "statusBar"
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 10
                 anchors.rightMargin: 10
                 spacing: 10
                 Label {
-                    text: backend.statusMessage
                     objectName: "statusBarLabel"
+                    text: backend.statusMessage
                     color: "#aeb7c4"; font.pixelSize: 11
                     elide: Text.ElideRight; Layout.fillWidth: true
                 }
                 Label {
-                    text: "VID:PID " + (backend.vidPid !== "" ? backend.vidPid : "—") +
-                          "  ·  " + (backend.transport !== "" ? backend.transport : "no transport") +
-                          "  ·  FW " + (backend.firmware !== "" ? backend.firmware : "unknown")
                     objectName: "statusBarIdentity"
+                    text: "VID:PID " + (backend.vidPid !== "" ? backend.vidPid : "—")
+                          + "  ·  " + (backend.transport !== "" ? backend.transport : "no transport")
+                          + "  ·  FW " + (backend.firmware !== "" ? backend.firmware : "unknown")
+                          + "  ·  " + root.sourceLabel
                     color: "#77808e"; font.pixelSize: 11
                 }
                 Label {
-                    text: backend.busy ? "working…" : "ZAC Studio Q0 · read-only · no write path"
                     objectName: "statusBarBusy"
+                    text: backend.busy ? "working…" : "draft-only · no hardware write path"
                     color: "#77808e"; font.pixelSize: 11
                 }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Tuning workspace: graph + PEQ table + crossover + levels
+    // =========================================================================
+    component TuningWorkspace: ColumnLayout {
+        spacing: 6
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6; Layout.bottomMargin: 8
+            spacing: 8
+
+            // Graph panel
+            Rectangle {
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 400
+                color: "#1c2027"; radius: 4
+                objectName: "responsePanel"
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            objectName: "responseTitle"
+                            text: "Frequency response — " + (backend.selectedChannel >= 0 ? root.chLabel(backend.selectedChannel) : "no channel")
+                            color: "#e8edf3"; font.pixelSize: 13; font.bold: true
+                            elide: Text.ElideRight; Layout.fillWidth: true
+                        }
+                        Label {
+                            objectName: "graphLegend"
+                            text: "— combined · — PEQ · ┆ HPF/LPF · ● band (drag or use table)"
+                            color: "#8b95a5"; font.pixelSize: 10
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Label { text: "Traces:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        CheckBox {
+                            objectName: "traceCombinedToggle"; text: "combined"; checked: root.showCombined
+                            Accessible.name: "Show combined nominal trace"; font.pixelSize: 11
+                            onToggled: root.showCombined = checked
+                        }
+                        CheckBox {
+                            objectName: "tracePeqToggle"; text: "PEQ"; checked: root.showPeq
+                            Accessible.name: "Show PEQ trace"; font.pixelSize: 11
+                            onToggled: root.showPeq = checked
+                        }
+                        CheckBox {
+                            objectName: "traceHpfToggle"; text: "HPF"; checked: root.showHpf
+                            Accessible.name: "Show HPF trace"; font.pixelSize: 11
+                            onToggled: root.showHpf = checked
+                        }
+                        CheckBox {
+                            objectName: "traceLpfToggle"; text: "LPF"; checked: root.showLpf
+                            Accessible.name: "Show LPF trace"; font.pixelSize: 11
+                            onToggled: root.showLpf = checked
+                        }
+                        CheckBox {
+                            objectName: "traceSnapshotToggle"; text: "snapshot"; checked: root.showSnapshot
+                            Accessible.name: "Show snapshot (live) trace"; font.pixelSize: 11
+                            onToggled: root.showSnapshot = checked
+                        }
+                        CheckBox {
+                            objectName: "traceDraftToggle"; text: "draft"; checked: root.showDraft
+                            Accessible.name: "Show draft trace"; font.pixelSize: 11
+                            onToggled: root.showDraft = checked
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        objectName: "responseCaption"
+                        text: {
+                            var ch = root.selData();
+                            var resp = (ch && ch.response) ? ch.response : null;
+                            var base = "NOMINAL MODEL (Rust) — NOT MEASURED  ·  "
+                                + (resp && resp.sample_rate_status === "assumed_48000_not_verified"
+                                   ? "Fs 48 kHz ASSUMED (not verified)" : "Fs assumption: see metadata");
+                            if (resp && resp.combined_status === "partial_excludes_unknown_crossover")
+                                base += "  ·  PARTIAL: unknown crossover components excluded";
+                            if (resp && resp.excluded_components && resp.excluded_components.length > 0)
+                                base += "  ·  excl: " + resp.excluded_components.join(", ");
+                            return base;
+                        }
+                        color: "#e8c96a"; font.pixelSize: 10; font.bold: true; wrapMode: Text.Wrap
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Label {
+                            objectName: "cursorReadout"
+                            text: root.cursorPoint
+                                  ? ("cursor: " + root.fmtHz(root.cursorPoint.freq) + " · " + root.fmtDb(root.cursorPoint.db))
+                                  : "cursor: move over graph (keyboard: focus graph, arrows move read-only cursor)"
+                            color: "#9be15d"; font.pixelSize: 11
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            text: "Zoom −"; objectName: "zoomOutButton"; Accessible.name: "Zoom frequency axis in"
+                            enabled: root.freqZoom < 4
+                            onClicked: root.freqZoom = Math.min(4, root.freqZoom * 1.5)
+                        }
+                        Button {
+                            text: "Zoom +"; objectName: "zoomInButton"; Accessible.name: "Zoom frequency axis out"
+                            enabled: root.freqZoom > 1
+                            onClicked: root.freqZoom = Math.max(1, root.freqZoom / 1.5)
+                        }
+                        Button {
+                            text: "Reset view"; objectName: "zoomResetButton"; Accessible.name: "Reset graph view"
+                            onClicked: { root.freqZoom = 1.0; root.cursorPoint = null; }
+                        }
+                    }
+                    ResponseCanvas {
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 200
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        objectName: "graphNote"
+                        text: "Drag a ● band handle to change its gain (bounded −60…+60 dB candidate range, draft only, generation-checked); the PEQ table is the precise numeric alternative. Snapshot (thin) vs draft (bright) comparison is shown when both are enabled."
+                        color: "#77808e"; font.pixelSize: 10; wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            // Editor column: crossover + levels + PEQ table
+            Rectangle {
+                Layout.preferredWidth: 470
+                Layout.fillHeight: true
+                color: "#1c2027"; radius: 4
+                objectName: "detailPanel"
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    contentWidth: availableWidth
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 6
+                        Label {
+                            objectName: "detailChannel"
+                            text: {
+                                var ch = root.selData();
+                                if (!ch) return "No channel selected";
+                                var name = root.chLabel(backend.selectedChannel);
+                                if (backend.selectedChannel === 8) name += " — Sub (owner-observed label)";
+                                if (backend.selectedChannel === 9) name += " — Center (owner-observed label)";
+                                return name + "  ·  " + (root.hasDraft ? "draft editor" : "read-only (no draft)");
+                            }
+                            color: "#7fb2d9"; font.pixelSize: 13; font.bold: true; wrapMode: Text.Wrap
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            objectName: "detailStatusLine"
+                            text: root.selData()
+                                  ? ("data: " + (root.selData().data_status || "unknown")
+                                     + "  ·  response: " + ((root.selData().response || {}).model_status || "unknown")
+                                     + "  ·  source: " + ((root.selData().response || {}).source || "—"))
+                                  : "unknown — connect first"
+                            color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
+                            Layout.fillWidth: true
+                        }
+
+                        // --- crossover ---
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: xoCol.implicitHeight + 12
+                            color: "#20242c"; radius: 4
+                            ColumnLayout {
+                                id: xoCol
+                                anchors.fill: parent; anchors.margins: 6
+                                spacing: 4
+                                Label { text: "Crossover (cutoff Hz only — family/slope unsupported)"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true }
+                                RowLayout {
+                                    spacing: 6
+                                    Label { text: "HPF"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 34 }
+                                    SpinBox {
+                                        id: hpfSpin
+                                        objectName: "hpfSpin"
+                                        Accessible.name: "High-pass cutoff frequency in hertz"
+                                        from: 1; to: 20000; stepSize: 5
+                                        editable: true
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        Layout.preferredWidth: 120
+                                        value: root.selData() && root.selData().hpf_freq_hz ? root.selData().hpf_freq_hz : 1
+                                        onValueModified: {
+                                            var ch = root.selData();
+                                            if (ch)
+                                                backend.setCrossover(root.chLabel(backend.selectedChannel), value,
+                                                                     ch.lpf_freq_hz || 20000, backend.q1Generation);
+                                        }
+                                    }
+                                    Label { text: root.fmtHz(root.selData() ? root.selData().hpf_freq_hz : null); color: "#d7dce4"; font.pixelSize: 11 }
+                                    Label { text: "family/slope: unsupported (UNKNOWN)"; color: "#77808e"; font.pixelSize: 10; Layout.fillWidth: true }
+                                }
+                                RowLayout {
+                                    spacing: 6
+                                    Label { text: "LPF"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 34 }
+                                    SpinBox {
+                                        id: lpfSpin
+                                        objectName: "lpfSpin"
+                                        Accessible.name: "Low-pass cutoff frequency in hertz"
+                                        from: 1; to: 20000; stepSize: 5
+                                        editable: true
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        Layout.preferredWidth: 120
+                                        value: root.selData() && root.selData().lpf_freq_hz ? root.selData().lpf_freq_hz : 20000
+                                        onValueModified: {
+                                            var ch = root.selData();
+                                            if (ch)
+                                                backend.setCrossover(root.chLabel(backend.selectedChannel),
+                                                                     ch.hpf_freq_hz || 1, value, backend.q1Generation);
+                                        }
+                                    }
+                                    Label { text: root.fmtHz(root.selData() ? root.selData().lpf_freq_hz : null); color: "#d7dce4"; font.pixelSize: 11 }
+                                    Label { text: "type codes preserved raw"; color: "#77808e"; font.pixelSize: 10; Layout.fillWidth: true }
+                                }
+                            }
+                        }
+
+                        // --- levels ---
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: lvlCol.implicitHeight + 12
+                            color: "#20242c"; radius: 4
+                            ColumnLayout {
+                                id: lvlCol
+                                anchors.fill: parent; anchors.margins: 6
+                                spacing: 4
+                                Label { text: "Output levels & time alignment (raw)"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true }
+                                RowLayout {
+                                    spacing: 8
+                                    CheckBox {
+                                        id: enableBox
+                                        objectName: "enableCheck"
+                                        Accessible.name: "Channel enabled (single byte; mute is its inverse)"
+                                        text: "Enabled"
+                                        checked: !!(root.selData() && root.selData().enabled)
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        onToggled: {
+                                            var ch = root.selData();
+                                            if (ch)
+                                                backend.setOutput(root.chLabel(backend.selectedChannel), checked,
+                                                                  !!ch.inverted, ch.gain_db !== null && ch.gain_db !== undefined ? ch.gain_db : 0,
+                                                                  backend.q1Generation);
+                                        }
+                                    }
+                                    Label {
+                                        text: root.selData() && root.selData().muted !== null && root.selData().muted !== undefined
+                                              ? (root.selData().muted ? "muted (enable byte 0)" : "audible (enable byte 1)")
+                                              : "mute unknown"
+                                        color: "#9aa4b2"; font.pixelSize: 11
+                                    }
+                                    CheckBox {
+                                        id: polarityBox
+                                        objectName: "polarityCheck"
+                                        Accessible.name: "Polarity inverted (Normal/Reverse switch, not arbitrary phase)"
+                                        text: "Polarity inverted"
+                                        checked: !!(root.selData() && root.selData().inverted)
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        onToggled: {
+                                            var ch = root.selData();
+                                            if (ch)
+                                                backend.setOutput(root.chLabel(backend.selectedChannel), !!ch.enabled,
+                                                                  checked, ch.gain_db !== null && ch.gain_db !== undefined ? ch.gain_db : 0,
+                                                                  backend.q1Generation);
+                                        }
+                                    }
+                                }
+                                RowLayout {
+                                    spacing: 6
+                                    Label { text: "Gain"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 34 }
+                                    SpinBox {
+                                        id: gainSpin
+                                        objectName: "gainSpin"
+                                        Accessible.name: "Output gain in decibels, verified window minus 12 to 0"
+                                        from: -120; to: 0; stepSize: 1
+                                        editable: true
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        Layout.preferredWidth: 110
+                                        value: root.selData() && root.selData().gain_db !== null && root.selData().gain_db !== undefined
+                                               ? Math.round(root.selData().gain_db * 10) : 0
+                                        onValueModified: {
+                                            var ch = root.selData();
+                                            if (ch)
+                                                backend.setOutput(root.chLabel(backend.selectedChannel), !!ch.enabled,
+                                                                  !!ch.inverted, value / 10.0, backend.q1Generation);
+                                        }
+                                    }
+                                    Label { text: "dB · verified window −12.0…0.0 only (raw 480–600)"; color: "#77808e"; font.pixelSize: 10; Layout.fillWidth: true }
+                                    Label { text: root.fmtDb(root.selData() ? root.selData().gain_db : null); color: "#d7dce4"; font.pixelSize: 11 }
+                                }
+                                RowLayout {
+                                    spacing: 6
+                                    Label { text: "Delay raw"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 64 }
+                                    SpinBox {
+                                        id: delaySpin
+                                        objectName: "delaySpin"
+                                        Accessible.name: "Delay raw value (provisional encoding)"
+                                        from: 0; to: 65535; stepSize: 1
+                                        editable: true
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        Layout.preferredWidth: 110
+                                        value: (root.selData() && root.selData().delay && root.selData().delay.raw !== null
+                                                && root.selData().delay.raw !== undefined) ? root.selData().delay.raw : 0
+                                        onValueModified: backend.setDelayRawProvisional(
+                                                           root.chLabel(backend.selectedChannel), value, backend.q1Generation)
+                                    }
+                                    Label {
+                                        text: "⚠ raw/48000 encoding INFERRED/provisional; H3-tested {0,5,10,20}; max delay UNKNOWN"
+                                        color: "#e8c96a"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                    }
+                                }
+                                Label {
+                                    text: "Limiter/unknown records (r34–r36): preserved raw, never writable controls."
+                                    color: "#77808e"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                }
+                            }
+                        }
+
+                        // --- draft actions ---
+                        RowLayout {
+                            spacing: 6
+                            Layout.fillWidth: true
+                            Button {
+                                text: "Revert channel"
+                                objectName: "revertChannelButton"
+                                Accessible.name: "Revert selected channel draft to snapshot"
+                                enabled: root.hasDraft && backend.selectedChannel >= 0
+                                onClicked: root.q1Cmd("revert_draft", { channel: root.chLabel(backend.selectedChannel) })
+                            }
+                            Button {
+                                text: "Revert all"
+                                objectName: "revertAllButton"
+                                Accessible.name: "Revert all draft channels to snapshot"
+                                enabled: root.hasDraft
+                                onClicked: root.q1Cmd("revert_draft", { all: true })
+                            }
+                            Button {
+                                text: "Reset draft"
+                                objectName: "resetDraftButton"
+                                Accessible.name: "Reset draft to snapshot"
+                                enabled: root.hasDraft
+                                onClicked: root.q1Cmd("reset_draft", {})
+                            }
+                        }
+                        RowLayout {
+                            spacing: 6
+                            Layout.fillWidth: true
+                            Label { text: "Copy to:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                            ComboBox {
+                                id: copyTarget
+                                objectName: "copyTargetCombo"
+                                Accessible.name: "Copy target channel"
+                                Layout.preferredWidth: 90
+                                model: root.channelNames
+                                currentIndex: Math.min(9, backend.selectedChannel + 1)
+                            }
+                            Button {
+                                text: "Copy channel (explicit pair)"
+                                objectName: "copyChannelButton"
+                                Accessible.name: "Copy selected channel settings to target channel in draft"
+                                enabled: root.hasDraft && backend.selectedChannel >= 0 && copyTarget.currentIndex !== backend.selectedChannel
+                                ToolTip.visible: hovered
+                                ToolTip.text: "Explicit pair only; unknown bytes of the target are preserved. Draft only."
+                                onClicked: root.q1Cmd("copy_channel", {
+                                                      from_channel: root.chLabel(backend.selectedChannel),
+                                                      to_channel: root.chLabel(copyTarget.currentIndex),
+                                                      fields: ["peq", "crossover", "output", "routing"] })
+                            }
+                        }
+                        Label {
+                            objectName: "dirtySummaryLabel"
+                            text: {
+                                if (!root.hasDraft) return "Draft: none — connect (snapshot creates the draft).";
+                                var parts = [];
+                                if (root.q1 && root.q1.draft && root.q1.draft.per_channel_changed_fields) {
+                                    var arr = root.q1.draft.per_channel_changed_fields;
+                                    for (var i = 0; i < arr.length; i++)
+                                        if (arr[i].dirty) parts.push(arr[i].channel + ": " + arr[i].changed_fields.join(", "));
+                                }
+                                return "Dirty (" + backend.dirtyCount + "): " + (parts.length ? parts.join("  ·  ") : "clean")
+                                       + "  ·  undo " + backend.undoDepth + " / redo " + backend.redoDepth;
+                            }
+                            color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+
+                        // --- PEQ table (31 bands) ---
+                        Label {
+                            text: "PEQ — 31 bands (freq 20–20000 Hz · gain raw 0–1200 = −60…+60 dB · bandwidth raw 0–1000, oct = raw·0.01+0.05; Q derived). Bypass unsupported."
+                            color: "#e8edf3"; font.pixelSize: 12; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 7
+                            columnSpacing: 4
+                            rowSpacing: 3
+                            Repeater { model: ["#", "Freq Hz", "Gain dB", "BW oct", "Q", "Status", ""]
+                            delegate: Label { text: modelData; color: "#8b95a5"; font.pixelSize: 10; font.bold: true } }
+                            Repeater {
+                                model: (root.selData() && root.selData().peq) ? root.selData().peq : []
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.columnSpan: 7
+                                    spacing: 4
+                                    property var band: modelData
+                                    Label { text: "#" + (band.index !== undefined ? band.index : index); color: root.graphBand === (band.index !== undefined ? band.index : index) ? "#ffd97a" : "#9aa4b2"; font.pixelSize: 10; Layout.preferredWidth: 30 }
+                                    SpinBox {
+                                        objectName: "peqFreqSpin_" + index
+                                        Accessible.name: "PEQ band " + index + " frequency in hertz"
+                                        from: 20; to: 20000; stepSize: 10; editable: true
+                                        Layout.preferredWidth: 104
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        value: band.freq_hz !== null && band.freq_hz !== undefined ? Math.round(band.freq_hz) : 20
+                                        onValueModified: backend.setPeqBand(root.chLabel(backend.selectedChannel), index,
+                                                                              value, band.gain_db || 0,
+                                                                              band.bandwidth_octaves || 1.0, backend.q1Generation)
+                                    }
+                                    SpinBox {
+                                        objectName: "peqGainSpin_" + index
+                                        Accessible.name: "PEQ band " + index + " gain in decibels"
+                                        from: -600; to: 600; stepSize: 1; editable: true
+                                        Layout.preferredWidth: 92
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        value: band.gain_db !== null && band.gain_db !== undefined ? Math.round(band.gain_db * 10) : 0
+                                        onValueModified: backend.setPeqBand(root.chLabel(backend.selectedChannel), index,
+                                                                              band.freq_hz || 1000, value / 10.0,
+                                                                              band.bandwidth_octaves || 1.0, backend.q1Generation)
+                                    }
+                                    SpinBox {
+                                        objectName: "peqBwSpin_" + index
+                                        Accessible.name: "PEQ band " + index + " bandwidth in octaves"
+                                        from: 5; to: 1005; stepSize: 5; editable: true
+                                        Layout.preferredWidth: 92
+                                        enabled: root.hasDraft && root.isDecoded(root.selData())
+                                        value: band.bandwidth_octaves !== null && band.bandwidth_octaves !== undefined
+                                               ? Math.round(band.bandwidth_octaves * 100) : 100
+                                        onValueModified: backend.setPeqBand(root.chLabel(backend.selectedChannel), index,
+                                                                              band.freq_hz || 1000, band.gain_db || 0,
+                                                                              value / 100.0, backend.q1Generation)
+                                    }
+                                    Label { text: band.q !== null && band.q !== undefined ? Number(band.q).toFixed(2) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 44 }
+                                    Label { text: band.status || "unknown"; color: "#77808e"; font.pixelSize: 9; Layout.fillWidth: true; elide: Text.ElideRight }
+                                    Button {
+                                        text: "graph"
+                                        objectName: "peqGraphSelect_" + index
+                                        Accessible.name: "Select PEQ band " + index + " in the graph"
+                                        flat: true
+                                        enabled: band.freq_hz !== null && band.freq_hz !== undefined
+                                        onClicked: root.graphBand = (band.index !== undefined ? band.index : index)
+                                    }
+                                }
+                            }
+                        }
+                        Label {
+                            visible: !root.selData() || !root.selData().peq || root.selData().peq.length === 0
+                            text: "PEQ data unavailable (connect and take a snapshot; unknown channels are never shown as zeros)."
+                            color: "#e8c96a"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+                        TextArea {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 110
+                            readOnly: true; selectByMouse: true
+                            objectName: "peqList"
+                            text: backend.peqListText !== "" ? backend.peqListText : "(no PEQ list — connect first)"
+                            font.family: "monospace"; font.pixelSize: 9; color: "#aeb7c4"
+                            background: Rectangle { color: "#171a1f"; radius: 3 }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Response canvas (Rust traces only; drag edits gain via Backend)
+    // =========================================================================
+    component ResponseCanvas: Canvas {
+        id: respCanvas
+        objectName: "responseCanvas"
+        focus: false
+        Accessible.role: Accessible.Graphic
+        Accessible.name: "Nominal frequency response graph. Arrow keys move the cursor readout; band handles are edited in the PEQ table."
+        property var dragBand: -1
+        property bool dragging: false
+        onPaint: drawGraphs()
+        Component.onCompleted: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Connections {
+            target: root
+            function onQ1Changed() { respCanvas.requestPaint(); }
+            function onFreqZoomChanged() { respCanvas.requestPaint(); }
+            function onShowCombinedChanged() { respCanvas.requestPaint(); }
+            function onShowPeqChanged() { respCanvas.requestPaint(); }
+            function onShowHpfChanged() { respCanvas.requestPaint(); }
+            function onShowLpfChanged() { respCanvas.requestPaint(); }
+            function onShowSnapshotChanged() { respCanvas.requestPaint(); }
+            function onShowDraftChanged() { respCanvas.requestPaint(); }
+            function onCursorPointChanged() { respCanvas.requestPaint(); }
+            function onGraphBandChanged() { respCanvas.requestPaint(); }
+        }
+        Connections {
+            target: backend
+            function onSelectedChannelChanged() { respCanvas.requestPaint(); }
+            function onSnapshotGenerationChanged() { respCanvas.requestPaint(); }
+        }
+        function margins() { return { L: 46, R: 14, T: 14, B: 32 }; }
+        function plotRect() {
+            var m = margins();
+            return { x: m.L, y: m.T, w: Math.max(10, width - m.L - m.R), h: Math.max(10, height - m.T - m.B) };
+        }
+        function freqRange() {
+            var lo = 20 * Math.pow(1000, (root.freqZoom - 1) / (2 * root.freqZoom));
+            var hi = 20000 / Math.pow(1000, (root.freqZoom - 1) / (2 * root.freqZoom));
+            if (root.freqZoom <= 1) { lo = 20; hi = 20000; }
+            return { lo: lo, hi: hi };
+        }
+        function xOf(f) {
+            var r = freqRange(); var p = plotRect();
+            return p.x + p.w * (Math.log(f / r.lo) / Math.log(r.hi / r.lo));
+        }
+        function freqAtX(px) {
+            var r = freqRange(); var p = plotRect();
+            var t = (px - p.x) / p.w;
+            return r.lo * Math.pow(r.hi / r.lo, Math.max(0, Math.min(1, t)));
+        }
+        function yOf(db) {
+            var p = plotRect();
+            return p.y + p.h * (1 - (db + 24) / 48);
+        }
+        function dbAtY(py) {
+            var p = plotRect();
+            return 24 - 48 * ((py - p.y) / p.h);
+        }
+        function strokeTrace(ctx, freqs, values, style, lw, dash) {
+            if (!values || values.length !== freqs.length || values.length < 2)
+                return;
+            ctx.strokeStyle = style;
+            ctx.lineWidth = lw;
+            ctx.setLineDash(dash || []);
+            ctx.beginPath();
+            for (var s = 0; s < values.length; s++) {
+                var px = xOf(freqs[s]);
+                var py = yOf(Math.max(-24, Math.min(24, values[s])));
+                if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+        function drawGraphs() {
+            var ctx = getContext("2d");
+            ctx.resetTransform();
+            ctx.fillStyle = "#14171c";
+            ctx.fillRect(0, 0, width, height);
+            var p = plotRect();
+            ctx.strokeStyle = "#2b313c"; ctx.lineWidth = 1;
+            ctx.fillStyle = "#8b95a5"; ctx.font = "10px sans-serif";
+            ctx.textAlign = "right";
+            var dbSteps = [-24, -12, 0, 12, 24];
+            for (var i = 0; i < dbSteps.length; i++) {
+                var yy = yOf(dbSteps[i]);
+                ctx.beginPath(); ctx.moveTo(p.x, yy); ctx.lineTo(p.x + p.w, yy); ctx.stroke();
+                ctx.fillText(dbSteps[i] + "", p.x - 6, yy + 3);
+            }
+            ctx.strokeStyle = "#46536a";
+            ctx.beginPath(); ctx.moveTo(p.x, yOf(0)); ctx.lineTo(p.x + p.w, yOf(0)); ctx.stroke();
+            ctx.textAlign = "center";
+            var r = freqRange();
+            var marks = [];
+            var allMarks = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+            for (var j = 0; j < allMarks.length; j++)
+                if (allMarks[j] >= r.lo && allMarks[j] <= r.hi) marks.push(allMarks[j]);
+            ctx.strokeStyle = "#2b313c";
+            for (var k = 0; k < marks.length; k++) {
+                var xx = xOf(marks[k]);
+                ctx.beginPath(); ctx.moveTo(xx, p.y); ctx.lineTo(xx, p.y + p.h); ctx.stroke();
+                ctx.fillText(marks[k] >= 1000 ? (marks[k] / 1000) + "k" : marks[k], xx, p.y + p.h + 15);
+            }
+            ctx.fillText("Hz (log scale)", p.x + p.w / 2, height - 4);
+            ctx.textAlign = "left";
+            ctx.fillText("dB", 4, p.y + 2);
+
+            var snapCh = root.snapData(backend.selectedChannel);
+            var draftCh = (root.draftChannels.length === 10) ? root.draftChannels[backend.selectedChannel] : null;
+            var shown = draftCh || snapCh;
+            var resp = (shown && shown.response) ? shown.response : (snapCh && snapCh.response ? snapCh.response : null);
+            if (!backend.connected || !resp || resp.model_status !== "nominal_unmeasured"
+                || !resp.traces || !resp.frequencies_hz || resp.frequencies_hz.length < 2) {
+                ctx.fillStyle = "#9aa4b2"; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+                var why = !backend.connected ? "Connect to see the calculated response"
+                    : (resp && resp.error ? ("Response unavailable: " + resp.error)
+                    : "Response unavailable for selected channel (cause: " + ((resp && resp.model_status) || "unknown") + ")");
+                ctx.fillText(why, width / 2, height / 2);
+                return;
+            }
+            var freqs = resp.frequencies_hz;
+            var traces = resp.traces;
+            var accent = root.channelColors[Math.max(0, backend.selectedChannel)];
+
+            // Snapshot (live device/fixture) underlay, thinner + dashed.
+            var sresp = (snapCh && snapCh.response) ? snapCh.response : null;
+            if (root.showSnapshot && sresp && sresp !== resp && sresp.traces && sresp.frequencies_hz
+                && sresp.frequencies_hz.length === freqs.length) {
+                if (root.showCombined)
+                    strokeTrace(ctx, sresp.frequencies_hz, sresp.traces.combined_db, "#5a6b7d", 1, [4, 3]);
+                if (root.showPeq)
+                    strokeTrace(ctx, sresp.frequencies_hz, sresp.traces.peq_db, "#3d5468", 1, [4, 3]);
+            }
+            // Primary (draft when present, else snapshot) traces.
+            if (root.showCombined)
+                strokeTrace(ctx, freqs, traces.combined_db, accent, 2.5);
+            if (root.showPeq)
+                strokeTrace(ctx, freqs, traces.peq_db, "#3d7ea6", 1);
+            if (root.showHpf)
+                strokeTrace(ctx, freqs, traces.hpf_db, "#9be15d", 1);
+            if (root.showLpf)
+                strokeTrace(ctx, freqs, traces.lpf_db, "#c792ea", 1);
+
+            // Crossover markers.
+            ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+            var markers = resp.crossover_markers || [];
+            for (var mi = 0; mi < markers.length; mi++) {
+                var mk = markers[mi];
+                if (!mk || mk.freq_hz === null || mk.freq_hz === undefined) continue;
+                var mx = xOf(mk.freq_hz);
+                ctx.strokeStyle = "#c9a227";
+                ctx.beginPath(); ctx.moveTo(mx, p.y); ctx.lineTo(mx, p.y + p.h); ctx.stroke();
+                ctx.fillStyle = "#ffd97a";
+                ctx.fillText(mk.kind === "hpf_cutoff" ? "HPF" : "LPF", mx, p.y + 10);
+            }
+            // PEQ band handles (draft values; gain shown at handle).
+            var peq = (shown && shown.peq) ? shown.peq : [];
+            for (var b = 0; b < peq.length; b++) {
+                var bd = peq[b];
+                if (!bd || bd.freq_hz === null || bd.freq_hz === undefined
+                    || bd.gain_db === null || bd.gain_db === undefined) continue;
+                var bx = xOf(bd.freq_hz);
+                var by = yOf(Math.max(-24, Math.min(24, bd.gain_db)));
+                var isSel = root.graphBand === (bd.index !== undefined ? bd.index : b);
+                ctx.fillStyle = isSel ? "#ffffff" : "#ffd97a";
+                ctx.beginPath(); ctx.arc(bx, by, isSel ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
+                if (isSel) {
+                    ctx.fillStyle = "#ffd97a";
+                    ctx.fillText("#" + b + " " + bd.gain_db + " dB", bx, by - 8);
+                }
+            }
+            // Cursor crosshair.
+            if (root.cursorPoint) {
+                var cx = xOf(root.cursorPoint.freq);
+                var cy = yOf(Math.max(-24, Math.min(24, root.cursorPoint.db)));
+                ctx.strokeStyle = "#9be15d"; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(cx, p.y); ctx.lineTo(cx, p.y + p.h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(p.x, cy); ctx.lineTo(p.x + p.w, cy); ctx.stroke();
+            }
+        }
+        Keys.onPressed: function (event) {
+            var f = root.cursorPoint ? root.cursorPoint.freq : 1000;
+            var db = root.cursorPoint ? root.cursorPoint.db : 0;
+            if (event.key === Qt.Key_Left) { f = Math.max(20, f / 1.122); event.accepted = true; }
+            else if (event.key === Qt.Key_Right) { f = Math.min(20000, f * 1.122); event.accepted = true; }
+            else if (event.key === Qt.Key_Up) { db = Math.min(24, db + 0.5); event.accepted = true; }
+            else if (event.key === Qt.Key_Down) { db = Math.max(-24, db - 0.5); event.accepted = true; }
+            else return;
+            root.cursorPoint = { freq: f, db: db };
+        }
+        MouseArea {
+            id: graphMouse
+            anchors.fill: parent
+            cursorShape: respCanvas.dragging ? Qt.SizeVerCursor : Qt.CrossCursor
+            onPressed: function (mouse) {
+                respCanvas.forceActiveFocus();
+                var ch = root.selData();
+                var peq = (ch && ch.peq) ? ch.peq : [];
+                var best = -1; var bestDist = 1e9;
+                for (var b = 0; b < peq.length; b++) {
+                    var bd = peq[b];
+                    if (!bd || bd.freq_hz === null || bd.freq_hz === undefined
+                        || bd.gain_db === null || bd.gain_db === undefined) continue;
+                    var dx = respCanvas.xOf(bd.freq_hz) - mouse.x;
+                    var dy = respCanvas.yOf(Math.max(-24, Math.min(24, bd.gain_db))) - mouse.y;
+                    var d = dx * dx + dy * dy;
+                    if (d < bestDist) { bestDist = d; best = b; }
+                }
+                if (best >= 0 && bestDist < 144) {
+                    respCanvas.dragBand = best;
+                    respCanvas.dragging = root.hasDraft;
+                    root.graphBand = (peq[best].index !== undefined ? peq[best].index : best);
+                }
+                root.cursorPoint = { freq: respCanvas.freqAtX(mouse.x), db: respCanvas.dbAtY(mouse.y) };
+            }
+            onPositionChanged: function (mouse) {
+                if (respCanvas.dragging && respCanvas.dragBand >= 0) {
+                    var ch = root.selData();
+                    var bd = ch && ch.peq ? ch.peq[respCanvas.dragBand] : null;
+                    if (bd) {
+                        var g = Math.max(-60, Math.min(60, respCanvas.dbAtY(mouse.y)));
+                        backend.setPeqBand(root.chLabel(backend.selectedChannel), respCanvas.dragBand,
+                                           bd.freq_hz || 1000, Math.round(g * 10) / 10,
+                                           bd.bandwidth_octaves || 1.0, backend.q1Generation);
+                    }
+                } else {
+                    root.cursorPoint = { freq: respCanvas.freqAtX(mouse.x), db: respCanvas.dbAtY(mouse.y) };
+                }
+            }
+            onReleased: { respCanvas.dragging = false; respCanvas.dragBand = -1; }
+            onCanceled: { respCanvas.dragging = false; respCanvas.dragBand = -1; }
+        }
+    }
+
+    component CarSchematic: Item {
+        // Original vector-style car interior (QML Shapes via Canvas-free
+        // rectangles/ellipses): front seats bottom, speakers at corners.
+        property var spots: [
+            { ch: 0, x: 0.12, y: 0.12, name: "H1 FL" }, { ch: 1, x: 0.88, y: 0.12, name: "H2 FR" },
+            { ch: 2, x: 0.12, y: 0.42, name: "H3" }, { ch: 3, x: 0.88, y: 0.42, name: "H4" },
+            { ch: 4, x: 0.12, y: 0.68, name: "H5 RL" }, { ch: 5, x: 0.88, y: 0.68, name: "H6 RR" },
+            { ch: 6, x: 0.30, y: 0.88, name: "H7" }, { ch: 7, x: 0.70, y: 0.88, name: "H8" },
+            { ch: 8, x: 0.50, y: 0.93, name: "H9 Sub" }, { ch: 9, x: 0.50, y: 0.30, name: "H10 Center" }
+        ]
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 6
+            radius: 36
+            color: "#171a1f"
+            border.color: "#3a4049"; border.width: 2
+            Rectangle { // windshield band
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 10 }
+                height: 16; radius: 8; color: "#232830"
+            }
+            // listening position (driver seat, left-front)
+            Rectangle {
+                width: 54; height: 40; radius: 6
+                x: parent.width * 0.22 - 27; y: parent.height * 0.55
+                color: backend.selectedChannel === 0 ? "#2a4a63" : "#232830"
+                border.color: "#7fb2d9"; border.width: 1
+                Text { anchors.centerIn: parent; text: "◉ LISTEN"; color: "#d7dce4"; font.pixelSize: 9; font.bold: true }
+                Text { anchors.centerIn: parent; anchors.verticalCenterOffset: 24; text: "driver"; color: "#77808e"; font.pixelSize: 9 }
+            }
+            Rectangle { // passenger seat
+                width: 54; height: 40; radius: 6
+                x: parent.width * 0.74 - 27; y: parent.height * 0.55
+                color: "#232830"; border.color: "#343b46"
+                Text { anchors.centerIn: parent; text: "seat"; color: "#77808e"; font.pixelSize: 9 }
+            }
+            Label {
+                anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; margins: 4 }
+                text: "▲ windshield · rear/trunk below ▼ — schematic, not to scale"
+                color: "#5b6472"; font.pixelSize: 9
+            }
+            Repeater {
+                model: parent.parent.spots
+                delegate: Rectangle {
+                    required property var modelData
+                    objectName: "taSpeaker_" + root.chLabel(modelData.ch)
+                    width: 46; height: 30; radius: 15
+                    x: parent.width * modelData.x - 23
+                    y: parent.height * modelData.y - 15
+                    color: backend.selectedChannel === modelData.ch ? "#2a4a63" : "#20242c"
+                    border.color: root.channelColors[modelData.ch]; border.width: backend.selectedChannel === modelData.ch ? 2 : 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.name
+                        color: "#e8edf3"; font.pixelSize: 9; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.selectChannel(modelData.ch)
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Routing workspace: H1–H10 × 8 lanes (Rust-decoded)
+    // =========================================================================
+    component RoutingWorkspace: ColumnLayout {
+        spacing: 6
+        Label {
+            Layout.leftMargin: 10; Layout.topMargin: 8; Layout.fillWidth: true
+            objectName: "routingTitle"
+            text: "Routing matrix — r33 lanes per output channel (values 0x00/0x64 only are draft-editable; lane 0/2/4/6 = left-hypothesis, 1/3/5/7 = right-hypothesis — INFERRED parity, not verified, no Dolby claim)"
+            color: "#e8edf3"; font.pixelSize: 13; font.bold: true; wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.leftMargin: 10; Layout.fillWidth: true
+            objectName: "routingGlobalsNote"
+            text: {
+                var g = root.q1 ? root.q1.globals : null;
+                if (!g) return "Globals: unknown (connect first). Routing/source mode is read-only (UNKNOWN semantics); no mode changes exist in Q1.";
+                var g0 = g.g0 || {};
+                var g1 = g.g1 || {};
+                return "Mode/source (G0): " + (g0.mode_label || "UNKNOWN") + " — read-only with reason: " + (g0.mode_reason || "semantics UNKNOWN")
+                       + "  ·  Master volume raw: " + (g1.master_volume_raw !== undefined ? g1.master_volume_raw : "unknown")
+                       + " (read-only; " + (g1.editable_reason || "no global device-write path") + ")";
+            }
+            color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
+        }
+        Rectangle {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 8
+            color: "#1c2027"; radius: 4
+            ScrollView {
+                anchors.fill: parent
+                anchors.margins: 8
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 4
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 10
+                        columnSpacing: 4
+                        rowSpacing: 4
+                        Label { text: "Output"; color: "#8b95a5"; font.pixelSize: 10; font.bold: true }
+                        Repeater {
+                            model: ["Lane 0 L?", "Lane 1 R?", "Lane 2 L?", "Lane 3 R?", "Lane 4 L?", "Lane 5 R?", "Lane 6 L?", "Lane 7 R?", "Affected"]
+                            delegate: Label { text: modelData; color: "#8b95a5"; font.pixelSize: 10; font.bold: true; horizontalAlignment: Text.AlignHCenter }
+                        }
+                        Repeater {
+                            model: 10
+                            delegate: RowLayout {
+                                required property int index
+                                Layout.columnSpan: 10
+                                spacing: 4
+                                property var rowCh: root.draftChannels.length === 10 ? root.draftChannels[index] : root.channels[index]
+                                property var routing: rowCh ? rowCh.routing : null
+                                Button {
+                                    text: root.chLabel(index)
+                                    objectName: "routingRow_" + root.chLabel(index)
+                                    Accessible.name: "Select " + root.chLabel(index) + " in routing matrix"
+                                    highlighted: backend.selectedChannel === index
+                                    Layout.preferredWidth: 86
+                                    onClicked: backend.selectChannel(index)
+                                }
+                                Repeater {
+                                    model: routing && routing.lanes ? routing.lanes : []
+                                    delegate: Button {
+                                        required property var modelData
+                                        required property int index
+                                        objectName: "routingCell_" + root.chLabel(parent.index) + "_" + index
+                                        Accessible.name: "Channel " + root.chLabel(parent.index) + " lane " + index
+                                        Layout.preferredWidth: 74
+                                        enabled: root.hasDraft && modelData.editable_in_draft
+                                        text: (modelData.raw_hex || "?") + (modelData.on ? " ON" : modelData.off ? " off" : " raw")
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: (modelData.editable_reason || "read-only lane")
+                                                    + " · evidence " + (modelData.evidence || "?")
+                                                    + " · side: " + (modelData.side_hypothesis || "?") + " (INFERRED)"
+                                        onClicked: {
+                                            var cur = modelData.raw;
+                                            var next = cur === 0x64 ? 0 : 100;
+                                            backend.setRoutingLane(root.chLabel(parent.index), index, next, backend.q1Generation);
+                                        }
+                                    }
+                                }
+                                Label {
+                                    text: routing ? ("active: " + (routing.active_lanes || []).join(",") + " · dirty: " + root.perChannelDirty(index)) : "unknown"
+                                    color: "#77808e"; font.pixelSize: 10; Layout.fillWidth: true; elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                    Label {
+                        objectName: "routingNote"
+                        text: "Clicking an editable cell toggles 0x00 ↔ 0x64 in the draft only (0x64 = 100 decimal lane value). Lanes outside {0x00,0x64} stay read-only; a row that would leave the conservative set is refused by Rust, never clamped. Undo/diff: Tuning tab draft actions; dirty cells are listed there."
+                        color: "#77808e"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Label {
+                        visible: !root.hasDraft
+                        text: "Routing edits need a draft: connect (snapshot creates it). In REAL mode edits stay in draft; applied routing changes are blocked (H2)."
+                        color: "#e8c96a"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Time Alignment workspace: car schematic + Rust TA preview
+    // =========================================================================
+    component TimeAlignmentWorkspace: RowLayout {
+        Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6; Layout.bottomMargin: 8
+        spacing: 8
+        // Schematic panel
+        Rectangle {
+            Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 380
+            color: "#1c2027"; radius: 4
+            objectName: "taSchematicPanel"
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 8
+                spacing: 4
+                Label {
+                    text: "Vehicle schematic (original) — speaker positions & listening position"
+                    color: "#e8edf3"; font.pixelSize: 12; font.bold: true
+                }
+                Label {
+                    objectName: "taSchematicNote"
+                    text: "Positions are display schematics only; distances below are the physical inputs. Click a speaker to select its channel."
+                    color: "#77808e"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                }
+                Item {
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    CarSchematic { anchors.fill: parent }
+                }
+            }
+        }
+        // Inputs + Rust preview panel
+        Rectangle {
+            Layout.preferredWidth: 520
+            Layout.fillHeight: true
+            color: "#1c2027"; radius: 4
+            objectName: "taPanel"
+            ScrollView {
+                anchors.fill: parent
+                anchors.margins: 8
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 6
+                    Label { text: "Manual distance → Rust TA preview (proposal only)"; color: "#e8edf3"; font.pixelSize: 13; font.bold: true }
+                    Label {
+                        objectName: "taUnitsNote"
+                        text: "Physical distance (your input) vs computed electronic delay (ms) vs INFERRED raw encoding (raw/48000 provisional) are three different things and stay labelled separately. Negative delays are reported, never clamped."
+                        color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Label { text: "Unit:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        ComboBox {
+                            id: taUnitCombo
+                            objectName: "taUnitCombo"
+                            Accessible.name: "Distance unit"
+                            Layout.preferredWidth: 110
+                            model: ["cm", "m", "mm", "in", "ft"]
+                            currentIndex: 0
+                            onActivated: root.taUnit = currentText
+                        }
+                        Label { text: "Reference:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        ComboBox {
+                            id: taRefCombo
+                            objectName: "taReferenceCombo"
+                            Accessible.name: "Reference channel (empty = auto-farthest)"
+                            Layout.preferredWidth: 120
+                            model: ["(auto-farthest)"].concat(root.channelNames)
+                            onActivated: root.taReference = currentIndex === 0 ? "" : currentText
+                        }
+                        Label { text: "Temp °C:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        SpinBox {
+                            id: taTempSpin
+                            objectName: "taTemperatureSpin"
+                            Accessible.name: "Temperature in degrees Celsius"
+                            from: -20; to: 50; stepSize: 1; editable: true
+                            Layout.preferredWidth: 84
+                            value: 20
+                            onValueModified: root.taTemperature = value
+                        }
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 4
+                        columnSpacing: 6
+                        rowSpacing: 3
+                        Label { text: "Channel"; color: "#8b95a5"; font.pixelSize: 10; font.bold: true }
+                        Label { text: "Distance"; color: "#8b95a5"; font.pixelSize: 10; font.bold: true }
+                        Label { text: "Current raw"; color: "#8b95a5"; font.pixelSize: 10; font.bold: true }
+                        Label { text: "Select"; color: "#8b95a5"; font.pixelSize: 10; font.bold: true }
+                        Repeater {
+                            model: 10
+                            delegate: RowLayout {
+                                required property int index
+                                Layout.columnSpan: 4
+                                spacing: 6
+                                property var ch: root.channels[index]
+                                Label { text: root.chLabel(index); color: root.channelColors[index]; font.pixelSize: 11; font.bold: true; Layout.preferredWidth: 40 }
+                                SpinBox {
+                                    objectName: "taDistanceSpin_" + root.chLabel(index)
+                                    Accessible.name: "Distance to " + root.chLabel(index) + " in selected unit"
+                                    from: 0; to: 2000; stepSize: 1; editable: true
+                                    Layout.preferredWidth: 120
+                                    value: root.taDistances[root.chLabel(index)] !== undefined ? root.taDistances[root.chLabel(index)] : 0
+                                    onValueModified: root.taDistances[root.chLabel(index)] = value
+                                }
+                                Label {
+                                    text: ch && ch.delay && ch.delay.raw !== null && ch.delay.raw !== undefined ? ch.delay.raw : "unknown"
+                                    color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 90
+                                }
+                                Button {
+                                    text: "use"
+                                    objectName: "taSelect_" + root.chLabel(index)
+                                    Accessible.name: "Select channel " + root.chLabel(index)
+                                    flat: true
+                                    onClicked: backend.selectChannel(index)
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Button {
+                            text: "Calculate preview (Rust)"
+                            objectName: "taCalculateButton"
+                            Accessible.name: "Calculate time alignment preview in Rust"
+                            enabled: backend.connected
+                            onClicked: {
+                                var rows = [];
+                                for (var i = 0; i < 10; i++) {
+                                    var d = root.taDistances[root.chLabel(i)];
+                                    if (d !== undefined && d > 0)
+                                        rows.push({ channel: root.chLabel(i), distance: d });
+                                }
+                                var args = { channels: rows, distance_unit: root.taUnit,
+                                             temperature_c: root.taTemperature };
+                                if (root.taReference) args.reference_channel = root.taReference;
+                                root.q1Cmd("auto_ta_manual", args);
+                            }
+                        }
+                        CheckBox {
+                            objectName: "taProvisionalCheck"
+                            Accessible.name: "Opt in to provisional raw encoding preview into draft"
+                            text: "preview to draft needs provisional opt-in"
+                            checked: root.taProvisionalOptIn
+                            onToggled: root.taProvisionalOptIn = checked
+                        }
+                        Button {
+                            text: "Preview into draft"
+                            objectName: "taPreviewButton"
+                            Accessible.name: "Preview proposed delays into draft (provisional encoding)"
+                            enabled: root.hasDraft && root.autoTaResult && root.autoTaResult.channels && root.taProvisionalOptIn
+                            ToolTip.visible: hovered
+                            ToolTip.text: "Writes draft delay raws only (INFERRED raw/48000). Requires the provisional opt-in."
+                            onClicked: {
+                                var rows = [];
+                                var chans = root.autoTaResult.channels || [];
+                                for (var i = 0; i < chans.length; i++)
+                                    rows.push({ channel: chans[i].channel,
+                                                proposed_electronic_delay_ms: chans[i].proposed_electronic_delay_ms,
+                                                delay_ms: chans[i].proposed_electronic_delay_ms });
+                                root.q1Cmd("auto_ta_preview_to_draft", { channels: rows, provisional: true });
+                            }
+                        }
+                    }
+                    Label {
+                        objectName: "taResultSummary"
+                        text: {
+                            var r = root.autoTaResult;
+                            if (!r) return "No TA proposal yet — enter distances and calculate. Fail-closed: missing snapshot/distances are refused by Rust, never guessed.";
+                            if (r.error) return "TA refused: " + (r.error.code || "") + " — " + (r.error.message || "");
+                            return "Proposal (reference " + (r.reference_channel || "?") + " · c="
+                                   + (r.speed_of_sound_mps ? Number(r.speed_of_sound_mps).toFixed(1) : "?")
+                                   + " m/s at " + (r.temperature_c !== undefined ? r.temperature_c : "?") + " °C) — proposal only, no hardware write.";
+                        }
+                        color: "#9be15d"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        visible: root.autoTaResult && root.autoTaResult.channels
+                        columns: 6
+                        columnSpacing: 6
+                        rowSpacing: 3
+                        Repeater { model: ["Ch", "Distance", "Delay ms", "Arrival offset", "Raw (INFERRED)", "Policy valid"]
+                            delegate: Label { text: modelData; color: "#8b95a5"; font.pixelSize: 10; font.bold: true } }
+                        Repeater {
+                            model: root.autoTaResult && root.autoTaResult.channels ? root.autoTaResult.channels : []
+                            delegate: RowLayout {
+                                required property var modelData
+                                Layout.columnSpan: 6
+                                spacing: 6
+                                Label { text: modelData.channel; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 40 }
+                                Label { text: modelData.input_distance !== undefined ? modelData.input_distance + " " + (modelData.input_distance_unit || root.taUnit) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 110 }
+                                Label { text: modelData.proposed_electronic_delay_ms !== undefined ? Number(modelData.proposed_electronic_delay_ms).toFixed(3) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 90 }
+                                Label { text: modelData.acoustic_arrival_offset_vs_reference_ms !== undefined ? Number(modelData.acoustic_arrival_offset_vs_reference_ms).toFixed(3) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 110 }
+                                Label { text: modelData.selected_raw !== null && modelData.selected_raw !== undefined ? modelData.selected_raw : "—"; color: "#e8c96a"; font.pixelSize: 10; Layout.preferredWidth: 110 }
+                                Label { text: modelData.apply_policy_valid ? "yes" : "no"; color: "#9aa4b2"; font.pixelSize: 10 }
+                            }
+                        }
+                    }
+                    Label {
+                        objectName: "taWarnings"
+                        visible: root.autoTaResult && root.autoTaResult.warnings
+                        text: root.autoTaResult ? ("Warnings: " + (root.autoTaResult.warnings || []).join("  ·  ")) : ""
+                        color: "#e8c96a"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true; implicitHeight: autoTaCol.implicitHeight + 12
+                        color: "#20242c"; radius: 4
+                        ColumnLayout {
+                            id: autoTaCol
+                            anchors.fill: parent; anchors.margins: 6
+                            spacing: 4
+                            Label { text: "Auto TA (acoustic) — DEMO fixture only in Q1 UI"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true }
+                            Label {
+                                objectName: "autoTaGateNote"
+                                text: "Fail-closed without a validated common timebase (loopback calibration, common clock, reference validation). DEMO impulses are synthetic and labelled DEMO — not acoustic truth."
+                                color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                            }
+                            RowLayout {
+                                spacing: 8
+                                Button {
+                                    text: "Run DEMO acoustic TA"
+                                    objectName: "autoTaDemoButton"
+                                    Accessible.name: "Run DEMO acoustic time alignment (synthetic impulses)"
+                                    enabled: backend.connected
+                                    onClicked: root.q1Cmd("auto_ta_acoustic", { demo: true, reference_channel: root.taReference || "H1" })
+                                }
+                                Label { text: "DEMO/SIMULATED data only — calibration gates/refusals are shown below."; color: "#ffd97a"; font.pixelSize: 10 }
+                            }
+                            Label {
+                                objectName: "autoTaResultSummary"
+                                visible: root.autoTaResult && root.autoTaResult.channels && root.autoTaResult.command === "auto_ta_acoustic"
+                                text: root.autoTaResult ? ("Acoustic result: " + (root.autoTaResult.status || root.autoTaResult.command || "")
+                                       + " — see table above; crossover group delay is NOT separated; relative-only, no absolute/SPL claim.")
+                                       : ""
+                                color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Presets / Backup workspace
+    // =========================================================================
+    component PresetsWorkspace: ColumnLayout {
+        spacing: 6
+        Label {
+            Layout.leftMargin: 10; Layout.topMargin: 8; Layout.fillWidth: true
+            objectName: "presetsTitle"
+            text: "Presets / Backup — Qt store (separate from Tauri; load/import go to draft only, hardware restore blocked E_H2_NOT_REQUESTED)"
+            color: "#e8edf3"; font.pixelSize: 13; font.bold: true; wrapMode: Text.Wrap
+        }
+        RowLayout {
+            Layout.leftMargin: 10; Layout.rightMargin: 10; Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: presetNameField
+                objectName: "presetNameField"
+                Accessible.name: "New preset display name"
+                placeholderText: "Preset name (1–120 chars)"
+                Layout.preferredWidth: 240
+            }
+            Button {
+                text: "Save snapshot preset"
+                objectName: "presetSaveButton"
+                Accessible.name: "Save current snapshot as preset"
+                enabled: backend.connected && presetNameField.text.trim() !== ""
+                onClicked: root.q1Cmd("preset_save", { name: presetNameField.text.trim() })
+            }
+            Button {
+                text: "Save draft preset"
+                objectName: "presetSaveDraftButton"
+                Accessible.name: "Save current draft as preset"
+                enabled: root.hasDraft && presetNameField.text.trim() !== ""
+                onClicked: root.q1Cmd("preset_save", { name: presetNameField.text.trim(), include_draft: true })
+            }
+            Button {
+                text: "Refresh list"
+                objectName: "presetListButton"
+                Accessible.name: "Refresh preset list"
+                onClicked: root.q1Cmd("preset_list", {})
+            }
+            Item { Layout.fillWidth: true }
+            Label {
+                objectName: "presetActionLabel"
+                text: root.lastPresetAction
+                color: "#9aa4b2"; font.pixelSize: 11; elide: Text.ElideRight; Layout.maximumWidth: 420
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 8
+            color: "#1c2027"; radius: 4
+            ScrollView {
+                anchors.fill: parent
+                anchors.margins: 8
+                contentWidth: availableWidth
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 4
+                    Label {
+                        objectName: "presetListErrorLabel"
+                        visible: root.presetListError !== ""
+                        text: root.presetListError
+                        color: "#f2b8b5"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Label {
+                        visible: root.presetList.length === 0
+                        text: "No presets listed — save one above (offline persistence), or the store is empty. Corrupt entries are listed as errors by Rust, never fatal."
+                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Repeater {
+                        model: root.presetList
+                        delegate: RowLayout {
+                            required property var modelData
+                            required property int index
+                            spacing: 6
+                            Layout.fillWidth: true
+                            property string pid: modelData.preset_id || modelData.id || ""
+                            Label {
+                                text: (modelData.name || pid) + "  ·  " + pid
+                                      + (modelData.schema_version !== undefined ? "  ·  schema v" + modelData.schema_version : "")
+                                      + (modelData.firmware ? "  ·  FW " + modelData.firmware : "")
+                                color: "#d7dce4"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight
+                            }
+                            Button {
+                                text: "Load → draft"
+                                objectName: "presetLoad_" + index
+                                Accessible.name: "Load preset " + pid + " into draft (offline ok, never hardware)"
+                                enabled: pid !== ""
+                                onClicked: root.q1Cmd("preset_load", { preset_id: pid })
+                            }
+                            Button {
+                                text: "Rename"
+                                objectName: "presetRename_" + index
+                                Accessible.name: "Rename preset " + pid
+                                enabled: pid !== "" && presetNameField.text.trim() !== ""
+                                onClicked: root.q1Cmd("preset_rename", { preset_id: pid, name: presetNameField.text.trim() })
+                            }
+                            Button {
+                                text: "Export JSON"
+                                objectName: "presetExport_" + index
+                                Accessible.name: "Export preset " + pid + " as JSON file"
+                                enabled: pid !== ""
+                                onClicked: {
+                                    root.q1Cmd("preset_export", { preset_id: pid });
+                                    // The reply arrives asynchronously; the save dialog
+                                    // opens from onQ1CommandFinished handling below via
+                                    // lastReply polling in the dialog opener.
+                                    root.presetExportPending = pid;
+                                }
+                            }
+                            Button {
+                                text: "Delete"
+                                objectName: "presetDelete_" + index
+                                Accessible.name: "Delete preset " + pid
+                                enabled: pid !== ""
+                                onClicked: { root.q1Cmd("preset_delete", { preset_id: pid }); root.q1Cmd("preset_list", {}); }
+                            }
+                            Button {
+                                text: "⛔ Restore to device"
+                                objectName: "presetRestoreBlocked_" + index
+                                Accessible.name: "Restore preset to device (blocked, H2 not requested)"
+                                ToolTip.visible: hovered
+                                ToolTip.text: "Hardware restore is blocked (E_H2_NOT_REQUESTED) — preview/diff only."
+                                onClicked: backend.requestBlockedApply()
+                            }
+                        }
+                    }
+                    Connections {
+                        target: root
+                        function onLastReplyChanged() {
+                            if (root.presetExportPending !== "" && root.lastReply
+                                && root.lastReply.command === "preset_export" && root.lastReply.ok) {
+                                var txt = JSON.stringify(root.lastReply.json ? (root.lastReply.json.preset || root.lastReply.json) : {}, null, 2);
+                                root.presetExportPending = "";
+                                root.presetExportJsonText = txt;
+                                presetExportDialog.open();
+                            }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Layout.fillWidth: true
+                        Button {
+                            text: "Compare selected vs snapshot"
+                            objectName: "presetCompareButton"
+                            Accessible.name: "Compare first listed preset with current snapshot (preview only)"
+                            enabled: root.presetList.length > 0 && backend.connected
+                            onClicked: {
+                                var p = root.presetList[0];
+                                var pid2 = p.preset_id || p.id || "";
+                                if (pid2 !== "")
+                                    root.q1Cmd("preset_compare", { preset_id_a: pid2, preset_id_b: "snapshot" });
+                            }
+                        }
+                        Button {
+                            text: "Import JSON file…"
+                            objectName: "presetImportButton"
+                            Accessible.name: "Import preset JSON file into the Qt store"
+                            onClicked: presetImportDialog.open()
+                        }
+                        Button {
+                            text: "Export H1 backup JSON…"
+                            objectName: "h1BackupExportButton"
+                            Accessible.name: "Export full read-only H1 snapshot (raw hex, hashes, decoded) as JSON"
+                            enabled: backend.connected
+                            onClicked: root.q1Cmd("export_h1", {})
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+                    Label {
+                        objectName: "presetCompareLabel"
+                        visible: root.presetCompareDoc !== null
+                        text: root.presetCompareDoc ? JSON.stringify(root.presetCompareDoc).substring(0, 600) : ""
+                        color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Label {
+                        objectName: "h1ExportStatusLabel"
+                        text: {
+                            var h = root.h1ExportDoc;
+                            if (!h) return "H1 backup: not exported yet in this session. Export is read-only; disconnected exports are explicit invalid documents (no synthesised hex).";
+                            return "H1 export status: " + (h.status || "unknown") + " · complete=" + (h.complete ? "yes" : "no")
+                                   + " · blocks=" + (h.blocks ? h.blocks.length : 0)
+                                   + (h.status === "complete" ? " — full backup content lives in preset records saved from this snapshot."
+                                                              : " — partial/invalid: missing data stays explicit, never synthesised.");
+                        }
+                        color: "#9be15d"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    RowLayout {
+                        spacing: 6
+                        Button {
+                            text: "Save H1 export JSON…"
+                            objectName: "h1ExportSaveButton"
+                            Accessible.name: "Save last H1 export document to a chosen JSON file"
+                            enabled: root.h1ExportDoc !== null
+                            onClicked: h1ExportDialog.open()
+                        }
+                        Label {
+                            text: "GUI H1 export uses the bridge export + file save dialog (Diagnostics also has an entry point)."
+                            color: "#77808e"; font.pixelSize: 10; Layout.fillWidth: true
+                        }
+                    }
+                    TextArea {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 130
+                        readOnly: true; selectByMouse: true
+                        objectName: "h1ExportPreview"
+                        visible: root.h1ExportDoc !== null
+                        text: root.h1ExportDoc ? JSON.stringify(root.h1ExportDoc, null, 2).substring(0, 4000) + "\n… (full document saved via dialog)" : ""
+                        font.family: "monospace"; font.pixelSize: 9; color: "#aeb7c4"
+                        background: Rectangle { color: "#171a1f"; radius: 3 }
+                    }
+                }
+            }
+        }
+        FileDialog {
+            id: presetExportDialog
+            objectName: "presetExportDialog"
+            fileMode: FileDialog.SaveFile
+            nameFilters: ["JSON files (*.json)"]
+            onAccepted: {
+                var okSave = backend.saveTextToFile(String(selectedFile).replace(/^file:\/\//, ""), root.presetExportJsonText);
+                root.lastPresetAction = okSave ? "Preset export JSON saved." : "Preset export save FAILED (path unwritable).";
+            }
+        }
+        FileDialog {
+            id: h1ExportDialog
+            objectName: "h1ExportDialog"
+            fileMode: FileDialog.SaveFile
+            nameFilters: ["JSON files (*.json)"]
+            onAccepted: {
+                var txt = JSON.stringify(root.h1ExportDoc || {}, null, 2);
+                var okSave = backend.saveTextToFile(String(selectedFile).replace(/^file:\/\//, ""), txt);
+                root.lastPresetAction = okSave ? "H1 export JSON saved." : "H1 export save FAILED (path unwritable).";
+            }
+        }
+        FileDialog {
+            id: presetImportDialog
+            objectName: "presetImportDialog"
+            fileMode: FileDialog.OpenFile
+            nameFilters: ["JSON files (*.json)"]
+            onAccepted: {
+                var path = String(selectedFile).replace(/^file:\/\//, "");
+                var content = backend.readTextFile(path);
+                if (content === "") {
+                    root.lastPresetAction = "Preset import FAILED: file unreadable or empty.";
+                    return;
+                }
+                root.q1Cmd("preset_import", { content: content });
+            }
+        }
+    }
+
+    // =========================================================================
+    // Measurement / Auto EQ workspace
+    // =========================================================================
+    component MeasurementWorkspace: ColumnLayout {
+        spacing: 6
+        Label {
+            Layout.leftMargin: 10; Layout.topMargin: 8; Layout.fillWidth: true
+            objectName: "measurementTitle"
+            text: "Measurement / Auto EQ / Auto TA — proposal-only analysis (predicted ≠ re-measured; live capture/playback NOT_IMPLEMENTED)"
+            color: "#e8edf3"; font.pixelSize: 13; font.bold: true; wrapMode: Text.Wrap
+        }
+        RowLayout {
+            Layout.leftMargin: 10; Layout.rightMargin: 10; Layout.fillWidth: true
+            spacing: 6
+            Button {
+                text: "Load DEMO measurement"
+                objectName: "measurementDemoButton"
+                Accessible.name: "Load built-in DEMO synthetic measurement (labelled, not a capture)"
+                onClicked: { root.q1Cmd("measurement_demo", {}); root.q1Cmd("measurement_list", {}); }
+            }
+            Button {
+                text: "Import CSV file…"
+                objectName: "measurementImportButton"
+                Accessible.name: "Import a CSV frequency-response measurement file"
+                onClicked: measurementImportDialog.open()
+            }
+            Button {
+                text: "Refresh list"
+                objectName: "measurementListButton"
+                Accessible.name: "Refresh measurement library"
+                onClicked: root.q1Cmd("measurement_list", {})
+            }
+            Button {
+                text: "Live capture ⛔"
+                objectName: "liveCaptureBlockedButton"
+                Accessible.name: "Live capture and playback are not implemented"
+                enabled: false
+                ToolTip.visible: hovered
+                ToolTip.text: "NOT_IMPLEMENTED: no capture/playback adapter exists; the bridge never auto-plays on real speakers. Import/offline analysis only."
+            }
+            Label {
+                text: "live NOT_IMPLEMENTED — no fake controls"
+                color: "#77808e"; font.pixelSize: 11; font.italic: true
+            }
+            Item { Layout.fillWidth: true }
+            Label {
+                objectName: "measurementErrorLabel"
+                text: root.measurementListError
+                color: "#f2b8b5"; font.pixelSize: 11
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 8
+            spacing: 8
+            // Library + preview plot
+            Rectangle {
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 380
+                color: "#1c2027"; radius: 4
+                objectName: "measurementPanel"
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+                    Label { text: "Measurement library (measured data, distinct from modelled traces)"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true }
+                    Label {
+                        objectName: "measurementMetaLabel"
+                        text: {
+                            var m = root.measurementPreview;
+                            if (!m) return "Preview: load DEMO or import a CSV, then Preview. Uncalibrated (SPL never claimed).";
+                            return "id " + (m.measurement_id || "?") + " · kind " + (m.kind || "?")
+                                   + " · measured=" + (m.measured ? "yes" : "no") + " modeled=" + (m.modeled ? "yes" : "no")
+                                   + " · Fs " + (m.sample_rate_hz || "?")
+                                   + " · points " + (m.returned_points || 0) + "/" + (m.total_points || 0)
+                                   + (m.spl_calibrated === false ? " · SPL uncalibrated" : "");
+                        }
+                        color: "#9aa4b2"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Repeater {
+                        model: root.measurementList
+                        delegate: RowLayout {
+                            required property var modelData
+                            required property int index
+                            spacing: 6
+                            Layout.fillWidth: true
+                            Label {
+                                text: (modelData.measurement_id || "?") + " · " + (modelData.kind || "?")
+                                      + (modelData.source ? " · " + modelData.source : "")
+                                      + (modelData.points !== undefined ? " · " + modelData.points + " pts" : "")
+                                color: "#d7dce4"; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight
+                            }
+                            Button {
+                                text: "Preview"
+                                objectName: "measurementPreview_" + index
+                                Accessible.name: "Preview measurement " + (modelData.measurement_id || "")
+                                enabled: modelData.measurement_id !== undefined && modelData.measurement_id !== ""
+                                onClicked: root.q1Cmd("measurement_preview", { measurement_id: modelData.measurement_id, max_points: 256 })
+                            }
+                            Button {
+                                text: "Delete"
+                                objectName: "measurementDelete_" + index
+                                Accessible.name: "Delete measurement " + (modelData.measurement_id || "")
+                                enabled: modelData.measurement_id !== undefined && modelData.measurement_id !== ""
+                                onClicked: { root.q1Cmd("measurement_delete", { measurement_id: modelData.measurement_id }); root.q1Cmd("measurement_list", {}); }
+                            }
+                        }
+                    }
+                    Canvas {
+                        id: measCanvas
+                        objectName: "measurementCanvas"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 160
+                        onPaint: {
+                            var ctx = getContext("2d");
+                            ctx.resetTransform();
+                            ctx.fillStyle = "#14171c"; ctx.fillRect(0, 0, width, height);
+                            var mp = root.measurementPreview;
+                            var pts = (mp && mp.points) ? mp.points : [];
+                            ctx.strokeStyle = "#2b313c"; ctx.fillStyle = "#8b95a5";
+                            ctx.font = "10px sans-serif"; ctx.textAlign = "right";
+                            for (var d = -12; d <= 12; d += 6) {
+                                var yy = height / 2 - d * (height / 30);
+                                ctx.beginPath(); ctx.moveTo(40, yy); ctx.lineTo(width - 10, yy); ctx.stroke();
+                                ctx.fillText(d, 36, yy + 3);
+                            }
+                            if (pts.length < 2) {
+                                ctx.fillStyle = "#9aa4b2"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+                                ctx.fillText("No measured points — load DEMO or import CSV (empty state is honest, never fabricated)", width / 2, height / 2);
+                                return;
+                            }
+                            ctx.strokeStyle = "#ffd97a"; ctx.lineWidth = 2;
+                            ctx.beginPath();
+                            for (var i = 0; i < pts.length; i++) {
+                                var f = pts[i].frequency_hz !== undefined ? pts[i].frequency_hz : (i + 1) * 100;
+                                var dbv = pts[i].magnitude_db !== undefined ? pts[i].magnitude_db : pts[i];
+                                var x = 40 + (width - 50) * (Math.log(f / 20) / Math.log(1000));
+                                var y = Math.max(8, Math.min(height - 8, height / 2 - dbv * (height / 30)));
+                                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                            }
+                            ctx.stroke();
+                            ctx.fillStyle = "#ffd97a"; ctx.textAlign = "left";
+                            ctx.fillText("MEASURED (import) — not modeled", 46, 16);
+                        }
+                        Component.onCompleted: requestPaint()
+                        Connections {
+                            target: root
+                            function onMeasurementPreviewChanged() { measCanvas.requestPaint(); }
+                            function onAutoEqProposalChanged() { measCanvas.requestPaint(); }
+                        }
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                    }
+                }
+            }
+            // Auto EQ panel
+            Rectangle {
+                Layout.preferredWidth: 500; Layout.fillHeight: true
+                color: "#1c2027"; radius: 4
+                objectName: "autoEqPanel"
+                ScrollView {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    contentWidth: availableWidth
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 6
+                        Label { text: "Auto EQ (Rust optimizer, proposal only)"; color: "#e8edf3"; font.pixelSize: 13; font.bold: true }
+                        RowLayout {
+                            spacing: 6
+                            Label { text: "Target dB:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                            SpinBox {
+                                id: aeTargetSpin
+                                objectName: "autoEqTargetSpin"
+                                Accessible.name: "Auto EQ target level in decibels"
+                                from: -120; to: 120; stepSize: 5; editable: true
+                                Layout.preferredWidth: 100
+                                value: 0
+                            }
+                            Label { text: "Max boost dB:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                            SpinBox {
+                                id: aeBoostSpin
+                                objectName: "autoEqMaxBoostSpin"
+                                Accessible.name: "Auto EQ maximum boost in decibels"
+                                from: 0; to: 120; stepSize: 5; editable: true
+                                Layout.preferredWidth: 100
+                                value: 60
+                            }
+                            Label { text: "Max cut dB:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                            SpinBox {
+                                id: aeCutSpin
+                                objectName: "autoEqMaxCutSpin"
+                                Accessible.name: "Auto EQ maximum cut in decibels"
+                                from: 0; to: 240; stepSize: 5; editable: true
+                                Layout.preferredWidth: 100
+                                value: 120
+                            }
+                        }
+                        RowLayout {
+                            spacing: 6
+                            CheckBox {
+                                id: aeCutsOnly
+                                objectName: "autoEqCutsOnlyCheck"
+                                Accessible.name: "Auto EQ cuts only (no boost)"
+                                text: "cuts only"
+                            }
+                            Label { text: "Freq range Hz:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                            SpinBox {
+                                id: aeMinSpin
+                                objectName: "autoEqMinFreqSpin"
+                                Accessible.name: "Auto EQ minimum frequency in hertz"
+                                from: 20; to: 20000; stepSize: 10; editable: true
+                                Layout.preferredWidth: 96
+                                value: 20
+                            }
+                            SpinBox {
+                                id: aeMaxSpin
+                                objectName: "autoEqMaxFreqSpin"
+                                Accessible.name: "Auto EQ maximum frequency in hertz"
+                                from: 20; to: 20000; stepSize: 10; editable: true
+                                Layout.preferredWidth: 96
+                                value: 20000
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Button {
+                                text: "Propose (DEMO)"
+                                objectName: "autoEqProposeDemoButton"
+                                Accessible.name: "Run Auto EQ proposal on DEMO measurement"
+                                enabled: backend.connected && backend.selectedChannel >= 0
+                                onClicked: root.q1Cmd("auto_eq_propose", {
+                                                          channel: root.chLabel(backend.selectedChannel),
+                                                          demo: true,
+                                                          target_db: aeTargetSpin.value / 10.0,
+                                                          freq_min_hz: aeMinSpin.value,
+                                                          freq_max_hz: aeMaxSpin.value,
+                                                          max_boost_db: aeBoostSpin.value / 10.0,
+                                                          max_cut_db: aeCutSpin.value / 10.0,
+                                                          cuts_only: aeCutsOnly.checked })
+                            }
+                            Button {
+                                text: "Propose (selected)"
+                                objectName: "autoEqProposeButton"
+                                Accessible.name: "Run Auto EQ proposal on the selected measurement"
+                                enabled: backend.connected && backend.selectedChannel >= 0
+                                         && root.measurementPreview && root.measurementPreview.measurement_id
+                                onClicked: root.q1Cmd("auto_eq_propose", {
+                                                          channel: root.chLabel(backend.selectedChannel),
+                                                          measurement_id: root.measurementPreview.measurement_id,
+                                                          target_db: aeTargetSpin.value / 10.0,
+                                                          freq_min_hz: aeMinSpin.value,
+                                                          freq_max_hz: aeMaxSpin.value,
+                                                          max_boost_db: aeBoostSpin.value / 10.0,
+                                                          max_cut_db: aeCutSpin.value / 10.0,
+                                                          cuts_only: aeCutsOnly.checked })
+                            }
+                            Button {
+                                text: "Preview into draft"
+                                objectName: "autoEqPreviewButton"
+                                Accessible.name: "Preview Auto EQ proposal into draft (undo available)"
+                                enabled: root.hasDraft && root.autoEqProposal && root.autoEqProposal.bands
+                                ToolTip.visible: hovered
+                                ToolTip.text: "Writes proposed bands into draft slots 0..n−1 (Rust-validated). Undo restores."
+                                onClicked: {
+                                    var bands = [];
+                                    var pb = root.autoEqProposal.bands || [];
+                                    for (var i = 0; i < pb.length; i++)
+                                        bands.push({ frequency_hz: pb[i].frequency_hz, gain_db: pb[i].gain_db,
+                                                     bandwidth_octaves: pb[i].bandwidth_octaves });
+                                    root.q1Cmd("auto_eq_preview_to_draft", {
+                                                   channel: root.chLabel(backend.selectedChannel), bands: bands });
+                                }
+                            }
+                        }
+                        Label {
+                            objectName: "autoEqNote"
+                            text: "ESTIMATED/MODELED after-curve only — never a re-measurement. Deep nulls are not filled (Rust non-fill policy); confidence/warnings below are Rust's."
+                            color: "#e8c96a"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+                        Label {
+                            objectName: "autoEqSummary"
+                            text: {
+                                var p = root.autoEqProposal;
+                                if (!p) return "No Auto EQ proposal yet. Missing snapshot/measurement fails closed (Rust refusal shown in the error banner).";
+                                if (p.error) return "Auto EQ refused: " + (p.error.code || "") + " — " + (p.error.message || "");
+                                var m = p.metrics || {};
+                                return "status " + (p.status || "?") + " · proposal_only=" + (p.proposal_only ? "yes" : "no")
+                                       + " · bands " + ((p.bands || []).length)
+                                       + " · confidence " + (p.confidence !== undefined ? p.confidence : "?")
+                                       + (m.baseline_weighted_rms_db !== undefined
+                                          ? " · RMS before " + Number(m.baseline_weighted_rms_db).toFixed(2) + " dB → after(est) " + Number(m.proposed_weighted_rms_db || 0).toFixed(2) + " dB" : "");
+                            }
+                            color: "#9be15d"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            visible: root.autoEqProposal && root.autoEqProposal.bands
+                            columns: 5
+                            columnSpacing: 6
+                            rowSpacing: 3
+                            Repeater { model: ["Slot", "Freq Hz", "Gain dB", "BW oct", "Q"]
+                            delegate: Label { text: modelData; color: "#8b95a5"; font.pixelSize: 10; font.bold: true } }
+                            Repeater {
+                                model: root.autoEqProposal && root.autoEqProposal.bands ? root.autoEqProposal.bands : []
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    Layout.columnSpan: 5
+                                    spacing: 6
+                                    Label { text: modelData.proposed_slot !== undefined ? modelData.proposed_slot : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 50 }
+                                    Label { text: modelData.frequency_hz !== undefined ? Math.round(modelData.frequency_hz) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 100 }
+                                    Label { text: modelData.gain_db !== undefined ? Number(modelData.gain_db).toFixed(1) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 90 }
+                                    Label { text: modelData.bandwidth_octaves !== undefined ? Number(modelData.bandwidth_octaves).toFixed(2) : "—"; color: "#d7dce4"; font.pixelSize: 10; Layout.preferredWidth: 90 }
+                                    Label { text: modelData.q_derived !== undefined ? Number(modelData.q_derived).toFixed(2) : "—"; color: "#d7dce4"; font.pixelSize: 10 }
+                                }
+                            }
+                        }
+                        Label {
+                            objectName: "autoEqWarnings"
+                            visible: root.autoEqProposal && (root.autoEqProposal.residual_issues || root.autoEqProposal.warnings)
+                            text: root.autoEqProposal ? ("Issues: " + JSON.stringify(root.autoEqProposal.residual_issues || root.autoEqProposal.warnings || [])) : ""
+                            color: "#e8c96a"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+                        Label {
+                            text: "Auto TA: use the Time Alignment tab (manual distances + DEMO acoustic, fail-closed calibration gates). No automatic apply exists."
+                            color: "#77808e"; font.pixelSize: 10; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        }
+                    }
+                }
+            }
+        }
+        FileDialog {
+            id: measurementImportDialog
+            objectName: "measurementImportDialog"
+            fileMode: FileDialog.OpenFile
+            nameFilters: ["CSV measurements (*.csv)"]
+            onAccepted: {
+                var path = String(selectedFile).replace(/^file:\/\//, "");
+                var content = backend.readTextFile(path);
+                if (content === "") {
+                    root.measurementListError = "E_MEASUREMENT_IMPORT: file unreadable or empty.";
+                    return;
+                }
+                root.q1Cmd("measurement_import_csv", { content: content });
+            }
+        }
+    }
+
+    component DiagLabel: RowLayout {
+                required property string k
+                required property string v
+                spacing: 5
+                Label { text: k + ":"; color: "#8b95a5"; font.pixelSize: 11; Layout.preferredWidth: 126 }
+                Label {
+                    text: v; color: "#d7dce4"; font.pixelSize: 11
+                    elide: Text.ElideRight; Layout.maximumWidth: 280
+                    objectName: "diag_" + k.replace(/[\s:/]/g, "_")
+                }
+    }
+
+    // =========================================================================
+    // Diagnostics workspace
+    // =========================================================================
+    component DiagnosticsWorkspace: ColumnLayout {
+        spacing: 6
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6
+            implicitHeight: diagGrid2.implicitHeight + 16
+            color: "#1c2027"; radius: 4
+            GridLayout {
+                id: diagGrid2
+                anchors.fill: parent
+                anchors.margins: 8
+                columns: 4
+                columnSpacing: 14
+                rowSpacing: 4
+                DiagLabel { k: "Connection state"; v: backend.connectionState }
+                DiagLabel { k: "Mode"; v: (backend.mode || "none") + (backend.simulated ? " (simulator)" : "") + (backend.demoSourceLabel !== "" ? " (DEMO label)" : "") }
+                DiagLabel { k: "VID:PID"; v: backend.vidPid !== "" ? backend.vidPid : "unknown" }
+                DiagLabel { k: "Serial"; v: backend.serial !== "" ? backend.serial : "unknown" }
+                DiagLabel { k: "Transport"; v: backend.transport !== "" ? backend.transport : "unknown" }
+                DiagLabel { k: "Firmware"; v: backend.firmware !== "" ? backend.firmware : "unknown" }
+                DiagLabel { k: "Read-only"; v: backend.readOnly ? "true" : "false" }
+                DiagLabel { k: "Session"; v: backend.connected ? "connected + queried (ready)" : backend.connectionState }
+                DiagLabel { k: "Source"; v: backend.source !== "" ? backend.source : "unknown" }
+                DiagLabel { k: "Updated"; v: backend.lastUpdated !== "" ? backend.lastUpdated : "—" }
+                DiagLabel { k: "Snapshot gen"; v: "" + backend.snapshotGeneration }
+                DiagLabel { k: "Q1 gen"; v: "" + backend.q1Generation }
+                DiagLabel { k: "Draft"; v: backend.draftPresent ? ("present (origin " + backend.draftOrigin + ", dirty " + backend.dirtyCount + ")") : "absent" }
+                DiagLabel { k: "Undo/redo"; v: backend.undoDepth + " / " + backend.redoDepth }
+                DiagLabel { k: "Last Q1 error"; v: backend.lastErrorCode !== "" ? backend.lastErrorCode : "none" }
+                DiagLabel { k: "Error"; v: backend.connectionError !== "" ? backend.connectionError : "none" }
+            }
+        }
+        RowLayout {
+            Layout.leftMargin: 8; Layout.rightMargin: 8
+            spacing: 6
+            Button {
+                text: "Refresh diagnostics"
+                objectName: "refreshDiagnosticsButton"
+                Accessible.name: "Refresh diagnostics"
+                enabled: !backend.busy
+                onClicked: backend.requestDiagnostics()
+            }
+            Button {
+                text: "Refresh snapshot"
+                objectName: "refreshSnapshotButton2"
+                Accessible.name: "Refresh snapshot"
+                enabled: !backend.busy
+                onClicked: backend.requestSnapshot()
+            }
+            Button {
+                text: "Export H1 JSON…"
+                objectName: "h1ExportButton"
+                Accessible.name: "Export read-only H1 15-block snapshot as JSON file"
+                enabled: backend.connected
+                onClicked: root.q1Cmd("export_h1", {})
+            }
+            Button {
+                text: "Save H1 export…"
+                objectName: "h1SaveButtonDiag"
+                Accessible.name: "Save last H1 export to a chosen file"
+                enabled: root.h1ExportDoc !== null
+                onClicked: diagH1SaveDialog.open()
+            }
+            Button {
+                text: "Copy log"
+                objectName: "copyLogButton"
+                Accessible.name: "Copy sanitized log to clipboard"
+                onClicked: backend.copyLogToClipboard()
+            }
+            Item { Layout.fillWidth: true }
+            Label {
+                objectName: "diagSimLabel"
+                text: backend.demoSourceLabel !== "" ? backend.demoSourceLabel
+                     : (backend.simulated ? "SIMULATOR — FIXTURE DATA, NOT HARDWARE" : "")
+                color: "#d9c8ff"; font.pixelSize: 11; font.bold: true
+            }
+        }
+        Label {
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.fillWidth: true
+            objectName: "diagCapabilities"
+            text: {
+                var c = root.caps || {};
+                var parts = [];
+                parts.push("Capabilities: real_apply_blocked=" + (c.real_apply_blocked ? "true" : "unknown")
+                           + " · hardware_write=" + (c.hardware_write || "unknown"));
+                if (c.live_measurement_capture)
+                    parts.push("live capture: " + c.live_measurement_capture.status);
+                if (c.limiter_controls)
+                    parts.push("limiter: " + c.limiter_controls.status);
+                if (c.peq_band_bypass)
+                    parts.push("band bypass: " + c.peq_band_bypass.status);
+                if (c.routing_mode_change)
+                    parts.push("routing mode: " + c.routing_mode_change.status);
+                if (c.globals_edit)
+                    parts.push("globals edit: " + c.globals_edit.status);
+                var ev = c.evidence || {};
+                parts.push("Evidence: ACK " + (ev.ack_verified ? "verified" : "not claimed")
+                           + " · RAM readback " + (ev.ram_readback_verified ? "verified" : "no")
+                           + " · DSP effect not claimed · EEPROM persistence not claimed");
+                return parts.join("  ·  ");
+            }
+            color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.fillWidth: true
+            objectName: "diagWarnings"
+            text: {
+                var w = (root.snapshotDoc && root.snapshotDoc.warnings) ? root.snapshotDoc.warnings.join("  ·  ") : "";
+                var l = (root.snapshotDoc && root.snapshotDoc.limitations) ? root.snapshotDoc.limitations.join("  ·  ") : "";
+                var h = root.h1ExportDoc ? ("H1 last export: " + (root.h1ExportDoc.status || "unknown")) : "";
+                return (w ? ("Warnings: " + w + "\n") : "") + (l ? ("Limitations: " + l) : "No snapshot yet — connect for diagnostics detail.")
+                       + (h ? ("\n" + h) : "");
+            }
+            color: "#c9a227"; font.pixelSize: 11; wrapMode: Text.Wrap
+        }
+        TextArea {
+            id: logArea
+            objectName: "logTextArea"
+            Layout.fillWidth: true; Layout.fillHeight: true
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.bottomMargin: 8
+            readOnly: true; selectByMouse: true
+            text: backend.logText !== "" ? backend.logText : "— no log yet (connect or refresh diagnostics) —"
+            font.family: "monospace"; font.pixelSize: 11; color: "#c3ccd8"
+            background: Rectangle { color: "#191d24"; radius: 4 }
+        }
+        Label {
+            Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.fillWidth: true; Layout.bottomMargin: 4
+            objectName: "devicesSummary"
+            text: {
+                if (!backend.devicesJson) return "USB discovery: not run (Real mode → “List USB”). Enumeration is read-only; nothing is opened.";
+                try {
+                    var d = JSON.parse(backend.devicesJson);
+                    if (d.error) return "USB discovery error: " + (d.error.code || "") + " — " + (d.error.message || "");
+                    return "USB discovery: " + (d.devices ? d.devices.length : 0) + " matching device(s) enumerated (nothing opened). " + (d.note || "");
+                } catch (e) { return "USB discovery: (unparseable)"; }
+            }
+            color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
+        }
+        FileDialog {
+            id: diagH1SaveDialog
+            objectName: "diagH1SaveDialog"
+            fileMode: FileDialog.SaveFile
+            nameFilters: ["JSON files (*.json)"]
+            onAccepted: {
+                var txt = JSON.stringify(root.h1ExportDoc || {}, null, 2);
+                backend.saveTextToFile(String(selectedFile).replace(/^file:\/\//, ""), txt);
             }
         }
     }

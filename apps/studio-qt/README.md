@@ -1,11 +1,26 @@
-# ZAC Studio — Qt/QML (Q0)
+# ZAC Studio — Qt/QML (Q1 workstation; Q0 read-only base preserved)
 
-Native Qt 6.10.2 / QML read-only workstation for ZAC-009 (`MLPH-EV1.03`),
+Native Qt 6.10.2 / QML tuning workstation for ZAC-009 (`MLPH-EV1.03`),
 built on the Rust C ABI JSON bridge in `crates/zac009-qtbridge`
-(`zac_q0_bridge.h`). The Tauri app (`apps/studio/`) is untouched by this
-slice. There is **no write path**: the bridge exposes only list / connect /
-disconnect / snapshot / diagnostics, sessions are `WritePolicy::ReadOnly`,
-and the UI contains no editable parameter controls.
+(`zac_q0_bridge.h`, incl. the Q1-02 generic service
+`zac_q1_command_json`/`zac_q1_state_json`). The Tauri app
+(`apps/studio/`) is untouched. **There is still no hardware write
+path**: edits are draft-only (Rust `set_*` commands), and every
+physical-commit command is refused in Rust with `E_H2_NOT_REQUESTED`
+(H2 NOT_REQUESTED). The Q1 UI contract is
+`docs/architecture/q1-03-ui.md`; backend contracts are
+`q1-02-backend-api.md` / `q1-01-audit-response.md`.
+
+Workspaces: **Tuning** (nominal-response graph with snapshot-vs-draft
+overlay, draggable PEQ handles + 31-band table, crossover cutoffs,
+levels/delay-raw, revert/copy/undo), **Routing** (H1–H10 × 8 lanes,
+0x00/0x64 draft toggles), **Time Alignment** (vehicle schematic,
+manual distances → Rust TA preview, DEMO acoustic Auto TA),
+**Presets/Backup** (Qt store save/load/rename/delete/export/import/
+compare, H1 JSON backup export), **Measurement/Auto EQ/Auto TA**
+(CSV/WAV import + DEMO fixture, proposal-only Auto EQ; live capture
+NOT_IMPLEMENTED), **Diagnostics** (sanitized log, capabilities/policy,
+H1 export entry point).
 
 Default state on launch is **disconnected**. Nothing auto-connects, and a
 failed real connection never silently falls back to the simulator. Switching
@@ -50,20 +65,25 @@ QT_QUICK_BACKEND=software QT_QPA_PLATFORM=xcb ./apps/studio-qt/build/ZAC-Studio-
 ```
 
 Pick **Simulator (fixtures)** or **Real USB HID** in the toolbar, then
-**Connect**. Simulator mode uses the embedded tracked export-01 fixtures and
-is always labelled `SIMULATOR — FIXTURE DATA, NOT HARDWARE`. Real mode
-enumerates Linux hidraw read-only and requires an exact `MLPH-EV1.03` reply;
-discovered / access-denied / connected-unverified / ready / error states are
-shown distinctly (Diagnostics view). No hardware write, reset, probe or
-flashing exists in this build.
+**Connect** (explicit; never automatic, never a silent fallback). A Q1
+snapshot (which creates the draft) is taken right after connect.
+Simulator mode uses the embedded tracked export-01 fixtures and is
+always labelled `SIMULATOR — FIXTURE DATA, NOT HARDWARE`. Real mode
+enumerates Linux hidraw read-only and requires an exact `MLPH-EV1.03`
+reply; discovered / access-denied / connected-unverified / ready /
+error states are shown distinctly (Diagnostics view). In REAL mode the
+snapshot is visible and edits go to the draft only — APPLY/restore are
+blocked in Rust (`E_H2_NOT_REQUESTED`). No hardware write, reset, probe
+or flashing exists in this build.
 
 ### Smoke-only environment variables (not for normal use)
 
 | Variable | Values | Effect |
 |---|---|---|
 | `ZAC_QT_SMOKE_AUTOCONNECT` | `simulator` \| `real` | Auto-connect after 300 ms (screenshot automation only; default: never) |
-| `ZAC_QT_SMOKE_VIEW` | `diagnostics` | Open on the Diagnostics tab |
+| `ZAC_QT_SMOKE_VIEW` | `tuning` \| `routing` \| `ta` \| `presets` \| `measurement` \| `diagnostics` | Open on that workspace tab |
 | `ZAC_QT_SMOKE_SIZE` | e.g. `1440x900` | Initial window size |
+| `ZAC_QT_SMOKE_DEMO_LABEL` | e.g. `REAL MOCK FIXTURE — NOT HARDWARE` | Smoke-only labelled fixture state for offline REAL-mode captures; never default, never hardware |
 
 ## Tests
 
@@ -74,19 +94,31 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
 cd apps/studio-qt/build && ctest --output-on-failure
 ```
 
-`tests/test_backend.cpp` (QtTest, `QTEST_MAIN`) drives the actual static
-bridge through `Backend`: simulator connect → snapshot (`simulated=true`,
-H1..H10, `read_only=true`), disconnect clearing, transport-switch stale
-clearing, invalid mode, real-connect-with-no-hardware structured error (no
-crash, no simulator fallback), diagnostics/list-devices JSON, a meta-object
-scan proving no write/apply/send slot exists, and loading the real
-`Main.qml` to verify the simulator banner, READ-ONLY badge, channel strip /
-graph / detail objects, and the absence of editable controls. Unsupported
-firmware is covered by the Rust bridge test seam
-(`crates/zac009-qtbridge/tests/bridge_offline.rs`); there is no C++ seam for
-it. Offline Rust tests additionally prove zero A1/write frames.
+`tests/test_backend.cpp` (QtTest, `QTEST_MAIN`, 19 cases) drives the actual
+static bridge through `Backend`: Q0 (simulator connect → snapshot,
+disconnect clearing, transport-switch stale clearing, invalid mode,
+real-connect structured error with no fallback, channel/response/generation
+coherence, diagnostics/list-devices, meta-object no-write contract, QML
+load) plus Q1-03 (async bridge request ids + generation guards, draft
+edit → draft response → undo, distinct H9/H10 draft series, routing →
+TA → preset → H1 flows over the real service, forbidden APPLY refused in
+Rust, no stale overload after reconnect, workspace navigation, resize at
+1280×720/1920×1080, accessibility names). Unsupported firmware is covered
+by the Rust bridge test seam (`crates/zac009-qtbridge/tests/bridge_offline.rs`);
+there is no C++ seam for it. Offline Rust tests additionally prove zero
+A1/write frames.
 
 ## Screenshots (software-render smoke)
+
+Q1 (all workspaces at 1280×720 and 1920×1080, disconnected, labelled
+mock-real):
+
+```bash
+bash apps/studio-qt/scripts/screenshot-smoke-q1.sh
+# -> screenshots/q1/
+```
+
+Q0 (preserved):
 
 ```bash
 bash apps/studio-qt/scripts/screenshot-smoke.sh

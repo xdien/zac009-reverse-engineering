@@ -84,12 +84,16 @@ char *zac_q1_export_h1_json(void);
 /* Alias of zac_q1_export_h1_json (Q0-prefix naming). */
 char *zac_q0_export_h1_json(void);
 
+/* Q1-02 generic service entry points (see docs/architecture/q1-02-backend-api.md).
+ * Request JSON: {"command":"<name>","args":{...}}. Always returns heap
+ * JSON (structured errors included) or NULL on allocation failure/panic;
+ * free with zac_q0_free. */
+char *zac_q1_command_json(const char *request_json);
+/* Full Q1 state document (snapshot + draft + capabilities). */
+char *zac_q1_state_json(void);
+
 #ifdef __cplusplus
 }
 #endif
 
 #endif /* ZAC_Q0_BRIDGE_H */
-
-/* Q1-02 generic service entry points (see zac_q1_bridge.h). */
-char *zac_q1_command_json(const char *request_json);
-char *zac_q1_state_json(void);

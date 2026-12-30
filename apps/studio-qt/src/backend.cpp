@@ -5,6 +5,7 @@
 
 #include <QClipboard>
 #include <QDateTime>
+#include <QFile>
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QStringList>
@@ -12,8 +13,14 @@
 #include <QJsonObject>
 #include <QThread>
 
-// Runs on the worker thread: performs one blocking bridge call and returns
-// its JSON text (empty + isNull when the bridge returned NULL).
+// Runs on the worker thread: performs blocking bridge calls and returns
+// their JSON text (empty + isNull when the bridge returned NULL).
+//
+// Kinds (legacy Q0 `runTask`): 0 Connect, 1 Disconnect, 2 Snapshot,
+// 3 Diagnostics, 4 ListDevices — unchanged.
+// Kinds (Q1): 10 = one `zac_q1_command_json`, 11 = one `zac_q1_state_json`,
+// 12 = a Q1 command followed immediately by a state read (single queue
+// slot, so the pair can never interleave with another bridge call).
 class BackendWorker : public QObject {
     Q_OBJECT
 public:
@@ -33,15 +40,51 @@ public slots:
             text = take(zac_q0_snapshot());
         } else if (kind == 3) { // Diagnostics
             text = take(zac_q0_diagnostics());
-        } else { // ListDevices
+        } else if (kind == 4) { // ListDevices
             text = take(zac_q0_list_devices());
         }
         const bool isNull = text.isNull();
         emit result(kind, generation, text, isNull);
     }
 
+    // Q1 command; `commandName` is echoed back for signal routing only
+    // (the authoritative command is inside the JSON reply).
+    void runQ1Command(quint64 id, quint64 expectedGeneration, const QString &commandName,
+                      const QString &requestJson)
+    {
+        const QByteArray req = requestJson.toUtf8();
+        const QString text = take(zac_q1_command_json(req.constData()));
+        emit q1Result(id, expectedGeneration, QStringLiteral("command"), commandName, text,
+                      text.isNull());
+    }
+
+    // Q1 state read only.
+    void runQ1State(quint64 id, quint64 expectedGeneration)
+    {
+        const QString text = take(zac_q1_state_json());
+        emit q1Result(id, expectedGeneration, QStringLiteral("state"), QStringLiteral("get_state"),
+                      text, text.isNull());
+    }
+
+    // Q1 command + state read atomically on this thread; the state text
+    // rides along so the GUI publishes one coherent document.
+    void runQ1CommandAndState(quint64 id, quint64 expectedGeneration, const QString &commandName,
+                              const QString &requestJson)
+    {
+        const QByteArray req = requestJson.toUtf8();
+        const QString text = take(zac_q1_command_json(req.constData()));
+        const QString stateText = take(zac_q1_state_json());
+        emit q1PairResult(id, expectedGeneration, commandName, text, text.isNull(), stateText,
+                          stateText.isNull());
+    }
+
 signals:
     void result(int kind, quint64 generation, const QString &jsonText, bool isNull);
+    void q1Result(quint64 id, quint64 expectedGeneration, const QString &kind,
+                  const QString &command, const QString &jsonText, bool isNull);
+    void q1PairResult(quint64 id, quint64 expectedGeneration, const QString &command,
+                      const QString &jsonText, bool isNull, const QString &stateJsonText,
+                      bool stateIsNull);
 
 private:
     static QString take(char *raw)
@@ -69,6 +112,16 @@ QString stringOrEmpty(const QJsonObject &obj, const QString &key)
     const QJsonValue v = obj.value(key);
     return v.isString() ? v.toString() : QStringLiteral("—");
 }
+// First finite numeric value among keys, or a sentinel.
+double numberOr(const QJsonObject &obj, const QStringList &keys, double fallback)
+{
+    for (const QString &key : keys) {
+        const QJsonValue v = obj.value(key);
+        if (v.isDouble())
+            return v.toDouble();
+    }
+    return fallback;
+}
 } // namespace
 
 Backend::Backend(QObject *parent) : QObject(parent)
@@ -79,6 +132,21 @@ Backend::Backend(QObject *parent) : QObject(parent)
     m_worker = new BackendWorker();
     m_worker->moveToThread(m_thread);
     connect(m_worker, &BackendWorker::result, this, &Backend::onWorkerResult, Qt::QueuedConnection);
+    connect(m_worker, &BackendWorker::q1Result, this, &Backend::onQ1WorkerResult,
+            Qt::QueuedConnection);
+    connect(m_worker, &BackendWorker::q1PairResult, this,
+            [this](quint64 id, quint64 expectedGeneration, const QString &command,
+                   const QString &jsonText, bool isNull, const QString &stateJsonText,
+                   bool stateIsNull) {
+                onQ1WorkerResult(id, expectedGeneration, QStringLiteral("pair"), command,
+                                 jsonText, isNull);
+                if (!stateIsNull && !stateJsonText.isNull() && id == m_q1OutstandingId) {
+                    const QJsonDocument doc = QJsonDocument::fromJson(stateJsonText.toUtf8());
+                    if (doc.isObject())
+                        publishQ1State(doc.object(), stateJsonText);
+                }
+            },
+            Qt::QueuedConnection);
     connect(m_thread, &QThread::finished, m_worker, &QObject::deleteLater);
     m_thread->start();
 }
@@ -89,6 +157,8 @@ Backend::~Backend()
     // worker only runs bounded bridge calls; quit() lets a queued call
     // finish before the thread exits, so no use-after-free is possible.
     ++m_generation;
+    ++m_q1RequestSeq;
+    m_q1OutstandingId = 0;
     if (m_thread) {
         m_thread->quit();
         m_thread->wait();
@@ -130,6 +200,12 @@ void Backend::setSelectedMode(const QString &mode)
     emit selectedModeChanged();
     // Switching transport: drop everything stale right away and disconnect
     // on the worker. Never fall back to the other transport implicitly.
+    // Q1 outstanding requests are invalidated first so a late reply can
+    // never repaint the new (empty) session.
+    ++m_q1RequestSeq;
+    m_q1OutstandingId = 0;
+    m_q1Busy = false;
+    clearQ1DisplayedState();
     clearDisplayedState(QStringLiteral("Transport switched — disconnected"));
     dispatch(TaskKind::Disconnect);
 }
@@ -177,6 +253,29 @@ void Backend::clearDisplayedState(const QString &message)
     setStatusMessage(message);
 }
 
+void Backend::clearQ1DisplayedState()
+{
+    m_q1StateJson.clear();
+    m_q1Generation = 0;
+    m_draftGeneration = 0;
+    m_draftPresent = false;
+    m_dirtyCount = 0;
+    m_draftOrigin.clear();
+    m_undoDepth = 0;
+    m_redoDepth = 0;
+    m_capabilitiesJson = QStringLiteral("{}");
+    emit q1StateChanged();
+}
+
+void Backend::setLastError(const QString &code, const QString &message)
+{
+    if (m_lastErrorCode == code && m_lastErrorMessage == message)
+        return;
+    m_lastErrorCode = code;
+    m_lastErrorMessage = message;
+    emit lastErrorChanged();
+}
+
 void Backend::requestConnect()
 {
     const QString request = QStringLiteral("{\"mode\":\"%1\"}").arg(m_selectedMode);
@@ -187,6 +286,10 @@ void Backend::requestConnectJson(const QString &requestJson)
 {
     // A new connect invalidates everything from the previous session, even
     // before the bridge call returns.
+    ++m_q1RequestSeq;
+    m_q1OutstandingId = 0;
+    m_q1Busy = false;
+    clearQ1DisplayedState();
     clearDisplayedState(QStringLiteral("Connecting…"));
     dispatch(TaskKind::Connect, requestJson);
 }
@@ -196,6 +299,10 @@ void Backend::requestDisconnect()
     // Clear instantly (GUI thread); the bridge disconnect follows on the
     // worker and any older in-flight result is generation-dropped.
     m_generation++;
+    ++m_q1RequestSeq;
+    m_q1OutstandingId = 0;
+    m_q1Busy = false;
+    clearQ1DisplayedState();
     clearDisplayedState(QStringLiteral("Disconnected"));
     setBusy(true);
     QMetaObject::invokeMethod(m_worker, "runTask", Qt::QueuedConnection, Q_ARG(int, 1),
@@ -277,6 +384,26 @@ bool Backend::copyLogToClipboard() const
     else
         return false;
     return true;
+}
+
+bool Backend::saveTextToFile(const QString &path, const QString &text) const
+{
+    if (path.isEmpty())
+        return false;
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate))
+        return false;
+    return file.write(text.toUtf8()) >= 0;
+}
+
+QString Backend::readTextFile(const QString &path) const
+{
+    if (path.isEmpty())
+        return {};
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    return QString::fromUtf8(file.readAll());
 }
 
 void Backend::onWorkerResult(int kind, quint64 generation, const QString &jsonText, bool isNull)
@@ -416,9 +543,238 @@ void Backend::applySnapshot(const QJsonObject &doc, const QString &rawJson, bool
             m_selectedChannel = 0;
         emit selectedChannelChanged();
         setStatusMessage(m_simulated ? QStringLiteral("Simulator connected (read-only)")
-                                      : QStringLiteral("Connected (read-only)"));
+                                     : QStringLiteral("Connected (read-only)"));
     }
     m_lastUpdated = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss"));
     emit lastUpdatedChanged();
     rebuildPeqListText();
+}
+
+// ---------------------------------------------------------------------------
+// Q1 async bridge
+// ---------------------------------------------------------------------------
+
+quint64 Backend::q1Command(const QString &requestJson, quint64 expectedGeneration)
+{
+    // Extract the command name for signal routing; the request itself is
+    // passed through untouched to Rust (the only authority on validity).
+    QString commandName;
+    const QJsonDocument doc = QJsonDocument::fromJson(requestJson.toUtf8());
+    if (doc.isObject())
+        commandName = doc.object().value(QStringLiteral("command")).toString();
+
+    const quint64 id = ++m_q1RequestSeq;
+    m_q1OutstandingId = id; // supersedes any previous outstanding request
+    m_q1OutstandingGen = expectedGeneration;
+    m_q1Busy = true;
+    // State-changing commands are followed by a state read on the worker
+    // so the GUI republishes one coherent document; pure queries pair the
+    // same way (the pair reply carries the query result, and the extra
+    // state read is harmless and keeps everything coherent).
+    QMetaObject::invokeMethod(m_worker, "runQ1CommandAndState", Qt::QueuedConnection,
+                              Q_ARG(quint64, id), Q_ARG(quint64, expectedGeneration),
+                              Q_ARG(QString, commandName), Q_ARG(QString, requestJson));
+    return id;
+}
+
+quint64 Backend::requestQ1State(quint64 expectedGeneration)
+{
+    const quint64 id = ++m_q1RequestSeq;
+    m_q1OutstandingId = id;
+    m_q1OutstandingGen = expectedGeneration;
+    m_q1Busy = true;
+    QMetaObject::invokeMethod(m_worker, "runQ1State", Qt::QueuedConnection, Q_ARG(quint64, id),
+                              Q_ARG(quint64, expectedGeneration));
+    return id;
+}
+
+quint64 Backend::requestBlockedApply()
+{
+    const QJsonObject request{{QStringLiteral("command"), QStringLiteral("apply_to_device")},
+                              {QStringLiteral("args"), QJsonObject()}};
+    return q1Command(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)), 0);
+}
+
+quint64 Backend::setPeqBand(const QString &channelLabel, int band, double freqHz, double gainDb,
+                            double bandwidthOctaves, quint64 expectedGeneration)
+{
+    QJsonObject args{{QStringLiteral("channel"), channelLabel},
+                     {QStringLiteral("band"), band},
+                     {QStringLiteral("freq_hz"), qRound(freqHz)},
+                     {QStringLiteral("gain_db"), gainDb},
+                     {QStringLiteral("bandwidth_octaves"), bandwidthOctaves}};
+    const QJsonObject request{{QStringLiteral("command"), QStringLiteral("set_peq_band")},
+                              {QStringLiteral("args"), args}};
+    return q1Command(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)),
+                     expectedGeneration);
+}
+
+quint64 Backend::setOutput(const QString &channelLabel, bool enabled, bool inverted, double gainDb,
+                           quint64 expectedGeneration)
+{
+    QJsonObject args{{QStringLiteral("channel"), channelLabel},
+                     {QStringLiteral("enabled"), enabled},
+                     {QStringLiteral("polarity_inverted"), inverted},
+                     {QStringLiteral("gain_db"), gainDb}};
+    const QJsonObject request{{QStringLiteral("command"), QStringLiteral("set_output")},
+                              {QStringLiteral("args"), args}};
+    return q1Command(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)),
+                     expectedGeneration);
+}
+
+quint64 Backend::setDelayRawProvisional(const QString &channelLabel, int delayRaw,
+                                        quint64 expectedGeneration)
+{
+    QJsonObject args{{QStringLiteral("channel"), channelLabel},
+                     {QStringLiteral("delay_raw"), delayRaw},
+                     {QStringLiteral("provisional"), true}};
+    const QJsonObject request{{QStringLiteral("command"), QStringLiteral("set_delay_raw")},
+                              {QStringLiteral("args"), args}};
+    return q1Command(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)),
+                     expectedGeneration);
+}
+
+quint64 Backend::setCrossover(const QString &channelLabel, int hpfHz, int lpfHz,
+                              quint64 expectedGeneration)
+{
+    QJsonObject args{{QStringLiteral("channel"), channelLabel},
+                     {QStringLiteral("hpf_freq_hz"), hpfHz},
+                     {QStringLiteral("lpf_freq_hz"), lpfHz}};
+    const QJsonObject request{{QStringLiteral("command"), QStringLiteral("set_crossover_freq")},
+                              {QStringLiteral("args"), args}};
+    return q1Command(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)),
+                     expectedGeneration);
+}
+
+quint64 Backend::setRoutingLane(const QString &channelLabel, int lane, int value,
+                                quint64 expectedGeneration)
+{
+    QJsonObject args{{QStringLiteral("channel"), channelLabel},
+                     {QStringLiteral("lane"), lane},
+                     {QStringLiteral("value"), value}};
+    const QJsonObject request{{QStringLiteral("command"), QStringLiteral("set_routing_lane")},
+                              {QStringLiteral("args"), args}};
+    return q1Command(QString::fromUtf8(QJsonDocument(request).toJson(QJsonDocument::Compact)),
+                     expectedGeneration);
+}
+
+void Backend::setDemoSourceLabel(const QString &label)
+{
+    if (m_demoSourceLabel == label)
+        return;
+    m_demoSourceLabel = label;
+    emit demoSourceLabelChanged();
+}
+
+void Backend::onQ1WorkerResult(quint64 requestId, quint64 expectedGeneration, const QString &kind,
+                               const QString &command, const QString &jsonText, bool isNull)
+{
+    // Generation/id guard: only the currently outstanding request with a
+    // matching expected generation may publish anything. Late replies
+    // (after reconnect/transport switch/supersede) are dropped whole.
+    if (requestId != m_q1OutstandingId)
+        return;
+    // A request based on an older generation still completes (and is
+    // reported) so callers never hang; Rust already refused it with
+    // E_STALE_GENERATION when it matters, and publishQ1State drops any
+    // older-generation document. We only suppress *publishing* stale
+    // state here — never the completion signal.
+    m_q1OutstandingId = 0;
+    m_q1Busy = false;
+    m_lastCompletedRequestId = requestId;
+
+    if (isNull || jsonText.isNull()) {
+        setLastError(QStringLiteral("E_BRIDGE_NULL"), QStringLiteral("Q1 bridge returned no data (NULL)."));
+        emit q1CommandFinished(requestId, command, false, m_lastErrorCode, m_lastErrorMessage,
+                               QString());
+        emit requestCompleted();
+        return;
+    }
+
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonText.toUtf8());
+    if (!doc.isObject()) {
+        setLastError(QStringLiteral("E_BRIDGE_INVALID_JSON"),
+                     QStringLiteral("Q1 bridge returned invalid JSON."));
+        emit q1CommandFinished(requestId, command, false, m_lastErrorCode, m_lastErrorMessage,
+                               QString());
+        emit requestCompleted();
+        return;
+    }
+    const QJsonObject obj = doc.object();
+    // The H1 export document is a data document (status/blocks), not an
+    // ok-envelope: `ok` absent + status present counts as success; a
+    // nested error object still counts as failure.
+    const bool isExportDoc = obj.contains(QStringLiteral("status"))
+        && obj.contains(QStringLiteral("blocks"));
+    const bool ok = obj.value(QStringLiteral("ok")).toBool(false)
+        || (isExportDoc && !obj.value(QStringLiteral("error")).isObject());
+    const QString replyCommand = obj.value(QStringLiteral("command")).toString(command);
+    const QJsonObject errorObj = obj.value(QStringLiteral("error")).toObject();
+    const QString errorCode = stringOr(errorObj, QStringLiteral("code"));
+    const QString errorMessage = stringOr(errorObj, QStringLiteral("message"));
+
+    if (ok) {
+        setLastError(QString(), QString());
+    } else {
+        setLastError(errorCode.isEmpty() ? QStringLiteral("E_Q1_ERROR") : errorCode,
+                     errorMessage.isEmpty() ? QStringLiteral("Q1 command failed.") : errorMessage);
+    }
+
+    // A `get_state` reply (or a state-shaped reply) publishes the state
+    // document directly; command replies publish via the paired state
+    // read in the constructor's pair lambda.
+    if (kind == QLatin1String("state") || replyCommand == QLatin1String("get_state")
+        || replyCommand == QLatin1String("state"))
+        publishQ1State(obj, jsonText);
+
+    emit q1CommandFinished(requestId, replyCommand, ok, errorCode, errorMessage, jsonText);
+    emit requestCompleted();
+
+    if (ok && !m_statusMessage.isEmpty())
+        setStatusMessage(m_statusMessage); // no-op; keeps ordering observable
+}
+
+void Backend::publishQ1State(const QJsonObject &doc, const QString &rawJson)
+{
+    // Generation coherence: drop a state document older than the one we
+    // already show (can only happen with racing worker replies).
+    const double genD = doc.value(QStringLiteral("snapshot_generation")).toDouble(-1.0);
+    const quint64 gen = genD >= 0 ? static_cast<quint64>(genD) : 0;
+    if (!m_q1StateJson.isEmpty() && gen != 0 && gen < m_q1Generation
+        && doc.value(QStringLiteral("command")).toString() != QLatin1String("get_state"))
+        return;
+    if (!m_q1StateJson.isEmpty() && gen != 0 && gen < m_q1Generation)
+        return;
+
+    m_q1StateJson = rawJson;
+    m_q1Generation = gen;
+
+    const QJsonObject draft = doc.value(QStringLiteral("draft")).toObject();
+    m_draftPresent = draft.value(QStringLiteral("present")).toBool(false);
+    m_draftGeneration = m_draftPresent
+        ? static_cast<quint64>(draft.value(QStringLiteral("source_snapshot_generation")).toDouble(0))
+        : 0;
+    m_dirtyCount = static_cast<int>(numberOr(doc, {QStringLiteral("dirty_count")}, 0));
+    if (m_dirtyCount == 0 && m_draftPresent)
+        m_dirtyCount = static_cast<int>(
+            numberOr(draft, {QStringLiteral("dirty_count")}, 0));
+    m_draftOrigin = stringOr(draft, QStringLiteral("origin"));
+    const QJsonObject history = draft.value(QStringLiteral("history")).toObject();
+    m_undoDepth = static_cast<int>(numberOr(history, {QStringLiteral("undo_depth")}, 0));
+    m_redoDepth = static_cast<int>(numberOr(history, {QStringLiteral("redo_depth")}, 0));
+
+    const QJsonValue caps = doc.value(QStringLiteral("capabilities"));
+    if (caps.isObject())
+        m_capabilitiesJson = QString::fromUtf8(
+            QJsonDocument(caps.toObject()).toJson(QJsonDocument::Compact));
+
+    // Keep quick identity properties coherent with the Q1 document when
+    // it carries connection info (firmware never clobbered with empty).
+    const QJsonObject conn = doc.value(QStringLiteral("connection")).toObject();
+    const QString fw = stringOr(conn, QStringLiteral("firmware"));
+    if (!fw.isEmpty() && fw != m_firmware) {
+        m_firmware = fw;
+        emit firmwareChanged();
+    }
+    emit q1StateChanged();
 }
