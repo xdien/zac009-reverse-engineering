@@ -1,14 +1,17 @@
-# Q1 — Handoff report (draft, pending independent review)
+# Q1 — Handoff report (offline gate PASS; owner acceptance pending)
 
-**Supervisor note:** this is the Q1-05 draft following the §10 final-report
-block of `.scratch/Q1-task.md`. **Independent Q1 review is pending** — the
-supervisor will update the review/offline-gate lines after the reviewer
-reports. Nothing here claims an independent-review PASS or owner
-acceptance.
+**Supervisor note:** after the Q1-06…Q1-14 remediation/re-review rounds,
+the independent final re-review Q1-15 (`docs/architecture/q1-review-r5.md`,
+commit `1e45df0`, at `81cb14a` + test-only harness fix) recorded
+**GATE-Q1-OFFLINE PASS** on the unchanged artifact below. This is the
+offline gate only — **GATE-Q1-OWNER remains PENDING_OWNER** and must be
+run by the owner on Gentoo (`docs/q1-gentoo-acceptance.md`); H1 full
+15-block export remains PENDING_OWNER (0/15); H2 NOT_REQUESTED. Earlier
+review verdicts remain historical in their own untouched documents.
 
 ```
-Q1 implementation: PASS (offline scope; packaging/smoke/docs complete —
-                     independent review still pending, see below)
+Q1 implementation: PASS (offline scope only — independent Q1-15 PASS;
+                     owner checklist and hardware H1 still pending)
 Graph/channel integrity audit: PASS (offline) — Q1-01: mapping correct,
   no off-by-one/stale-selection; similar Q0 graphs = legitimate fixture
   equality (H9≡H10, H7≡H8 PEQ+r32 byte-identical, all gains 0 dB);
@@ -16,9 +19,13 @@ Graph/channel integrity audit: PASS (offline) — Q1-01: mapping correct,
   cutoff markers/excluded metadata. Evidence: docs/architecture/q1-01-audit-response.md,
   crates/zac009-analysis/src/response.rs, crates/zac009-qtbridge/tests/q1_audit.rs.
   Real-device confirmation remains H1 (below).
-Q1 offline: PENDING independent review (implementer gates all green:
-  Rust 408, Python 308 skipped=7, QtTest 41 host + 41 bookworm,
-  packaged smoke PASS — not a reviewer verdict)
+Q1 offline: **PASS** — independent Q1-15 final re-review at 81cb14a
+  (docs/architecture/q1-review-r5.md, commit 1e45df0): Rust 408/0,
+  Python 308 skipped=7, QtTest 41/41 host Qt 6.10.2 + 41/41 clean
+  bookworm Qt 6.4.2 (repeated runs, no flake; fresh slot 3/3 each),
+  falsifier FAIL→PASS, artifact f72109cb…1bf4 unchanged, Q0 preserved;
+  remaining findings Lows only (L4 note-only, L10 cosmetic, R3-L1,
+  R4-L1, R4-L2); NOT_RUN: GPU/Wayland/Gentoo/real HID/FUSE-mount.
 Q1 owner acceptance: PENDING_OWNER
 H1 real device: PENDING_OWNER — tooling/schema ready and simulator-verified
   (docs/q1-h1-export-guide.md); 0/15 real blocks captured offline;
@@ -107,7 +114,11 @@ Tests & independent review: Rust workspace 408 passed/0 failed (offline,
   Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-08 RE-REVIEW
   FAIL on R2-1 (historical, q1-review-r2.md); Q1-10 RE-REVIEW FAIL on R3-1
   (historical, q1-review-r3.md); Q1-13 RE-REVIEW FAIL on R4-1
-  (historical, q1-review-r4.md); Q1-14 RE-REVIEW PENDING (update after reviewer).
+  (historical, q1-review-r4.md); **Q1-15 final RE-REVIEW PASS — offline gate
+  only** (q1-review-r5.md; R4-1 verified fixed, no unresolved Blocker/High/
+  Medium; Lows listed there). Q1-07/Q1-09/Q1-11/Q1-12/Q1-14 were remediations
+  whose own intermediate pending notes are historical; their findings are
+  closed by the later reviews. Owner acceptance remains PENDING_OWNER.
 Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
   BW mapping, crossover family/slope unsupported); TA raw INFERRED;
   live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle

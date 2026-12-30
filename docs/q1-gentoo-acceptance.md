@@ -1,15 +1,16 @@
 # Q1 — Gentoo launch, troubleshooting and owner acceptance checklist
 
 Artifact: `ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage` — SHA-256
-`d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95`,
-34,740,728 bytes. Built on Debian 12 bookworm / Qt 6.4.2; measured min
+`f72109cb0dbfe790d51424ed7fe3e6571f47c29ecdc108a798838dfe1fa81bf4`,
+34,748,920 bytes. Built on Debian 12 bookworm / Qt 6.4.2; measured min
 bundled `GLIBC_2.35`. Q0 rollback artifact preserved alongside:
 `ZAC-Studio-Qt-x86_64.AppImage` (33,761,784 B,
 `83d25d657d916d6f195075727fe4cfa1deecf3c4f216edb2606338e3a7ebda5f`) plus the
 rollback-named copy `ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage`.
 
-This build has so far been smoke-tested only on the build host under Xvfb
-**software rendering**. Gentoo/GPU/Wayland/FUSE runtime and all real
+Independent Q1-15 final re-review recorded **GATE-Q1-OFFLINE PASS**
+(`docs/architecture/q1-review-r5.md`, offline gate only). This build has so
+far been smoke-tested only on the build host under Xvfb **software rendering**. Gentoo/GPU/Wayland/FUSE runtime and all real
 hardware checks are **PENDING_OWNER / NOT_RUN** — nothing below is claimed
 verified on Gentoo. The Q0 notes this builds on:
 [`q0-gentoo-acceptance.md`](q0-gentoo-acceptance.md) (Q0 owner-reported
@@ -110,8 +111,8 @@ in Q1** (H2 `NOT_REQUESTED`).
 Do this on the Gentoo desktop; stop on anything unexpected. Record
 PASS/FAIL per line; H2 remains `NOT_REQUESTED` regardless.
 
-1. [ ] `sha256sum -c` matches `d9ce6f17…be95`; `chmod +x`.
-   Result: ______ (expected bytes 34,740,728)
+1. [ ] `sha256sum -c` matches `f72109cb…1bf4`; `chmod +x`.
+   Result: ______ (expected bytes 34,748,920)
 2. [ ] Normal launch `./ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage`; save terminal
    output; note responsiveness vs `--software` at your real screen size
    (1280×720 and/or 1920×1080). Result: ______
