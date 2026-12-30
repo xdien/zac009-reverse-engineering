@@ -1123,6 +1123,288 @@ private slots:
         QDir(presetDir).removeRecursively();
     }
 
+    // Q1-03c: the Tuning response-graph x-axis must fit inside the canvas
+    // (20 Hz … 20 kHz labels + LPF marker, no right-edge clipping) at both
+    // sizes, and a legend must be visible at 1280 too.
+    void q1ResponseAxisFitsCanvas()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 0);
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+        for (const QSize &size : {QSize(1280, 720), QSize(1920, 1080)}) {
+            h.window->resize(size);
+            QCoreApplication::processEvents();
+            QTest::qWait(300);
+            auto *canvas = findQuickByName(h.window->contentItem(), QStringLiteral("responseCanvas"));
+            QVERIFY2(canvas != nullptr, "responseCanvas missing");
+            QVERIFY2(canvas->isVisible(), "responseCanvas hidden");
+            QVERIFY(waitFor([&] { return canvas->property("labelBottom").toReal() > 0; }, 8000));
+            const qreal right = canvas->property("labelRight").toReal();
+            const qreal bottom = canvas->property("labelBottom").toReal();
+            QVERIFY2(right > 0 && right <= canvas->width() + 1,
+                     qPrintable(QStringLiteral("axis label right %1 beyond canvas width %2 at %3x%4")
+                                    .arg(right).arg(canvas->width()).arg(size.width()).arg(size.height())));
+            QVERIFY2(bottom > 0 && bottom <= canvas->height() + 1,
+                     qPrintable(QStringLiteral("axis label bottom %1 beyond canvas height %2")
+                                    .arg(bottom).arg(canvas->height())));
+            // Right margin must leave room for the centred endpoint labels.
+            QVERIFY2(canvas->width() - canvas->property("plotRight").toReal() >= 24,
+                     "right plot margin too small for 20k label");
+            // A legend is visible at EVERY size now (fallback <1500 px).
+            auto *fb = findQuickByName(h.window->contentItem(), QStringLiteral("graphLegendFallback"));
+            auto *lg = findQuickByName(h.window->contentItem(), QStringLiteral("graphLegend"));
+            QVERIFY2(fb != nullptr && lg != nullptr, "graph legends missing");
+            QVERIFY2(fb->isVisible() || lg->isVisible(), "no graph legend visible");
+            const QString legendText = (fb->isVisible() ? fb : lg)->property("text").toString();
+            QVERIFY2(legendText.contains(QStringLiteral("combined")) && legendText.contains(QStringLiteral("LPF")),
+                     qPrintable("legend must map trace colours: " + legendText));
+        }
+        const QString qml = readFileAll(m_qmlPath);
+        // 10k/20k come from (marks[k]/1000)+"k" — assert the mark values and
+        // the clamping, not a literal that the arithmetic never produces.
+        QVERIFY(qml.contains(QStringLiteral("10000")));
+        QVERIFY(qml.contains(QStringLiteral("20000")));
+        QVERIFY(qml.contains(QStringLiteral("labelRight")));
+        QVERIFY(!qml.contains(QStringLiteral("20k\") : marks[k]"))); // no stale unclamped branch
+    }
+
+    // Q1-03c: channel-strip owner-observed captions (H9/H10) must sit INSIDE
+    // their cards at 1280×720 (no spill below the strip border).
+    void q1ChannelCardCaptionsFit()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        auto *strip = findQuickByName(h.window->contentItem(), QStringLiteral("channelStrip"));
+        QVERIFY2(strip != nullptr, "channelStrip missing");
+        for (int i = 8; i <= 9; ++i) {
+            auto *btn = findQuickByName(h.window->contentItem(),
+                                        QStringLiteral("channelButton_H%1").arg(i + 1));
+            QVERIFY2(btn != nullptr, "channel card missing");
+            const QPointF tl = windowPos(btn);
+            const QPointF st = windowPos(strip);
+            QVERIFY2(tl.y() >= st.y() - 1 && tl.y() + btn->height() <= st.y() + strip->height() + 1,
+                     qPrintable(QStringLiteral("H%1 card escapes strip: card y=%2 h=%3 strip y=%4 h=%5")
+                                    .arg(i + 1).arg(tl.y()).arg(btn->height()).arg(st.y()).arg(strip->height())));
+            // Caption text exists inside the card content column.
+            bool foundCaption = false;
+            const std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
+                if (it->property("text").toString().contains(QStringLiteral("(owner-observed)")))
+                    foundCaption = true;
+                for (QQuickItem *c : it->childItems())
+                    walk(c);
+            };
+            walk(btn);
+            QVERIFY2(foundCaption, "owner-observed caption missing in card");
+        }
+    }
+
+    // Q1-03c: Auto EQ "Cuts only" control must be fully inside its panel
+    // (no right-edge clipping at 1280), the confidence code must render
+    // human ('confidence: not supplied'), and the measurement plot must
+    // report freq-axis labels inside its bounds.
+    void q1AutoEqCutsFitsAndConfidenceHuman()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 4);
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        auto run = [&](const QString &json) -> bool {
+            const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
+            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+        };
+        QVERIFY(run(QStringLiteral("{\"command\":\"measurement_demo\",\"args\":{}}")));
+        QVERIFY(run(QStringLiteral("{\"command\":\"measurement_preview\",\"args\":{\"measurement_id\":\"m1\",\"max_points\":256}}")));
+        QVERIFY(run(QStringLiteral("{\"command\":\"auto_eq_propose\",\"args\":{"
+                                   "\"channel\":\"H1\",\"demo\":true,"
+                                   "\"target_db\":0.0,\"max_boost_db\":6.0,\"max_cut_db\":12.0}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+
+        auto *panel = findQuickByName(h.window->contentItem(), QStringLiteral("autoEqPanel"));
+        QVERIFY2(panel != nullptr, "autoEqPanel missing");
+        auto *cuts = findQuickByName(h.window->contentItem(), QStringLiteral("autoEqCutsOnlyCheck"));
+        QVERIFY2(cuts != nullptr, "autoEqCutsOnlyCheck missing");
+        QVERIFY2(cuts->isVisible(), "Cuts checkbox not visible");
+        const QPointF cp = cuts->mapToItem(panel, QPointF(0, 0));
+        QVERIFY2(cp.x() >= -1 && cp.x() + cuts->width() <= panel->width() + 1,
+                 qPrintable(QStringLiteral("Cuts control clipped: x=%1 w=%2 panel w=%3")
+                                .arg(cp.x()).arg(cuts->width()).arg(panel->width())));
+        // Its header label is fully inside too (find the 'Cuts only' Label
+        // in the panel subtree by text).
+        bool headerFound = false;
+        const std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
+            if (it->property("text").toString() == QStringLiteral("Cuts only")) {
+                const QPointF p2 = it->mapToItem(panel, QPointF(0, 0));
+                headerFound = p2.x() >= -1 && p2.x() + it->width() <= panel->width() + 1;
+            }
+            for (QQuickItem *c : it->childItems())
+                walk(c);
+        };
+        walk(panel);
+        QVERIFY2(headerFound, "'Cuts only' header clipped or missing");
+
+        // Human confidence rendering (raw code only in tooltip).
+        QVERIFY(waitFor([&] {
+            const QVariant v = h.root->property("autoEqProposal");
+            return v.isValid() && !v.isNull() && !v.toMap().value(QStringLiteral("bands")).toList().isEmpty();
+        }, 8000));
+        auto *summary = findQuickByName(h.window->contentItem(), QStringLiteral("autoEqSummary"));
+        QVERIFY2(summary != nullptr, "autoEqSummary missing");
+        const QString st = summary->property("text").toString();
+        QVERIFY2(st.contains(QStringLiteral("confidence: not supplied")),
+                 qPrintable("human confidence expected, got: " + st));
+        QVERIFY2(!st.contains(QStringLiteral("uncertainty_not_supplied")),
+                 qPrintable("raw code must not render in-line: " + st));
+        // ToolTip.text on a Label is not a readable meta property; verify
+        // statically that the raw code lives only in the tooltip binding.
+        const QString qmlSrc = readFileAll(m_qmlPath);
+        QVERIFY2(qmlSrc.contains(QStringLiteral("Raw Rust confidence code")),
+                 "raw confidence code must be kept in the tooltip");
+        QVERIFY2(qmlSrc.contains(QStringLiteral("uncertainty_not_supplied")),
+                 "raw code mapping must exist (tooltip/diagnostics path)");
+
+        // Measurement plot: freq-axis labels inside canvas bounds.
+        auto *mc = findQuickByName(h.window->contentItem(), QStringLiteral("measurementCanvas"));
+        QVERIFY2(mc != nullptr, "measurementCanvas missing");
+        QVERIFY(waitFor([&] { return mc->property("axisLabelRight").toReal() > 0; }, 8000));
+        QVERIFY2(mc->property("axisLabelRight").toReal() <= mc->width() + 1,
+                 qPrintable(QStringLiteral("meas freq labels right %1 > width %2")
+                                .arg(mc->property("axisLabelRight").toReal()).arg(mc->width())));
+        QVERIFY2(mc->property("axisLabelBottom").toReal() <= mc->height() + 1,
+                 "meas freq labels below canvas");
+        QVERIFY2(mc->property("plotRight").toReal() < mc->width(),
+                 "meas plot touches right edge (no label room)");
+    }
+
+    // Q1-03c: routing headers must CONSISTENTLY mark inferred parity on all
+    // 8 lanes, the mute-vs-lanes note must exist, and OFF cells must be
+    // affordance toggles (editable property + toggle accessible name).
+    void q1RoutingHeadersConsistentAndOffAffordance()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 1);
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        const QString qml = readFileAll(m_qmlPath);
+        QVERIFY2(qml.contains(QStringLiteral("\"L0 L?\", \"L1 R?\", \"L2 L?\", \"L3 R?\", \"L4 L?\", \"L5 R?\", \"L6 L?\", \"L7 R?\"")),
+                 "routing header model must mark ? on every lane");
+        for (int lane = 0; lane < 8; ++lane) {
+            auto *hdr = findQuickByName(h.window->contentItem(),
+                                        QStringLiteral("routingHeader_L%1").arg(lane));
+            QVERIFY2(hdr != nullptr, qPrintable(QStringLiteral("routingHeader_L%1 missing").arg(lane)));
+            const QString t = hdr->property("text").toString();
+            QVERIFY2(t.endsWith(QStringLiteral("?")),
+                     qPrintable(QStringLiteral("header L%1 must end with ?: '%2'").arg(lane).arg(t)));
+        }
+        auto *note = findQuickByName(h.window->contentItem(), QStringLiteral("routingMuteNote"));
+        QVERIFY2(note != nullptr && note->isVisible(), "mute-vs-lanes note missing");
+        QVERIFY2(note->property("text").toString().contains(QStringLiteral("separate")),
+                 "mute note must state the dimensions are separate");
+        // An OFF editable cell: affordance + toggle accessible name.
+        auto *off = findQuickByName(h.window->contentItem(), QStringLiteral("routingCell_H1_0"));
+        QVERIFY2(off != nullptr, "H1 lane0 cell missing");
+        QVERIFY2(off->property("text").toString().contains(QStringLiteral("OFF")),
+                 qPrintable("expected OFF cell: " + off->property("text").toString()));
+        QVERIFY2(off->property("editableInDraft").toBool(), "OFF cell must be an editable toggle");
+        QVERIFY2(qmlAccessibleName(off).contains(QStringLiteral("toggle")),
+                 qPrintable("OFF cell accessible name must say toggle: " + qmlAccessibleName(off)));
+        // Globals note no longer repeats 'read-only' three times.
+        auto *globals = findQuickByName(h.window->contentItem(), QStringLiteral("routingGlobalsNote"));
+        QVERIFY2(globals != nullptr, "routingGlobalsNote missing");
+        const QString gt = globals->property("mainText").toString();
+        const int reads = gt.count(QStringLiteral("read-only"), Qt::CaseInsensitive);
+        QVERIFY2(reads <= 1, qPrintable(QStringLiteral("'read-only' repeated %1x: %2").arg(reads).arg(gt)));
+    }
+
+    // Q1-03c: preset Restore must look disabled (dimmed) while Load stays
+    // active; statement-of-truth H1 button names stay unified.
+    void q1PresetRestoreLooksDisabled()
+    {
+        const QString presetDir = QDir::temp().filePath(QStringLiteral("zac-qt-test-presets-%1")
+                                                        .arg(QRandomGenerator::global()->bounded(1000000)));
+        QVERIFY(QDir().mkpath(presetDir));
+        qputenv("ZAC_QT_PRESET_DIR", presetDir.toUtf8());
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 3);
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+        auto run = [&](const QString &json) -> bool {
+            const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
+            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+        };
+        const QString uniq = QStringLiteral("%1").arg(QRandomGenerator::global()->bounded(100000000));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_save\",\"args\":{\"name\":\"Q1C %1\",\"overwrite\":true}}").arg(uniq)));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+        auto *restore = findQuickByName(h.window->contentItem(), QStringLiteral("presetRestoreBlocked_0"));
+        QVERIFY2(restore != nullptr, "Restore button missing");
+        QVERIFY2(restore->property("opacity").toReal() < 0.9,
+                 qPrintable(QStringLiteral("Restore must look disabled (dimmed), opacity=%1")
+                                .arg(restore->property("opacity").toReal())));
+        auto *load = findQuickByName(h.window->contentItem(), QStringLiteral("presetLoad_0"));
+        QVERIFY2(load != nullptr && load->property("enabled").toBool()
+                     && load->property("opacity").toReal() >= 0.99,
+                 "Load must stay fully active-looking");
+        const QString qml = readFileAll(m_qmlPath);
+        QVERIFY(qml.contains(QStringLiteral("Export H1 backup JSON…")));
+        QVERIFY(qml.contains(QStringLiteral("Save H1 export JSON… (to file)")));
+        QVERIFY(qml.contains(QStringLiteral("Load → draft")));
+        qputenv("ZAC_QT_PRESET_DIR", "");
+        QDir(presetDir).removeRecursively();
+    }
+
+    // Q1-03c: TA right panel — Ref/Temp controls inside the panel at 1280,
+    // H10 delay readable, scroll cue (always-on scrollbar) present.
+    void q1TaControlsFitAndDelayReadable()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 2);
+        h.root->setProperty("taDistances",
+                            QVariantMap{{QStringLiteral("H1"), 85}, {QStringLiteral("H10"), 120}});
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        auto *panel = findQuickByName(h.window->contentItem(), QStringLiteral("taPanel"));
+        QVERIFY2(panel != nullptr, "taPanel missing");
+        for (const char *name : {"taReferenceCombo", "taTemperatureSpin"}) {
+            auto *item = findQuickByName(h.window->contentItem(), QString::fromLatin1(name));
+            QVERIFY2(item != nullptr, qPrintable(QStringLiteral("%1 missing").arg(name)));
+            const QPointF p = item->mapToItem(panel, QPointF(0, 0));
+            QVERIFY2(p.x() >= -1 && p.x() + item->width() <= panel->width() + 1,
+                     qPrintable(QStringLiteral("%1 clipped in taPanel: x=%2 w=%3 panel=%4")
+                                    .arg(name).arg(p.x()).arg(item->width()).arg(panel->width())));
+        }
+        auto *flick = findQuickByName(h.window->contentItem(), QStringLiteral("taFlickable"));
+        QVERIFY2(flick != nullptr, "taFlickable missing");
+        auto *h10delay = findQuickByName(h.window->contentItem(), QStringLiteral("taDelayApprox_H10"));
+        QVERIFY2(h10delay != nullptr, "taDelayApprox_H10 missing");
+        QVERIFY(waitFor([&] { return h10delay->property("text").toString().contains(QStringLiteral("ms")); }, 8000));
+        QVERIFY2(h10delay->property("text").toString().contains(QStringLiteral("3.50")),
+                 qPrintable("H10 delay must read 3.50 ms: " + h10delay->property("text").toString()));
+        QVERIFY2(h10delay->width() >= 70, "delay column too narrow to read");
+        const QString qml = readFileAll(m_qmlPath);
+        QVERIFY(qml.contains(QStringLiteral("policy: ScrollBar.AlwaysOn")));
+    }
+
     void q1WorkspacesNavigationAndResize()
     {
         Backend backend;

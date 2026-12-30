@@ -407,8 +407,8 @@ ApplicationWindow {
                     objectName: "timestampLabel"
                     text: backend.lastUpdated !== "" ? backend.lastUpdated : "--:--:--"
                     color: "#aeb7c4"; font.pixelSize: 11
-                    Layout.minimumWidth: 72
-                    Layout.preferredWidth: 72
+                    Layout.minimumWidth: 80
+                    Layout.preferredWidth: 80
                     Layout.alignment: Qt.AlignRight
                     horizontalAlignment: Text.AlignRight
                 }
@@ -501,7 +501,7 @@ ApplicationWindow {
         // ---- H1–H10 channel strip (persistent) -----------------------------
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 66
+            Layout.preferredHeight: 76
             Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6
             color: "#1c2027"; radius: 4
             objectName: "channelStrip"
@@ -553,7 +553,7 @@ ApplicationWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 visible: index === 8 || index === 9
                                 text: index === 8 ? "Sub (owner-observed)" : "Center (owner-observed)"
-                                color: "#c9a227"; font.pixelSize: 11
+                                color: "#c9a227"; font.pixelSize: 10
                             }
                         }
                         ToolTip.visible: hovered
@@ -809,9 +809,11 @@ ApplicationWindow {
             Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6; Layout.bottomMargin: 8
             spacing: 8
 
-            // Graph panel
+            // Graph panel: fills the leftover width (editor keeps its own
+            // preferred width below) so the canvas — and its right-edge
+            // 10k/20k labels — are never squeezed out at 1280×720.
             Rectangle {
-                Layout.preferredWidth: root.width >= 1500 ? 1280 : 700
+                Layout.fillWidth: true
                 Layout.fillHeight: true; Layout.minimumWidth: 400
                 color: "#1c2027"; radius: 4
                 clip: true
@@ -829,11 +831,22 @@ ApplicationWindow {
                             color: "#e8edf3"; font.pixelSize: 13; font.bold: true
                             elide: Text.ElideRight; Layout.fillWidth: true
                         }
+                        // Q1-03c: legend always visible (was hidden <1500px),
+                        // wrapped under the title row so it maps explicitly to
+                        // the drawn trace colours instead of clipping.
+                        Label {
+                            objectName: "graphLegendFallback"
+                            visible: root.width < 1500
+                            text: "Traces below: thick channel-colour = combined (draft) · blue = PEQ · green = HPF · purple = LPF · grey dashed = snapshot · ● = PEQ band"
+                            color: "#9aa4b2"; font.pixelSize: 11
+                            elide: Text.ElideRight; Layout.fillWidth: true
+                        }
                         Label {
                             objectName: "graphLegend"
                             visible: root.width >= 1500
-                            text: "— combined · — PEQ · ┆ HPF/LPF (dashed vs |-snapshot) · ● band (drag or use table)"
+                            text: "thick channel-colour = combined (draft) · thin blue = PEQ · green = HPF · purple = LPF · grey dashed = snapshot · ● band (drag or use table)"
                             color: "#9aa4b2"; font.pixelSize: 11
+                            elide: Text.ElideRight; Layout.fillWidth: true
                         }
                     }
                     RowLayout {
@@ -931,7 +944,7 @@ ApplicationWindow {
             // Editor column: crossover + levels; PEQ table lives in the
             // bottom panel (below). This row keeps graph + editor visible.
             Rectangle {
-                Layout.fillWidth: true
+                Layout.preferredWidth: root.width >= 1500 ? 560 : 480
                 Layout.fillHeight: true
                 color: "#1c2027"; radius: 4
                 clip: true
@@ -1336,12 +1349,17 @@ ApplicationWindow {
     component ResponseCanvas: Canvas {
         id: respCanvas
         objectName: "responseCanvas"
+        property int axisFontPx: 11
+        property int labelBottom: 0
         clip: true
         focus: false
         Accessible.role: Accessible.Graphic
         Accessible.name: "Nominal frequency response graph. Arrow keys move the cursor readout; band handles are edited in the PEQ table."
         property var dragBand: -1
         property bool dragging: false
+        // Q1-03c geometry hooks (updated in drawGraphs): extremes of the
+        // painted x-axis tick labels, so QtTest can assert no clipping.
+        property real labelRight: 0
         onPaint: drawGraphs()
         Component.onCompleted: requestPaint()
         onWidthChanged: requestPaint()
@@ -1364,7 +1382,11 @@ ApplicationWindow {
             function onSelectedChannelChanged() { respCanvas.requestPaint(); }
             function onSnapshotGenerationChanged() { respCanvas.requestPaint(); }
         }
-        function margins() { return { L: 46, R: 14, T: 14, B: 46 }; }
+        // Q1-03c: generous measured-ish gutters so endpoint labels and
+        // crossover markers are never clipped. R leaves ≥28px for the
+        // centred "20"/"20k" labels (½ label each side); L holds dB numbers
+        // + "dB". B holds tick labels (15px) + the "Hz (log scale)" caption.
+        function margins() { return { L: 52, R: 30, T: 18, B: 50 }; }
         function plotRect() {
             var m = margins();
             return { x: m.L, y: m.T, w: Math.max(10, width - m.L - m.R), h: Math.max(10, height - m.T - m.B) };
@@ -1430,13 +1452,24 @@ ApplicationWindow {
             var allMarks = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
             for (var j = 0; j < allMarks.length; j++)
                 if (allMarks[j] >= r.lo && allMarks[j] <= r.hi) marks.push(allMarks[j]);
+            // Q1-03c: clamp every tick label centre into [p.x+14, p.x+p.w-14]
+            // so the right-edge "20k" (and left-edge "20") render fully
+            // inside the canvas instead of being clipped by the panel.
+            respCanvas.labelBottom = 0;
+            respCanvas.labelRight = 0;
+            var tickBase = p.y + p.h + respCanvas.axisFontPx + 4;
             ctx.strokeStyle = "#2b313c";
             for (var k = 0; k < marks.length; k++) {
                 var xx = xOf(marks[k]);
                 ctx.beginPath(); ctx.moveTo(xx, p.y); ctx.lineTo(xx, p.y + p.h); ctx.stroke();
-                ctx.fillText(marks[k] >= 1000 ? (marks[k] / 1000) + "k" : marks[k], xx, p.y + p.h + 15);
+                var lab = marks[k] >= 1000 ? (marks[k] / 1000) + "k" : ("" + marks[k]);
+                var lx = Math.max(p.x + 14, Math.min(p.x + p.w - 14, xx));
+                ctx.fillText(lab, lx, tickBase);
+                respCanvas.labelBottom = Math.max(respCanvas.labelBottom, tickBase);
+                respCanvas.labelRight = Math.max(respCanvas.labelRight, lx + ctx.measureText(lab).width / 2);
             }
-            ctx.fillText("Hz (log scale)", p.x + p.w / 2, height - 4);
+            ctx.fillText("Hz (log scale)", p.x + p.w / 2, height - 5);
+            respCanvas.labelBottom = Math.max(respCanvas.labelBottom, height - 5);
             ctx.textAlign = "left";
             ctx.fillText("dB", 4, p.y + 2);
 
@@ -1486,7 +1519,10 @@ ApplicationWindow {
                 ctx.strokeStyle = "#c9a227";
                 ctx.beginPath(); ctx.moveTo(mx, p.y); ctx.lineTo(mx, p.y + p.h); ctx.stroke();
                 ctx.fillStyle = "#ffd97a";
-                ctx.fillText(mk.kind === "hpf_cutoff" ? "HPF" : "LPF", mx, p.y + 10);
+                // Q1-03c: keep marker labels (e.g. LPF at 16 kHz) inside the
+                // plot's right edge instead of centring them on the line.
+                var mlx = Math.max(p.x + 16, Math.min(p.x + p.w - 16, mx));
+                ctx.fillText(mk.kind === "hpf_cutoff" ? "HPF" : "LPF", mlx, p.y + 10);
             }
             // PEQ band handles (draft values; gain shown at handle).
             var peq = (shown && shown.peq) ? shown.peq : [];
@@ -1646,6 +1682,7 @@ ApplicationWindow {
             }
             Label {
                 anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; margins: 4 }
+                objectName: "taSchematicScaleNote"
                 text: "schematic — not to scale"
                 color: "#9aa4b2"; font.pixelSize: 11; font.bold: true
             }
@@ -1685,6 +1722,15 @@ ApplicationWindow {
             text: "Routing matrix — 8 lanes per output (r33 record; values 0x00/0x64 only are draft-editable; lane 0/2/4/6 = left-hypothesis, 1/3/5/7 = right-hypothesis — INFERRED parity, not verified, no Dolby claim). APPLY blocked — H2 (hardware write policy, not channel H2)."
             color: "#e8edf3"; font.pixelSize: 13; font.bold: true; wrapMode: Text.Wrap
         }
+        Label {
+            Layout.leftMargin: 10; Layout.rightMargin: 10; Layout.fillWidth: true
+            objectName: "routingMuteNote"
+            text: "Channel mute/enable (channel strip & Tuning) is separate from these routing lanes: a muted channel can still show lanes ON here, and vice versa."
+            color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
+            MouseArea { id: muteHover; anchors.fill: parent; hoverEnabled: true }
+            ToolTip.visible: muteHover.containsMouse
+            ToolTip.text: "Mute/enable is the per-channel enable byte (Tuning tab). Routing lanes are the r33 source matrix. They are independent dimensions — neither implies the other."
+        }
         TippedText {
             Layout.leftMargin: 10; Layout.rightMargin: 10; Layout.fillWidth: true
             objectName: "routingGlobalsNote"
@@ -1694,9 +1740,8 @@ ApplicationWindow {
                 if (!g) return "Globals: unknown (connect first). Routing/source mode is read-only (UNKNOWN semantics); no mode changes exist in Q1.";
                 var g0 = g.g0 || {};
                 var g1 = g.g1 || {};
-                return "Mode/source (G0): " + (g0.mode_label || "UNKNOWN") + " — read-only with reason: " + (g0.mode_reason || "semantics UNKNOWN")
-                       + "  ·  Master volume raw: " + (g1.master_volume_raw !== undefined ? g1.master_volume_raw : "unknown")
-                       + " (read-only; " + (g1.editable_reason || "no global device-write path") + ")";
+                return "Mode/source (G0): " + (g0.mode_label || "UNKNOWN") + " · Master volume raw: " + (g1.master_volume_raw !== undefined ? g1.master_volume_raw : "unknown")
+                       + " — globals are read-only in Q1 (reasons in tooltip)";
             }
             textColor: "#9aa4b2"; textSize: 11
         }
@@ -1708,7 +1753,10 @@ ApplicationWindow {
                 anchors.fill: parent
                 anchors.margins: 8
                 spacing: 4
+                // Q1-03c: EVERY lane header carries the same inferred-side
+                // marker ("L0 L?" / "L1 R?" …) — stale odd-lane "?" reads fixed.
                 GridLayout {
+                    objectName: "routingHeaderGrid"
                     Layout.fillWidth: true
                     columns: 10
                     columnSpacing: 4
@@ -1716,7 +1764,11 @@ ApplicationWindow {
                     Label { text: "Output"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
                     Repeater {
                         model: ["L0 L?", "L1 R?", "L2 L?", "L3 R?", "L4 L?", "L5 R?", "L6 L?", "L7 R?", "Affected"]
-                        delegate: Label { text: modelData; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter }
+                        delegate: Label {
+                            objectName: "routingHeader_" + (modelData.indexOf(" ") > 0 ? modelData.substring(0, modelData.indexOf(" ")) : modelData)
+                            text: modelData; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; horizontalAlignment: Text.AlignHCenter
+                            Layout.preferredWidth: 78
+                        }
                     }
                 }
                 Flickable {
@@ -1762,22 +1814,42 @@ ApplicationWindow {
                                         required property var modelData
                                         required property int index
                                         property int rowChIdx: parent.index !== undefined ? parent.index : -1
+                                        // Q1-03c: editableInDraft mirrors
+                                        // modelData.editable_in_draft for tests.
+                                        property bool editableInDraft: !!(modelData && modelData.editable_in_draft)
                                         objectName: "routingCell_" + root.chLabel(rowChIdx) + "_" + index
                                         Accessible.name: "Channel " + root.chLabel(rowChIdx) + " lane " + index
-                                                          + (modelData.on ? " ON" : modelData.off ? " OFF" : " read-only raw")
+                                                          + (modelData.on ? " ON, toggle" : modelData.off ? " OFF, toggle" : " read-only raw")
                                         Layout.preferredWidth: 78
                                         Layout.preferredHeight: 30
                                         enabled: root.hasDraft && modelData.editable_in_draft
+                                        opacity: enabled ? 1.0 : 0.55
                                         text: (modelData.raw_hex || "?") + (modelData.on ? " ON" : modelData.off ? " OFF" : " raw")
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: enabled
+                                            ? "Click to toggle this lane in the draft (0x00 ↔ 0x64, draft only)."
+                                            : "Read-only lane (outside {0x00,0x64} or no draft) — cannot toggle."
                                         background: Rectangle {
                                             radius: 3
                                             color: modelData.on ? "#1d4023" : (modelData.off ? "#21262f" : "#191d24")
-                                            border.color: modelData.on ? "#4caf6d" : (modelData.off ? "#3a4049" : "#2b313c")
-                                            border.width: 1
+                                            // Q1-03c: hover/focus border + dashed
+                                            // affordance on OFF cells so they
+                                            // read as clickable toggles, not
+                                            // disabled fields; read-only raw
+                                            // cells get a distinct muted style.
+                                            border.color: !enabled ? "#2b313c"
+                                                : (laneBtn.hovered || laneBtn.activeFocus) ? "#7fb2d9"
+                                                : modelData.on ? "#4caf6d" : "#5b6b82"
+                                            border.width: (laneBtn.hovered || laneBtn.activeFocus) && enabled ? 2 : 1
+                                            Rectangle {
+                                                visible: modelData.off && enabled
+                                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 2 }
+                                                height: 2; radius: 1; color: "#7fb2d9"; opacity: 0.65
+                                            }
                                         }
                                         contentItem: Label {
-                                            text: laneBtn.text
-                                            color: modelData.on ? "#b9f2c6" : "#d7dce4"
+                                            text: laneBtn.text + (modelData.off && enabled ? "  ⤾" : "")
+                                            color: modelData.on ? "#b9f2c6" : (enabled ? "#e8edf3" : "#8b95a5")
                                             font.pixelSize: 11; font.bold: modelData.on
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
@@ -1798,7 +1870,7 @@ ApplicationWindow {
                     }
                     Label {
                         objectName: "routingNote"
-                        text: "Clicking an editable cell toggles 0x00 ↔ 0x64 in the draft only (0x64 = 100 decimal lane value). Lanes outside {0x00,0x64} stay read-only; a row that would leave the conservative set is refused by Rust, never clamped. Undo/diff: Tuning tab draft actions; dirty cells are listed there."
+                        text: "Click a toggle cell (hover/focus highlights it) to flip 0x00 ↔ 0x64 in the draft only. Greyed cells are read-only raw lanes; Rust refuses any row leaving the conservative set, never clamped. Undo/diff: Tuning tab."
                         color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                     Label {
@@ -1872,35 +1944,38 @@ ApplicationWindow {
                     }
                     RowLayout {
                         spacing: 6
-                        Label { text: "Unit:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        Label { text: "Unit:"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 30; elide: Text.ElideRight }
                         ComboBox {
                             id: taUnitCombo
                             objectName: "taUnitCombo"
                             Accessible.name: "Distance unit"
-                            Layout.preferredWidth: root.width >= 1500 ? 110 : 92
+                            Layout.preferredWidth: root.width >= 1500 ? 104 : 84
+                            Layout.maximumWidth: root.width >= 1500 ? 104 : 84
                             model: ["cm", "m", "mm", "in", "ft"]
                             currentIndex: 0
                             onActivated: root.taUnit = currentText
                         }
-                        Label { text: "Ref:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        Label { text: "Ref:"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 28; elide: Text.ElideRight }
                         ComboBox {
                             id: taRefCombo
                             objectName: "taReferenceCombo"
                             Accessible.name: "Reference channel (auto-farthest when unset)"
                             Layout.preferredWidth: root.width >= 1500 ? 168 : 138
+                            Layout.maximumWidth: root.width >= 1500 ? 168 : 138
                             model: ["(auto-farthest)"].concat(root.channelNames)
                             ToolTip.visible: hovered
                             ToolTip.text: "Reference channel. '(auto-farthest)' uses the farthest entered distance as reference."
                             onActivated: root.taReference = currentIndex === 0 ? "" : currentText
                         }
-                        Label { text: "Temp:"; color: "#9aa4b2"; font.pixelSize: 11 }
+                        Label { text: "Temp:"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 40; elide: Text.ElideRight }
                         StepField {
                             id: taTempSpin
                             fieldName: "taTemperatureSpin"
                             accessibleLabel: "Temperature in degrees Celsius"
                             intValue: 20; minV: -20; maxV: 50; stepV: 1; scaleV: 1
-                            fieldWidth: root.width >= 1500 ? 72 : 58
-                            btnWidth: root.width >= 1500 ? 28 : 24
+                            fieldWidth: root.width >= 1500 ? 64 : 52
+                            btnWidth: root.width >= 1500 ? 26 : 22
+                            Layout.maximumWidth: root.width >= 1500 ? 140 : 112
                             onEdited: function(v) { root.taTemperature = v; }
                         }
                     }
@@ -1927,7 +2002,10 @@ ApplicationWindow {
                                 RowLayout {
                                     anchors.fill: parent
                                     spacing: 6
-                                    Label { text: root.chLabel(index); color: root.channelColors[index]; font.pixelSize: 11; font.bold: true; Layout.preferredWidth: 40 }
+                                    Label {
+                                        objectName: "taChannelLabel_" + root.chLabel(index)
+                                        text: root.chLabel(index); color: root.channelColors[index]; font.pixelSize: 11; font.bold: true; Layout.preferredWidth: 40
+                                    }
                                     StepField {
                                         fieldName: "taDistanceSpin_" + root.chLabel(index)
                                         accessibleLabel: "Distance to " + root.chLabel(index) + " in selected unit"
@@ -1940,10 +2018,12 @@ ApplicationWindow {
                                         property var dNow: root.taDistances[root.chLabel(index)]
                                         property real scaleM: root.taUnit === "m" ? 1 : root.taUnit === "cm" ? 0.01
                                                           : root.taUnit === "mm" ? 0.001 : root.taUnit === "in" ? 0.0254 : 0.3048
+                                        objectName: "taDelayApprox_" + root.chLabel(index)
                                         text: dNow !== undefined && dNow > 0
                                               ? ((dNow * scaleM) / 343.0 * 1000).toFixed(2) + " ms"
                                               : "—"
                                         color: "#e8c96a"; font.pixelSize: 11; Layout.preferredWidth: 76
+                                        elide: Text.ElideNone
                                     }
                                     Label {
                                         text: chRow && chRow.delay && chRow.delay.raw !== null && chRow.delay.raw !== undefined ? chRow.delay.raw : "unknown"
@@ -2110,6 +2190,7 @@ ApplicationWindow {
                 objectName: "presetNameField"
                 Accessible.name: "New preset display name"
                 placeholderText: "Preset name (1–120 chars)"
+                color: "#e8edf3"
                 Layout.preferredWidth: 240
             }
             Button {
@@ -2245,9 +2326,24 @@ ApplicationWindow {
                                     text: "⛔ Restore to device"
                                     objectName: "presetRestoreBlocked_" + index
                                     Accessible.name: "Restore preset to device (blocked, H2 not requested)"
+                                    // Q1-03c: visibly disabled look (dimmed +
+                                    // muted border) — still clickable so the
+                                    // Rust E_H2_NOT_REQUESTED probe answers.
+                                    opacity: 0.45
+                                    enabled: true
                                     Layout.preferredHeight: 30
+                                    background: Rectangle {
+                                        radius: 3; color: "#191d24"
+                                        border.color: "#3a4049"; border.width: 1
+                                    }
+                                    contentItem: Label {
+                                        text: "⛔ Restore to device"
+                                        color: "#8b95a5"; font.pixelSize: 12
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
                                     ToolTip.visible: hovered
-                                    ToolTip.text: "Hardware restore is blocked (E_H2_NOT_REQUESTED) — preview/diff only."
+                                    ToolTip.text: "Blocked: hardware restore is disabled (E_H2_NOT_REQUESTED, H2 policy — not channel H2). Clicking shows the Rust refusal; Load → draft is the offline path."
                                     onClicked: backend.requestBlockedApply()
                                 }
                             }
@@ -2329,7 +2425,7 @@ ApplicationWindow {
                             onClicked: h1ExportDialog.open()
                         }
                         Label {
-                            text: '"Export H1 backup" above fetches the document; "Save H1 export" writes it to a chosen file. (Diagnostics also has an entry point.)'
+                            text: '"Export H1 backup JSON…" above fetches the document; "Save H1 export JSON… (to file)" writes it to a chosen file. (Diagnostics also has an entry point.)'
                             color: "#9aa4b2"; font.pixelSize: 11; Layout.fillWidth: true; wrapMode: Text.Wrap
                         }
                     }
@@ -2501,6 +2597,14 @@ ApplicationWindow {
                     Canvas {
                         id: measCanvas
                         objectName: "measurementCanvas"
+                        // Q1-03c axis-geometry hooks for QtTest (kept in sync
+                        // with the paint code below): plot bounds + last
+                        // freq-tick label extent.
+                        property real plotLeft: 52
+                        property real plotRight: 0
+                        property real plotBottom: 0
+                        property real axisLabelRight: 0
+                        property real axisLabelBottom: 0
                         Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 160
                         onPaint: {
                             var ctx = getContext("2d");
@@ -2508,13 +2612,44 @@ ApplicationWindow {
                             ctx.fillStyle = "#14171c"; ctx.fillRect(0, 0, width, height);
                             var mp = root.measurementPreview;
                             var pts = (mp && mp.points) ? mp.points : [];
+                            // Q1-03c: explicit plot box with bottom room for
+                            // freq tick labels + "Hz" axis caption and right
+                            // room so the 20k label is never clipped.
+                            var mgL = 52, mgR = 30, mgT = 40, mgB = 34;
+                            var pw = Math.max(10, width - mgL - mgR);
+                            var ph = Math.max(10, height - mgT - mgB);
+                            var pvCenter = mgT + ph / 2;
+                            var pvScale = ph / 30; // ±15 dB across plot height
+                            measCanvas.plotLeft = mgL;
+                            measCanvas.plotRight = mgL + pw;
+                            measCanvas.plotBottom = mgT + ph;
+                            measCanvas.axisLabelRight = 0;
+                            measCanvas.axisLabelBottom = 0;
+                            function xOfM(f) { return mgL + pw * (Math.log(Math.max(20, Math.min(20000, f)) / 20) / Math.log(1000)); }
+                            function yOfM(db) { return Math.max(mgT, Math.min(mgT + ph, pvCenter - db * pvScale)); }
                             ctx.strokeStyle = "#2b313c"; ctx.fillStyle = "#8b95a5";
                             ctx.font = "11px sans-serif"; ctx.textAlign = "right";
                             for (var d = -12; d <= 12; d += 6) {
-                                var yy = height / 2 - d * (height / 30);
-                                ctx.beginPath(); ctx.moveTo(40, yy); ctx.lineTo(width - 10, yy); ctx.stroke();
-                                ctx.fillText(d, 36, yy + 3);
+                                var yy = pvCenter - d * pvScale;
+                                ctx.beginPath(); ctx.moveTo(mgL, yy); ctx.lineTo(mgL + pw, yy); ctx.stroke();
+                                ctx.fillText(d, mgL - 6, yy + 3);
                             }
+                            ctx.fillText("dB", mgL - 6, mgT - 4);
+                            // Frequency axis: ticks + labels (Hz units) — was missing.
+                            ctx.strokeStyle = "#2b313c";
+                            ctx.textAlign = "center";
+                            var fmarks = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+                            for (var fm = 0; fm < fmarks.length; fm++) {
+                                var fx = xOfM(fmarks[fm]);
+                                ctx.beginPath(); ctx.moveTo(fx, mgT); ctx.lineTo(fx, mgT + ph); ctx.stroke();
+                                var flab = fmarks[fm] >= 1000 ? (fmarks[fm] / 1000) + "k" : ("" + fmarks[fm]);
+                                var flx = Math.max(mgL + 14, Math.min(mgL + pw - 14, fx));
+                                ctx.fillText(flab, flx, mgT + ph + 15);
+                                measCanvas.axisLabelRight = Math.max(measCanvas.axisLabelRight, flx + 14);
+                                measCanvas.axisLabelBottom = Math.max(measCanvas.axisLabelBottom, mgT + ph + 15);
+                            }
+                            ctx.fillText("Hz (log scale)", mgL + pw / 2, height - 4);
+                            measCanvas.axisLabelBottom = Math.max(measCanvas.axisLabelBottom, height - 4);
                             if (pts.length < 2) {
                                 ctx.fillStyle = "#9aa4b2"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
                                 ctx.fillText("No measured points — load DEMO or import CSV (empty state is honest, never fabricated)", width / 2, height / 2);
@@ -2525,8 +2660,8 @@ ApplicationWindow {
                             for (var i = 0; i < pts.length; i++) {
                                 var f = pts[i].frequency_hz !== undefined ? pts[i].frequency_hz : (i + 1) * 100;
                                 var dbv = pts[i].magnitude_db !== undefined ? pts[i].magnitude_db : pts[i];
-                                var x = 40 + (width - 50) * (Math.log(f / 20) / Math.log(1000));
-                                var y = Math.max(8, Math.min(height - 8, height / 2 - dbv * (height / 30)));
+                                var x = xOfM(f);
+                                var y = yOfM(dbv);
                                 if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
                             }
                             ctx.stroke();
@@ -2536,24 +2671,34 @@ ApplicationWindow {
                                             && pred.grid_hz.length === pred.proposed_db.length
                                             && pred.grid_hz.length >= 2);
                             if (hasEst) {
-                                ctx.strokeStyle = "#7fb2d9"; ctx.lineWidth = 2;
-                                ctx.setLineDash([6, 3]);
+                                // Q1-03c: vivid cyan, thicker + longer dashes so
+                                // the estimated-after trace clears the pale
+                                // yellow measured trace visually.
+                                ctx.strokeStyle = "#4dd0e1"; ctx.lineWidth = 2.5;
+                                ctx.setLineDash([8, 3]);
                                 ctx.beginPath();
                                 for (var e = 0; e < pred.grid_hz.length; e++) {
                                     var ef = pred.grid_hz[e];
                                     var edb = pred.proposed_db[e];
-                                    var ex = 40 + (width - 50) * (Math.log(ef / 20) / Math.log(1000));
-                                    var ey = Math.max(8, Math.min(height - 8, height / 2 - edb * (height / 30)));
+                                    var ex = xOfM(ef);
+                                    var ey = yOfM(edb);
                                     if (e === 0) ctx.moveTo(ex, ey); else ctx.lineTo(ex, ey);
                                 }
                                 ctx.stroke();
                                 ctx.setLineDash([]);
                             }
                             ctx.fillStyle = "#ffd97a"; ctx.textAlign = "left"; ctx.font = "bold 11px sans-serif";
-                            ctx.fillText("MEASURED (import) — not modeled", 46, 16);
+                            // Legend row with line swatches (measured solid
+                            // yellow vs estimated dashed cyan).
+                            ctx.strokeStyle = "#ffd97a"; ctx.lineWidth = 2; ctx.setLineDash([]);
+                            ctx.beginPath(); ctx.moveTo(56, 12); ctx.lineTo(76, 12); ctx.stroke();
+                            ctx.fillText("MEASURED (import) — not modeled", 80, 16);
                             if (hasEst) {
-                                ctx.fillStyle = "#7fb2d9";
-                                ctx.fillText("- - estimated after (modelled, NOT re-measured)", 46, 32);
+                                ctx.fillStyle = "#4dd0e1";
+                                ctx.strokeStyle = "#4dd0e1"; ctx.lineWidth = 2.5; ctx.setLineDash([8, 3]);
+                                ctx.beginPath(); ctx.moveTo(56, 28); ctx.lineTo(76, 28); ctx.stroke();
+                                ctx.setLineDash([]);
+                                ctx.fillText("- - estimated after (modelled, NOT re-measured)", 80, 32);
                             }
                         }
                         Component.onCompleted: requestPaint()
@@ -2569,7 +2714,10 @@ ApplicationWindow {
             }
             // Auto EQ panel
             Rectangle {
-                Layout.preferredWidth: 500; Layout.fillHeight: true
+                // Q1-03c: responsive width — at 1280 the left library panel
+                // shrinks (see measurement panel) so this 4-column grid +
+                // the "Cuts only" checkbox fit without right-edge clipping.
+                Layout.preferredWidth: root.width >= 1500 ? 500 : 470; Layout.fillHeight: true
                 color: "#1c2027"; radius: 4
                 objectName: "autoEqPanel"
                 ScrollView {
@@ -2583,18 +2731,18 @@ ApplicationWindow {
                         GridLayout {
                             Layout.fillWidth: true
                             columns: 4
-                            columnSpacing: 6
+                            columnSpacing: 4
                             rowSpacing: 4
                             Label { text: "Target (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
                             Label { text: "Max boost (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
                             Label { text: "Max cut (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
-                            Label { text: "Cuts only"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
+                            Label { text: "Cuts only"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
                             StepField {
                                 id: aeTargetSpin
                                 fieldName: "autoEqTargetSpin"
                                 accessibleLabel: "Auto EQ target level in decibels (one decimal)"
                                 intValue: 0; minV: -120; maxV: 120; stepV: 5; scaleV: 10
-                                fieldWidth: 80
+                                fieldWidth: 68; btnWidth: 24
                                 onEdited: function(v) { }
                             }
                             StepField {
@@ -2602,7 +2750,7 @@ ApplicationWindow {
                                 fieldName: "autoEqMaxBoostSpin"
                                 accessibleLabel: "Auto EQ maximum boost in decibels (one decimal)"
                                 intValue: 60; minV: 0; maxV: 120; stepV: 5; scaleV: 10
-                                fieldWidth: 80
+                                fieldWidth: 68; btnWidth: 24
                                 onEdited: function(v) { }
                             }
                             StepField {
@@ -2610,15 +2758,19 @@ ApplicationWindow {
                                 fieldName: "autoEqMaxCutSpin"
                                 accessibleLabel: "Auto EQ maximum cut in decibels (one decimal)"
                                 intValue: 120; minV: 0; maxV: 240; stepV: 5; scaleV: 10
-                                fieldWidth: 80
+                                fieldWidth: 68; btnWidth: 24
                                 onEdited: function(v) { }
                             }
                             CheckBox {
                                 id: aeCutsOnly
                                 objectName: "autoEqCutsOnlyCheck"
                                 Accessible.name: "Auto EQ cuts only (no boost)"
+                                text: "Cuts only"
                                 Layout.preferredHeight: 28
                                 Layout.alignment: Qt.AlignVCenter
+                                Layout.maximumWidth: 110
+                                ToolTip.visible: hovered
+                                ToolTip.text: "Cuts only: proposal may only cut (no boost). Unchecked allows boost up to Max boost."
                             }
                             Label { text: "Low freq (Hz)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
                             Label { text: "High freq (Hz)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
@@ -2629,7 +2781,7 @@ ApplicationWindow {
                                 fieldName: "autoEqMinFreqSpin"
                                 accessibleLabel: "Auto EQ minimum frequency in hertz"
                                 intValue: 20; minV: 20; maxV: 20000; stepV: 10; scaleV: 1
-                                fieldWidth: 88
+                                fieldWidth: 68; btnWidth: 24
                                 onEdited: function(v) { }
                             }
                             StepField {
@@ -2637,7 +2789,7 @@ ApplicationWindow {
                                 fieldName: "autoEqMaxFreqSpin"
                                 accessibleLabel: "Auto EQ maximum frequency in hertz"
                                 intValue: 20000; minV: 20; maxV: 20000; stepV: 10; scaleV: 1
-                                fieldWidth: 88
+                                fieldWidth: 68; btnWidth: 24
                                 onEdited: function(v) { }
                             }
                             Label { text: ""; font.pixelSize: 11 }
@@ -2711,13 +2863,20 @@ ApplicationWindow {
                                 if (m.baseline_weighted_rms_error_db !== undefined)
                                     extra = " · RMS error before " + Number(m.baseline_weighted_rms_error_db).toFixed(2)
                                           + " dB → after (est) " + Number(m.proposed_weighted_rms_error_db || 0).toFixed(2) + " dB";
+                                // Q1-03c: humanize the raw code in-line; the
+                                // exact Rust code stays in the tooltip below.
+                                var conf = (p.confidence !== undefined && p.confidence !== null) ? ("" + p.confidence) : "?";
+                                var confHuman = conf === "uncertainty_not_supplied" ? "not supplied" : conf;
                                 return "status " + (p.status || "?") + " · proposal_only=" + (p.proposal_only ? "yes" : "no")
                                        + " · bands " + ((p.bands || []).length)
                                        + " · DEMO " + (p.demo_label ? "yes" : "no")
-                                       + " · confidence " + (p.confidence !== undefined ? p.confidence : "?") + extra;
+                                       + " · confidence: " + confHuman + extra;
                             }
                             color: (root.autoEqProposal && root.autoEqProposal.error) ? "#f2b8b5" : "#7fb2d9"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
-                            maximumLineCount: 2; elide: Text.ElideRight
+                            MouseArea { id: confHover; anchors.fill: parent; hoverEnabled: true }
+                            ToolTip.visible: confHover.containsMouse
+                            ToolTip.text: root.autoEqProposal && root.autoEqProposal.confidence !== undefined
+                                          ? ("Raw Rust confidence code: " + root.autoEqProposal.confidence) : ""
                         }
                         GridLayout {
                             Layout.fillWidth: true
