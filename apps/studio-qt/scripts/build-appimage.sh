@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
-# Build ZAC-Studio-Qt-x86_64.AppImage (Q0-03). Re-runnable, pinned tools,
-# no signing, no publication, no downloads at packaging time beyond the
-# already-cached pinned linuxdeploy tools (SHA-verified below).
+# Build ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage (Q1-05 RC; Q0-03 name preserved
+# via env override). Re-runnable, pinned tools, no signing, no publication,
+# no downloads at packaging time beyond the already-cached pinned
+# linuxdeploy tools (SHA-verified below).
 #
 # Usage: scripts/build-appimage.sh [output-dir]
 #   output-dir default: <repo>/apps/studio-qt/dist
-# Produces: $OUTPUT_DIR/ZAC-Studio-Qt-x86_64.AppImage (+ .sha256)
+# Produces: $OUTPUT_DIR/$APPIMAGE_NAME (+ .sha256)
+#   APPIMAGE_NAME default: ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage
+#   (set APPIMAGE_NAME=ZAC-Studio-Qt-x86_64.AppImage to reproduce the Q0 name)
+#
+# Proven baseline (Q0-03 / Q1-05): Debian 12 bookworm container, Qt 6.4.2.
+#   docker exec q0-bookworm bash -lc 'export HOME=/home/xdien \
+#     CARGO=/usr/local/cargo/bin/cargo CARGO_TARGET_DIR=/tmp/q1-cargo-bookworm \
+#     PATH=/usr/local/cargo/bin:$PATH; cd /src && \
+#     bash apps/studio-qt/scripts/build-appimage.sh /src/apps/studio-qt/dist-q1'
+# NOTE (Q1-05): Main.qml also imports QtQuick.Dialogs; the bookworm package
+# qml6-module-qtquick-dialogs must be installed or the packaged app fails
+# with 'module "QtQuick.Dialogs" is not installed'. Extend the apt line in
+# docs/architecture/q0-03-appimage-package.md / q1-05-release-report.md.
 #
 # Tools (pinned, SHA-256 verified when present in cache):
 #   linuxdeploy            07333c6  ~/.cache/tauri/linuxdeploy-07333c6-x86_64/
@@ -26,6 +39,8 @@ PLUGIN_QT="${PLUGIN_QT:-$HOME/.cache/q0-tools/linuxdeploy-plugin-qt-x86_64.AppIm
 PLUGIN_APPIMAGE="${PLUGIN_APPIMAGE:-$HOME/.cache/tauri/linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage}"
 export APPIMAGE_EXTRACT_AND_RUN=1
 export ARCH=x86_64
+APPIMAGE_NAME="${APPIMAGE_NAME:-ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage}"
+export APPIMAGE_NAME
 
 check_sha() { # file expected
   local f="$1" exp="$2"
@@ -47,7 +62,7 @@ qmake6 -query QT_VERSION
 echo "== Rust bridge (Release) =="
 "$CARGO" build --manifest-path "$REPO_ROOT/Cargo.toml" -p zac009-qtbridge --release --offline
 echo "== Qt app (Release) =="
-BUILD_DIR="$QT_DIR/build-release"
+BUILD_DIR="${BUILD_DIR:-$QT_DIR/build-release}"
 cmake -S "$QT_DIR" -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DZAC_Q0_BRIDGE_LIB="$CARGO_TARGET_DIR/release/libzac009_qtbridge.a"
 cmake --build "$BUILD_DIR" --parallel
@@ -64,7 +79,7 @@ cp "$QT_DIR/packaging/zac-studio.png" "$APPDIR/usr/share/icons/hicolor/512x512/a
 mkdir -p "$APPDIR/usr/plugins/platforms"
 # linuxdeploy-plugin-qt deploys only libqxcb.so (the platform it detects);
 # offscreen/minimal are required for headless QA (QT_QPA_PLATFORM=offscreen).
-# Copy them from the pinned host Qt (same 6.10.2 build as the bundled libs);
+# Copy them from the pinned build-host Qt (same version as the bundled libs);
 # linuxdeploy leaves pre-existing files in place and fixes libs/RPATH below.
 for plug in libqoffscreen.so libqminimal.so; do
   src="/usr/lib/x86_64-linux-gnu/qt6/plugins/platforms/$plug"
@@ -84,10 +99,11 @@ chmod +x "$APPDIR/AppRun"
 mkdir -p "$APPDIR/usr/share/licenses/zac-studio-qt"
 cp /usr/share/common-licenses/LGPL-3 "$APPDIR/usr/share/licenses/zac-studio-qt/Qt-LGPL-3.0.txt" 2>/dev/null || true
 cp /usr/share/common-licenses/GPL-3 "$APPDIR/usr/share/licenses/zac-studio-qt/Qt-GPL-3.0.txt" 2>/dev/null || true
-for f in /usr/share/doc/libqt6core6t64/copyright /usr/share/doc/libqt6gui6/copyright /usr/share/doc/libqt6qml6/copyright /usr/share/doc/libqt6quick6/copyright; do
+for f in /usr/share/doc/libqt6core6t64/copyright /usr/share/doc/libqt6core6/copyright /usr/share/doc/libqt6gui6/copyright /usr/share/doc/libqt6qml6/copyright /usr/share/doc/libqt6quick6/copyright; do
   [ -f "$f" ] && cp "$f" "$APPDIR/usr/share/licenses/zac-studio-qt/$(basename "$(dirname "$f")")-copyright.txt" || true
 done
-printf 'ZAC Studio (Qt/QML, Q0) bundles Qt 6.10.2 libraries under the LGPL-3.0 (see Qt-LGPL-3.0.txt) with GPLv3 text also included. linuxdeploy/linuxdeploy-plugin-qt/linuxdeploy-plugin-appimage tooling is build-time only and is not redistributed in this AppImage. Owner legal review of project licensing is pending; no public license decision is made by this packaging.\n' > "$APPDIR/usr/share/licenses/zac-studio-qt/NOTICE.txt"
+QT_VER="$(qmake6 -query QT_VERSION 2>/dev/null || echo unknown)"
+printf 'ZAC Studio (Qt/QML, Q1) bundles Qt %s libraries under the LGPL-3.0 (see Qt-LGPL-3.0.txt) with GPLv3 text also included. linuxdeploy/linuxdeploy-plugin-qt/linuxdeploy-plugin-appimage tooling is build-time only and is not redistributed in this AppImage. Owner legal review of project licensing is pending; no public license decision is made by this packaging.\n' "$QT_VER" > "$APPDIR/usr/share/licenses/zac-studio-qt/NOTICE.txt"
 
 echo "== linuxdeploy + Qt plugin =="
 export QMAKE=/usr/bin/qmake6
@@ -109,15 +125,16 @@ mkdir -p "$OUT_DIR"
 echo "== locate AppImage =="
 # appimagetool names the output after the desktop Name= (spaces -> _):
 # ZAC_Studio_Qt-x86_64.AppImage. Normalise to the required deliverable name.
-APPIMG="$(find "$OUT_DIR" -maxdepth 1 -name '*.AppImage' 2>/dev/null | head -1)"
+APPIMG="$(find "$OUT_DIR" -maxdepth 1 -name '*.AppImage' -newermt '-30 minutes' 2>/dev/null | head -1)"
+[ -n "$APPIMG" ] || APPIMG="$(find "$OUT_DIR" -maxdepth 1 -name '*.AppImage' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | awk '{print $2}')"
 [ -n "$APPIMG" ] || APPIMG="$(find "$PWD" -maxdepth 1 -name '*.AppImage' 2>/dev/null | head -1)"
 echo "found: ${APPIMG:-none}"
 if [ -n "$APPIMG" ]; then
-  cp "$APPIMG" "$OUT_DIR/ZAC-Studio-Qt-x86_64.AppImage"
+  cp "$APPIMG" "$OUT_DIR/$APPIMAGE_NAME"
   rm -f "$APPIMG"
-  (cd "$OUT_DIR" && sha256sum ZAC-Studio-Qt-x86_64.AppImage > ZAC-Studio-Qt-x86_64.AppImage.sha256)
-  ls -lh "$OUT_DIR/ZAC-Studio-Qt-x86_64.AppImage"
-  sha256sum "$OUT_DIR/ZAC-Studio-Qt-x86_64.AppImage"
+  (cd "$OUT_DIR" && sha256sum "$APPIMAGE_NAME" > "$APPIMAGE_NAME.sha256")
+  ls -lh "$OUT_DIR/$APPIMAGE_NAME"
+  sha256sum "$OUT_DIR/$APPIMAGE_NAME"
 else
   echo "AppImage step did not produce output in this run; see $WORK/linuxdeploy.log" >&2
   echo "AppDir retained at $APPDIR for manual plugin-appimage invocation." >&2

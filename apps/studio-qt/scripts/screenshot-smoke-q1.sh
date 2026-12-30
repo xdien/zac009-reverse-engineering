@@ -9,6 +9,9 @@
 #   diagnostics, plus disconnected and labelled REAL MODE fixture states.
 #
 # Usage: scripts/screenshot-smoke-q1.sh [build-dir] [out-dir]
+#   APPIMAGE=<path>  run the packaged AppImage instead of $BUILD_DIR binary
+#   APPIMAGE_ARGS="--software" (default) / "--appimage-extract-and-run" /
+#                   "--appimage-extract-and-run --software"
 # Requires: Xvfb, ImageMagick (import/convert/identify), xdotool, xwininfo.
 set -euo pipefail
 
@@ -16,7 +19,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 QT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_DIR="${1:-$QT_DIR/build}"
 OUT_DIR="${2:-$QT_DIR/screenshots/q1}"
-BIN="$BUILD_DIR/ZAC-Studio-Qt"
+if [ -n "${APPIMAGE:-}" ]; then
+  BIN="$APPIMAGE"
+  RUN_PREFIX=(env APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGE" ${APPIMAGE_ARGS:---software})
+else
+  BIN="$BUILD_DIR/ZAC-Studio-Qt"
+  RUN_PREFIX=("$BIN")
+fi
 mkdir -p "$OUT_DIR"
 
 if [ ! -x "$BIN" ]; then
@@ -44,9 +53,12 @@ export XDG_CONFIG_HOME="$SMOKE_HOME/.config"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 
 win_id() {
-  # Largest window whose title mentions ZAC Studio (skip 1x1 helpers).
+  # Window whose title mentions ZAC Studio with the largest area; require a
+  # plausible app-window width so 1x1 Qt helper windows are never picked
+  # (their geometry string can defeat the area sort in some locales).
   xwininfo -root -tree 2>/dev/null | awk '/ZAC Studio/ {print $1}' | while read -r id; do
-    xdotool getwindowgeometry "$id" 2>/dev/null | awk -v id="$id" '/Geometry:/ {split($2,a,"x"); print a[1]*a[2], id}'
+    xdotool getwindowgeometry "$id" 2>/dev/null | awk -v id="$id" \
+      '/Geometry:/ {split($2,a,"x"); if (a[1]+0 >= 640 && a[2]+0 >= 360) print a[1]*a[2], id}'
   done | sort -rn | head -1 | awk '{print $2}'
 }
 
@@ -55,7 +67,7 @@ shot() {
   local size="$1"; shift
   local wait_s="${SHOT_WAIT:-10}"
   echo "==> $name ($size) wait=${wait_s}s"
-  env ZAC_QT_SMOKE_SIZE="$size" "$@" "$BIN" >/dev/null 2>&1 &
+  env ZAC_QT_SMOKE_SIZE="$size" "$@" "${RUN_PREFIX[@]}" >/dev/null 2>&1 &
   local pid=$!
   sleep "$wait_s"   # connect + snapshot + scenario commands + paint
   local wid; wid="$(win_id)"

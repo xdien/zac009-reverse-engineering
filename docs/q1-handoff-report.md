@@ -1,0 +1,91 @@
+# Q1 — Handoff report (draft, pending independent review)
+
+**Supervisor note:** this is the Q1-05 draft following the §10 final-report
+block of `.scratch/Q1-task.md`. **Independent Q1 review is pending** — the
+supervisor will update the review/offline-gate lines after the reviewer
+reports. Nothing here claims an independent-review PASS or owner
+acceptance.
+
+```
+Q1 implementation: PASS (offline scope; packaging/smoke/docs complete —
+                     independent review still pending, see below)
+Graph/channel integrity audit: PASS (offline) — Q1-01: mapping correct,
+  no off-by-one/stale-selection; similar Q0 graphs = legitimate fixture
+  equality (H9≡H10, H7≡H8 PEQ+r32 byte-identical, all gains 0 dB);
+  Q0 PEQ-only JS graph replaced by Rust nominal combined traces with
+  cutoff markers/excluded metadata. Evidence: docs/architecture/q1-01-audit-response.md,
+  crates/zac009-analysis/src/response.rs, crates/zac009-qtbridge/tests/q1_audit.rs.
+  Real-device confirmation remains H1 (below).
+Q1 offline: PENDING independent review (implementer gates all green:
+  Rust 400, QtTest 34, packaged smoke PASS — not a reviewer verdict)
+Q1 owner acceptance: PENDING_OWNER
+H1 real device: PENDING_OWNER — tooling/schema ready and simulator-verified
+  (docs/q1-h1-export-guide.md); 0/15 real blocks captured offline;
+  outstanding = the full authorized 15-block read-only export
+  (group 03 x5 + group 04 x10, slot 0) + raw/decoded/GUI comparison for
+  H9, H10 and a main channel.
+H2 physical writes: NOT_REQUESTED (Rust-refused E_H2_NOT_REQUESTED, zero A1)
+Feature parity: 20 IMPLEMENTED / 5 PARTIAL / 8 EVIDENCE_BLOCKED /
+  3 NOT_IMPLEMENTED capability rows vs Tauri Phase 0-6; live capture/
+  playback NOT_IMPLEMENTED, Bluetooth/Android NOT_IMPLEMENTED, all
+  device writes EVIDENCE_BLOCKED (H2); crossover family/slope, routing
+  mode, limiter/unknown records, globals, band bypass unsupported with
+  reasons. Detail: docs/architecture/q1-04-parity.md.
+AppImage: /home/xdien/Downloads/zac-studio-0.1.0/ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage,
+  34740728 bytes,
+  SHA256 d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95
+Branch & commit: feature/qt-qml-frontend @ aae278c (Q1-01..03d) + this
+  Q1-05 packaging/docs commit (hash recorded by supervisor at handoff;
+  Q1 series: f58287e, b3485eb, 791ce79, bc5e2f5, 0c56f0a, 56ef858,
+  341dbd9, aae278c). Q0 artifact preserved untouched (33761784 B,
+  83d25d657d916d6f195075727fe4cfa1deecf3c4f216edb2606338e3a7ebda5f) +
+  rollback copy ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage.
+Tests & independent review: Rust workspace 400 passed/0 failed (offline);
+  QtTest 34/34 from the bookworm (Qt 6.4.2) build; packaged AppImage
+  Xvfb software smoke PASS incl. --appimage-extract-and-run, 15 inspected
+  screenshots in apps/studio-qt/screenshots/q1-packaged/; max bundled
+  GLIBC_2.35, ldd clean/bundled-Qt only; git diff --check clean.
+  Independent review: PENDING (update this line after reviewer).
+Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
+  BW mapping, crossover family/slope unsupported); TA raw INFERRED;
+  live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle
+  deliberately not mirrored (draft-only even in simulator); normal
+  GPU/Wayland/Gentoo/real-HID NOT_RUN from build host; project license
+  decision pending owner legal review; unsigned private artifact.
+Next owner action: GATE-Q1-OWNER checklist in docs/q1-gentoo-acceptance.md
+  (verify hash, launch normal + --software on Gentoo, simulator workflow,
+  presets, DEMO/Auto EQ, then REAL discovery; authorize H1 read-only
+  export if desired). Keep Q0.1.0 AppImage as rollback. H2 needs a
+  separate later authorization.
+```
+
+## What Q1-05 changed (packaging/docs only — no Rust business logic)
+
+- Built `ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage` on the proven bookworm /
+  Qt 6.4.2 baseline (`docker exec q0-bookworm … build-appimage.sh …
+  dist-q1`); Q0 compile was clean under 6.4.2 — no source compatibility
+  fix. One real packaging defect found & fixed: missing
+  `qml6-module-qtquick-dialogs` in the bookworm recipe (packaged app
+  failed with “module QtQuick.Dialogs is not installed”); plus
+  stale-artifact selection and screenshot window-picker fixes in the
+  scripts. CMake version → 1.0.0; desktop metadata → Q1 RC; versioned
+  output name (env-overridable).
+- Packaged smoke from the actual AppImage (Xvfb, software renderer,
+  isolated HOME/XDG): disconnected default, simulator Tuning H1/H6,
+  Routing, TA, Presets (saved/reloaded in scenario), Measurement DEMO +
+  Auto EQ proposal, Diagnostics, labelled mock-REAL fixture; `--software`
+  and `--appimage-extract-and-run` both exercised.
+- Docs: `docs/architecture/q1-05-release-report.md`,
+  `docs/architecture/q1-04-parity.md`, `docs/q1-user-manual.md`,
+  `docs/q1-gentoo-acceptance.md`, `docs/q1-h1-export-guide.md`, this
+  handoff; additive Q1 sections in `docs/user-manual.md` (§8) and
+  `docs/maintainer-guide.md` (§9); Q1-04/Q1-05 rows in
+  `docs/architecture/task-board.md`; Q1 paragraph in
+  `docs/architecture/README.md`; small pointer in root `README.md`.
+  Q0 records/history preserved (additive only).
+
+## Explicitly not claimed
+
+Independent-review PASS, Gentoo/GPU/Wayland runtime, real USB HID
+connection in Q1 packaging, H1 completion, H2 readiness, measured
+acoustic response, licence decision, publication/signing/tagging.

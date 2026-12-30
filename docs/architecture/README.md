@@ -13,6 +13,17 @@ separately recorded; H2 remains **NOT_REQUESTED**. Artifact:
 `ZAC-Studio-Qt-x86_64.AppImage` 33,761,784 B, SHA-256 `83d25d65…da5f`, built Qt 6.4.2 / glibc min 2.35;
 private copy in `/home/xdien/Downloads/zac-studio-0.1.0/`. See `docs/q0-handoff-report.md` and
 `docs/q0-gentoo-acceptance.md`; no Q1 work authorized. Tauri frontend is preserved unchanged.
+
+**Qt/QML Q1 (`feature/qt-qml-frontend`, not merged):** Q1-01..Q1-05 implemented offline (audit/response
+model + H1 export foundation; shared Rust service/bridge draft workstation; full QML UI; parity matrix;
+packaged RC). Q1 RC artifact `ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage` 34,740,728 B, SHA-256
+`d9ce6f17…be95` (bookworm/Qt 6.4.2, glibc min 2.35), Q0 artifact preserved untouched (+ rollback-named
+copy). **GATE-Q1-OFFLINE: pending independent review** (this ledger does not claim a review PASS);
+**GATE-Q1-OWNER: PENDING_OWNER**; H1 full 15-block real export PENDING_OWNER; H2 **NOT_REQUESTED**.
+See [`q1-05-release-report.md`](q1-05-release-report.md), [`q1-04-parity.md`](q1-04-parity.md),
+[`../q1-handoff-report.md`](../q1-handoff-report.md), [`../q1-user-manual.md`](../q1-user-manual.md),
+[`../q1-gentoo-acceptance.md`](../q1-gentoo-acceptance.md), [`../q1-h1-export-guide.md`](../q1-h1-export-guide.md).
+Tauri frontend preserved unchanged.
 Phase 6 offline exit gate is **accepted** after independent review
 (`phase-6-review.md` PASS; release-profile `.deb` independently rebuilt and extracted-smoked under Xvfb; preset persistence re-verified; docs audited; not byte-identical rebuild is documented Low).
 Phase 5 offline exit gate is **accepted** after independent review

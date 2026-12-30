@@ -9,7 +9,7 @@ This repository contains tools, analysis, and reports for reverse engineering th
 - Fixture provenance manifest: `fixtures/manifest.json`
 - Offline CI equivalent: `./scripts/ci.sh` (no hardware/network)
 - Reference Python SDK: `python-zac009/` (preserved; not modified by Phase 0)
-- Current status: Phase 0 audit/foundations; no hardware mutation authorized.
+- Current status: Phase 6 accepted; Qt/QML Q1 RC packaged on `feature/qt-qml-frontend` (see `docs/q1-handoff-report.md`); no hardware mutation authorized (H2 `NOT_REQUESTED`).
 
 ## Reverse-engineering Project Structure
 
