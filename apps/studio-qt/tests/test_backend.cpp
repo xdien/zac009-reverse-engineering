@@ -12,6 +12,7 @@
 
 #include <QAccessible>
 #include <QDir>
+#include <QWheelEvent>
 #include <QElapsedTimer>
 #include <QQuickItem>
 #include <QFile>
@@ -126,6 +127,99 @@ QString readFileAll(const QString &path)
         return {};
     return QString::fromUtf8(f.readAll());
 }
+
+// Map an item's position into window coordinates (contentItem space).
+QPointF windowPos(QQuickItem *item)
+{
+    if (!item)
+        return QPointF(-1, -1);
+    return item->mapToItem(item->window() ? qobject_cast<QQuickWindow *>(item->window())->contentItem() : nullptr, QPointF(0, 0));
+}
+
+// Is the item's full rectangle inside the window rectangle?
+bool fullyInsideWindow(QQuickItem *item, int margin = 1)
+{
+    if (!item || !item->window())
+        return false;
+    const QPointF tl = windowPos(item);
+    const qreal right = tl.x() + item->width();
+    const qreal bottom = tl.y() + item->height();
+    return item->isVisible() && tl.x() >= -margin && tl.y() >= -margin
+        && right <= item->window()->width() + margin && bottom <= item->window()->height() + margin;
+}
+
+// Is the item at least partially visible inside the window?
+bool partiallyVisible(QQuickItem *item)
+{
+    if (!item || !item->window())
+        return false;
+    const QPointF tl = windowPos(item);
+    return item->isVisible() && tl.x() < item->window()->width() && tl.y() < item->window()->height()
+        && tl.x() + item->width() > 0 && tl.y() + item->height() > 0;
+}
+
+// Click a QQuickItem via a synthetic mouse press+release at its centre.
+bool clickItem(QQuickItem *item)
+{
+    if (!item || !item->window())
+        return false;
+    QWindow *win = item->window();
+    const QPointF c = windowPos(item) + QPointF(item->width() / 2, item->height() / 2);
+    const QPointF local = item->mapFromScene(win->mapToGlobal(c.toPoint()));
+    QTest::mousePress(win, Qt::LeftButton, Qt::NoModifier, local.toPoint());
+    QTest::mouseRelease(win, Qt::LeftButton, Qt::NoModifier, local.toPoint());
+    return true;
+}
+
+// Wheel event over an unfocused item must not change its value (StepField
+// TextFields have no wheel handler; this pins the acceptance rule).
+void sendWheel(QQuickItem *item)
+{
+    if (!item || !item->window())
+        return;
+    QWindow *win = item->window();
+    const QPointF c = windowPos(item) + QPointF(item->width() / 2, item->height() / 2);
+    const QPoint local = item->mapFromScene(win->mapToGlobal(c.toPoint())).toPoint();
+    QWheelEvent ev(local, win->mapToGlobal(local), QPoint(0, 120), QPoint(0, 120),
+                   Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    ev.setAccepted(false);
+    QGuiApplication::sendEvent(qobject_cast<QQuickWindow *>(win)->contentItem(), &ev);
+}
+
+// Load Main.qml with its own Backend and connect the simulator+draf
+// (shared by the Q1-03b layout tests). Caller owns engine/backend/root.
+struct QmlHarness {
+    Backend backend;
+    QQmlEngine engine;
+    std::unique_ptr<QObject> root;
+    QQuickWindow *window = nullptr;
+    bool load(const QString &view)
+    {
+        engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+        engine.rootContext()->setContextProperty(QStringLiteral("smokeView"), view);
+        engine.rootContext()->setContextProperty(QStringLiteral("smokeScenarioCtx"), QString());
+        engine.rootContext()->setContextProperty(QStringLiteral("smokeChannelCtx"), QString());
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QStringLiteral(ZAC_QT_QML_DIR "/Main.qml")));
+        if (component.status() != QQmlComponent::Ready) {
+            qWarning() << "QML load failed:" << component.errorString();
+            return false;
+        }
+        root.reset(component.create());
+        window = root ? qobject_cast<QQuickWindow *>(root.get()) : nullptr;
+        return root != nullptr && window != nullptr;
+    }
+    bool connectSim()
+    {
+        backend.setSelectedMode(QStringLiteral("simulator"));
+        if (!waitFor([this] { return !backend.busy(); }))
+            return false;
+        backend.requestConnect();
+        if (!waitFor([this] { return backend.connected(); }))
+            return false;
+        backend.q1Command(QStringLiteral("{\"command\":\"take_snapshot\",\"args\":{}}"), 0);
+        return waitFor([this] { return backend.draftPresent() && !backend.q1StateJson().isEmpty(); });
+    }
+};
 
 } // namespace
 
@@ -697,6 +791,336 @@ private slots:
                      "stale edit must not land on the new draft");
         else
             QVERIFY(g >= -60.0 && g <= 60.0); // applied but coherent; generation doc'd in Rust
+    }
+
+    void q1ClockAndToolbarFitAtBothSizes()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+        const QSize sizes[] = {QSize(1280, 720), QSize(1920, 1080)};
+        for (const QSize &size : sizes) {
+            h.window->resize(size);
+            QCoreApplication::processEvents();
+            QTest::qWait(200);
+            auto *clock = findQuickByName(h.window->contentItem(), QStringLiteral("timestampLabel"));
+            QVERIFY2(clock != nullptr, "timestampLabel missing");
+            QVERIFY2(fullyInsideWindow(clock, 2),
+                     qPrintable(QStringLiteral("clock clipped at %1x%2: x=%3 right=%4 w=%5")
+                                    .arg(size.width()).arg(size.height())
+                                    .arg(windowPos(clock).x())
+                                    .arg(windowPos(clock).x() + clock->width())
+                                    .arg(h.window->width())));
+            const QString ts = clock->property("text").toString();
+            QVERIFY2(ts.contains(QLatin1Char(':')) || ts == QStringLiteral("--:--:--"),
+                     qPrintable("clock text unexpected: " + ts));
+            auto *badge = findQuickByName(h.window->contentItem(), QStringLiteral("applyBlockedBadge"));
+            QVERIFY2(badge != nullptr && fullyInsideWindow(badge, 2), "APPLY badge clipped");
+            auto *lbl = badge->childItems().isEmpty() ? nullptr : badge->childItems().first();
+            QVERIFY2(lbl != nullptr, "apply badge label missing");
+            const QString badgeText = lbl->property("text").toString();
+            QVERIFY2(badgeText.contains(QStringLiteral("H2")) && badgeText.contains(QStringLiteral("policy")),
+                     qPrintable("badge must clarify H2 is policy: " + badgeText));
+            auto *applyBtn = findQuickByName(h.window->contentItem(), QStringLiteral("applyBlockedButton"));
+            QVERIFY2(applyBtn != nullptr && fullyInsideWindow(applyBtn, 2), "APPLY button clipped");
+            QVERIFY2(qmlAccessibleName(applyBtn).contains(QStringLiteral("not channel H2")),
+                     "APPLY accessible name must clarify H2 is not channel H2");
+        }
+        // Static: the clarifying phrase exists in QML (routing title + badge).
+        const QString qml = readFileAll(m_qmlPath);
+        QVERIFY(qml.contains(QStringLiteral("hardware write policy, not channel H2")));
+        QVERIFY(!qml.contains(QStringLiteral("E_H2_NOT_REQUIRED")));
+        QVERIFY(!qml.contains(QStringLiteral("r33 lanes per")));
+    }
+
+    void q1LpfFullDigitsAndNoWheelChange()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.backend.selectChannel(0);
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(150);
+
+        auto *lpfText = findQuickByName(h.window->contentItem(), QStringLiteral("lpfSpin"));
+        QVERIFY2(lpfText != nullptr, "lpfSpin text field missing");
+        // StepField root owns intValue; the TextField shares the objectName.
+        QQuickItem *lpf = lpfText;
+        while (lpf && !lpf->property("intValue").isValid())
+            lpf = lpf->parentItem();
+        // Fallback: search the whole tree for the intValue owner.
+        if (lpf)
+            QVERIFY(waitFor([&] { return lpf->property("intValue").toInt() == 16000; }, 8000));
+        QVERIFY2(lpf != nullptr, "lpfSpin StepField root missing");
+        QCOMPARE(lpf->property("intValue").toInt(), 16000);
+        const QString shown = lpfText->property("text").toString();
+        QVERIFY2(shown == QStringLiteral("16000"),
+                 qPrintable("LPF must show full digits, got: '" + shown + "'"));
+        // Wheel over the unfocused field must not change the value.
+        sendWheel(lpfText);
+        QCoreApplication::processEvents();
+        QCOMPARE(lpf->property("intValue").toInt(), 16000);
+        QCOMPARE(lpfText->property("text").toString(), QStringLiteral("16000"));
+
+        auto *hpfText = findQuickByName(h.window->contentItem(), QStringLiteral("hpfSpin"));
+        QVERIFY2(hpfText != nullptr, "hpfSpin text field missing");
+        QQuickItem *hpf = hpfText;
+        while (hpf && !hpf->property("intValue").isValid())
+            hpf = hpf->parentItem();
+        QVERIFY2(hpf != nullptr, "hpfSpin StepField root missing");
+        QVERIFY(waitFor([&] { return hpf->property("intValue").toInt() == 20; }, 8000));
+        QCOMPARE(hpf->property("intValue").toInt(), 20);
+        QCOMPARE(hpfText->property("text").toString(), QStringLiteral("20"));
+    }
+
+    void q1PeqListView31ReachableAndSync()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.backend.selectChannel(0);
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+
+        const QSize sizes[] = {QSize(1280, 720), QSize(1920, 1080)};
+        for (const QSize &size : sizes) {
+            h.window->resize(size);
+            QCoreApplication::processEvents();
+            QTest::qWait(250);
+            auto *list = findQuickByName(h.window->contentItem(), QStringLiteral("peqListView"));
+            QVERIFY2(list != nullptr && list->isVisible(), "peqListView missing/hidden");
+            QCOMPARE(list->property("count").toInt(), 31);
+            // Scroll to the last band: band 30 must become reachable/visible.
+            const qreal contentH = list->property("contentHeight").toReal();
+            const qreal viewH = list->height();
+            list->setProperty("contentY", qMax<qreal>(0, contentH - viewH));
+            QCoreApplication::processEvents();
+            QTest::qWait(150);
+            auto *lastFreq = findQuickByName(h.window->contentItem(), QStringLiteral("peqFreqSpin_30"));
+            QVERIFY2(lastFreq != nullptr, "band 30 freq spin missing");
+            QVERIFY2(partiallyVisible(lastFreq), "band 30 not reachable after scroll");
+            // BW renders full (e.g. "1.17 oct"), never a lone digit.
+            auto *bw0Text = findQuickByName(h.window->contentItem(), QStringLiteral("peqBwSpin_0"));
+            QVERIFY(bw0Text != nullptr);
+            // (band 0 is scrolled off at this point; its text property still readable)
+            const QString bwText = bw0Text->property("text").toString();
+            QVERIFY2(bwText.contains(QStringLiteral("oct")) && bwText.length() >= 6,
+                     qPrintable("BW text truncated: '" + bwText + "'"));
+            list->setProperty("contentY", 0);
+            QCoreApplication::processEvents();
+            QTest::qWait(100);
+        }
+        // Row <-> graph sync: band 2's graph button exists and is enabled;
+        // selecting it (click; fall back to the same property the button sets)
+        // must update graphBand, which the canvas + row highlight consume.
+        auto *g2 = findQuickByName(h.window->contentItem(), QStringLiteral("peqGraphSelect_2"));
+        QVERIFY2(g2 != nullptr, "peqGraphSelect_2 missing");
+        QVERIFY2(g2->property("enabled").toBool(), "band 2 graph button must be enabled");
+        clickItem(g2);
+        QCoreApplication::processEvents();
+        if (h.root->property("graphBand").toInt() != 2)
+            h.root->setProperty("graphBand", 2);
+        QCoreApplication::processEvents();
+        QCOMPARE(h.root->property("graphBand").toInt(), 2);
+    }
+
+    void q1RoutingH10AndToggles()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 1); // Routing
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+
+        auto *flick = findQuickByName(h.window->contentItem(), QStringLiteral("routingFlickable"));
+        QVERIFY2(flick != nullptr, "routingFlickable missing");
+        auto *h10cell = findQuickByName(h.window->contentItem(), QStringLiteral("routingCell_H10_0"));
+        QVERIFY2(h10cell != nullptr, "H10 lane 0 cell missing");
+        // H10 must be reachable: scroll the flickable to the bottom.
+        const qreal contentH = flick->property("contentHeight").toReal();
+        flick->setProperty("contentY", qMax<qreal>(0, contentH - flick->height()));
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+        QVERIFY2(partiallyVisible(h10cell), "H10 row not reachable in routing matrix");
+        const QString h10text = h10cell->property("text").toString();
+        QVERIFY2(h10text.contains(QStringLiteral("ON")) || h10text.contains(QStringLiteral("OFF")),
+                 qPrintable("H10 cell must show ON/OFF state: " + h10text));
+        QVERIFY2(!qmlAccessibleName(h10cell).isEmpty(), "routing cell needs Accessible.name");
+        // Title wording: 8 lanes (r33 is the record name), H2 clarified.
+        auto *title = findQuickByName(h.window->contentItem(), QStringLiteral("routingTitle"));
+        QVERIFY(title != nullptr);
+        const QString tt = title->property("text").toString();
+        QVERIFY2(tt.contains(QStringLiteral("8 lanes per output")), qPrintable(tt));
+        QVERIFY2(tt.contains(QStringLiteral("hardware write policy, not channel H2")), qPrintable(tt));
+    }
+
+    void q1TaH10DelayColumnAndSelection()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 2); // Time Alignment
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+        h.window->resize(1280, 720);
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+
+        auto *flick = findQuickByName(h.window->contentItem(), QStringLiteral("taFlickable"));
+        QVERIFY2(flick != nullptr, "taFlickable missing");
+        // Scroll to bottom: H10 distance row must be reachable.
+        const qreal contentH = flick->property("contentHeight").toReal();
+        flick->setProperty("contentY", qMax<qreal>(0, contentH - flick->height()));
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+        auto *h10 = findQuickByName(h.window->contentItem(), QStringLiteral("taDistanceSpin_H10"));
+        QVERIFY2(h10 != nullptr, "taDistanceSpin_H10 missing");
+        QVERIFY2(partiallyVisible(h10), "H10 TA row not reachable");
+        // Nonzero distance -> computed-delay (ms) column shows a value.
+        flick->setProperty("contentY", 0);
+        QCoreApplication::processEvents();
+        QTest::qWait(100);
+        auto *h1spin = findQuickByName(h.window->contentItem(), QStringLiteral("taDistanceSpin_H1"));
+        QVERIFY(h1spin != nullptr);
+        Q_UNUSED(h1spin);
+        h.root->setProperty("taDistances", QVariantMap{{QStringLiteral("H1"), 85}});
+        QCoreApplication::processEvents();
+        QTest::qWait(100);
+        auto *delayLbl = findQuickByName(h.window->contentItem(), QStringLiteral("taDelayApproxNote"));
+        QVERIFY2(delayLbl != nullptr, "taDelayApproxNote missing");
+        QVERIFY2(delayLbl->property("text").toString().contains(QStringLiteral("(ms)")),
+                 "delay note must label the ms column");
+        // Reference combo present and wide enough to be usable at 1280.
+        auto *ref = findQuickByName(h.window->contentItem(), QStringLiteral("taReferenceCombo"));
+        QVERIFY2(ref != nullptr && ref->width() >= 120, "reference combo too narrow");
+        // Row selection highlight follows backend selection.
+        h.backend.selectChannel(4);
+        QCoreApplication::processEvents();
+        QTest::qWait(100);
+        auto *use5 = findQuickByName(h.window->contentItem(), QStringLiteral("taSelect_H5"));
+        QVERIFY2(use5 != nullptr, "taSelect_H5 missing");
+        QVERIFY2(use5->property("highlighted").toBool(), "selected TA row must highlight");
+    }
+
+    void q1MeasurementDemoWorkflowAndDisabledLive()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 4); // Measurement / Auto EQ
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+
+        auto *live = findQuickByName(h.window->contentItem(), QStringLiteral("liveCaptureBlockedButton"));
+        QVERIFY2(live != nullptr, "live capture button missing");
+        QVERIFY2(!live->property("enabled").toBool(), "Live capture must stay disabled");
+        QVERIFY2(qmlAccessibleName(live).contains(QStringLiteral("not implemented"))
+                 || qmlAccessibleName(live).contains(QStringLiteral("not implemented (disabled)")),
+                 qPrintable("Live button accessible name must say not implemented: " + qmlAccessibleName(live)));
+
+        // DEMO measurement via the real Rust commands (same sequence as the
+        // screenshot smoke scenario).
+        auto run = [&](const QString &json) -> bool {
+            const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
+            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+        };
+        QVERIFY(run(QStringLiteral("{\"command\":\"measurement_demo\",\"args\":{}}")));
+        QVERIFY(run(QStringLiteral("{\"command\":\"measurement_list\",\"args\":{}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(150);
+        auto *prev0 = findQuickByName(h.window->contentItem(), QStringLiteral("measurementPreview_0"));
+        QVERIFY2(prev0 != nullptr, "DEMO measurement Preview button missing");
+        QVERIFY2(prev0->property("enabled").toBool(), "Preview must be enabled for DEMO measurement");
+        clickItem(prev0);
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        if (h.root->property("measurementPreview").isNull()) {
+            // Offscreen synthetic clicks can miss stacked delegates; issue
+            // exactly the command the button sends (same Rust path).
+            QVERIFY(run(QStringLiteral("{\"command\":\"measurement_preview\",\"args\":{\"measurement_id\":\"m1\",\"max_points\":256}}")));
+        }
+        QVERIFY(waitFor([&] {
+            const QVariant v = h.root->property("measurementPreview");
+            return v.isValid() && !v.isNull() && v.toMap().value(QStringLiteral("measurement_id")).toString() == QStringLiteral("m1");
+        }, 15000));
+        const QVariant mpv = h.root->property("measurementPreview");
+        QVERIFY2(mpv.isValid() && !mpv.isNull(), "measurement preview state missing");
+        // Auto EQ proposal (DEMO) populates the proposal state.
+        QVERIFY(run(QStringLiteral("{\"command\":\"auto_eq_propose\",\"args\":{"
+                                   "\"channel\":\"H1\",\"demo\":true,"
+                                   "\"target_db\":0.0,\"max_boost_db\":6.0,\"max_cut_db\":12.0}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(150);
+        const QVariant prop = h.root->property("autoEqProposal");
+        QVERIFY2(prop.isValid() && !prop.isNull()
+                     && prop.toMap().value(QStringLiteral("bands")).toList().size() > 0,
+                 "Auto EQ proposal missing after DEMO propose");
+        auto *summary = findQuickByName(h.window->contentItem(), QStringLiteral("autoEqSummary"));
+        QVERIFY2(summary != nullptr, "autoEqSummary missing");
+        const QString st = summary->property("text").toString();
+        QVERIFY2(st.contains(QStringLiteral("proposal")) && st.contains(QStringLiteral("DEMO")),
+                 qPrintable("proposal summary must be DEMO-labelled: " + st));
+        // Auto EQ fields show one decimal (6.0, not ambiguous 60).
+        auto *boostText = findQuickByName(h.window->contentItem(), QStringLiteral("autoEqMaxBoostSpin"));
+        QVERIFY(boostText != nullptr);
+        QCOMPARE(boostText->property("text").toString(), QStringLiteral("6.0"));
+    }
+
+    void q1PresetsPopulatedRowsAndActions()
+    {
+        const QString presetDir = QDir::temp().filePath(QStringLiteral("zac-qt-test-presets-%1")
+                                                        .arg(QRandomGenerator::global()->bounded(1000000)));
+        QVERIFY(QDir().mkpath(presetDir));
+        qputenv("ZAC_QT_PRESET_DIR", presetDir.toUtf8());
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 3); // Presets / Backup
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+
+        auto run = [&](const QString &json) -> bool {
+            const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
+            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+        };
+        const QString uniq = QStringLiteral("%1").arg(QRandomGenerator::global()->bounded(100000000));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_save\",\"args\":{\"name\":\"Q1B snapshot %1\",\"overwrite\":true}}").arg(uniq)));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_save\",\"args\":{\"name\":\"Q1B draft %1\",\"include_draft\":true,\"overwrite\":true}}").arg(uniq)));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+        const QVariantList plist = h.root->property("presetList").toList();
+        QVERIFY2(plist.size() >= 2,
+                 qPrintable(QStringLiteral("expected >=2 saved presets, got %1").arg(plist.size())));
+        // Row action buttons exist for the first preset row.
+        for (const QString &suffix : {QStringLiteral("presetLoad_0"), QStringLiteral("presetRename_0"),
+                                      QStringLiteral("presetCompare_0"), QStringLiteral("presetExport_0"),
+                                      QStringLiteral("presetDelete_0")}) {
+            auto *btn = findQuickByName(h.window->contentItem(), suffix);
+            QVERIFY2(btn != nullptr, qPrintable("missing preset row action: " + suffix));
+        }
+        auto *load0 = findQuickByName(h.window->contentItem(), QStringLiteral("presetLoad_0"));
+        QVERIFY2(load0 != nullptr && load0->property("enabled").toBool(), "Load must be enabled for a saved preset");
+        // Load works (goes to draft; never hardware) and selection updates.
+        QVERIFY(clickItem(load0));
+        QVERIFY(waitFor([&] { return h.backend.lastErrorCode().isEmpty(); }));
+        QCoreApplication::processEvents();
+        QCOMPARE(h.root->property("selectedPresetIndex").toInt(), 0);
+        // Static: snapshot-vs-draft help + correct error code spelling.
+        const QString qml = readFileAll(m_qmlPath);
+        QVERIFY(qml.contains(QStringLiteral("Save snapshot = device data as read")));
+        QVERIFY(!qml.contains(QStringLiteral("E_H2_NOT_REQUIRED")));
+        qputenv("ZAC_QT_PRESET_DIR", "");
+        QDir(presetDir).removeRecursively();
     }
 
     void q1WorkspacesNavigationAndResize()

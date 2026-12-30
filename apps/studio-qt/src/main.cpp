@@ -27,6 +27,14 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
     engine.rootContext()->setContextProperty(QStringLiteral("smokeView"),
                                              qEnvironmentVariable("ZAC_QT_SMOKE_VIEW"));
+    // Screenshot-smoke scenario driver (Q1-03b): ZAC_QT_SMOKE_SCENARIO runs a
+    // real sequenced DEMO workflow in QML (ta / presets / measurement /
+    // tuning-h6) under the isolated smoke HOME; ZAC_QT_SMOKE_CHANNEL selects
+    // the channel before capture. Never set in normal launches.
+    engine.rootContext()->setContextProperty(QStringLiteral("smokeScenarioCtx"),
+                                             qEnvironmentVariable("ZAC_QT_SMOKE_SCENARIO"));
+    engine.rootContext()->setContextProperty(QStringLiteral("smokeChannelCtx"),
+                                             qEnvironmentVariable("ZAC_QT_SMOKE_CHANNEL"));
     engine.load(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
@@ -44,9 +52,13 @@ int main(int argc, char *argv[])
     }
 
     // Optional smoke-only mock-real label: when ZAC_QT_SMOKE_DEMO_LABEL is
-    // set, the UI shows that exact labelled fixture state (used only for
-    // offline screenshots when no hardware is present). Never default.
-    const QString demoLabel = qEnvironmentVariable("ZAC_QT_SMOKE_DEMO_LABEL");
+    // set (e.g. "1"), the UI shows "REAL MODE — FIXTURE DEMO, NOT HARDWARE"
+    // (a literal value is used verbatim) for offline REAL-mode captures.
+    // Never default, never hardware.
+    const QString demoLabelRaw = qEnvironmentVariable("ZAC_QT_SMOKE_DEMO_LABEL");
+    const QString demoLabel = (demoLabelRaw == QLatin1String("1") || demoLabelRaw.isEmpty())
+        ? (demoLabelRaw.isEmpty() ? QString() : QStringLiteral("REAL MODE — FIXTURE DEMO, NOT HARDWARE"))
+        : demoLabelRaw;
     if (!demoLabel.isEmpty())
         backend.setDemoSourceLabel(demoLabel);
     engine.rootContext()->setContextProperty(QStringLiteral("smokeDemoLabel"), demoLabel);

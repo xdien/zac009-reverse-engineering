@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Q1 software-render screenshot smoke under Xvfb (no hardware touched).
-# Captures every workspace at 1280x720 and 1920x1080 in the simulator,
-# plus a labelled REAL MOCK FIXTURE state (smoke env only, never default).
+# Captures every workspace at 1280x720 and 1920x1080 in the simulator with
+# populated DEMO workflows (isolated HOME; preset/measurement stores start
+# empty and are filled by the smoke scenario driver via real Rust commands):
+#   tuning (H1), tuning-h6 (distinct channel proof), routing (H10 reachable),
+#   ta (nonzero distances + Rust delay preview), presets (2 saved presets),
+#   measurement (DEMO loaded+previewed, Auto EQ proposal + overlay),
+#   diagnostics, plus disconnected and labelled REAL MODE fixture states.
 #
 # Usage: scripts/screenshot-smoke-q1.sh [build-dir] [out-dir]
 # Requires: Xvfb, ImageMagick (import/convert/identify), xdotool, xwininfo.
@@ -48,14 +53,17 @@ win_id() {
 shot() {
   local name="$1"; shift
   local size="$1"; shift
-  echo "==> $name ($size)"
+  local wait_s="${SHOT_WAIT:-10}"
+  echo "==> $name ($size) wait=${wait_s}s"
   env ZAC_QT_SMOKE_SIZE="$size" "$@" "$BIN" >/dev/null 2>&1 &
   local pid=$!
-  sleep 7   # worker-thread connect + Q1 snapshot + first paint
+  sleep "$wait_s"   # connect + snapshot + scenario commands + paint
   local wid; wid="$(win_id)"
   if [ -n "$wid" ]; then
     xdotool getwindowgeometry "$wid" || true
     xdotool windowactivate "$wid" 2>/dev/null || true
+    # Move the pointer to a neutral corner so no hover tooltip covers content.
+    xdotool mousemove 8 8 2>/dev/null || true
     sleep 1
     import -window "$wid" "$OUT_DIR/$name.png" || import -window root "$OUT_DIR/$name.png" || true
   else
@@ -68,19 +76,20 @@ shot() {
 
 SIM="ZAC_QT_SMOKE_AUTOCONNECT=simulator"
 for size in 1280x720 1920x1080; do
-  tag="${size}x"
   shot "q1-tuning-${size}"    "$size" $SIM ZAC_QT_SMOKE_VIEW=tuning
   shot "q1-routing-${size}"   "$size" $SIM ZAC_QT_SMOKE_VIEW=routing
-  shot "q1-ta-${size}"        "$size" $SIM ZAC_QT_SMOKE_VIEW=ta
-  shot "q1-presets-${size}"   "$size" $SIM ZAC_QT_SMOKE_VIEW=presets
-  shot "q1-measurement-${size}" "$size" $SIM ZAC_QT_SMOKE_VIEW=measurement
+  SHOT_WAIT=16 shot "q1-ta-${size}"        "$size" $SIM ZAC_QT_SMOKE_VIEW=ta       ZAC_QT_SMOKE_SCENARIO=ta
+  SHOT_WAIT=16 shot "q1-presets-${size}"   "$size" $SIM ZAC_QT_SMOKE_VIEW=presets  ZAC_QT_SMOKE_SCENARIO=presets
+  SHOT_WAIT=20 shot "q1-measurement-${size}" "$size" $SIM ZAC_QT_SMOKE_VIEW=measurement ZAC_QT_SMOKE_SCENARIO=measurement
   shot "q1-diagnostics-${size}" "$size" $SIM ZAC_QT_SMOKE_VIEW=diagnostics
 done
-shot "q1-tuning-1280x720" 1280x720 $SIM ZAC_QT_SMOKE_VIEW=tuning
+# Distinct-channel proof (H6 vs H1 tuning captures) at laptop size.
+shot "q1-tuning-h6-1280x720" 1280x720 $SIM ZAC_QT_SMOKE_VIEW=tuning \
+  ZAC_QT_SMOKE_SCENARIO=tuning-h6 ZAC_QT_SMOKE_CHANNEL=5
 shot "q1-disconnected-1280x720" 1280x720
 shot "q1-real-mock-tuning-1280x720" 1280x720 $SIM \
   ZAC_QT_SMOKE_VIEW=tuning \
-  ZAC_QT_SMOKE_DEMO_LABEL="REAL MOCK FIXTURE — NOT HARDWARE"
+  ZAC_QT_SMOKE_DEMO_LABEL=1
 
 rm -rf "$SMOKE_HOME"
 echo "Q1 screenshots in $OUT_DIR:"

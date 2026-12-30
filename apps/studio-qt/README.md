@@ -83,7 +83,9 @@ or flashing exists in this build.
 | `ZAC_QT_SMOKE_AUTOCONNECT` | `simulator` \| `real` | Auto-connect after 300 ms (screenshot automation only; default: never) |
 | `ZAC_QT_SMOKE_VIEW` | `tuning` \| `routing` \| `ta` \| `presets` \| `measurement` \| `diagnostics` | Open on that workspace tab |
 | `ZAC_QT_SMOKE_SIZE` | e.g. `1440x900` | Initial window size |
-| `ZAC_QT_SMOKE_DEMO_LABEL` | e.g. `REAL MOCK FIXTURE — NOT HARDWARE` | Smoke-only labelled fixture state for offline REAL-mode captures; never default, never hardware |
+| `ZAC_QT_SMOKE_DEMO_LABEL` | `1` → `REAL MODE — FIXTURE DEMO, NOT HARDWARE` | Smoke-only labelled fixture state for offline REAL-mode captures; never default, never hardware |
+| `ZAC_QT_SMOKE_SCENARIO` | `ta` \| `presets` \| `measurement` \| `tuning-h6` | Run a real sequenced DEMO workflow before capture (screenshot harness only) |
+| `ZAC_QT_SMOKE_CHANNEL` | `0`–`9` | Select channel before capture (screenshot harness only) |
 
 ## Tests
 
@@ -94,7 +96,7 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
 cd apps/studio-qt/build && ctest --output-on-failure
 ```
 
-`tests/test_backend.cpp` (QtTest, `QTEST_MAIN`, 19 cases) drives the actual
+`tests/test_backend.cpp` (QtTest, `QTEST_MAIN`, 26 cases) drives the actual
 static bridge through `Backend`: Q0 (simulator connect → snapshot,
 disconnect clearing, transport-switch stale clearing, invalid mode,
 real-connect structured error with no fallback, channel/response/generation
@@ -103,15 +105,22 @@ load) plus Q1-03 (async bridge request ids + generation guards, draft
 edit → draft response → undo, distinct H9/H10 draft series, routing →
 TA → preset → H1 flows over the real service, forbidden APPLY refused in
 Rust, no stale overload after reconnect, workspace navigation, resize at
-1280×720/1920×1080, accessibility names). Unsupported firmware is covered
+1280×720/1920×1080, accessibility names) plus Q1-03b (clock/toolbar fit at
+both sizes, LPF full digits + no wheel change, 31-band PEQ ListView
+reachability + graph sync, routing H10/toggles, TA H10 + delay-ms column +
+row highlight, DEMO measurement/Auto-EQ workflow + disabled Live capture,
+populated preset rows/actions). Unsupported firmware is covered
 by the Rust bridge test seam (`crates/zac009-qtbridge/tests/bridge_offline.rs`);
 there is no C++ seam for it. Offline Rust tests additionally prove zero
 A1/write frames.
 
 ## Screenshots (software-render smoke)
 
-Q1 (all workspaces at 1280×720 and 1920×1080, disconnected, labelled
-mock-real):
+Q1-03b (all workspaces at 1280×720 and 1920×1080 with populated DEMO
+workflows under an isolated HOME — TA distances + Rust preview, two saved
+presets, DEMO measurement + Auto EQ proposal/overlay — plus tuning-H6
+distinct-channel proof, disconnected, and the labelled
+`REAL MODE — FIXTURE DEMO, NOT HARDWARE` state):
 
 ```bash
 bash apps/studio-qt/scripts/screenshot-smoke-q1.sh
