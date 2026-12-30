@@ -3241,7 +3241,11 @@ ApplicationWindow {
     }
 
     onClosing: function (close) {
-        if (backend.dirtyCount > 0) {
+        // Q1-09 R2-L1: a close whose discard was already confirmed
+        // (pendingDiscardAction === "close") must be allowed through so
+        // the confirm -> Qt.quit() path can never reopen the dialog in a
+        // loop if the quit is ever routed back through a window close.
+        if (backend.dirtyCount > 0 && root.pendingDiscardAction !== "close") {
             close.accepted = false;
             root.pendingDiscardAction = "close";
             discardDialog.open();

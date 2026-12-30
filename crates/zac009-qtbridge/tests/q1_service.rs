@@ -240,9 +240,10 @@ fn lifecycle_connect_snapshot_disconnect_and_stale_generation() {
         json!({"channel": "H1", "band": 0, "gain_db": 1.0}),
     );
     assert_eq!(e["ok"], false);
-    // Q1-07 High-1: disconnected generation is 0, so the mandatory guard
-    // refuses before the draft check (fail-closed either way).
-    assert_eq!(err_code(&e), "E_MISSING_GENERATION");
+    // Q1-09 R2-1: a never-connected state (generation 0) passes the
+    // generation guard, so the refusal now comes from the draft check —
+    // fail-closed either way, but with the correct reason.
+    assert_eq!(err_code(&e), "E_NO_DRAFT");
 
     let (snap, recorder) = connect_snapshot(&mut state);
     assert_eq!(snap["snapshot"]["present"], true);
@@ -1978,5 +1979,153 @@ fn validated_file_io_commands_enforce_path_policy() {
         json!({"path": out.to_str().unwrap()}),
     );
     assert_eq!(r["ok"], true, "{r}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---------------------------------------------------------------------------
+// Q1-09 regression tests (R2-1 fresh-launch generation-0)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn fresh_state_generation_zero_offline_flows_succeed() {
+    // Q1-09 R2-1: a fresh BridgeState (generation 0, never connected) must
+    // accept absent/zero expected_generation for the documented offline
+    // mutating flows, and refuse any nonzero mismatch as stale. Driven
+    // through the production-shaped helper (cmd injects the current
+    // generation, which is 0 here; cmd_raw proves explicit absent/zero).
+    //
+    // preset_save requires a connected snapshot by design, so first save
+    // a preset from a connected state, then prove the offline flows on a
+    // BRAND-NEW BridgeState over the same dir (no connect/disconnect).
+    let dir = temp_dir("fresh-gen0");
+    let export_text = {
+        let mut seed = BridgeState::new();
+        seed.q1.set_preset_dir(dir.clone());
+        let _ = connect_snapshot(&mut seed);
+        let saved = cmd(&mut seed, "preset_save", json!({"name": "Fresh Seed"}));
+        assert_eq!(saved["ok"], true, "{saved}");
+        let pid = saved["preset_id"].as_str().unwrap().to_owned();
+        let exp = cmd(&mut seed, "preset_export", json!({"preset_id": pid}));
+        assert_eq!(exp["ok"], true, "{exp}");
+        exp["export_json"].as_str().unwrap().to_owned()
+    };
+
+    let mut state = BridgeState::new();
+    state.q1.set_preset_dir(dir.clone());
+    let st = cmd(&mut state, "get_state", json!({}));
+    assert_eq!(st["snapshot_generation"], 0, "fresh generation: {st}");
+
+    // preset_load offline at generation 0: absent, explicit zero, and the
+    // production-shaped helper (injects current 0). Lands in a draft.
+    let loaded = cmd_raw(
+        &mut state,
+        "preset_load",
+        json!({"preset_id": "fresh-seed"}),
+    );
+    assert_eq!(loaded["ok"], true, "absent-gen load: {loaded}");
+    assert_eq!(loaded["loaded_into"], "draft");
+    assert_eq!(
+        loaded["state"]["draft"]["source_snapshot_generation"], 0,
+        "offline draft source generation: {loaded}"
+    );
+    let loaded = cmd_raw(
+        &mut state,
+        "preset_load",
+        json!({"preset_id": "fresh-seed", "expected_generation": 0}),
+    );
+    assert_eq!(loaded["ok"], true, "zero-gen load: {loaded}");
+    let loaded = cmd(
+        &mut state,
+        "preset_load",
+        json!({"preset_id": "fresh-seed"}),
+    );
+    assert_eq!(loaded["ok"], true, "helper load: {loaded}");
+
+    // Nonzero wrong expected at generation 0 is STALE (not accepted).
+    let e = cmd_raw(
+        &mut state,
+        "preset_load",
+        json!({"preset_id": "fresh-seed", "expected_generation": 99}),
+    );
+    assert_eq!(err_code(&e), "E_STALE_GENERATION", "{e}");
+
+    // measurement_demo + measurement_import_csv offline at generation 0.
+    let demo = cmd_raw(&mut state, "measurement_demo", json!({}));
+    assert_eq!(demo["ok"], true, "absent-gen demo: {demo}");
+    assert!(demo["demo_label"].as_str().unwrap().contains("DEMO"));
+    let csv = "# source: fresh-import\nfrequency_hz,magnitude_db\n20,1.0\n100,2.0\n1000,0.0\n";
+    let imp = cmd_raw(
+        &mut state,
+        "measurement_import_csv",
+        json!({"content": csv, "channel_label": "H1"}),
+    );
+    assert_eq!(imp["ok"], true, "absent-gen import_csv: {imp}");
+
+    // preset_import offline at generation 0 (fresh id, same content).
+    let pimp = cmd_raw(
+        &mut state,
+        "preset_import",
+        json!({"content": export_text, "preset_id": "fresh-imported"}),
+    );
+    assert_eq!(pimp["ok"], true, "absent-gen preset_import: {pimp}");
+    assert_eq!(pimp["preset_id"], "fresh-imported");
+
+    // Generation is STILL 0: offline flows never bump it, and the offline
+    // draft has no snapshot, so dirty stays 0 (no snapshot to diff).
+    let st = cmd(&mut state, "get_state", json!({}));
+    assert_eq!(
+        st["snapshot_generation"], 0,
+        "offline flows keep gen 0: {st}"
+    );
+    assert_eq!(st["draft"]["dirty_count"], 0);
+
+    // Connect after an offline-loaded draft: connect clears the session
+    // (incl. the offline draft) and bumps generation to >= 1; strict
+    // absent/zero refusal applies from then on.
+    let snap = {
+        state.q1_command(&json!({"command": "connect", "args": {"mode": "simulator"}}));
+        let s = cmd(&mut state, "take_snapshot", json!({}));
+        assert_eq!(s["ok"], true, "take_snapshot after offline draft: {s}");
+        s
+    };
+    let cur_gen = snap["snapshot_generation"].as_u64().unwrap();
+    assert!(cur_gen >= 1);
+    for command in ["preset_load", "measurement_demo"] {
+        let mut args = json!({"preset_id": "fresh-seed"});
+        if command == "measurement_demo" {
+            args = json!({});
+        }
+        let e = cmd_raw(&mut state, command, args.clone());
+        assert_eq!(
+            err_code(&e),
+            "E_MISSING_GENERATION",
+            "{command} absent after connect: {e}"
+        );
+        args["expected_generation"] = json!(0);
+        let e = cmd_raw(&mut state, command, args.clone());
+        assert_eq!(
+            err_code(&e),
+            "E_MISSING_GENERATION",
+            "{command} zero after connect: {e}"
+        );
+        args["expected_generation"] = json!(cur_gen + 500);
+        let e = cmd_raw(&mut state, command, args);
+        assert_eq!(
+            err_code(&e),
+            "E_STALE_GENERATION",
+            "{command} stale after connect: {e}"
+        );
+    }
+    // Untouched by refused attempts; disconnect -> gen >= 1 strict too.
+    state.disconnect();
+    let st2 = cmd(&mut state, "get_state", json!({}));
+    assert!(st2["snapshot_generation"].as_u64().unwrap() >= 1);
+    let e = cmd_raw(
+        &mut state,
+        "preset_load",
+        json!({"preset_id": "fresh-seed"}),
+    );
+    assert_eq!(err_code(&e), "E_MISSING_GENERATION", "{e}");
+
     let _ = std::fs::remove_dir_all(&dir);
 }

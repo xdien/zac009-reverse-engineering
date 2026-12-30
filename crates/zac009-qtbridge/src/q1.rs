@@ -1260,16 +1260,38 @@ fn state_document(state: &BridgeState) -> Value {
     })
 }
 
-/// Q1-07 High-1: generation guard for MUTATING commands.
+/// Q1-07 High-1 + Q1-09 R2-1: generation guard for MUTATING commands.
 ///
-/// `expected_generation` is MANDATORY for every mutating command: absent or
-/// zero is refused with `E_MISSING_GENERATION` (fail-closed; the explicit
-/// zero is never a "don't care" value), a mismatched value with
-/// `E_STALE_GENERATION`. Read-only commands never call this. Generation 0
-/// is the never-valid initial state (generations start at 1), so a zero
-/// expectation can never accidentally match.
+/// Once a real generation exists (`snapshot_generation >= 1`),
+/// `expected_generation` is MANDATORY: absent or zero is refused with
+/// `E_MISSING_GENERATION` (fail-closed; the explicit zero is never a
+/// "don't care" value), a mismatched value with `E_STALE_GENERATION`.
+/// Read-only commands never call this.
+///
+/// Generation 0 is the never-connected/offline-only bootstrap state (a
+/// fresh `BridgeState`, before the first connect/disconnect/fail bumps
+/// the generation to >= 1). There is no connected snapshot or draft yet
+/// to protect, so absent/zero is accepted as the explicit bootstrapped
+/// generation and the documented offline flows work on a fresh launch
+/// (`preset_load`, `preset_import`, `measurement_demo`/CSV import). Any
+/// nonzero expectation mismatching 0 is still refused as stale.
 fn check_generation(state: &BridgeState, args: &Value, command: &str) -> Result<(), Value> {
-    let Some(expected) = arg_u64(args, "expected_generation") else {
+    let expected = arg_u64(args, "expected_generation");
+    if state.snapshot_generation == 0 {
+        match expected {
+            None | Some(0) => return Ok(()),
+            Some(expected) => {
+                return Err(err_named(
+                    command,
+                    "E_STALE_GENERATION",
+                    format!(
+                        "stale generation: expected {expected}, current 0 (never-connected bootstrap) — re-read state first"
+                    ),
+                ));
+            }
+        }
+    }
+    let Some(expected) = expected else {
         return Err(err_named(
             command,
             "E_MISSING_GENERATION",
@@ -4085,9 +4107,13 @@ impl BridgeState {
                 })),
                 "connect" => cmd_connect(self, args_obj),
                 "disconnect" => {
-                    // Disconnect is always safe to issue: a present nonzero
-                    // stale expectation is reported but never blocks closing
-                    // the session. Absent/zero = plain disconnect.
+                    // Q1-09 R2-L2: a stale nonzero expectation IS refused
+                    // at this Q1 layer (E_STALE_GENERATION below). The UI
+                    // disconnect path does not use this command: the C++
+                    // Backend calls the Q0 disconnect on the worker thread
+                    // directly (backend.cpp `requestDisconnect`), so the
+                    // user-visible disconnect never blocks on generation.
+                    // Absent/zero = plain disconnect.
                     if let Some(expected) = arg_u64(args_obj, "expected_generation")
                         && expected != 0
                         && expected != self.snapshot_generation

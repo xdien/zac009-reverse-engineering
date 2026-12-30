@@ -1,11 +1,13 @@
 # Q1-05 — ZAC Studio Qt Q1 RC AppImage package report
 
-> **Q1-07 supersession (2026-12-30):** the artifact below was rebuilt after
-> the Q1-06 independent review (High-1/High-2/High-3 + Mediums remediated;
-> see `q1-07-remediation.md`). The CURRENT Q1 artifact is
-> **34,744,824 bytes, SHA-256 `d0c291289d981a14c8218b1ce29c7d0e53c59c41606f88b456a4a90aa9b5c8d9`** (same filename; delivered copy
-> replaced in `/home/xdien/Downloads/zac-studio-0.1.0/`). The historical
-> Q1-05 numbers (34,740,728 B, `d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95`) are retained in the body for
+> **Q1-09 supersession (2026-12-30):** the artifact below was rebuilt after
+> the Q1-08 independent re-review (R2-1 fresh-launch generation regression +
+> R2-L1/L2/L3 remediated; see `q1-09-fresh-generation.md`). The CURRENT Q1
+> artifact is
+> **34,744,824 bytes, SHA-256 `4484f2a4e3264e2e3776046a2df304f8f75c31e19354d0790c8a05e735f10cd3`** (same filename; delivered copy
+> replaced in `/home/xdien/Downloads/zac-studio-0.1.0/`). It supersedes the
+> Q1-07 artifact (34,744,824 B, `d0c291289d981a14c8218b1ce29c7d0e53c59c41606f88b456a4a90aa9b5c8d9`).
+> The historical Q1-05 numbers (34,740,728 B, `d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95`) are retained in the body for
 > provenance and must not be used for verification. Build baseline:
 > `q0-bookworm` container image `sha256:1dc2982f…b4bd2`
 > (`rust:1.88-bookworm`), cargo/rustc 1.101.0, Qt 6.4.2, GLIBC max 2.35;
@@ -15,7 +17,7 @@
 > captured at both 1280×720 and 1920×1080, but disconnected / mock-real /
 > tuning-h6 exist **only at 1280×720**. Wayland (Q1-07 L10): no Wayland
 > platform plugin is bundled (xcb/offscreen/minimal only) — Wayland hosts
-> run via XWayland. Independent re-review of Q1-07 is **pending**; no PASS
+> run via XWayland. Independent re-review of Q1-09 is **pending**; no PASS
 > is claimed here.
 
 Baseline branch: `feature/qt-qml-frontend` from `aae278c` (Q0 accepted +

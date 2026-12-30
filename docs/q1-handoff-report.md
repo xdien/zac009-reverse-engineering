@@ -17,7 +17,8 @@ Graph/channel integrity audit: PASS (offline) — Q1-01: mapping correct,
   crates/zac009-analysis/src/response.rs, crates/zac009-qtbridge/tests/q1_audit.rs.
   Real-device confirmation remains H1 (below).
 Q1 offline: PENDING independent review (implementer gates all green:
-  Rust 400, QtTest 34, packaged smoke PASS — not a reviewer verdict)
+  Rust 407, Python 308 skipped=7, QtTest 40 host + 40 bookworm,
+  packaged smoke PASS — not a reviewer verdict)
 Q1 owner acceptance: PENDING_OWNER
 H1 real device: PENDING_OWNER — tooling/schema ready and simulator-verified
   (docs/q1-h1-export-guide.md); 0/15 real blocks captured offline;
@@ -35,29 +36,39 @@ Feature parity: 16 IMPLEMENTED / 6 PARTIAL (rows 7,11,16,17,18,24) /
   reasons. Detail: docs/architecture/q1-04-parity.md.
 AppImage: /home/xdien/Downloads/zac-studio-0.1.0/ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage,
   34,744,824 bytes,
-  SHA256 d0c291289d981a14c8218b1ce29c7d0e53c59c41606f88b456a4a90aa9b5c8d9
-  (Q1-07 rebuild; supersedes the Q1-05 artifact 34,740,728 B /
-  d9ce6f17…be95 — see docs/architecture/q1-05-release-report.md banner)
+  SHA256 4484f2a4e3264e2e3776046a2df304f8f75c31e19354d0790c8a05e735f10cd3
+  (Q1-09 rebuild at 4c78c84+Q1-09; supersedes the Q1-07 artifact
+  34,744,824 B / d0c29128…c8d9 and the Q1-05 artifact 34,740,728 B /
+  d9ce6f17…be95 — see docs/architecture/q1-05-release-report.md banner and
+  docs/architecture/q1-09-fresh-generation.md)
 Q1-07 remediation: Q1-06 review findings fixed (2 High code, 1 High docs,
   6 Medium, Lows L1–L3/L5–L10; L4 note-only). Q1-06 verdict remains the
   historical FAIL in docs/architecture/q1-review.md (untouched); an
   independent RE-REVIEW of Q1-07 is pending — no re-review PASS is claimed.
   Finding→fix/test/commit matrix: docs/architecture/q1-07-remediation.md.
+Q1-09 remediation (R2-1 + R2-L1/L2/L3): fresh-launch generation-0 offline
+  flows fixed in check_generation; close-confirm hardened; disconnect
+  comment corrected; counts/artifact updated. Q1-08 verdict remains FAIL
+  (historical, q1-review-r2.md untouched); independent RE-REVIEW of Q1-09
+  is pending — no re-review PASS is claimed.
+  Detail: docs/architecture/q1-09-fresh-generation.md.
 Branch & commit: feature/qt-qml-frontend @ aae278c (Q1-01..03d) + this
   Q1-05 packaging/docs commit (hash recorded by supervisor at handoff;
   Q1 series: f58287e, b3485eb, 791ce79, bc5e2f5, 0c56f0a, 56ef858,
   341dbd9, aae278c). Q0 artifact preserved untouched (33761784 B,
   83d25d657d916d6f195075727fe4cfa1deecf3c4f216edb2606338e3a7ebda5f) +
   rollback copy ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage.
-Tests & independent review: Rust workspace 406 passed/0 failed (offline,
-  Q1-07: +2 analysis response +4 qtbridge regression); Python 308
-  skipped=7; QtTest 38/38 host (Qt 6.10.2) AND bookworm (Qt 6.4.2) builds;
+Tests & independent review: Rust workspace 407 passed/0 failed (offline,
+  Q1-07: +2 analysis response +4 qtbridge regression; Q1-09: +1 fresh-state
+  regression); Python 308 skipped=7; QtTest 40/40 host (Qt 6.10.2) AND
+  bookworm (Qt 6.4.2) builds;
   packaged AppImage Xvfb software smoke PASS incl. disconnected +
   --appimage-extract-and-run, 15+15 inspected non-blank screenshots in
   apps/studio-qt/screenshots/q1-packaged/ + screenshots/q1/; max bundled
   GLIBC_2.35, ldd clean/bundled-Qt only; git diff --check clean;
   Tauri diff vs 492e9ac empty.
-  Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-07 RE-REVIEW PENDING (update after reviewer).
+  Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-08 RE-REVIEW
+  FAIL on R2-1 (historical, q1-review-r2.md); Q1-09 RE-REVIEW PENDING (update after reviewer).
 Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
   BW mapping, crossover family/slope unsupported); TA raw INFERRED;
   live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle

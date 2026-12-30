@@ -51,6 +51,15 @@ Rules enforced in Rust:
   bumps `snapshot_generation`.
 * Any mutating/destructive command may carry `expected_generation`;
   mismatch → `E_STALE_GENERATION`, state uncorrupted. No hidden retries.
+  Once a real generation exists (`snapshot_generation >= 1`) the field
+  is mandatory: absent/zero → `E_MISSING_GENERATION`. Generation 0 is
+  the never-connected/offline-only bootstrap state (fresh launch): there
+  is no connected snapshot/draft to protect, so absent/zero is accepted
+  as the explicit bootstrapped generation, while any nonzero mismatch
+  is still `E_STALE_GENERATION` (Q1-09 R2-1). Offline-loaded drafts
+  carry `source_generation 0`; a later connect clears the offline draft
+  and bumps the generation, after which the strict rule applies again.
+  Offline flows at generation 0 never bump the generation.
 * Snapshot refresh via Q0 `snapshot_json` re-reads channels; an active Q1
   full snapshot stays coherent with those reads (same generation).
 * REAL mode: draft editing + preview only; `real_apply_blocked: true` in
