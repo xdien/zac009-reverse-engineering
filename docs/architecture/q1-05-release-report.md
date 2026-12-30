@@ -1,11 +1,13 @@
 # Q1-05 — ZAC Studio Qt Q1 RC AppImage package report
 
-> **Q1-09 supersession (2026-12-30):** the artifact below was rebuilt after
-> the Q1-08 independent re-review (R2-1 fresh-launch generation regression +
-> R2-L1/L2/L3 remediated; see `q1-09-fresh-generation.md`). The CURRENT Q1
-> artifact is
-> **34,744,824 bytes, SHA-256 `4484f2a4e3264e2e3776046a2df304f8f75c31e19354d0790c8a05e735f10cd3`** (same filename; delivered copy
+> **Q1-12 supersession (2026-12-30):** the artifact was rebuilt after the
+> Q1-12 QML→Rust argument fixes (preset Rename `new_name`, `preset_compare`
+> reserved `"snapshot"`/`"draft"` references, DEMO/Delete double-send;
+> see `q1-12-ui-arg-fixes.md`). The CURRENT Q1 artifact is
+> **34,748,920 bytes, SHA-256 `f72109cb0dbfe790d51424ed7fe3e6571f47c29ecdc108a798838dfe1fa81bf4`** (same filename; delivered copy
 > replaced in `/home/xdien/Downloads/zac-studio-0.1.0/`). It supersedes the
+> Q1-09 artifact (34,744,824 B, `4484f2a4e3264e2e3776046a2df304f8f75c31e19354d0790c8a05e735f10cd3`),
+> which superseded the
 > Q1-07 artifact (34,744,824 B, `d0c291289d981a14c8218b1ce29c7d0e53c59c41606f88b456a4a90aa9b5c8d9`).
 > The historical Q1-05 numbers (34,740,728 B, `d9ce6f178fb742e170ceca89fb4b911d68ba3d9cbbb0c6cd025337983dd6be95`) are retained in the body for
 > provenance and must not be used for verification. Build baseline:

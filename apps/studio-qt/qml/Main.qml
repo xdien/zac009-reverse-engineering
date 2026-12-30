@@ -271,6 +271,11 @@ ApplicationWindow {
                 root.measurementPreview = resp;
                 if (resp.measurement_id) root.selectedMeasurementId = resp.measurement_id;
             }
+            if (command === "preset_compare") {
+                // Q1-12: keep the diff visible (was never assigned before,
+                // so compare results were invisible even on success).
+                root.presetCompareDoc = resp;
+            }
             if (command === "auto_eq_propose" && resp)
                 root.autoEqProposal = resp;
             if (command === "auto_ta_manual" || command === "auto_ta_acoustic") {
@@ -2325,7 +2330,7 @@ ApplicationWindow {
         Label {
             Layout.leftMargin: 10; Layout.rightMargin: 10; Layout.fillWidth: true
             objectName: "presetSaveHelpLabel"
-            text: "Save snapshot = device data as read (backup). Save draft = your edits. Either way Load goes to draft only — hardware restore stays blocked (E_H2_NOT_REQUESTED). Click a row to select it; Rename uses the name field above."
+            text: "Save snapshot = device data as read (backup). Save draft = your edits. Either way Load goes to draft only — hardware restore stays blocked (E_H2_NOT_REQUESTED). Click a row to select it; Rename uses the name field above. Compare checks a preset against the current snapshot (\"snapshot\" reserved ref; needs a connected snapshot) — preview only."
             color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap
         }
         Rectangle {
@@ -2384,7 +2389,7 @@ ApplicationWindow {
                                     Accessible.name: "Rename preset " + pid
                                     enabled: pid !== "" && presetNameField.text.trim() !== ""
                                     Layout.preferredHeight: 30
-                                    onClicked: { root.selectedPresetIndex = index; root.q1Cmd("preset_rename", { preset_id: pid, name: presetNameField.text.trim() }); }
+                                    onClicked: { root.selectedPresetIndex = index; root.q1Cmd("preset_rename", { preset_id: pid, new_name: presetNameField.text.trim() }); }
                                 }
                                 Button {
                                     text: "Compare"
@@ -2498,7 +2503,24 @@ ApplicationWindow {
                     Label {
                         objectName: "presetCompareLabel"
                         visible: root.presetCompareDoc !== null
-                        text: root.presetCompareDoc ? JSON.stringify(root.presetCompareDoc).substring(0, 600) : ""
+                        text: {
+                            var c = root.presetCompareDoc;
+                            if (!c) return "";
+                            if (!c.ok)
+                                return "Compare failed: " + ((c.error && c.error.code) || "?")
+                                       + " — " + ((c.error && c.error.message) || "see error banner");
+                            var changed = [];
+                            var chans = c.channels || [];
+                            for (var i = 0; i < chans.length; i++)
+                                if (!chans[i].equal)
+                                    changed.push(chans[i].channel + " (" + (chans[i].changed_fields || []).join(", ") + ")");
+                            return "Compare " + (c.preset_id_a || "?") + " [" + (c.reference_a || "preset") + "] vs "
+                                   + (c.preset_id_b || "?") + " [" + (c.reference_b || "preset") + "]: bank04 "
+                                   + (c.bank04_equal ? "equal" : "DIFFERENT") + " · globals "
+                                   + (c.globals_equal ? "equal" : "DIFFERENT")
+                                   + (changed.length ? " · changed: " + changed.join("; ") : " · no per-channel changes")
+                                   + " · preview only, no hardware write.";
+                        }
                         color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                     Label {
@@ -2596,7 +2618,11 @@ ApplicationWindow {
                 text: "Load DEMO measurement"
                 objectName: "measurementDemoButton"
                 Accessible.name: "Load built-in DEMO synthetic measurement (labelled, not a capture)"
-                onClicked: { root.q1Cmd("measurement_demo", {}); root.q1Cmd("measurement_list", {}); }
+                // Q1-12: single outstanding request only — issuing
+                // measurement_list immediately would supersede the demo
+                // import (its reply is dropped). The onQ1CommandFinished
+                // handler refreshes the list after a successful import.
+                onClicked: root.q1Cmd("measurement_demo", {});
             }
             Button {
                 text: "Import CSV file…"
@@ -2688,7 +2714,10 @@ ApplicationWindow {
                                 objectName: "measurementDelete_" + index
                                 Accessible.name: "Delete measurement " + (modelData.measurement_id || "")
                                 enabled: modelData.measurement_id !== undefined && modelData.measurement_id !== ""
-                                onClicked: { root.q1Cmd("measurement_delete", { measurement_id: modelData.measurement_id }); root.q1Cmd("measurement_list", {}); }
+                                // Q1-12: list refresh happens in the
+                                // onQ1CommandFinished handler after the
+                                // delete completes (single outstanding).
+                                onClicked: root.q1Cmd("measurement_delete", { measurement_id: modelData.measurement_id });
                             }
                         }
                     }

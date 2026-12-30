@@ -4002,12 +4002,25 @@ fn cmd_preset_import(state: &mut BridgeState, args: &Value) -> CmdResult {
     }))
 }
 
+/// Q1-12: reserved `preset_compare` references. `"snapshot"` = the current
+/// immutable connected-device snapshot (never the draft, never a simulator
+/// fallback); `"draft"` = the current editable draft. Checked before any
+/// filesystem access, so a stored preset literally named `snapshot`/`draft`
+/// is shadowed for compare only (still reachable via get/load/export).
+const RESERVED_SNAPSHOT_REF: &str = "snapshot";
+const RESERVED_DRAFT_REF: &str = "draft";
+
 fn cmd_preset_compare(state: &BridgeState, args: &Value) -> CmdResult {
     let command = "preset_compare";
     // Q1-07 Medium-1: both ids are validated with `is_safe_id` BEFORE any
     // path join (the old live closure joined unvalidated ids, allowing
     // `../` traversal out of the preset store).
-    let load_raw = |which: &str| -> Result<(Vec<Vec<u8>>, Vec<u8>), Value> {
+    // Q1-12: generation-independent read-only compare (no
+    // `check_generation`, no mutation, no hardware write). Returns
+    // `(blocks, globals, resolved_kind)` where kind is
+    // `preset|snapshot|draft` for the response echo.
+    #[allow(clippy::type_complexity)]
+    let load_raw = |which: &str| -> Result<(Vec<Vec<u8>>, Vec<u8>, &'static str), Value> {
         let id = arg_str(args, which).ok_or_else(|| {
             err_named(
                 command,
@@ -4018,16 +4031,49 @@ fn cmd_preset_compare(state: &BridgeState, args: &Value) -> CmdResult {
         if !is_safe_id(id) {
             return fail(command, "E_VALIDATION", "invalid preset_id");
         }
+        if id == RESERVED_SNAPSHOT_REF {
+            let snap = state.q1.snapshot.as_ref().ok_or_else(|| {
+                err_named(
+                    command,
+                    "E_NO_SNAPSHOT",
+                    "no current snapshot to compare against (connect and take a snapshot first; \
+                     offline/never-connected compares never fall back to simulator or draft)",
+                )
+            })?;
+            let blocks: Vec<Vec<u8>> = snap.bank04.iter().map(|b| b.to_vec()).collect();
+            return Ok((blocks, snap.globals.to_vec(), "snapshot"));
+        }
+        if id == RESERVED_DRAFT_REF {
+            let draft = state.q1.draft.as_ref().ok_or_else(|| {
+                err_named(
+                    command,
+                    "E_NO_DRAFT",
+                    "no current draft to compare against (connect, take a snapshot, or load a preset into the draft first; \
+                     offline/never-connected compares never fall back to simulator or snapshot)",
+                )
+            })?;
+            // Globals are snapshot-owned (the draft model carries bank04
+            // only); echo that explicitly in the response so
+            // globals_equal is never misread as a draft comparison.
+            let globals = state
+                .q1
+                .snapshot
+                .as_ref()
+                .map(|s| s.globals.to_vec())
+                .unwrap_or_default();
+            let blocks: Vec<Vec<u8>> = draft.bank04.iter().map(|b| b.to_vec()).collect();
+            return Ok((blocks, globals, "draft"));
+        }
         let root = preset_root(state);
         let (value, _) = read_preset_file(&root.join(format!("{id}.json")))
             .map_err(|e| err_named(command, "E_PRESET_NOT_FOUND", e))?;
         let (b03, b04r, globals, _) = validate_preset_record(&value, Some(id))
             .map_err(|e| err_named(command, "E_PRESET_CORRUPT", e))?;
         let _ = b03;
-        Ok((b04r, globals))
+        Ok((b04r, globals, "preset"))
     };
-    let (a_blocks, a_globals) = load_raw("preset_id_a")?;
-    let (b_blocks, b_globals) = load_raw("preset_id_b")?;
+    let (a_blocks, a_globals, a_kind) = load_raw("preset_id_a")?;
+    let (b_blocks, b_globals, b_kind) = load_raw("preset_id_b")?;
     let mut channels = Vec::new();
     for idx in 0..10_usize {
         let ch = ChannelId::new((idx + 1) as u8).expect("1..=10");
@@ -4050,9 +4096,22 @@ fn cmd_preset_compare(state: &BridgeState, args: &Value) -> CmdResult {
         "ok": true, "q1_schema_version": Q1_SCHEMA_VERSION, "schema_version": SCHEMA_VERSION,
         "command": command,
         "preset_id_a": args.get("preset_id_a"), "preset_id_b": args.get("preset_id_b"),
+        "reference_a": a_kind, "reference_b": b_kind,
+        "reserved_references": {
+            "snapshot": "current immutable connected-device snapshot (E_NO_SNAPSHOT when none; never simulator/draft fallback)",
+            "draft": "current editable draft (E_NO_DRAFT when none; globals are snapshot-owned, see globals_note)"
+        },
+        "globals_note": if a_kind == "preset" && b_kind == "preset" {
+            "stored preset globals compared"
+        } else if a_kind == "draft" || b_kind == "draft" {
+            "a draft side carries no globals of its own: the snapshot globals (or empty when no snapshot) are used, so globals_equal against a draft side only reflects the snapshot side"
+        } else {
+            "snapshot globals compared"
+        },
         "bank04_equal": a_blocks == b_blocks,
         "globals_equal": a_globals == b_globals,
         "channels": channels,
+        "snapshot_generation": state.snapshot_generation,
         "note": "restore preview/diff only; actual hardware restore is blocked (E_H2_NOT_REQUESTED)",
         "hardware_write": false,
     }))

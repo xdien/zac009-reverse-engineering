@@ -74,6 +74,10 @@ The QML Rename button sends `{preset_id, name}` but `cmd_preset_rename`
 requires `new_name`; the button path fails `E_VALIDATION` at any
 generation. Noted in the test comment; a production fix is out of Q1-11
 scope and flagged for the reviewer/owner.
+**Q1-12 update (2026-12-30):** fixed — the button now sends `new_name`,
+with a connected QtTest (`q1PresetRenameAndCompareButtons`) clicking the
+real button; see `q1-12-ui-arg-fixes.md`. The gen-0 assertions in this
+document are unchanged.
 
 ## Falsifier proof (required by R3-1)
 

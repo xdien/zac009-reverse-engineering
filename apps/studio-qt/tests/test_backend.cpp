@@ -906,11 +906,11 @@ private slots:
 
         // preset_import offline at gen 0 (exact command the Import dialog
         // sends), then rename + delete the imported copy, still gen 0.
-        // NOTE (pre-existing QML/Rust mismatch, NOT fixed here — test-only
-        // task, no production change): the QML Rename button sends
-        // {preset_id, name} but cmd_preset_rename requires `new_name`;
-        // the button path would fail E_VALIDATION at any generation. The
-        // rename below drives the Rust contract directly.
+        // Q1-12: the QML Rename button now sends `new_name` (fixed); the
+        // real button path is covered connected by
+        // q1PresetRenameAndCompareButtons. This gen-0 leg still drives
+        // the Rust contract directly (new_name/new_preset_id) to pin the
+        // offline rename at generation 0.
         const QJsonObject impReq{{QStringLiteral("command"), QStringLiteral("preset_import")},
                                  {QStringLiteral("args"),
                                   QJsonObject{{QStringLiteral("content"), seedText},
@@ -1535,6 +1535,163 @@ private slots:
         const QString qml = readFileAll(m_qmlPath);
         QVERIFY(qml.contains(QStringLiteral("Save snapshot = device data as read")));
         QVERIFY(!qml.contains(QStringLiteral("E_H2_NOT_REQUIRED")));
+        qputenv("ZAC_QT_PRESET_DIR", "");
+        QDir(presetDir).removeRecursively();
+    }
+
+    // Q1-12: real QML Rename + Compare button paths (the confirmed
+    // production mismatches: Rename sent `name`, Rust requires `new_name`;
+    // Compare sent the reserved "snapshot" ref the bridge treated as a
+    // missing preset file, and its result was never displayed).
+    void q1PresetRenameAndCompareButtons()
+    {
+        const QString presetDir = QDir::temp().filePath(QStringLiteral("zac-qt-q112-presets-%1")
+                                                        .arg(QRandomGenerator::global()->bounded(1000000)));
+        QVERIFY(QDir().mkpath(presetDir));
+        qputenv("ZAC_QT_PRESET_DIR", presetDir.toUtf8());
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 3); // Presets / Backup
+        QCoreApplication::processEvents();
+        QTest::qWait(250);
+
+        auto run = [&](const QString &json) -> bool {
+            const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
+            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+        };
+        const QString uniq = QStringLiteral("%1").arg(QRandomGenerator::global()->bounded(100000000));
+        const QString origName = QStringLiteral("Q112 snapshot %1").arg(uniq);
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_save\",\"args\":{\"name\":\"%1\",\"overwrite\":true}}").arg(origName)));
+        QVERIFY2(h.backend.lastErrorCode().isEmpty(), qPrintable("preset_save failed: " + h.backend.lastErrorCode()));
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        QVariantList plist = h.root->property("presetList").toList();
+        QVERIFY2(!plist.isEmpty(), "preset list empty after save");
+        QString presetId;
+        for (const QVariant &v : plist)
+            if (v.toMap().value(QStringLiteral("name")).toString() == origName)
+                presetId = v.toMap().value(QStringLiteral("preset_id")).toString();
+        QVERIFY2(!presetId.isEmpty(), "saved preset not listed by name");
+
+        // --- Rename: type the new name into the real field, click the
+        // real Rename button. Before the Q1-12 fix this sent {name} and
+        // failed E_VALIDATION ("new_name is required") at any generation.
+        const QString newName = QStringLiteral("Q112 renamed %1").arg(uniq);
+        auto *nameField = findQuickByName(h.window->contentItem(), QStringLiteral("presetNameField"));
+        QVERIFY2(nameField != nullptr, "preset name field missing");
+        nameField->setProperty("text", newName);
+        QCoreApplication::processEvents();
+        QTest::qWait(200);
+        int rowIdx = -1;
+        {
+            const QVariantList l = h.root->property("presetList").toList();
+            for (int i = 0; i < l.size(); ++i)
+                if (l.at(i).toMap().value(QStringLiteral("preset_id")).toString() == presetId)
+                    rowIdx = i;
+        }
+        QVERIFY2(rowIdx >= 0, "saved preset row index not found");
+        auto *renameBtn = findQuickByName(
+            h.window->contentItem(), QStringLiteral("presetRename_%1").arg(rowIdx));
+        QVERIFY2(renameBtn != nullptr, "Rename button missing");
+        QVERIFY2(renameBtn->property("enabled").toBool(), "Rename must enable with a non-empty name");
+        const quint64 before = h.backend.lastCompletedRequestId();
+        clickItem(renameBtn);
+        bool renamed = waitFor([&] {
+            return h.root->property("lastPresetAction").toString().contains(QStringLiteral("preset_rename succeeded"));
+        }, 5000);
+        if (!renamed) {
+            // Offscreen synthetic-click fallback (established pattern):
+            // invoke clicked() — identical QML handler, identical Rust cmd.
+            qInfo() << "Q112_RENAME_CLICK_FALLBACK err=" << h.backend.lastErrorCode()
+                    << h.backend.lastErrorMessage()
+                    << "action=" << h.root->property("lastPresetAction").toString();
+            QVERIFY2(QMetaObject::invokeMethod(renameBtn, "clicked"), "clicked() invocation failed");
+            renamed = waitFor([&] {
+                return h.root->property("lastPresetAction").toString().contains(QStringLiteral("preset_rename succeeded"));
+            }, 15000);
+        }
+        QVERIFY2(h.backend.lastCompletedRequestId() > before, "rename request never completed");
+        QVERIFY2(renamed,
+                 qPrintable(QStringLiteral("Rename button path failed (err %1 %2, action %3)")
+                                .arg(h.backend.lastErrorCode(), h.backend.lastErrorMessage(),
+                                     h.root->property("lastPresetAction").toString())));
+        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
+                 qPrintable(QStringLiteral("rename left error: ") + h.backend.lastErrorCode()));
+        // Visible state: the refreshed list (auto-follow after rename)
+        // shows the new display name under the same preset id.
+        QVERIFY(waitFor([&] {
+            bool found = false;
+            for (const QVariant &v : h.root->property("presetList").toList()) {
+                const QMap<QString, QVariant> m = v.toMap();
+                if (m.value(QStringLiteral("preset_id")).toString() == presetId
+                    && m.value(QStringLiteral("name")).toString() == newName)
+                    found = true;
+            }
+            return found;
+        }, 10000));
+
+        // --- Compare: click the real Compare button (preset vs the
+        // reserved "snapshot" ref). Before Q1-12 this failed
+        // E_PRESET_NOT_FOUND and the result was never displayed.
+        QVERIFY(run(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}")));
+        QCoreApplication::processEvents();
+        QTest::qWait(300);
+        auto *label = findQuickByName(h.window->contentItem(), QStringLiteral("presetCompareLabel"));
+        QVERIFY2(label != nullptr, "compare label missing");
+        auto *compareRowBtn = findQuickByName(
+            h.window->contentItem(), QStringLiteral("presetCompare_%1").arg(rowIdx));
+        QVERIFY2(compareRowBtn != nullptr, "Compare row button missing");
+        QVERIFY2(compareRowBtn->property("enabled").toBool(), "Compare must enable when connected");
+        clickItem(compareRowBtn);
+        bool compared = waitFor([&] {
+            const QVariant c = h.root->property("presetCompareDoc");
+            return c.isValid() && !c.isNull() && c.toMap().value(QStringLiteral("ok")).toBool();
+        }, 5000);
+        if (!compared) {
+            qInfo() << "Q112_COMPARE_CLICK_FALLBACK err=" << h.backend.lastErrorCode()
+                    << h.backend.lastErrorMessage();
+            QVERIFY2(QMetaObject::invokeMethod(compareRowBtn, "clicked"), "clicked() invocation failed");
+            compared = waitFor([&] {
+                const QVariant c = h.root->property("presetCompareDoc");
+                return c.isValid() && !c.isNull() && c.toMap().value(QStringLiteral("ok")).toBool();
+            }, 15000);
+        }
+        QVERIFY2(compared,
+                 qPrintable(QStringLiteral("Compare button path failed (err %1 %2)")
+                                .arg(h.backend.lastErrorCode(), h.backend.lastErrorMessage())));
+        {
+            const QMap<QString, QVariant> doc = h.root->property("presetCompareDoc").toMap();
+            QCOMPARE(doc.value(QStringLiteral("reference_b")).toString(), QStringLiteral("snapshot"));
+            QCOMPARE(doc.value(QStringLiteral("bank04_equal")).toBool(), true);
+            QCOMPARE(doc.value(QStringLiteral("globals_equal")).toBool(), true);
+            QVERIFY2(label->property("text").toString().contains(QStringLiteral("equal")),
+                     qPrintable("compare label not rendering the result: "
+                                + label->property("text").toString()));
+        }
+        // The second (selected-vs-snapshot) button takes the same path.
+        h.root->setProperty("selectedPresetIndex", rowIdx);
+        QCoreApplication::processEvents();
+        auto *compareBtn = findQuickByName(h.window->contentItem(), QStringLiteral("presetCompareButton"));
+        QVERIFY2(compareBtn != nullptr, "Compare selected-vs-snapshot button missing");
+        QVERIFY2(compareBtn->property("enabled").toBool(), "Compare-selected must enable when connected");
+        clickItem(compareBtn);
+        bool compared2 = waitFor([&] {
+            return h.root->property("lastPresetAction").toString().contains(QStringLiteral("preset_compare succeeded"));
+        }, 5000);
+        if (!compared2) {
+            qInfo() << "Q112_COMPARE2_CLICK_FALLBACK err=" << h.backend.lastErrorCode()
+                    << h.backend.lastErrorMessage();
+            QVERIFY2(QMetaObject::invokeMethod(compareBtn, "clicked"), "clicked() invocation failed");
+            compared2 = waitFor([&] {
+                return h.root->property("lastPresetAction").toString().contains(QStringLiteral("preset_compare succeeded"));
+            }, 15000);
+        }
+        QVERIFY2(compared2,
+                 qPrintable(QStringLiteral("Compare-selected path failed (err %1 %2)")
+                                .arg(h.backend.lastErrorCode(), h.backend.lastErrorMessage())));
+
         qputenv("ZAC_QT_PRESET_DIR", "");
         QDir(presetDir).removeRecursively();
     }

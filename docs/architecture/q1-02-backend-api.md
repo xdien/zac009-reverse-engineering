@@ -273,11 +273,20 @@ Commands: `preset_save {name, preset_id?, description?, include_draft?,
 overwrite?}` (snapshot by default; draft only when explicitly requested;
 duplicate → `E_PRESET_EXISTS`), `preset_list` (corrupt files listed as
 errors, never fatal), `preset_get`, `preset_load` (→ draft only, works
-offline with no session; `restore_to_device` blocked), `preset_rename`
-(display name and/or id), `preset_delete`, `preset_export {preset_id,
+offline with no session; `restore_to_device` blocked), `preset_rename
+{preset_id, new_name, new_preset_id?}` (display name and/or id; Q1-12:
+the QML Rename button sends `new_name` — `name` alone is refused
+`E_VALIDATION`), `preset_delete`, `preset_export {preset_id,
 path?}` (returns JSON string; explicit absolute path write only with
 validated parent/name), `preset_import {content|path, preset_id?,
-overwrite?}`, `preset_compare` (preview/diff only).
+overwrite?}`, `preset_compare {preset_id_a, preset_id_b}` (preview/diff
+only; Q1-12 reserved references: either side may be `"snapshot"` = the
+current immutable connected-device snapshot (`E_NO_SNAPSHOT` when none;
+never simulator/draft fallback) or `"draft"` = the current draft bank04
+(`E_NO_DRAFT` when none; globals are snapshot-owned — see the response
+`globals_note`). Generation-independent and read-only; response echoes
+`reference_a`/`reference_b` ∈ `preset|snapshot|draft`. A stored preset
+literally named `snapshot`/`draft` is shadowed for compare only).
 
 Safety: ids `[A-Za-z0-9_-]{1,128}` (no traversal), names 1–120 chars no
 controls, ≤2 MiB files, symlinked root/files/targets rejected, atomic

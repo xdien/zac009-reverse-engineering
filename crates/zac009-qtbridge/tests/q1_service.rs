@@ -2129,3 +2129,169 @@ fn fresh_state_generation_zero_offline_flows_succeed() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// ---------------------------------------------------------------------------
+// Q1-12 regression tests (QML->Rust argument mismatches: Rename, Compare)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn preset_compare_reserved_snapshot_and_draft_refs() {
+    // Q1-12: QML sends preset_compare {preset_id_a, preset_id_b:"snapshot"}.
+    // The reserved id must resolve to the live snapshot model (not a
+    // snapshot.json file), "draft" to the live draft, offline must refuse
+    // explicitly, traversal must stay refused, and generation is not
+    // consulted (read-only). preset-vs-preset stays intact.
+    let dir = temp_dir("compare-reserved");
+    let mut state = BridgeState::new();
+    state.q1.set_preset_dir(dir.clone());
+    let (_snap, recorder) = connect_snapshot(&mut state);
+
+    // Save a snapshot preset, then dirty the draft.
+    let saved = cmd(&mut state, "preset_save", json!({"name": "Compare Seed"}));
+    assert_eq!(saved["ok"], true, "{saved}");
+    let pid = saved["preset_id"].as_str().unwrap().to_owned();
+    // Simulator default may already have H1 disabled; flip gain instead so
+    // the draft provably differs whatever the fixture default is.
+    let edited = cmd(
+        &mut state,
+        "set_output",
+        json!({"channel": "H1", "gain_db": -3.0}),
+    );
+    assert_eq!(edited["ok"], true, "{edited}");
+
+    // preset vs snapshot: equal (preset saved the snapshot).
+    let cmp = cmd_raw(
+        &mut state,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "snapshot"}),
+    );
+    assert_eq!(cmp["ok"], true, "{cmp}");
+    assert_eq!(cmp["reference_b"], "snapshot");
+    assert_eq!(cmp["bank04_equal"], true, "{cmp}");
+    assert_eq!(cmp["globals_equal"], true, "{cmp}");
+    assert!(
+        cmp["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|c| c["equal"] == true)
+    );
+
+    // preset vs draft: differs on H1 output.gain.
+    let cmpd = cmd_raw(
+        &mut state,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "draft"}),
+    );
+    assert_eq!(cmpd["ok"], true, "{cmpd}");
+    assert_eq!(cmpd["reference_b"], "draft");
+    assert_eq!(cmpd["bank04_equal"], false, "{cmpd}");
+    let h1 = cmpd["channels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["channel"] == "H1")
+        .expect("H1 row");
+    assert_eq!(h1["equal"], false, "{h1}");
+    assert!(
+        h1["changed_fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f == "output.gain")
+    );
+
+    // snapshot vs draft (both reserved): same H1 diff.
+    let cmpsd = cmd_raw(
+        &mut state,
+        "preset_compare",
+        json!({"preset_id_a": "snapshot", "preset_id_b": "draft"}),
+    );
+    assert_eq!(cmpsd["ok"], true, "{cmpsd}");
+    assert_eq!(cmpsd["bank04_equal"], false, "{cmpsd}");
+
+    // preset vs preset unchanged.
+    let exp = cmd(&mut state, "preset_export", json!({"preset_id": pid}));
+    assert_eq!(exp["ok"], true, "{exp}");
+    let imp2 = cmd(
+        &mut state,
+        "preset_import",
+        json!({"content": exp["export_json"].as_str().unwrap(), "preset_id": "compare-copy"}),
+    );
+    assert_eq!(imp2["ok"], true, "{imp2}");
+    let cmpp = cmd_raw(
+        &mut state,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "compare-copy"}),
+    );
+    assert_eq!(cmpp["ok"], true, "{cmpp}");
+    assert_eq!(cmpp["reference_a"], "preset");
+    assert_eq!(cmpp["bank04_equal"], true, "{cmpp}");
+
+    // Traversal still refused before any reserved/file resolution.
+    for bad in ["../victim", "a/b"] {
+        let r = cmd_raw(
+            &mut state,
+            "preset_compare",
+            json!({"preset_id_a": pid, "preset_id_b": bad}),
+        );
+        assert_eq!(err_code(&r), "E_VALIDATION", "bad={bad:?}: {r}");
+    }
+
+    // Generation independence: a stale expectation is simply ignored.
+    let generation =
+        state.q1_command(&json!({"command": "get_state", "args": {}}))["snapshot_generation"]
+            .as_u64()
+            .unwrap();
+    let stale = cmd_raw(
+        &mut state,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "snapshot",
+                "expected_generation": generation + 99}),
+    );
+    assert_eq!(stale["ok"], true, "{stale}");
+
+    // Compare mutated nothing: draft still dirty, generation unchanged.
+    let st = cmd_raw(&mut state, "get_state", json!({}));
+    assert_eq!(st["snapshot_generation"].as_u64().unwrap(), generation);
+    assert!(st["draft"]["dirty_count"].as_u64().unwrap() > 0, "{st}");
+
+    // Offline/never-connected: explicit refusals, no simulator/draft fallback.
+    let mut fresh = BridgeState::new();
+    fresh.q1.set_preset_dir(dir.clone());
+    let off = cmd_raw(
+        &mut fresh,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "snapshot"}),
+    );
+    assert_eq!(err_code(&off), "E_NO_SNAPSHOT", "{off}");
+    let offd = cmd_raw(
+        &mut fresh,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "draft"}),
+    );
+    assert_eq!(err_code(&offd), "E_NO_DRAFT", "{offd}");
+    // A preset literally named "snapshot" is shadowed for compare only.
+    let shadow_save = {
+        let exp = cmd(&mut fresh, "preset_export", json!({"preset_id": pid}));
+        assert_eq!(exp["ok"], true, "{exp}");
+        let r = cmd(
+            &mut fresh,
+            "preset_import",
+            json!({"content": exp["export_json"].as_str().unwrap(),
+                   "preset_id": "snapshot", "overwrite": true}),
+        );
+        assert_eq!(r["ok"], true, "{r}");
+        r
+    };
+    assert_eq!(shadow_save["ok"], true);
+    let still = cmd_raw(
+        &mut fresh,
+        "preset_compare",
+        json!({"preset_id_a": pid, "preset_id_b": "snapshot"}),
+    );
+    assert_eq!(err_code(&still), "E_NO_SNAPSHOT", "{still}");
+
+    assert_zero_a1(&recorder.frames(), "preset_compare_reserved");
+    let _ = std::fs::remove_dir_all(&dir);
+}

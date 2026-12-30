@@ -17,7 +17,7 @@ Graph/channel integrity audit: PASS (offline) — Q1-01: mapping correct,
   crates/zac009-analysis/src/response.rs, crates/zac009-qtbridge/tests/q1_audit.rs.
   Real-device confirmation remains H1 (below).
 Q1 offline: PENDING independent review (implementer gates all green:
-  Rust 407, Python 308 skipped=7, QtTest 40 host + 40 bookworm,
+  Rust 408, Python 308 skipped=7, QtTest 41 host + 41 bookworm,
   packaged smoke PASS — not a reviewer verdict)
 Q1 owner acceptance: PENDING_OWNER
 H1 real device: PENDING_OWNER — tooling/schema ready and simulator-verified
@@ -35,9 +35,10 @@ Feature parity: 16 IMPLEMENTED / 6 PARTIAL (rows 7,11,16,17,18,24) /
   mode, limiter/unknown records, globals, band bypass unsupported with
   reasons. Detail: docs/architecture/q1-04-parity.md.
 AppImage: /home/xdien/Downloads/zac-studio-0.1.0/ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage,
-  34,744,824 bytes,
-  SHA256 4484f2a4e3264e2e3776046a2df304f8f75c31e19354d0790c8a05e735f10cd3
-  (Q1-09 rebuild at 4c78c84+Q1-09; supersedes the Q1-07 artifact
+  34,748,920 bytes,
+  SHA256 f72109cb0dbfe790d51424ed7fe3e6571f47c29ecdc108a798838dfe1fa81bf4
+  (Q1-12 rebuild; supersedes the Q1-09 artifact 34,744,824 B /
+  4484f2a4…10cd3, which superseded the Q1-07 artifact
   34,744,824 B / d0c29128…c8d9 and the Q1-05 artifact 34,740,728 B /
   d9ce6f17…be95 — see docs/architecture/q1-05-release-report.md banner and
   docs/architecture/q1-09-fresh-generation.md)
@@ -63,15 +64,28 @@ Q1-11 remediation (R3-1, test-only): fresh-launch QtTest rewritten as a
   unchanged: Rust 407, Python 308 skipped=7, QtTest 40 host + 40 bookworm.
   Independent RE-REVIEW of Q1-11 is pending — no re-review PASS is claimed.
   Detail: docs/architecture/q1-11-fresh-test-evidence.md.
+Q1-12 remediation (real QML->Rust arg mismatches): Rename button sent
+  `name` (Rust requires `new_name`) — fixed in QML; `preset_compare`
+  reserved `"snapshot"`/`"draft"` references implemented in Rust
+  (E_NO_SNAPSHOT/E_NO_DRAFT offline, generation-independent, read-only)
+  plus the previously-unassigned `presetCompareDoc` now displayed;
+  systematic audit of every q1Cmd/typed helper call found + fixed the
+  measurement DEMO/Delete back-to-back double-send supersede (single-
+  outstanding replies were dropped). New QtTest
+  q1PresetRenameAndCompareButtons clicks the real Rename/Compare
+  buttons; Rust 408, QtTest 41 host + 41 bookworm; AppImage rebuilt
+  (34,748,920 B, f72109cb…1bf4). Independent RE-REVIEW of Q1-12 is
+  pending — no PASS is claimed. Detail:
+  docs/architecture/q1-12-ui-arg-fixes.md.
 Branch & commit: feature/qt-qml-frontend @ aae278c (Q1-01..03d) + this
   Q1-05 packaging/docs commit (hash recorded by supervisor at handoff;
   Q1 series: f58287e, b3485eb, 791ce79, bc5e2f5, 0c56f0a, 56ef858,
   341dbd9, aae278c). Q0 artifact preserved untouched (33761784 B,
   83d25d657d916d6f195075727fe4cfa1deecf3c4f216edb2606338e3a7ebda5f) +
   rollback copy ZAC-Studio-Qt-Q0.1.0-x86_64.AppImage.
-Tests & independent review: Rust workspace 407 passed/0 failed (offline,
+Tests & independent review: Rust workspace 408 passed/0 failed (offline,
   Q1-07: +2 analysis response +4 qtbridge regression; Q1-09: +1 fresh-state
-  regression); Python 308 skipped=7; QtTest 40/40 host (Qt 6.10.2) AND
+  regression; Q1-12: +1 preset_compare reserved refs); Python 308 skipped=7; QtTest 41/41 host (Qt 6.10.2) AND
   bookworm (Qt 6.4.2) builds;
   packaged AppImage Xvfb software smoke PASS incl. disconnected +
   --appimage-extract-and-run, 15+15 inspected non-blank screenshots in
@@ -80,7 +94,7 @@ Tests & independent review: Rust workspace 407 passed/0 failed (offline,
   Tauri diff vs 492e9ac empty.
   Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-08 RE-REVIEW
   FAIL on R2-1 (historical, q1-review-r2.md); Q1-10 RE-REVIEW FAIL on R3-1
-  (historical, q1-review-r3.md); Q1-11 RE-REVIEW PENDING (update after reviewer).
+  (historical, q1-review-r3.md); Q1-11/Q1-12 RE-REVIEW PENDING (update after reviewer).
 Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
   BW mapping, crossover family/slope unsupported); TA raw INFERRED;
   live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle
