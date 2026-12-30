@@ -829,25 +829,26 @@ ApplicationWindow {
                             objectName: "responseTitle"
                             text: "Frequency response — " + (backend.selectedChannel >= 0 ? root.chLabel(backend.selectedChannel) : "no channel")
                             color: "#e8edf3"; font.pixelSize: 13; font.bold: true
-                            elide: Text.ElideRight; Layout.fillWidth: true
+                            wrapMode: Text.Wrap; Layout.fillWidth: true
                         }
-                        // Q1-03c: legend always visible (was hidden <1500px),
-                        // wrapped under the title row so it maps explicitly to
-                        // the drawn trace colours instead of clipping.
-                        Label {
-                            objectName: "graphLegendFallback"
-                            visible: root.width < 1500
-                            text: "Traces below: thick channel-colour = combined (draft) · blue = PEQ · green = HPF · purple = LPF · grey dashed = snapshot · ● = PEQ band"
-                            color: "#9aa4b2"; font.pixelSize: 11
-                            elide: Text.ElideRight; Layout.fillWidth: true
-                        }
-                        Label {
-                            objectName: "graphLegend"
-                            visible: root.width >= 1500
-                            text: "thick channel-colour = combined (draft) · thin blue = PEQ · green = HPF · purple = LPF · grey dashed = snapshot · ● band (drag or use table)"
-                            color: "#9aa4b2"; font.pixelSize: 11
-                            elide: Text.ElideRight; Layout.fillWidth: true
-                        }
+                    }
+                    // Q1-03d: legend on its own full-width row(s) under the
+                    // title (was squeezed beside the title and elided to
+                    // "... grey das" at 1280). Wraps instead of eliding, so
+                    // the full trace-colour mapping stays visible.
+                    Label {
+                        objectName: "graphLegendFallback"
+                        visible: root.width < 1500
+                        text: "Traces: thick channel-colour = combined (draft) · blue = PEQ · green = HPF · purple = LPF · grey dashed = snapshot · ● = PEQ band"
+                        color: "#9aa4b2"; font.pixelSize: 11
+                        wrapMode: Text.Wrap; Layout.fillWidth: true
+                    }
+                    Label {
+                        objectName: "graphLegend"
+                        visible: root.width >= 1500
+                        text: "Traces: thick channel-colour = combined (draft) · thin blue = PEQ · green = HPF · purple = LPF · grey dashed = snapshot · ● band (drag or use table)"
+                        color: "#9aa4b2"; font.pixelSize: 11
+                        wrapMode: Text.Wrap; Layout.fillWidth: true
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -949,11 +950,18 @@ ApplicationWindow {
                 color: "#1c2027"; radius: 4
                 clip: true
                 objectName: "detailPanel"
+                // Q1-03d: always-on vertical scrollbar (14px lane reserved
+                // by contentWidth) so the lower editor rows are a visible
+                // scroll cue, not a silent cut at the panel edge.
                 ScrollView {
                     anchors.fill: parent
                     anchors.margins: 8
                     contentWidth: availableWidth - 18
                     contentHeight: editorCol.implicitHeight
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AlwaysOn; width: 14
+                        objectName: "detailScrollBar"
+                    }
                     ColumnLayout {
                         id: editorCol
                         width: parent.width
@@ -990,7 +998,7 @@ ApplicationWindow {
                                 id: xoCol
                                 anchors.fill: parent; anchors.margins: 6
                                 spacing: 4
-                                Label { text: "Crossover (cutoff Hz only — family/slope unsupported)"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true }
+                                Label { text: "Crossover (cutoff Hz only — family/slope unsupported)"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
                                 RowLayout {
                                     spacing: 6
                                     Label { text: "HPF"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 34 }
@@ -1009,8 +1017,11 @@ ApplicationWindow {
                                                                      ch.lpf_freq_hz || 20000, backend.q1Generation);
                                         }
                                     }
-                                    Label { text: root.fmtHz(root.selData() ? root.selData().hpf_freq_hz : null); color: "#d7dce4"; font.pixelSize: 11 }
-                                    Label { text: "family/slope: unsupported (UNKNOWN)"; color: "#9aa4b2"; font.pixelSize: 11; Layout.fillWidth: true }
+                                    Label {
+                                        objectName: "hpfFamilyNote"
+                                        text: root.fmtHz(root.selData() ? root.selData().hpf_freq_hz : null) + "  family/slope: unsupported (UNKNOWN)"
+                                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                    }
                                 }
                                 RowLayout {
                                     spacing: 6
@@ -1030,8 +1041,11 @@ ApplicationWindow {
                                                                      ch.hpf_freq_hz || 1, v, backend.q1Generation);
                                         }
                                     }
-                                    Label { text: root.fmtHz(root.selData() ? root.selData().lpf_freq_hz : null); color: "#d7dce4"; font.pixelSize: 11 }
-                                    Label { text: "type codes preserved raw"; color: "#9aa4b2"; font.pixelSize: 11; Layout.fillWidth: true }
+                                    Label {
+                                        objectName: "lpfFamilyNote"
+                                        text: root.fmtHz(root.selData() ? root.selData().lpf_freq_hz : null) + "  type codes preserved raw"
+                                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                    }
                                 }
                             }
                         }
@@ -1103,7 +1117,11 @@ ApplicationWindow {
                                                                   !!ch.inverted, v / 10.0, backend.q1Generation);
                                         }
                                     }
-                                    Label { text: "dB · verified window −12.0…0.0 only (raw 480–600)"; color: "#9aa4b2"; font.pixelSize: 11; Layout.fillWidth: true }
+                                    Label {
+                                        objectName: "gainWindowNote"
+                                        text: "dB · verified window −12.0…0.0 only (raw 480–600)"
+                                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                    }
                                     Label { text: root.fmtDb(root.selData() ? root.selData().gain_db : null); color: "#d7dce4"; font.pixelSize: 11 }
                                 }
                                 RowLayout {
@@ -1901,8 +1919,10 @@ ApplicationWindow {
                 anchors.margins: 8
                 spacing: 4
                 Label {
+                    objectName: "taSchematicTitle"
                     text: "Vehicle schematic (original) — speaker positions & listening position"
                     color: "#e8edf3"; font.pixelSize: 12; font.bold: true
+                    wrapMode: Text.Wrap; Layout.fillWidth: true
                 }
                 Label {
                     objectName: "taSchematicNote"
@@ -1927,30 +1947,51 @@ ApplicationWindow {
                 objectName: "taFlickable"
                 anchors.fill: parent
                 anchors.margins: 8
-                contentWidth: width - 18
+                // Q1-03d: contentWidth is NOT bound (a ColumnLayout child
+                // auto-sizes it from implicitWidth, which stays at the
+                // unwrapped single-line width). Instead taCol itself is
+                // width-bound to the Flickable viewport minus the
+                // always-on scrollbar lane, and its wrapping labels carry
+                // Layout.minimumWidth: 0 — so subtitle/footnote text wraps
+                // inside the panel instead of forcing a wider column.
                 contentHeight: taCol.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn; width: 14 }
+                ScrollBar.vertical: ScrollBar {
+                    policy: ScrollBar.AlwaysOn; width: 14
+                    objectName: "taScrollBar"
+                }
                 ColumnLayout {
                     id: taCol
-                    width: parent.width
+                    width: Math.max(0, taFlick.width - 18)
                     spacing: 5
-                    Label { text: "Manual distance → Rust TA preview (proposal only)"; color: "#e8edf3"; font.pixelSize: 13; font.bold: true }
+                    Label {
+                        objectName: "taTitle"
+                        text: "Manual distance → Rust TA preview (proposal only)"
+                        color: "#e8edf3"; font.pixelSize: 13; font.bold: true
+                        wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
+                    }
                     Label {
                         objectName: "taUnitsNote"
                         text: "Physical distance (input) vs computed electronic delay (ms) vs INFERRED raw — separate. Negatives reported, never clamped."
-                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
                     }
+                    // Q1-03d: same stretch trap as the button row below —
+                    // at >=1500 the row's implicit width was 520px in a
+                    // 486px column (480/520 panel minus margins+lanelane),
+                    // re-inflating every wrapping label above it. The row
+                    // is now fillWidth/minWidth:0 and the >=1500 controls
+                    // are sized to fit the column (fits at both sizes).
                     RowLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
                         spacing: 6
                         Label { text: "Unit:"; color: "#9aa4b2"; font.pixelSize: 11; Layout.preferredWidth: 30; elide: Text.ElideRight }
                         ComboBox {
                             id: taUnitCombo
                             objectName: "taUnitCombo"
                             Accessible.name: "Distance unit"
-                            Layout.preferredWidth: root.width >= 1500 ? 104 : 84
-                            Layout.maximumWidth: root.width >= 1500 ? 104 : 84
+                            Layout.preferredWidth: root.width >= 1500 ? 88 : 84
+                            Layout.maximumWidth: root.width >= 1500 ? 88 : 84
                             model: ["cm", "m", "mm", "in", "ft"]
                             currentIndex: 0
                             onActivated: root.taUnit = currentText
@@ -1960,8 +2001,8 @@ ApplicationWindow {
                             id: taRefCombo
                             objectName: "taReferenceCombo"
                             Accessible.name: "Reference channel (auto-farthest when unset)"
-                            Layout.preferredWidth: root.width >= 1500 ? 168 : 138
-                            Layout.maximumWidth: root.width >= 1500 ? 168 : 138
+                            Layout.preferredWidth: root.width >= 1500 ? 148 : 138
+                            Layout.maximumWidth: root.width >= 1500 ? 148 : 138
                             model: ["(auto-farthest)"].concat(root.channelNames)
                             ToolTip.visible: hovered
                             ToolTip.text: "Reference channel. '(auto-farthest)' uses the farthest entered distance as reference."
@@ -1973,9 +2014,9 @@ ApplicationWindow {
                             fieldName: "taTemperatureSpin"
                             accessibleLabel: "Temperature in degrees Celsius"
                             intValue: 20; minV: -20; maxV: 50; stepV: 1; scaleV: 1
-                            fieldWidth: root.width >= 1500 ? 64 : 52
-                            btnWidth: root.width >= 1500 ? 26 : 22
-                            Layout.maximumWidth: root.width >= 1500 ? 140 : 112
+                            fieldWidth: root.width >= 1500 ? 56 : 52
+                            btnWidth: root.width >= 1500 ? 24 : 22
+                            Layout.maximumWidth: root.width >= 1500 ? 124 : 112
                             onEdited: function(v) { root.taTemperature = v; }
                         }
                     }
@@ -2044,9 +2085,20 @@ ApplicationWindow {
                     Label {
                         objectName: "taDelayApproxNote"
                         text: "* ≈ delay (ms) is a display estimate distance/c (c≈343 m/s at 20 °C) relative to zero — the authoritative signed delay vs the reference comes from the Rust preview table below (Delay ms column). Raw encodings stay INFERRED (raw/48000)."
-                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
+                        // Q1-03d: no maxLineCount/elide — wraps fully.
                     }
+                    // Q1-03d: this RowLayout's implicit width (~561px:
+                    // calc button + opt-in checkbox + preview button)
+                    // exceeded the 446px column at 1280 and — because a
+                    // ColumnLayout stretches every row to its widest
+                    // implicit width — inflated taTitle/taUnitsNote/the
+                    // footnote to 561px, recreating the right-edge clip.
+                    // Wrap it with Layout.fillWidth + minimumWidth: 0 so
+                    // the row stays at the column width and its children
+                    // shrink/wrap inside the panel instead.
                     RowLayout {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
                         spacing: 8
                         Button {
                             text: "Calculate preview (Rust)"
@@ -2070,6 +2122,8 @@ ApplicationWindow {
                             objectName: "taProvisionalCheck"
                             Accessible.name: "Opt in to provisional raw encoding preview into draft"
                             text: "preview to draft needs provisional opt-in"
+                            font.pixelSize: 11
+                            Layout.minimumWidth: 0; Layout.fillWidth: true
                             checked: root.taProvisionalOptIn
                             onToggled: root.taProvisionalOptIn = checked
                         }
@@ -2101,13 +2155,19 @@ ApplicationWindow {
                                    + (r.speed_of_sound_mps ? Number(r.speed_of_sound_mps).toFixed(1) : "?")
                                    + " m/s at " + (r.temperature_c !== undefined ? r.temperature_c : "?") + " °C) — proposal only, no hardware write.";
                         }
-                        color: (root.autoTaResult && root.autoTaResult.error) ? "#f2b8b5" : "#7fb2d9"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        color: (root.autoTaResult && root.autoTaResult.error) ? "#f2b8b5" : "#7fb2d9"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
                     }
+                    // Q1-03d: same stretch trap — once populated, this
+                    // 6-column preview grid's preferred widths summed to
+                    // 520px and re-stretched the whole column (clipping
+                    // taUnitsNote at the right edge again). Narrower
+                    // preferred widths + fillWidth/minWidth:0 keep it
+                    // inside the panel; values still fit ("110.0 cm").
                     GridLayout {
-                        Layout.fillWidth: true
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
                         visible: root.autoTaResult && root.autoTaResult.channels
                         columns: 6
-                        columnSpacing: 6
+                        columnSpacing: 5
                         rowSpacing: 3
                         Repeater { model: ["Ch", "Distance", "Delay ms", "Arrival offset", "Raw (INFERRED)", "Policy valid"]
                             delegate: Label { text: modelData; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true } }
@@ -2116,12 +2176,12 @@ ApplicationWindow {
                             delegate: RowLayout {
                                 required property var modelData
                                 Layout.columnSpan: 6
-                                spacing: 6
-                                Label { text: modelData.channel; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 40 }
-                                Label { text: modelData.input_distance !== undefined ? modelData.input_distance + " " + (modelData.input_distance_unit || root.taUnit) : "—"; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 110 }
-                                Label { text: modelData.proposed_electronic_delay_ms !== undefined ? Number(modelData.proposed_electronic_delay_ms).toFixed(3) : "—"; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 90 }
-                                Label { text: modelData.acoustic_arrival_offset_vs_reference_ms !== undefined ? Number(modelData.acoustic_arrival_offset_vs_reference_ms).toFixed(3) : "—"; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 110 }
-                                Label { text: modelData.selected_raw !== null && modelData.selected_raw !== undefined ? modelData.selected_raw : "—"; color: "#e8c96a"; font.pixelSize: 11; Layout.preferredWidth: 110 }
+                                spacing: 5
+                                Label { text: modelData.channel; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 32 }
+                                Label { text: modelData.input_distance !== undefined ? modelData.input_distance + " " + (modelData.input_distance_unit || root.taUnit) : "—"; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 78 }
+                                Label { text: modelData.proposed_electronic_delay_ms !== undefined ? Number(modelData.proposed_electronic_delay_ms).toFixed(3) : "—"; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 72 }
+                                Label { text: modelData.acoustic_arrival_offset_vs_reference_ms !== undefined ? Number(modelData.acoustic_arrival_offset_vs_reference_ms).toFixed(3) : "—"; color: "#d7dce4"; font.pixelSize: 11; Layout.preferredWidth: 86 }
+                                Label { text: modelData.selected_raw !== null && modelData.selected_raw !== undefined ? modelData.selected_raw : "—"; color: "#e8c96a"; font.pixelSize: 11; Layout.preferredWidth: 86 }
                                 Label { text: modelData.apply_policy_valid ? "yes" : "no"; color: "#9aa4b2"; font.pixelSize: 11 }
                             }
                         }
@@ -2130,7 +2190,7 @@ ApplicationWindow {
                         objectName: "taWarnings"
                         visible: root.autoTaResult && root.autoTaResult.warnings
                         text: root.autoTaResult ? ("Warnings: " + (root.autoTaResult.warnings || []).join("  ·  ")) : ""
-                        color: "#e8c96a"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                        color: "#e8c96a"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
                     }
                     Rectangle {
                         Layout.fillWidth: true; implicitHeight: autoTaCol.implicitHeight + 12
@@ -2139,11 +2199,11 @@ ApplicationWindow {
                             id: autoTaCol
                             anchors.fill: parent; anchors.margins: 6
                             spacing: 4
-                            Label { text: "Auto TA (acoustic) — DEMO fixture only in Q1 UI"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true }
+                            Label { text: "Auto TA (acoustic) — DEMO fixture only in Q1 UI"; color: "#e8edf3"; font.pixelSize: 12; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                             Label {
                                 objectName: "autoTaGateNote"
                                 text: "Fail-closed without a validated common timebase (loopback calibration, common clock, reference validation). DEMO impulses are synthetic and labelled DEMO — not acoustic truth."
-                                color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
                             }
                             RowLayout {
                                 spacing: 8
@@ -2162,7 +2222,7 @@ ApplicationWindow {
                                 text: root.autoTaResult ? ("Acoustic result: " + (root.autoTaResult.status || root.autoTaResult.command || "")
                                        + " — see table above; crossover group delay is NOT separated; relative-only, no absolute/SPL claim.")
                                        : ""
-                                color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                                color: "#9aa4b2"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true; Layout.minimumWidth: 0
                             }
                         }
                     }
@@ -2717,6 +2777,16 @@ ApplicationWindow {
                 // Q1-03c: responsive width — at 1280 the left library panel
                 // shrinks (see measurement panel) so this 4-column grid +
                 // the "Cuts only" checkbox fit without right-edge clipping.
+                // Q1-03d: 470px panel minus ScrollView 8px margins + its
+                // always-on 14px scrollbar lane leaves ~436px of content
+                // (contentWidth must subtract the lane too, else the
+                // right column renders under the scrollbar). The 4 fields
+                // first were 68+24+24+2=118px each (472+spacing > 436)
+                // and the Cuts checkbox carried "Cuts only" (~85px at
+                // font 12) in a 110px cap — both clipped. Fields are now
+                // 56–60px/20–22px (≈102px each) and the visible label is
+                // the shorter "Cuts" (full wording in tooltip/accessible
+                // name), so the whole grid fits inside the panel.
                 Layout.preferredWidth: root.width >= 1500 ? 500 : 470; Layout.fillHeight: true
                 color: "#1c2027"; radius: 4
                 objectName: "autoEqPanel"
@@ -2724,25 +2794,29 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.margins: 8
                     contentWidth: availableWidth - 18
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AlwaysOn; width: 14
+                        objectName: "autoEqScrollBar"
+                    }
                     ColumnLayout {
                         width: parent.width
                         spacing: 6
-                        Label { text: "Auto EQ (Rust optimizer, proposal only)"; color: "#e8edf3"; font.pixelSize: 13; font.bold: true }
+                        Label { text: "Auto EQ (Rust optimizer, proposal only)"; color: "#e8edf3"; font.pixelSize: 13; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
                         GridLayout {
                             Layout.fillWidth: true
                             columns: 4
                             columnSpacing: 4
                             rowSpacing: 4
-                            Label { text: "Target (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
-                            Label { text: "Max boost (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
-                            Label { text: "Max cut (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
-                            Label { text: "Cuts only"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                            Label { text: "Target (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "Max boost (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "Max cut (dB)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "Cuts"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             StepField {
                                 id: aeTargetSpin
                                 fieldName: "autoEqTargetSpin"
                                 accessibleLabel: "Auto EQ target level in decibels (one decimal)"
                                 intValue: 0; minV: -120; maxV: 120; stepV: 5; scaleV: 10
-                                fieldWidth: 68; btnWidth: 24
+                                fieldWidth: 60; btnWidth: 22
                                 onEdited: function(v) { }
                             }
                             StepField {
@@ -2750,7 +2824,7 @@ ApplicationWindow {
                                 fieldName: "autoEqMaxBoostSpin"
                                 accessibleLabel: "Auto EQ maximum boost in decibels (one decimal)"
                                 intValue: 60; minV: 0; maxV: 120; stepV: 5; scaleV: 10
-                                fieldWidth: 68; btnWidth: 24
+                                fieldWidth: 60; btnWidth: 22
                                 onEdited: function(v) { }
                             }
                             StepField {
@@ -2758,22 +2832,23 @@ ApplicationWindow {
                                 fieldName: "autoEqMaxCutSpin"
                                 accessibleLabel: "Auto EQ maximum cut in decibels (one decimal)"
                                 intValue: 120; minV: 0; maxV: 240; stepV: 5; scaleV: 10
-                                fieldWidth: 68; btnWidth: 24
+                                fieldWidth: 60; btnWidth: 22
                                 onEdited: function(v) { }
                             }
                             CheckBox {
                                 id: aeCutsOnly
                                 objectName: "autoEqCutsOnlyCheck"
                                 Accessible.name: "Auto EQ cuts only (no boost)"
-                                text: "Cuts only"
+                                text: "Cuts"
+                                font.pixelSize: 11
                                 Layout.preferredHeight: 28
                                 Layout.alignment: Qt.AlignVCenter
                                 Layout.maximumWidth: 110
                                 ToolTip.visible: hovered
                                 ToolTip.text: "Cuts only: proposal may only cut (no boost). Unchecked allows boost up to Max boost."
                             }
-                            Label { text: "Low freq (Hz)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
-                            Label { text: "High freq (Hz)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true }
+                            Label { text: "Low freq (Hz)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                            Label { text: "High freq (Hz)"; color: "#9aa4b2"; font.pixelSize: 11; font.bold: true; wrapMode: Text.Wrap; Layout.fillWidth: true }
                             Label { text: "range"; color: "#9aa4b2"; font.pixelSize: 11 }
                             Label { text: "20 Hz–20 kHz"; color: "#9aa4b2"; font.pixelSize: 11 }
                             StepField {
@@ -2781,7 +2856,7 @@ ApplicationWindow {
                                 fieldName: "autoEqMinFreqSpin"
                                 accessibleLabel: "Auto EQ minimum frequency in hertz"
                                 intValue: 20; minV: 20; maxV: 20000; stepV: 10; scaleV: 1
-                                fieldWidth: 68; btnWidth: 24
+                                fieldWidth: 56; btnWidth: 22
                                 onEdited: function(v) { }
                             }
                             StepField {
@@ -2789,7 +2864,7 @@ ApplicationWindow {
                                 fieldName: "autoEqMaxFreqSpin"
                                 accessibleLabel: "Auto EQ maximum frequency in hertz"
                                 intValue: 20000; minV: 20; maxV: 20000; stepV: 10; scaleV: 1
-                                fieldWidth: 68; btnWidth: 24
+                                fieldWidth: 56; btnWidth: 22
                                 onEdited: function(v) { }
                             }
                             Label { text: ""; font.pixelSize: 11 }
@@ -2851,6 +2926,8 @@ ApplicationWindow {
                             objectName: "autoEqNote"
                             text: "Estimated after-curve only — never re-measured. Deep nulls not filled."
                             color: "#e8c96a"; font.pixelSize: 11; wrapMode: Text.Wrap; Layout.fillWidth: true
+                            // Q1-03d: no max line count + no elide — the
+                            // note wraps fully inside the panel width.
                         }
                         Label {
                             objectName: "autoEqSummary"

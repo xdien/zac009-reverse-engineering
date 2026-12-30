@@ -1161,6 +1161,26 @@ private slots:
             const QString legendText = (fb->isVisible() ? fb : lg)->property("text").toString();
             QVERIFY2(legendText.contains(QStringLiteral("combined")) && legendText.contains(QStringLiteral("LPF")),
                      qPrintable("legend must map trace colours: " + legendText));
+            // Q1-03d: legend wraps (no elide to "... grey das") and its
+            // right edge sits inside the response panel at both sizes.
+            auto *legend = fb->isVisible() ? fb : lg;
+            QVERIFY2(legend->property("wrapMode").toInt() != 0 /* Text.Wrap */,
+                     "graph legend must wrap, not elide");
+            // elide reads back as the enum name string ("ElideNone");
+            // accept that (or a numeric 0) — never ElideRight/ElideMiddle.
+            const QString elideStr = legend->property("elide").toString();
+            QVERIFY2(legend->property("elide").isValid()
+                         && (elideStr == QStringLiteral("ElideNone") || elideStr == QStringLiteral("0")),
+                     qPrintable(QStringLiteral("graph legend must not elide, elide=%1 wrapMode=%2")
+                                    .arg(elideStr)
+                                    .arg(legend->property("wrapMode").toInt())));
+            auto *panel = findQuickByName(h.window->contentItem(), QStringLiteral("responsePanel"));
+            QVERIFY2(panel != nullptr, "responsePanel missing");
+            const QPointF lp = legend->mapToItem(panel, QPointF(0, 0));
+            QVERIFY2(lp.x() >= -1 && lp.x() + legend->width() <= panel->width() + 1,
+                     qPrintable(QStringLiteral("legend clipped in responsePanel at %1x%2: x=%3 w=%4 panel=%5")
+                                    .arg(size.width()).arg(size.height()).arg(lp.x())
+                                    .arg(legend->width()).arg(panel->width())));
         }
         const QString qml = readFileAll(m_qmlPath);
         // 10k/20k come from (marks[k]/1000)+"k" — assert the mark values and
@@ -1239,11 +1259,14 @@ private slots:
         QVERIFY2(cp.x() >= -1 && cp.x() + cuts->width() <= panel->width() + 1,
                  qPrintable(QStringLiteral("Cuts control clipped: x=%1 w=%2 panel w=%3")
                                 .arg(cp.x()).arg(cuts->width()).arg(panel->width())));
-        // Its header label is fully inside too (find the 'Cuts only' Label
-        // in the panel subtree by text).
+        // Its header label is fully inside too. Q1-03d: the visible label
+        // is the shorter "Cuts" (full wording in tooltip/accessible name);
+        // the header Label shows exactly "Cuts" and the checkbox carries
+        // the same visible text.
         bool headerFound = false;
         const std::function<void(QQuickItem *)> walk = [&](QQuickItem *it) {
-            if (it->property("text").toString() == QStringLiteral("Cuts only")) {
+            const QString t = it->property("text").toString();
+            if (t == QStringLiteral("Cuts")) {
                 const QPointF p2 = it->mapToItem(panel, QPointF(0, 0));
                 headerFound = p2.x() >= -1 && p2.x() + it->width() <= panel->width() + 1;
             }
@@ -1251,7 +1274,11 @@ private slots:
                 walk(c);
         };
         walk(panel);
-        QVERIFY2(headerFound, "'Cuts only' header clipped or missing");
+        QVERIFY2(headerFound, "'Cuts' header clipped or missing");
+        QVERIFY2(cuts->property("text").toString() == QStringLiteral("Cuts"),
+                 qPrintable("visible Cuts checkbox label must be 'Cuts': " + cuts->property("text").toString()));
+        QVERIFY2(qmlAccessibleName(cuts).contains(QStringLiteral("cuts only")),
+                 qPrintable("full 'cuts only' wording must stay in accessible name: " + qmlAccessibleName(cuts)));
 
         // Human confidence rendering (raw code only in tooltip).
         QVERIFY(waitFor([&] {
@@ -1284,6 +1311,134 @@ private slots:
                  "meas freq labels below canvas");
         QVERIFY2(mc->property("plotRight").toReal() < mc->width(),
                  "meas plot touches right edge (no label room)");
+
+        // Q1-03d: every Auto EQ StepField (all 5) must be fully inside the
+        // panel, and the status/confidence line must wrap inside it
+        // (implicitHeight grows past one line at 1280, no horizontal clip).
+        for (const char *fname : {"autoEqTargetSpin", "autoEqMaxBoostSpin", "autoEqMaxCutSpin",
+                                  "autoEqMinFreqSpin", "autoEqMaxFreqSpin"}) {
+            auto *f = findQuickByName(h.window->contentItem(), QString::fromLatin1(fname));
+            QVERIFY2(f != nullptr, qPrintable(QStringLiteral("%1 missing").arg(fname)));
+            const QPointF fp = f->mapToItem(panel, QPointF(0, 0));
+            QVERIFY2(fp.x() >= -1 && fp.x() + f->width() <= panel->width() + 1,
+                     qPrintable(QStringLiteral("%1 clipped in Auto EQ panel: x=%2 w=%3 panel=%4")
+                                    .arg(fname).arg(fp.x()).arg(f->width()).arg(panel->width())));
+        }
+        const QPointF sp = summary->mapToItem(panel, QPointF(0, 0));
+        QVERIFY2(sp.x() >= -1 && sp.x() + summary->width() <= panel->width() + 1,
+                 qPrintable(QStringLiteral("autoEqSummary clipped: x=%1 w=%2 panel %3")
+                                .arg(sp.x()).arg(summary->width()).arg(panel->width())));
+        QVERIFY2(summary->property("wrapMode").toInt() != 0 /* Text.Wrap */,
+                 "autoEqSummary must wrap (wrapMode Text.Wrap)");
+        QVERIFY2(summary->height() > 20,
+                 qPrintable(QStringLiteral("autoEqSummary must wrap to multiple lines at 1280, height=%1")
+                                .arg(summary->height())));
+    }
+
+    // Q1-03d: tuning editor notes must wrap fully inside the detail panel
+    // (no right-edge clip), and the right editor must be scrollable with
+    // a visible always-on scrollbar.
+    void q1TuningEditorNotesWrapAndScroll()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 0);
+        for (const QSize &size : {QSize(1280, 720), QSize(1920, 1080)}) {
+            h.window->resize(size);
+            QCoreApplication::processEvents();
+            QTest::qWait(300);
+            auto *panel = findQuickByName(h.window->contentItem(), QStringLiteral("detailPanel"));
+            QVERIFY2(panel != nullptr, "detailPanel missing");
+            for (const char *name : {"hpfFamilyNote", "lpfFamilyNote", "gainWindowNote"}) {
+                auto *note = findQuickByName(h.window->contentItem(), QString::fromLatin1(name));
+                QVERIFY2(note != nullptr, qPrintable(QStringLiteral("%1 missing").arg(name)));
+                QVERIFY2(note->isVisible(), qPrintable(QStringLiteral("%1 not visible").arg(name)));
+                const QPointF p = note->mapToItem(panel, QPointF(0, 0));
+                QVERIFY2(p.x() >= -1 && p.x() + note->width() <= panel->width() + 1,
+                         qPrintable(QStringLiteral("%1 clipped in detailPanel at %2x%3: x=%4 w=%5 panel=%6")
+                                        .arg(name).arg(size.width()).arg(size.height()).arg(p.x())
+                                        .arg(note->width()).arg(panel->width())));
+                QVERIFY2(note->property("wrapMode").toInt() != 0 /* Text.Wrap */,
+                         qPrintable(QStringLiteral("%1 must wrap").arg(name)));
+            }
+            auto *hpf = findQuickByName(h.window->contentItem(), QStringLiteral("hpfFamilyNote"));
+            QVERIFY2(hpf->property("text").toString().contains(QStringLiteral("UNKNOWN")),
+                     qPrintable("HPF note must keep UNKNOWN wording: " + hpf->property("text").toString()));
+            auto *bar = findQuickByName(h.window->contentItem(), QStringLiteral("detailScrollBar"));
+            QVERIFY2(bar != nullptr, "detail editor scrollbar missing (must be always-on)");
+            QVERIFY2(bar->isVisible(), "detail editor scrollbar not visible");
+            const QString qml = readFileAll(m_qmlPath);
+            QVERIFY2(qml.contains(QStringLiteral("objectName: \"detailScrollBar\"")),
+                     "detailScrollBar objectName must exist in QML");
+        }
+    }
+
+    // Q1-03d: TA subtitle/title and bottom footnote wrap fully inside the
+    // TA panel (taCol width bound to the Flickable viewport minus the
+    // scrollbar lane; stretch rows constrained) at both sizes — including
+    // with the Rust preview table populated (its 6-column grid must not
+    // re-stretch the column); H10 delay stays readable.
+    void q1TaTextWrapsInsidePanel()
+    {
+        QmlHarness h;
+        QVERIFY(h.load(QString()));
+        QVERIFY(h.connectSim());
+        h.root->setProperty("currentTab", 2);
+        h.root->setProperty("taDistances", QVariantMap{{QStringLiteral("H10"), 120}});
+        // Populate the Rust preview table so the stretch-trap grid is
+        // exercised in its populated state too.
+        {
+            const quint64 tid = h.backend.q1Command(
+                QStringLiteral("{\"command\":\"auto_ta_manual\",\"args\":{\"channels\":["
+                               "{\"channel\":\"H1\",\"distance\":100},{\"channel\":\"H2\",\"distance\":150}],"
+                               "\"distance_unit\":\"cm\",\"temperature_c\":20}}"),
+                h.backend.q1Generation());
+            QVERIFY(tid > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == tid; }));
+            QVERIFY(waitFor([&] {
+                const QVariant v = h.root->property("autoTaResult");
+                return v.isValid() && !v.isNull()
+                    && !v.toMap().value(QStringLiteral("channels")).toList().isEmpty();
+            }, 8000));
+        }
+        for (const QSize &size : {QSize(1280, 720), QSize(1920, 1080)}) {
+            h.window->resize(size);
+            QCoreApplication::processEvents();
+            QTest::qWait(300);
+            auto *panel = findQuickByName(h.window->contentItem(), QStringLiteral("taPanel"));
+            QVERIFY2(panel != nullptr, "taPanel missing");
+            for (const char *name : {"taTitle", "taUnitsNote", "taDelayApproxNote"}) {
+                auto *lbl = findQuickByName(h.window->contentItem(), QString::fromLatin1(name));
+                QVERIFY2(lbl != nullptr, qPrintable(QStringLiteral("%1 missing").arg(name)));
+                QVERIFY2(lbl->isVisible(), qPrintable(QStringLiteral("%1 not visible").arg(name)));
+                // Wait for the layout to settle after the resize (a
+                // just-resized window can briefly hold the previous
+                // size's stretched label widths) then assert the
+                // settled geometry: left edge at the 8px Flickable
+                // margin, right edge inside the panel's content area
+                // (panel width minus scrollbar lane, with tolerance).
+                QVERIFY2(waitFor([&] {
+                             const QPointF pp = lbl->mapToItem(panel, QPointF(0, 0));
+                             return pp.x() + lbl->width() <= panel->width() - 8 + 2;
+                         }, 5000),
+                         qPrintable(QStringLiteral("%1 clipped in taPanel at %2x%3: x=%4 w=%5 panel=%6")
+                                        .arg(name).arg(size.width()).arg(size.height())
+                                        .arg(lbl->mapToItem(panel, QPointF(0, 0)).x())
+                                        .arg(lbl->width()).arg(panel->width())));
+                const QPointF p = lbl->mapToItem(panel, QPointF(0, 0));
+                QVERIFY2(p.x() >= -1 && p.x() + lbl->width() <= panel->width() + 1,
+                         qPrintable(QStringLiteral("%1 clipped in taPanel at %2x%3: x=%4 w=%5 panel=%6")
+                                        .arg(name).arg(size.width()).arg(size.height()).arg(p.x())
+                                        .arg(lbl->width()).arg(panel->width())));
+                QVERIFY2(lbl->property("wrapMode").toInt() != 0 /* Text.Wrap */,
+                         qPrintable(QStringLiteral("%1 must wrap").arg(name)));
+            }
+            auto *bar = findQuickByName(h.window->contentItem(), QStringLiteral("taScrollBar"));
+            QVERIFY2(bar != nullptr && bar->isVisible(), "TA scrollbar must be visible");
+        }
+        auto *h10 = findQuickByName(h.window->contentItem(), QStringLiteral("taDelayApprox_H10"));
+        QVERIFY2(h10 != nullptr && h10->property("text").toString().contains(QStringLiteral("3.50")),
+                 "H10 delay must stay 3.50 ms");
     }
 
     // Q1-03c: routing headers must CONSISTENTLY mark inferred parity on all
