@@ -117,6 +117,12 @@ Status vocabulary: `NOT_STARTED`, `READY`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`,
 | Q0-05 | Handoff report + ledger update (`q0-handoff-report.md`); no Q1 work | Supervisor | DONE | `docs/q0-handoff-report.md`; artifact in `/home/xdien/Downloads/zac-studio-0.1.0/`; owner acceptance required before Q1 |
 | Q0-06 | Owner acceptance record (`q0-owner-acceptance.md`) | Owner / supervisor | DONE — **GATE-Q0-OWNER PASS (owner-reported)** | 2026-12-30 owner confirmed app ran on Gentoo + real amplifier connected + correct firmware `MLPH-EV1.03` displayed; H1 connection/firmware read-only owner-confirmed (full export not separately recorded); H2 NOT_REQUESTED; no Q1 authorization |
 
+## Qt/QML migration Q1 (feature branch `feature/qt-qml-frontend`, not merged)
+
+| ID | Task | Owner | Status | Evidence |
+|---|---|---|---|---|
+| Q1-01 | Data-integrity/response audit + shared Rust nominal response model + H1 read-only export foundation | Backend engineer | DONE (offline; H1 hardware PENDING_OWNER) | `q1-01-audit-response.md`; similar Q0 graphs = legitimate fixture equality (H9≡H10, H7≡H8 PEQ+r32 byte-identical; all gains 0 dB) + Q0 QML PEQ-only JS graph fixed to Rust nominal combined traces with cutoff markers/excluded metadata; analysis `response.rs` (RBJ octave-BW, assumed 48 kHz Fs, nominal Butterworth-2 XO from decoded cutoffs only, gain-inclusive, polarity/delay magnitude-neutral) + bridge `zac_q0_channel_response_json`/`zac_q1_export_h1_json` + `zac_h1_export` CLI; verified 15 blocks = group 03×5 + group 04×10 slot 0; synthetic distinct-channel + manifest-hash + partial-mock + zero-A1 tests; H2 NOT_REQUESTED |
+
 ## Later phases (not started)
 
 | Phase | Scope | Gate |
