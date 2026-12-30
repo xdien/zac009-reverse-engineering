@@ -156,6 +156,9 @@ Gates (exact):
 - Python: **308 tests, OK (skipped=7)**.
 - QtTest: **41/41 host** (Qt 6.10.2) and **41/41 clean bookworm**
   (Qt 6.4.2, fresh build dir `/tmp/q112-bookworm-build`), 0 failed.
+  *(Q1-14 note: the R4 re-review could not reproduce the bookworm 41/41 —
+  harness supersede race, `q1-review-r4.md` R4-1. Fixed test-only in Q1-14
+  (`q1-14-harness-fix.md`); clean-bookworm 41/41 x3 re-verified there.)*
 - `git diff --check` clean; Tauri diff vs `492e9ac` empty
   (`git diff --name-only 492e9ac -- apps/studio src-tauri` → nothing);
   zero-A1/hardware-write tests pass (Rust recording transport).

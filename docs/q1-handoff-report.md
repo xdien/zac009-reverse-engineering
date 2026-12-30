@@ -77,6 +77,18 @@ Q1-12 remediation (real QML->Rust arg mismatches): Rename button sent
   (34,748,920 B, f72109cb…1bf4). Independent RE-REVIEW of Q1-12 is
   pending — no PASS is claimed. Detail:
   docs/architecture/q1-12-ui-arg-fixes.md.
+Q1-13 re-review: GATE-Q1-OFFLINE FAIL on one new Medium R4-1 (bookworm
+  fresh-launch test-harness supersede race; R3-1 mechanism + all Q1-12
+  fixes verified, no shipped-logic defect) — `q1-review-r4.md` (untouched).
+Q1-14 remediation (R4-1, test-only): fresh-launch child now captures
+  q1CommandFinished by (requestId, command) and settles the QML auto-follow
+  before the next command; gen-0 guard/marker/parent checks verbatim;
+  NO production/QML change, NO AppImage rebuild (artifact unchanged
+  34,748,920 B, f72109cb…1bf4). Host fresh 3/3 + full 41/41 x2; clean
+  bookworm Qt 6.4.2 fresh 3/3 + full 41/41 x3, no flake; falsifier re-run
+  FAIL→PASS with crates/ diff empty. Independent RE-REVIEW of Q1-14 is
+  pending — no PASS is claimed. Detail:
+  docs/architecture/q1-14-harness-fix.md.
 Branch & commit: feature/qt-qml-frontend @ aae278c (Q1-01..03d) + this
   Q1-05 packaging/docs commit (hash recorded by supervisor at handoff;
   Q1 series: f58287e, b3485eb, 791ce79, bc5e2f5, 0c56f0a, 56ef858,
@@ -94,7 +106,8 @@ Tests & independent review: Rust workspace 408 passed/0 failed (offline,
   Tauri diff vs 492e9ac empty.
   Independent review: Q1-06 FAIL (historical, q1-review.md); Q1-08 RE-REVIEW
   FAIL on R2-1 (historical, q1-review-r2.md); Q1-10 RE-REVIEW FAIL on R3-1
-  (historical, q1-review-r3.md); Q1-11/Q1-12 RE-REVIEW PENDING (update after reviewer).
+  (historical, q1-review-r3.md); Q1-13 RE-REVIEW FAIL on R4-1
+  (historical, q1-review-r4.md); Q1-14 RE-REVIEW PENDING (update after reviewer).
 Known limitations: nominal-model curves only (assumed 48 kHz Fs, inferred
   BW mapping, crossover family/slope unsupported); TA raw INFERRED;
   live capture NOT_IMPLEMENTED; Tauri simulator plan/execute lifecycle

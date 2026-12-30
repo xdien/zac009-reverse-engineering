@@ -22,6 +22,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QProcess>
 #include <QQmlComponent>
 #include <QQmlContext>
@@ -805,9 +806,69 @@ private slots:
         QmlHarness h;
         QVERIFY(h.load(QString()));
         QVERIFY2(!h.backend.connected(), "fresh child must start disconnected");
+
+        // Q1-14 (R4-1): follow-aware completion capture. Backend is
+        // single-outstanding and QML's onQ1CommandFinished auto-follows a
+        // successful mutation with preset_list/measurement_list
+        // (Main.qml:289-294). On Qt 6.4.2 that follow-up can be issued
+        // (superseding the outstanding id) before the 20 ms
+        // lastCompletedRequestId poll observes the mutating id, so the
+        // exact-id poll timed out even though Rust succeeded. Capture
+        // every q1CommandFinished by (requestId, command) instead:
+        // run() waits for the captured completion of ITS OWN id+command,
+        // asserts captured ok + empty error, then waits for the
+        // auto-follow settle (that follow-up id's completion, or quiescence
+        // with no follow-up) before the next command is issued. This
+        // cannot lose a mutating completion to supersede and never reads
+        // lastErrorCode (which a follow-up may already have overwritten).
+        struct CapturedCompletion {
+            QString command;
+            bool ok = false;
+            QString errorCode;
+            QString errorMessage;
+        };
+        QMap<quint64, CapturedCompletion> completions;
+        quint64 followUpId = 0; // id of the QML auto-follow, if any
+        quint64 lastIssuedId = 0;
+        // Single functor connect (context = backend): captures every
+        // completion, including ones superseded before the next poll.
+        QObject::connect(&h.backend, &Backend::q1CommandFinished, &h.backend,
+                         [&completions, &followUpId, &lastIssuedId](
+                             quint64 requestId, const QString &command, bool ok,
+                             const QString &errorCode, const QString &errorMessage,
+                             const QString &) {
+                             completions.insert(
+                                 requestId,
+                                 CapturedCompletion{command, ok, errorCode, errorMessage});
+                             if (lastIssuedId != 0 && requestId > lastIssuedId
+                                 && (command == QLatin1String("preset_list")
+                                     || command == QLatin1String("measurement_list"))
+                                 && followUpId == 0)
+                                 followUpId = requestId;
+                         });
+
         FreshGuard guard(h.backend);
         quint64 sid0 = 0;
-        QVERIFY2(guard.refresh(sid0), "initial requestQ1State(0) failed");
+        // Initial gen-0 read goes through the same captured-completion
+        // path (defined below via refreshStateCaptured-like logic inline
+        // here because the lambdas are declared after the capture).
+        {
+            followUpId = 0;
+            const quint64 id0 = h.backend.requestQ1State(0);
+            QVERIFY2(id0 > 0, "initial requestQ1State(0) returned no id");
+            sid0 = id0;
+            lastIssuedId = id0;
+            const bool arrived = waitFor([&] {
+                const auto it = completions.constFind(id0);
+                return it != completions.constEnd()
+                       && it->command == QLatin1String("get_state");
+            });
+            QVERIFY2(arrived, "initial requestQ1State(0) never completed (captured)");
+            const auto &cap0 = completions.value(id0);
+            QVERIFY2(cap0.ok && cap0.errorCode.isEmpty(),
+                     qPrintable(QStringLiteral("initial requestQ1State(0) failed: %1 %2")
+                                    .arg(cap0.errorCode, cap0.errorMessage)));
+        }
         QVERIFY2(guard.ok(),
                  qPrintable(QStringLiteral("RUST snapshot_generation != 0 at fresh launch (got %1); "
                                            "this process is not generation-0 clean — refusing to "
@@ -816,15 +877,112 @@ private slots:
         qInfo() << "ZAC_Q111_RUST_GEN0_OK gen=" << rustGenerationFromStateJson(h.backend.q1StateJson());
         QCOMPARE(h.backend.q1Generation(), quint64(0));
 
+        // Follow-aware runner (Q1-14/R4-1): issue one command, wait for
+        // ITS captured q1CommandFinished(received via the connect above
+        // -- requestId + expected command name both must match), assert
+        // captured ok with empty error, then settle any QML auto-follow
+        // (preset_list/measurement_list) before returning so the next
+        // command never supersedes a still-pending follow-up. Returns
+        // false (with qWarning diagnostics) on timeout/wrong command/
+        // error; the last-* captured fields mirror the intended command.
+        QString lastRunErrorCode;
+        QString lastRunErrorMessage;
+        bool lastRunOk = false;
+        auto waitForCompletion = [&](quint64 id, const QString &expectedCommand) -> bool {
+            const bool arrived = waitFor([&] {
+                const auto it = completions.constFind(id);
+                return it != completions.constEnd() && it->command == expectedCommand;
+            });
+            if (!arrived)
+                return false;
+            const auto &cap = completions.value(id);
+            lastRunOk = cap.ok;
+            lastRunErrorCode = cap.errorCode;
+            lastRunErrorMessage = cap.errorMessage;
+            return true;
+        };
+        // Commands whose QML finish handler auto-follows with a list
+        // refresh (Main.qml:289-294). Only these need a settle wait;
+        // every other command is settled by its own completion.
+        const auto triggersFollowUp = [](const QString &cmd) {
+            return cmd == QLatin1String("preset_save") || cmd == QLatin1String("preset_delete")
+                   || cmd == QLatin1String("preset_rename") || cmd == QLatin1String("preset_import")
+                   || cmd == QLatin1String("measurement_demo")
+                   || cmd == QLatin1String("measurement_delete")
+                   || cmd == QLatin1String("measurement_import_csv")
+                   || cmd == QLatin1String("measurement_import_wav");
+        };
+        auto settleFollowUp = [&](quint64 afterId, const QString &command) -> bool {
+            if (!triggersFollowUp(command))
+                return true; // no auto-follow for this command -- settled
+            // The follow-up (preset_list/measurement_list) is issued
+            // synchronously inside onQ1CommandFinished, i.e. before our
+            // own completion was captured, so its id is the next id
+            // after ours. Wait for its captured completion; the capture
+            // lambda already flags followUpId when it lands.
+            const bool appeared = waitFor([&] { return followUpId != 0; }, 5000);
+            if (!appeared) {
+                // No list follow-up captured: accept if the outstanding
+                // id has already advanced past ours (supersede happened
+                // but the follow-up command name was not a list command)
+                // or if nothing is outstanding any more.
+                return h.backend.lastCompletedRequestId() > afterId
+                       || completions.contains(h.backend.lastCompletedRequestId());
+            }
+            if (followUpId <= afterId)
+                return true; // stale marker from an earlier leg -- ignore
+            const quint64 fid = followUpId;
+            return waitFor([&] { return completions.contains(fid); }, 15000);
+        };
         auto run = [&](const QString &json) -> bool {
+            const QString expectedCommand =
+                parseJson(json).value(QStringLiteral("command")).toString();
+            if (expectedCommand.isEmpty()) {
+                qWarning() << "Q114_RUN_NO_COMMAND" << json;
+                return false;
+            }
+            followUpId = 0;
             const quint64 id = h.backend.q1Command(json, h.backend.q1Generation());
-            return id > 0 && waitFor([&] { return h.backend.lastCompletedRequestId() == id; });
+            if (id == 0)
+                return false;
+            lastIssuedId = id;
+            if (!waitForCompletion(id, expectedCommand)) {
+                qWarning() << "Q114_RUN_TIMEOUT" << expectedCommand << "id=" << id
+                           << "lastCompleted=" << h.backend.lastCompletedRequestId()
+                           << "captured=" << completions.keys();
+                return false;
+            }
+            if (!lastRunOk || !lastRunErrorCode.isEmpty()) {
+                qWarning() << "Q114_RUN_ERROR" << expectedCommand << "id=" << id
+                           << lastRunErrorCode << lastRunErrorMessage;
+                return false;
+            }
+            // Settle the QML auto-follow (if this command triggers one)
+            // so the next command never supersedes it mid-flight.
+            if (!settleFollowUp(id, expectedCommand)) {
+                qWarning() << "Q114_FOLLOWUP_TIMEOUT" << expectedCommand << "id=" << id;
+                return false;
+            }
+            return true;
+        };
+        auto refreshStateCaptured = [&]() -> bool {
+            followUpId = 0;
+            const quint64 id = h.backend.requestQ1State(0);
+            if (id == 0)
+                return false;
+            lastIssuedId = id;
+            sid0 = id;
+            if (!waitForCompletion(id, QStringLiteral("get_state")))
+                return false;
+            return lastRunOk && lastRunErrorCode.isEmpty() && settleFollowUp(id, QStringLiteral("get_state"));
         };
         auto assertGen0 = [&](const char *what, const QString &errPrefix) {
-            QVERIFY2(guard.refresh(sid0), qPrintable(QStringLiteral("%1: state re-read failed").arg(what)));
+            QVERIFY2(refreshStateCaptured(),
+                     qPrintable(QStringLiteral("%1: state re-read failed (captured %2 %3)")
+                                    .arg(QLatin1String(what), lastRunErrorCode, lastRunErrorMessage)));
             QVERIFY2(rustGenerationFromStateJson(h.backend.q1StateJson()) == 0,
                      qPrintable(QStringLiteral("%1: Rust generation moved off 0 (err %2 %3)")
-                                    .arg(QLatin1String(what), errPrefix, h.backend.lastErrorCode())));
+                                    .arg(QLatin1String(what), errPrefix, lastRunErrorCode)));
         };
 
         // Presets tab: read-only list (allowed at gen 0), then the real
@@ -833,8 +991,8 @@ private slots:
         QCoreApplication::processEvents();
         QTest::qWait(250);
         QVERIFY(run(QStringLiteral("{\"command\":\"preset_list\",\"args\":{}}")));
-        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
-                 qPrintable(QStringLiteral("preset_list offline: ") + h.backend.lastErrorCode()));
+        QVERIFY2(lastRunErrorCode.isEmpty(),
+                 qPrintable(QStringLiteral("preset_list offline: ") + lastRunErrorCode));
         QCoreApplication::processEvents();
         QTest::qWait(200);
         const QVariantList plist = h.root->property("presetList").toList();
@@ -875,7 +1033,7 @@ private slots:
                          .toDouble(),
                      0.0);
         }
-        assertGen0("preset_load", h.backend.lastErrorCode());
+        assertGen0("preset_load", QString());
 
         // Measurement tab: DEMO measurement (the exact command the DEMO
         // button sends; the button's back-to-back measurement_list
@@ -887,21 +1045,20 @@ private slots:
         auto *demoBtn = findQuickByName(h.window->contentItem(), QStringLiteral("measurementDemoButton"));
         QVERIFY2(demoBtn != nullptr, "DEMO button missing");
         QVERIFY(run(QStringLiteral("{\"command\":\"measurement_demo\",\"args\":{}}")));
-        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
-                 qPrintable(QStringLiteral("offline measurement_demo failed: ") + h.backend.lastErrorCode()
-                            + QStringLiteral(" ") + h.backend.lastErrorMessage()));
-        assertGen0("measurement_demo", h.backend.lastErrorCode());
+        QVERIFY2(lastRunErrorCode.isEmpty(),
+                 qPrintable(QStringLiteral("offline measurement_demo failed: ") + lastRunErrorCode
+                            + QStringLiteral(" ") + lastRunErrorMessage));
+        assertGen0("measurement_demo", lastRunErrorCode);
         QVERIFY(run(QStringLiteral("{\"command\":\"measurement_list\",\"args\":{}}")));
-        QVERIFY(waitFor([] { return true; }, 0));
         QVERIFY(waitFor([&] { return !h.root->property("measurementList").toList().isEmpty(); }));
         QVERIFY(run(QStringLiteral(
             "{\"command\":\"measurement_import_csv\",\"args\":{"
             "\"content\":\"# source: q1-11-fresh\\nfrequency_hz,magnitude_db\\n20,1.0\\n100,2.0\\n1000,0.0\\n\","
             "\"channel_label\":\"H1\"}}")));
-        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
+        QVERIFY2(lastRunErrorCode.isEmpty(),
                  qPrintable(QStringLiteral("offline measurement_import_csv failed: ")
-                                + h.backend.lastErrorCode()));
-        assertGen0("measurement_import_csv", h.backend.lastErrorCode());
+                                + lastRunErrorCode));
+        assertGen0("measurement_import_csv", lastRunErrorCode);
         QVERIFY2(!h.backend.connected(), "DEMO/CSV load must not connect");
 
         // preset_import offline at gen 0 (exact command the Import dialog
@@ -918,21 +1075,21 @@ private slots:
                                                QStringLiteral("fresh-imported")},
                                               {QStringLiteral("overwrite"), true}}}};
         QVERIFY(run(QString::fromUtf8(QJsonDocument(impReq).toJson(QJsonDocument::Compact))));
-        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
-                 qPrintable(QStringLiteral("offline preset_import failed: ") + h.backend.lastErrorCode()
-                            + QStringLiteral(" ") + h.backend.lastErrorMessage()));
-        assertGen0("preset_import", h.backend.lastErrorCode());
+        QVERIFY2(lastRunErrorCode.isEmpty(),
+                 qPrintable(QStringLiteral("offline preset_import failed: ") + lastRunErrorCode
+                            + QStringLiteral(" ") + lastRunErrorMessage));
+        assertGen0("preset_import", lastRunErrorCode);
         QVERIFY(run(QStringLiteral(
             "{\"command\":\"preset_rename\",\"args\":{\"preset_id\":\"fresh-imported\","
             "\"new_name\":\"Fresh Renamed\",\"new_preset_id\":\"fresh-renamed\"}}")));
-        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
-                 qPrintable(QStringLiteral("offline preset_rename failed: ") + h.backend.lastErrorCode()));
-        assertGen0("preset_rename", h.backend.lastErrorCode());
+        QVERIFY2(lastRunErrorCode.isEmpty(),
+                 qPrintable(QStringLiteral("offline preset_rename failed: ") + lastRunErrorCode));
+        assertGen0("preset_rename", lastRunErrorCode);
         QVERIFY(run(QStringLiteral(
             "{\"command\":\"preset_delete\",\"args\":{\"preset_id\":\"fresh-renamed\"}}")));
-        QVERIFY2(h.backend.lastErrorCode().isEmpty(),
-                 qPrintable(QStringLiteral("offline preset_delete failed: ") + h.backend.lastErrorCode()));
-        assertGen0("preset_delete", h.backend.lastErrorCode());
+        QVERIFY2(lastRunErrorCode.isEmpty(),
+                 qPrintable(QStringLiteral("offline preset_delete failed: ") + lastRunErrorCode));
+        assertGen0("preset_delete", lastRunErrorCode);
         QVERIFY2(!h.backend.connected(), "offline preset flows must not connect");
         qInfo() << "ZAC_Q111_FRESH_FLOWS_OK";
     }
