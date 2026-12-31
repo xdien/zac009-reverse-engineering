@@ -186,7 +186,8 @@ Biến thể "đóng gate" (khi `G1[6] = 0`): `00 00 19 00 00 32 00 00`
 — byte 6 = 0 và **byte 0 bị ép 0** (byte 1 vốn 0) — đúng luật tĩnh
 `080099A0–080099AE` (gate=0 ⇒ byte 0 gửi xuống bị ép 0).
 
-Toàn bộ G9 r1 trong capture (9 frame ngoài steady loop):
+Toàn bộ G9 rec 1 (r1) ngoài steady loop — 6 frame (tổng 9 frame group 9 ngoài
+steady nếu tính cả 3 frame r0: #197, #200, #563):
 
 | # | t (s) | flag | payload | gate |
 |---|---|---|---|---|
