@@ -179,8 +179,10 @@ Planning snapshot; the status column is authoritative: Q2-01 and Q2-04 are DONE 
 
 - **H1 (read-only real-device comparison):** Q0 owner-confirmed connection +
   firmware `MLPH-EV1.03` (Q0-06 PASS, 2026-12-30, owner-reported). Q1 full
-  15-block export: **PENDING_OWNER** (tooling simulator-verified; 0/15 real
-  blocks captured). See `docs/q1-h1-export-guide.md`.
+  15-block export: **AUTHORIZED (read-only) · 0/15 captured** (owner directive
+  2026-12-31; audited capture tooling ready and mock-tested; pending device
+  attachment). See `docs/q1-h1-export-guide.md` and
+  `docs/q1-h1-real-validation-runbook.md`.
 - **H2 (minimal write/readback/restore):** NOT_REQUESTED. Rust refuses every
   physical-commit command (`E_H2_NOT_REQUESTED`); zero A1 frames in tests.
 - **Hardware operations performed in Phase 0:** NONE. (Q0 owner acceptance is

@@ -1,6 +1,8 @@
 # Q1 — H1 formal real-device validation runbook (read-only)
 
-Status: **tooling ready; hardware run PENDING_OWNER.** This runbook prepares
+Status: **tooling ready and mock-tested offline; hardware run AUTHORIZED
+(read-only) by the owner directive 2026-12-31 — 0/15 captured, pending
+device attachment.** This runbook prepares
 (but does not execute) the formal 15-block read-only H1 capture against the
 real ZAC-009. H1 never writes: every outgoing frame is an `A2` query, and
 the capture fails closed (nonzero exit, `audit_passed:false`) if any
@@ -188,5 +190,6 @@ exit code, `sha256sum` of export/audit/strace files, the 15/15 check
 output, the zero-A1 counts (audit + strace), and firmware string. Do not
 claim H1 hardware PASS from a partial/invalid export.
 
-Current status line: **H1 real-device: PENDING_OWNER** (tooling ready;
-15-block real export outstanding).
+Current status line: **H1 real-device: AUTHORIZED (read-only) · 0/15
+captured** (owner directive 2026-12-31; audited tooling ready and
+mock-tested offline; real 15-block export pending device attachment).
