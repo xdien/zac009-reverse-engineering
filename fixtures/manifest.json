@@ -35,6 +35,23 @@
   "persistence_note": "Slot-0 writes may flush to EEPROM asynchronously; RAM readback does not prove persistence; persisted_verified=false for all runtime write results. No hardware validation is claimed by this manifest.",
   "fixtures": [
     {
+      "path": "usart2-decoder/fixtures/coldboot-60s-20261231.sr",
+      "size": 450659,
+      "sha256": "208496bda11d4c8fc06d77f302a738a242a3bbfaf930e098b7fc383693e8f33f",
+      "kind": "usart2-capture",
+      "evidence_class": "VERIFIED_RUNTIME",
+      "provenance": "Passive sigrok .sr logic capture of the ZAC-009 USART2 link (ch0 = PA2 MCU->DSP, ch1 = PA3 DSP->MCU, 57600 8N1) during a 60 s cold boot with clipped probes, 2 MS/s, 120000000 samples. Decoded offline by usart2-decoder/boot_decode.py: 1502 valid MCU->DSP frames and 1254 DSP->MCU frames (1 truncated RX at capture end); reconstructed Bank04 sha256 ad136ef3e73b0ef005a851f5d73f1456116a403ab9af01adae1e21f6786ca04c. Regression in python-zac009/tests/test_boot_capture_regression.py; analysis in usart2-coldboot-analysis.md.",
+      "limitations": "Passive capture only: no UART injection, no firmware write, no hardware configuration change. Single device, single cold boot, firmware MLPH-EV1.03. DSP-side meaning of the flag byte and of the DSP->MCU payload fields remains UNKNOWN; reconstructed Bank04 covers records 0..35 only (record 36 is never sent by the bulk sweep).",
+      "firmware_version": "MLPH-EV1.03",
+      "mode": 4,
+      "block": null,
+      "record": null,
+      "raw_values": null,
+      "test_ids": [
+        "test_boot_capture_regression"
+      ]
+    },
+    {
       "path": "bank03-template-5blocks.bin",
       "size": 1440,
       "sha256": "f6009978110a09b50a91579413752ae1bff0bf81a087a1a81f8930ebd3475747",

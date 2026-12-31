@@ -67,6 +67,26 @@ USART1 panel:    55 55 55 DD <body> A5
 ```
 (Chi tiết ngữ nghĩa: `../usart1-command-map.md`, `../startup-clock-dsp.md` §7.)
 
+## Cold-boot decoder (`boot_decode.py`)
+
+`boot_decode.py` dùng `u2dec` để đọc capture `.sr` (ch0=TX, ch1=RX), phân loại
+các phase của chuỗi khởi động, liệt kê frame group 9 và **khôi phục Bank04** từ
+sweep bulk 360 record (block 0–9 × record 0–35):
+
+```bash
+python3 boot_decode.py --sr fixtures/coldboot-60s-20261231.sr \
+    --json /tmp/boot-summary.json --bank04 /tmp/bank04.bin
+```
+
+* Phase tìm được: `handshake_retry` (group 4, block 0, rec 31, flag 0) →
+  `mode_apply` → `bulk_prologue` → `bulk_sweep` (360) → `bulk_epilogue` →
+  `mode_apply` → `steady_resend` (group 9 rec 1 mỗi ~36.75 ms).
+* `--bank04` ghi 2880 byte (block-major, rec 0..35).
+* Không mở serial port, không chạm thiết bị — chỉ đọc file.
+* Fixture mẫu: `fixtures/coldboot-60s-20261231.sr` (60 s @ 2 MS/s, sha256
+  `208496bd…8f33f`). Regression: `python-zac009/tests/test_boot_capture_regression.py`.
+  Phân tích chi tiết + phân loại CONFIRMED/HYPOTHESIS/UNKNOWN: `../usart2-coldboot-analysis.md`.
+
 ## Tự kiểm (offline)
 
 ```bash
@@ -89,7 +109,9 @@ Kỳ vọng in ra 1 frame `USART2_TX grp=0x04 Bank04[block=2][rec=31] … xor OK
 
 ## Giới hạn
 
-* Chưa có capture thật trong workspace (chỉ có capture I²C), nên chưa đối chiếu bằng
-  dữ liệu thật; frame format lấy từ phân tích tĩnh firmware (`verified (static)` cho
-  layout, chưa xác minh bằng capture — **unverified (data)** cho timing/DSP payload).
+* Capture thật trong workspace: `fixtures/coldboot-60s-20261231.sr` (cold boot
+  60 s, 1502 TX + 1254 RX frame, 0 dropout). Từ 2026-12-31 layout frame, XOR,
+  thứ tự bulk và giá trị Bank04 đã đối chiếu bằng capture này
+  (`../usart2-coldboot-analysis.md`); timing/DSP payload vẫn chỉ là quan sát
+  một lần chạy. Trước đó chỉ có capture I²C.
 * Decoder không giải mã payload DSP (17 byte) ngoài byte status/marker.
