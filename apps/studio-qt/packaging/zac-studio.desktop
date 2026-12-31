@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ZAC Studio Qt
+GenericName=DSP Workstation (Q1 RC)
+Comment=ZAC-009 tuning workstation — Q1 RC (read-only toward hardware)
+Exec=ZAC-Studio-Qt
+Icon=zac-studio
+Terminal=false
+Categories=Audio;AudioVideo;
+Keywords=car audio;DSP;EQ;ZAC-009;
+StartupWMClass=zac-studio-qt

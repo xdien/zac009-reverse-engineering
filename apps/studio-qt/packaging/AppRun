@@ -1,0 +1,25 @@
+#!/bin/sh
+# ZAC Studio (Qt/QML, Q1) AppRun.
+# Normal launch:  ./ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage
+# Software launch: ./ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage --software
+#   equivalently: QT_QUICK_BACKEND=software ./ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage
+# Platform plugins bundled: xcb, offscreen, minimal only (Q1-07 L10).
+# There is NO Wayland plugin in the bundle: on a Wayland session the app
+# runs via XWayland (xcb); if XWayland is unavailable, use --software
+# with QT_QPA_PLATFORM=offscreen headless QA or an X11 session.
+# No downloads or installs are performed. Paths are resolved relative to
+# this AppRun so the AppDir works both mounted (FUSE) and extracted.
+HERE="$(dirname "$(readlink -f "$0")")"
+export PATH="${HERE}/usr/bin:${PATH}"
+# Bundled libraries first; system glibc/loader stay host-provided.
+export LD_LIBRARY_PATH="${HERE}/usr/lib:${HERE}/usr/lib/x86_64-linux-gnu:${HERE}/lib:${LD_LIBRARY_PATH:-}"
+# Qt must see the bundled plugins/QML, never a host Qt install via paths.
+export QT_PLUGIN_PATH="${HERE}/usr/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+export QML2_IMPORT_PATH="${HERE}/usr/qml${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}"
+export QML_IMPORT_PATH="${HERE}/usr/qml${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}"
+# Deliberate software-renderer mode only (never forced by default):
+if [ "${1:-}" = "--software" ]; then
+    shift
+    export QT_QUICK_BACKEND=software
+fi
+exec "${HERE}/usr/bin/ZAC-Studio-Qt" "$@"

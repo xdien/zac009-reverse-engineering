@@ -242,3 +242,19 @@ npm run tauri -- build --bundles deb        # release profile (P6-02 candidate)
 ```
 
 Full verification gates and exact P6-02 results: see the release report.
+
+---
+
+## 8. Q1 Qt/QML workstation (separate app — additions only)
+
+The Q0/Q1 native Qt app is documented in its own manual:
+[`q1-user-manual.md`](q1-user-manual.md), with acceptance on Gentoo in
+[`q1-gentoo-acceptance.md`](q1-gentoo-acceptance.md), packaging evidence in
+[`architecture/q1-05-release-report.md`](architecture/q1-05-release-report.md),
+parity vs this Tauri app in
+[`architecture/q1-04-parity.md`](architecture/q1-04-parity.md), and the
+read-only H1 export in [`q1-h1-export-guide.md`](q1-h1-export-guide.md).
+Everything above (the Tauri simulator-only build) is unchanged; the Qt app
+adds a real-device *read-only* path and a draft-only tuning workstation.
+Hardware writes (H2) remain `NOT_REQUESTED` in both apps, and ACK ≠ RAM
+readback ≠ measured effect ≠ verified persistence still applies.

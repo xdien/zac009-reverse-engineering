@@ -479,3 +479,108 @@ mkdir -p /tmp/zac-deb-smoke && dpkg-deb -x "/tmp/p6-02-cargo/release/bundle/deb/
   report [`release-report.md`](release-report.md); user manual
   [`user-manual.md`](user-manual.md); app detail
   [`../apps/studio/README.md`](../apps/studio/README.md).
+
+---
+
+## 9. Qt/QML Q1 (additive — `apps/studio-qt` + `zac009-qtbridge`)
+
+This section extends, and does not replace, §§1–8. Q0 history remains in
+[`architecture/q0-01-baseline-architecture.md`](architecture/q0-01-baseline-architecture.md),
+[`q0-03-appimage-package.md`](architecture/q0-03-appimage-package.md) and
+[`q0-gentoo-acceptance.md`](q0-gentoo-acceptance.md); Q1 records are
+[`architecture/q1-01-audit-response.md`](architecture/q1-01-audit-response.md),
+[`q1-02-backend-api.md`](architecture/q1-02-backend-api.md),
+[`q1-03-ui.md`](architecture/q1-03-ui.md),
+[`q1-04-parity.md`](architecture/q1-04-parity.md) and
+[`q1-05-release-report.md`](architecture/q1-05-release-report.md).
+
+### 9.1 Architecture Q0 → Q1
+
+- **Q0:** read-only bridge (`zac009-qtbridge`, `zac_q0_*` C ABI) +
+  `apps/studio-qt` C++/QML shell; snapshot-only display.
+- **Q1-01:** shared nominal response model in `zac009-analysis`
+  (`response.rs`; RBJ cascade, bandwidth raw→octaves INFERRED, Fs assumed
+  48 kHz, crossover nominal from decoded cutoffs only) + H1 export
+  foundation (`export01.rs`, `zac_h1_export` bin). QML does no filter math.
+- **Q1-02:** service layer in `crates/zac009-qtbridge/src/q1.rs` behind
+  `zac_q1_command_json`/`zac_q1_state_json` (JSON strings, freed via
+  `zac_q0_free`). Immutable snapshot vs editable draft (bounded undo/redo
+  50), generation-guarded commands (`expected_generation` →
+  `E_STALE_GENERATION`), core-bounded edit ranges, conservative routing
+  (`0x00`/`0x64`), provisional-labelled TA preview, proposal-only Auto
+  EQ/TA/measurement, Qt preset store (own dir, Tauri-compatible shape).
+  Every physical-commit command is refused in Rust with
+  `E_H2_NOT_REQUESTED`; there is no A1/write API in the bridge.
+- **Q1-03:** QML workspaces (Tuning/Routing/TA/Presets/Measurement/
+  Diagnostics) over an async C++ `Backend` (worker thread, request-id +
+  generation discard). Q0 C++ API preserved.
+- There is deliberately **no shared service crate** with Tauri: Tauri’s
+  service is adapter-shaped (`apps/studio/src-tauri`); both frontends
+  share `zac009-core`/`zac009-analysis`/`zac009-simulator`/`zac009-usb`.
+  See `q1-04-parity.md` for the capability matrix (incl. the deliberate
+  absence of Tauri’s simulator plan/execute lifecycle in Qt).
+
+### 9.2 Tests/build (Qt 6.4.2 compatibility)
+
+```bash
+PYTHONPATH=python-zac009 python3 -m unittest discover -s python-zac009/tests -q
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --offline
+# Qt (host): bash apps/studio-qt/scripts/build.sh ; packaging build: §9.3
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software apps/studio-qt/build/zac009-qt-tests  # 34 tests
+bash apps/studio-qt/scripts/screenshot-smoke-q1.sh   # dev build
+APPIMAGE=<path> APPIMAGE_ARGS="--appimage-extract-and-run --software" \
+  bash apps/studio-qt/scripts/screenshot-smoke-q1.sh apps/studio-qt/build apps/studio-qt/screenshots/q1-packaged
+```
+
+Q1 compiles cleanly under Debian bookworm **Qt 6.4.2** (the packaged
+baseline) — no compatibility shims were needed. Gotcha found in Q1-05:
+bookworm also needs `qml6-module-qtquick-dialogs` (`Main.qml` imports
+`QtQuick.Dialogs`); without it the *packaged* app fails to load while host
+builds still work. Keep the apt list in §9.3 complete whenever QML imports
+change, and always smoke the packaged binary, not just the dev build.
+
+### 9.3 Packaging container recipe (proven Q0/Q1 baseline)
+
+```bash
+docker run -d --name q0-bookworm \
+  -v /home/xdien/workspaces/zac-studio-worktrees/qt-qml:/src \
+  -v /home/xdien/.cache:/home/xdien/.cache -w /src rust:1.88-bookworm sleep infinity
+docker exec q0-bookworm bash -lc 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+  qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+  qml6-module-qtquick-window qml6-module-qtquick-templates qml6-module-qtquick-shapes \
+  qml6-module-qtqml-workerscript qml6-module-qtqml-models qt6-qpa-plugins libqt6svg6 \
+  qml6-module-qtquick-dialogs \
+  cmake ninja-build patchelf file libgl1-mesa-dev libxkbcommon-dev'
+docker exec q0-bookworm bash -lc 'export HOME=/home/xdien CARGO=/usr/local/cargo/bin/cargo CARGO_TARGET_DIR=/tmp/q1-cargo-bookworm PATH=/usr/local/cargo/bin:$PATH; cd /src && cargo fetch'
+docker exec q0-bookworm bash -lc 'export HOME=/home/xdien CARGO=/usr/local/cargo/bin/cargo CARGO_TARGET_DIR=/tmp/q1-cargo-bookworm PATH=/usr/local/cargo/bin:$PATH; cd /src && bash apps/studio-qt/scripts/build-appimage.sh /src/apps/studio-qt/dist-q1'
+```
+
+Pinned linuxdeploy tool SHAs are verified inside `build-appimage.sh`
+(unchanged from Q0). Output name is versioned
+(`ZAC-Studio-Qt-Q1.0.0-x86_64.AppImage`, override `APPIMAGE_NAME=…`);
+never overwrite the Q0 deliverable. Move any host `build-release` aside
+first so the container build is fresh. Measured ABI floor: `GLIBC_2.35`.
+
+### 9.4 Extending features without breaking the read-only gates
+
+1. Add capability in Rust (`zac009-core` ranges first — the registry is
+   the only source of editable bounds), then service (`q1.rs`), then C++
+   `Backend`, then QML. Unknown/unverified fields stay read-only with a
+   visible reason; never invent encodings to fill a control.
+2. Keep snapshot immutable; edits touch only the draft; carry
+   `expected_generation` on mutating commands; additive JSON fields only
+   (old consumers must keep working).
+3. New commands must pass the zero-A1 recording-transport tests, incl.
+   forbidden-command and stale-generation attacks. Physical commit paths
+   stay refused (`E_H2_NOT_REQUESTED`) until a separately authorized H2
+   task exists — do not “prep” a hidden write path in UI code.
+4. Presets: preserve unknown bytes, validate schema/firmware, atomic
+   writes, reject symlink/traversal; keep the Qt store separate from
+   Tauri’s. Loading a preset must never imply a device write.
+5. UI: no filter/analysis math in QML (Rust `zac009-analysis` only);
+   label simulator/demo/mock data everywhere; test at 1280×720 and
+   1920×1080 under software rendering; packaged-binary smoke is mandatory
+   for packaging-affecting changes.
