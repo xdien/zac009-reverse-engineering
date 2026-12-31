@@ -1,10 +1,13 @@
 # Q1 — H1 read-only export guide (15 blocks)
 
 Status: **tooling implemented and simulator-verified; real-device run
-PENDING_OWNER.** H1 is a *read-only* interrogation of the ZAC-009. It
-never writes, synthesises, or “completes” missing data, and it requires
-explicit owner authorization before any real-device execution. Nothing in
-this guide authorizes connecting to hardware.
+AUTHORIZED (read-only) by the owner directive 2026-12-31, awaiting
+device attachment and capture execution.** H1 is a *read-only*
+interrogation of the ZAC-009. It never writes, synthesises, or “completes”
+missing data. The owner directive `Q1_Finalization__Q2_Readi.txt`
+authorizes the formal 15-block read-only export when the device is
+available; nothing in this guide authorizes writes, firmware actions, or
+H2.
 
 ## What H1 is
 
@@ -95,14 +98,19 @@ for that read.
   they are not complete captures and must not be presented as such.
 - Missing blocks are never filled from fixtures, presets, or other reads.
 
-## Real-device H1 (owner-authorized only)
+## Real-device H1 (read-only; owner-authorized by 2026-12-31 directive)
 
 Prerequisites: stable DSP power, least-privilege udev for `0483:5750`
-([`q1-gentoo-acceptance.md`](q1-gentoo-acceptance.md) §2), explicit owner
-authorization for the read-only interrogation. Then: select REAL in the
-app, confirm firmware `MLPH-EV1.03`, save the H1 export, and run the
+([`q1-gentoo-acceptance.md`](q1-gentoo-acceptance.md) §2), and the
+owner's read-only authorization (provided by
+`Q1_Finalization__Q2_Readi.txt`, 2026-12-31, for the formal 15-block
+H1 export when the device is available). Then: select REAL in the app,
+confirm firmware `MLPH-EV1.03`, save the H1 export, and run the
 comparisons above. Stop and unplug on any unexpected behaviour. No
-configuration write is part of H1; H2 remains `NOT_REQUESTED`.
+configuration write is part of H1; H2 remains `NOT_REQUESTED`
+(`E_H2_NOT_REQUESTED`).
 
-Current status line: **H1 real-device: PENDING_OWNER** (15-block real
-export outstanding; simulator export complete and tested offline).
+Current status line: **H1 real-device: AUTHORIZED (read-only) · 0/15
+captured** (device not attached at the 2026-12-31 checks; simulator
+export complete and tested offline; real capture tooling + evidence
+pending).
