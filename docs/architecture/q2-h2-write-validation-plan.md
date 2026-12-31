@@ -199,8 +199,9 @@ Binary: `zac009-h2-harness [--arm <token>] [--out <path.json>]`
   Qt guard `E_H2_NOT_REQUESTED` unchanged for all 14 forbidden names).
 * Workspace `cargo test`, `cargo fmt --check`, `cargo clippy --workspace
   --all-targets -- -D warnings`, `git diff --check` — results and exact
-  counts recorded in the commit/report (previous Q1 baseline: 408 Rust
-  tests; this change adds 10 harness tests and weakens none).
+  counts recorded in the commit/report (prior Q1 baseline: 408 Rust
+  tests; combined with H1 audited-capture tooling (+8) and this harness
+  (+10) the workspace now has 426 tests, all passing; no test weakened).
 * No `/dev/hidraw` access, no real USB, no AppImage rebuild, no Tauri
   changes (Tauri diff vs `492e9ac` empty).
 
