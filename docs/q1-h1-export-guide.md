@@ -1,13 +1,13 @@
 # Q1 — H1 read-only export guide (15 blocks)
 
-Status: **tooling implemented and simulator-verified; real-device run
-AUTHORIZED (read-only) by the owner directive 2026-12-31, awaiting
-device attachment and capture execution.** H1 is a *read-only*
-interrogation of the ZAC-009. It never writes, synthesises, or “completes”
-missing data. The owner directive `Q1_Finalization__Q2_Readi.txt`
-authorizes the formal 15-block read-only export when the device is
-available; nothing in this guide authorizes writes, firmware actions, or
-H2.
+Status: **audited real-capture tooling implemented and mock-tested
+offline; real-device run AUTHORIZED (read-only) by the owner directive
+2026-12-31, awaiting device attachment and capture execution.** H1 is a
+*read-only* interrogation of the ZAC-009. It never writes, synthesises,
+or “completes” missing data. The owner directive
+`Q1_Finalization__Q2_Readi.txt` authorizes the formal 15-block read-only
+export when the device is available; nothing in this guide authorizes
+writes, firmware actions, or H2.
 
 ## What H1 is
 
@@ -35,6 +35,10 @@ CLI helper (same read-only session over embedded fixtures):
 ```bash
 cargo run -p zac009-qtbridge --bin zac_h1_export -- /tmp/h1.json
 # or from a built workspace: zac_h1_export [output.json]
+
+# Formal real-device capture (owner-authorized; see runbook):
+cargo run --release -p zac009-qtbridge --bin zac_h1_real_capture -- ./h1-real-export.json --audit ./h1-real-audit.json
+# equivalent: zac_h1_export --real ./h1-real-export.json --audit ./h1-real-audit.json
 ```
 
 Bridge API: `zac_q1_export_h1_json()` (alias `zac_q0_export_h1_json()`);
@@ -100,6 +104,18 @@ for that read.
 
 ## Real-device H1 (read-only; owner-authorized by 2026-12-31 directive)
 
+Headless formal capture (preferred for the validation record):
+`zac_h1_real_capture` (or `zac_h1_export --real`) enumerates exactly one
+`0483:5750` Linux hidraw device, opens it read-only
+(`WritePolicy::ReadOnly`), requires firmware `MLPH-EV1.03`, audits every
+outgoing frame at the application layer (non-`A2` frames are refused
+before forwarding; any attempt fails the run nonzero), exports the same
+15 blocks in the unchanged schema above, and writes a companion
+`zac009-h1-outbound-audit-v1` JSON proving zero `A1` frames. There is no
+simulator fallback. Full Gentoo runbook (build, `strace`, `sha256sum`,
+15/15 + raw-vs-decoded verification): [`q1-h1-real-validation-runbook.md`](q1-h1-real-validation-runbook.md).
+Default CLI behaviour without `--real` remains offline simulator-only.
+
 Prerequisites: stable DSP power, least-privilege udev for `0483:5750`
 ([`q1-gentoo-acceptance.md`](q1-gentoo-acceptance.md) §2), and the
 owner's read-only authorization (provided by
@@ -111,6 +127,6 @@ configuration write is part of H1; H2 remains `NOT_REQUESTED`
 (`E_H2_NOT_REQUESTED`).
 
 Current status line: **H1 real-device: AUTHORIZED (read-only) · 0/15
-captured** (device not attached at the 2026-12-31 checks; simulator
-export complete and tested offline; real capture tooling + evidence
-pending).
+captured** (device not attached at the 2026-12-31 checks; audited
+real-capture tooling ready and mock-tested offline; simulator export
+complete and tested offline; real-device evidence pending).

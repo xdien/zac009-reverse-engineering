@@ -66,6 +66,8 @@ use zac009_transport::Transport;
 use zac009_usb::{ExpectedUsbConfig, HidError, HidTransport};
 
 pub mod export01;
+pub mod h1_audit;
+pub mod h1_real;
 pub mod q1;
 pub use q1::{zac_q1_command_json, zac_q1_state_json};
 pub mod response;
