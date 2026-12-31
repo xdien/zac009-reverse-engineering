@@ -223,4 +223,4 @@ Binary: `zac009-h2-harness [--arm <token>] [--out <path.json>]`
 `H2 NOT_REQUESTED`. Offline harness + runbook prepared; **no hardware
 write validation has been performed or claimed**. Next gate: owner
 decision on H2 authorization scope (separate from this offline work),
-plus the still-`PENDING_OWNER` H1 formal 15-block export.
+plus the still-pending H1 formal 15-block export (AUTHORIZED read-only · 0/15, device not attached).
