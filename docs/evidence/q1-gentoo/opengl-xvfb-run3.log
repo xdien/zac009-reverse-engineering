@@ -1,0 +1,15 @@
+qt.scenegraph.general: Loading backend opengl
+Could not create scene graph context for backend 'opengl' - check that plugins are installed correctly in /tmp/appimage_extracted_8a837f20958ba31a8688db08d8b3deb8/usr/plugins
+qt.scenegraph.general: Using QRhi with backend OpenGL
+  Graphics API debug/validation layers: 0
+  QRhi profiling and debug markers: 0
+  Shader/pipeline cache collection: 0
+qt.scenegraph.general: threaded render loop
+qt.scenegraph.general: Using sg animation driver
+qt.scenegraph.general: Animation Driver: using vsync: 16.67 ms
+qt.scenegraph.general: Using sg animation driver
+qt.scenegraph.general: Animation Driver: using vsync: 16.67 ms
+qt.rhi.general: Created OpenGL context QSurfaceFormat(version 4.6, options QFlags<QSurfaceFormat::FormatOption>(DeprecatedFunctions), depthBufferSize 24, redBufferSize 8, greenBufferSize 8, blueBufferSize 8, alphaBufferSize 0, stencilBufferSize 8, samples -1, swapBehavior QSurfaceFormat::DoubleBuffer, swapInterval 1, colorSpace QColorSpace(), profile  QSurfaceFormat::CompatibilityProfile)
+qt.rhi.general: OpenGL VENDOR: Mesa RENDERER: llvmpipe (LLVM 21.1.8, 256 bits) VERSION: 4.6 (Compatibility Profile) Mesa 26.3.1
+qt.scenegraph.general: MSAA sample count for the swapchain is 1. Alpha channel requested = no.
+qt.scenegraph.general: rhi texture atlas dimensions: 2048x1024
