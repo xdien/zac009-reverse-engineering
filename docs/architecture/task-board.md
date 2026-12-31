@@ -164,6 +164,8 @@ Planning only — no Q2 task below is DONE by the readiness document, and no har
 | Q2-10 | Independent Q2 offline gate review | Independent reviewer | NOT_STARTED | Depends on landed Q2-02…Q2-09 items; offline verdict only |
 | Q2-11 | Release preparation — **only if owner authorizes** (license decision prerequisite) | Packaging | NOT_STARTED — **owner-gated** | Depends on Q2-10 PASS + license decision; no tag/sign/publish without separate explicit authorization |
 
+| Q2-01 | H2 offline hardware-write validation harness + runbook (preparation only; H2 NOT_REQUESTED, real writes blocked) | Harness engineer + reviewer | DONE (offline; H2 NOT_REQUESTED) | `q2-h2-write-validation-plan.md`; new `crates/zac009-h2-harness` (emulator-only `Session<SimulatorTransport>`, no `zac009-usb` dep, test-only arming token, zero-A1 when disarmed): deterministic 10-block+globals baseline backup w/ SHA-256 manifest; 10-case verified matrix (H3 r17 PEQ x3, H8 enable/gain, H3 polarity/time, H8 HPF/LPF, H8 routing lane0 — runtime-tested values only; limiter r34..r36/r31[6..7]/r32 codes/globals excluded); per-case plan→arm→apply→readback→restore→hash-identity + rollback; 6 fault drills (NACK/timeout/corrupt-readback/drop-ACK/bad-checksum/disconnect) FAIL-closed, 5 restored (disconnect honestly unrestored); `zac009-h2-evidence-v1` evidence schema; +10 tests; Qt guard `E_H2_NOT_REQUESTED` asserted unchanged; no AppImage/Tauri change; no hardware validation claimed |
+
 ## Later phases (not started)
 
 | Phase | Scope | Gate |

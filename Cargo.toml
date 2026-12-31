@@ -9,6 +9,7 @@ members = [
     "crates/zac009-usb",
     "crates/zac009-cli",
     "crates/zac009-qtbridge",
+    "crates/zac009-h2-harness",
 ]
 
 [workspace.package]

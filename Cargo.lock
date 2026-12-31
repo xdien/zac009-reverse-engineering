@@ -114,6 +114,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zac009-h2-harness"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zac009-core",
+ "zac009-protocol",
+ "zac009-qtbridge",
+ "zac009-simulator",
+ "zac009-transport",
+]
+
+[[package]]
 name = "zac009-protocol"
 version = "0.1.0"
 

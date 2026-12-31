@@ -1,0 +1,24 @@
+[package]
+name = "zac009-h2-harness"
+description = "OFFLINE ONLY H2 hardware-write validation harness (simulator transport; H2 NOT_REQUESTED on real hardware)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "zac009-h2-harness"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "=1.0.157"
+zac009-core = { path = "../zac009-core" }
+zac009-protocol = { path = "../zac009-protocol" }
+zac009-simulator = { path = "../zac009-simulator" }
+zac009-transport = { path = "../zac009-transport" }
+
+[dev-dependencies]
+zac009-qtbridge = { path = "../zac009-qtbridge" }
